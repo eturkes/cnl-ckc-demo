@@ -59,6 +59,8 @@
 <section class="recorded-chat"><p class="intro">Recorded chat demonstration. The queries run in this page’s live knowledge base; no model is called. Evaluation date: {date || 'none'}.</p><button type="button" onclick={() => void replayTurn()}>Replay scope question</button><ChatPanel {chat} /></section>
 
 <style>
+  .recorded-chat > button { margin:0 0 .75rem; border:1px solid var(--border); border-radius:.25rem; padding:.45rem .65rem; background:transparent; color:var(--action); font:inherit; font-size:.8rem; cursor:pointer; }
+  .recorded-chat > button:focus-visible { outline:2px solid var(--focus-ring); outline-offset:3px; }
   header, main { width:min(100% - 2rem, 64rem); margin-inline:auto; }
   header { display:flex; justify-content:space-between; align-items:center; padding:1rem 0; }
   header div { display:flex; gap:.6rem; }

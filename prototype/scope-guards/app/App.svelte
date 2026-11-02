@@ -45,7 +45,7 @@
   const demo = injected ?? new DemoController(createPrototypeEngine(() => runDate) as any);
   (window as any).__demo = demo;
   async function run() { if (gathering) return; gathering = true; runDate = evaluationDate; guardRecords = null; try { await demo.run(); await refreshGuards(); } finally { gathering = false; } }
-  async function refreshGuards() { guardRecords = await loadGuardRecords(demo, runDate); }
+  async function refreshGuards() { try { guardRecords = await loadGuardRecords(demo, runDate); } catch(error) { guardRecords = {error:String(error)}; } }
   // svelte-ignore state_referenced_locally
   const chat = injectedChat ?? new ChatController({ host: demo, client: new HttpChatClient() });
 

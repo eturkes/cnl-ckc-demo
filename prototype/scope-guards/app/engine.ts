@@ -8,7 +8,7 @@ export function createPrototypeEngine(readDate: () => string) {
   function datePremises() {
     const date = readDate();
     if (!date) return [];
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(`${date}T00:00:00Z`).toISOString().slice(0,10) !== date) throw Error('Choose a valid Gregorian date.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number(date.slice(0,4)) < 1 || new Date(`${date}T00:00:00Z`).toISOString().slice(0,10) !== date) throw Error('Choose a valid Gregorian date.');
     return [`guideline_evaluation_date(${Number(date.replaceAll('-',''))})`];
   }
   async function query(goal: string, budget: any, signal?: AbortSignal, stream?: any) {
