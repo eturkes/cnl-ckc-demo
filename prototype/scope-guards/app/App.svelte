@@ -42,7 +42,8 @@
   let evaluationDate = $state('');
   let runDate = $state('');
   let gathering = $state(false);
-  const demo = injected ?? new DemoController(createPrototypeEngine(() => runDate) as any);
+  let pageGoalCalls = $state(0);
+  const demo = injected ?? new DemoController(createPrototypeEngine(() => evaluationDate, delta => { pageGoalCalls += delta; }, () => gathering ? runDate : evaluationDate) as any);
   (window as any).__demo = demo;
   async function run() { if (gathering) return; gathering = true; runDate = evaluationDate; guardRecords = null; try { await demo.run(); await refreshGuards(); } finally { gathering = false; } }
   async function refreshGuards() { try { guardRecords = await loadGuardRecords(demo, runDate); } catch(error) { guardRecords = {error:String(error)}; } }
@@ -197,7 +198,7 @@
       </header>
 
       <div class="query-area">
-        <RecordedChat {demo} date={runDate} />
+        <RecordedChat {demo} date={evaluationDate} />
 
         <QuestionCombobox
           selected={demo.selected}
@@ -206,7 +207,7 @@
           }}
         />
 
-        <div class="evaluation-date"><label for="evaluation-date">Evaluate as of <input id="evaluation-date" type="date" bind:value={evaluationDate} onchange={() => {runDate = evaluationDate; guardRecords = null;}} disabled={description.busy || gathering} /></label><p>One date for every run on this page. Empty keeps the knowledge base’s default: no evaluation date. Set the date, then run a question.</p></div>
+        <div class="evaluation-date"><label for="evaluation-date">Evaluate as of <input id="evaluation-date" type="date" bind:value={evaluationDate} disabled={description.busy || gathering || pageGoalCalls > 0} /></label><p>One date for every new run on this page. Empty keeps the knowledge base’s default: no evaluation date.</p>{#if viewState.kind === 'settled' && evaluationDate !== runDate}<p class="date-change-notice" role="status">The shown answer was evaluated for {runDate || 'no date'}. Run re-evaluates it with the date above.</p>{/if}</div>
         <RunControls
           status={description.status}
           error={description.error}
