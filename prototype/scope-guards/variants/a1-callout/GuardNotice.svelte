@@ -4,7 +4,7 @@
   import type { PlTerm } from '../../../../src/engine/terms.js';
   import { loadEvidenceDocument } from '../../../../src/provenance/assets.js';
 
-  let { demo, question }: { demo: DemoController; question: string } = $props();
+  let { demo, question, showSupersession }: { demo: DemoController; question: string; showSupersession: boolean } = $props();
   const supersessionGoal = "guideline_supersession(D,S,source(C,U),Date), sub_atom_icasechk(D,0,'cdc2022-opioid-rec12-')";
   const exclusionGoal = "clause(guideline_exclusion('cdc-2022-opioid'),Body)";
   type Statement = { document: string; sentence: number; text: string; citation?: string; url?: string; date?: string };
@@ -56,7 +56,7 @@
   }
   async function load() {
     try {
-      const results = await read(supersessionGoal);
+      const results = showSupersession ? await read(supersessionGoal) : [];
       superseded = await Promise.all(results.map(async ({bindings:b}) => {
         const document = scalar(b.D), sentence = Number(scalar(b.S));
         return {document,sentence,text:await wording(document,sentence),citation:scalar(b.C),url:scalar(b.U),date:dateText(scalar(b.Date))};
@@ -71,6 +71,19 @@
   });
 </script>
 
+{#snippet goalDisclosure()}
+  <details class="notice-goals" data-notice-goals>
+    <summary>Prolog goal behind this notice</summary>
+    <p>These are the goals and the engine’s verbatim solutions. The scope goal reads recorded conditions; it does not assert that they hold for a patient.</p>
+    {#each reads as entry}
+      <code>{entry.goal}</code>
+      <p class="read-status">Outcome: {entry.status} · {entry.solutions.length} solutions</p>
+      <ol>{#each entry.solutions as solution}<li>{#each Object.entries(solution.display) as [name,value]}<code>{name} = {value}</code>{/each}</li>{/each}</ol>
+    {/each}
+  </details>
+{/snippet}
+
+{#if showSupersession}
 <aside class="scope-notice" aria-labelledby="supersession-heading" data-variant="a1-callout">
   <h3 id="supersession-heading">Some source statements have been superseded</h3>
   <p class="intro">The statements below are not part of the answer above. The knowledge base records a later source for them.</p>
@@ -84,20 +97,15 @@
     </ol>
     <p class="wording-note">Statement wording: the source document’s controlled-language sentence in the provenance record. Supersession, date and citation: live Prolog results.</p>
   {/if}
-  <details class="notice-goals" data-notice-goals>
-    <summary>Prolog goal behind this notice</summary>
-    <p>These are the goals and the engine’s verbatim solutions. The scope goal reads recorded conditions; it does not assert that they hold for a patient.</p>
-    {#each reads as entry}
-      <code>{entry.goal}</code>
-      <p class="read-status">Outcome: {entry.status} · {entry.solutions.length} solutions</p>
-      <ol>{#each entry.solutions as solution}<li>{#each Object.entries(solution.display) as [name,value]}<code>{name} = {value}</code>{/each}</li>{/each}</ol>
-    {/each}
-  </details>
+  {@render goalDisclosure()}
 </aside>
+{/if}
+{#if status && !showSupersession}<p role="status">{status}</p>{/if}
 {#if exclusions.length}
   <details class="scope-exclusions">
     <summary>These recommendations do not apply when …</summary>
-    <p>The knowledge base records these scope conditions for this guideline. No patient facts that trigger them are supplied in this demo.</p>
+    <p>The knowledge base records these scope conditions for this guideline. Their absence is not proof that a patient belongs to the guideline’s population. This demo supplies no patient facts that trigger them.</p>
+    {#if !showSupersession}{@render goalDisclosure()}{/if}
     <ul>{#each exclusions as item}<li><p>{item.text}</p><small>Live scope rule {item.sentence}</small></li>{/each}</ul>
     <p class="wording-note">Condition wording is a compact rendering of the live clause bodies, not a source quotation. Every verb, noun and comparison comes from that result. The raw bodies remain in the Prolog disclosure. Repeated scope rules remain visible.</p>
   </details>

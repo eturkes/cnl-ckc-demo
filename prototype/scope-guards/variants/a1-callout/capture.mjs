@@ -22,4 +22,15 @@ try {
     }
     await page.close();
   }
+  for(const width of [1280,375]) {
+    const page=await browser.newPage({viewport:{width,height:5000},colorScheme:'light'});
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.goto(`${url}?q=starting-opioid-therapy`);
+    await page.waitForSelector('.scope-exclusions',{timeout:60000});
+    await page.locator('.scope-exclusions > summary').click();
+    await page.locator('.answer-region').screenshot({path:`${directory}/builder-5-second-${width}.png`});
+    console.log(JSON.stringify({secondQuestion:true,width,errors,supersessionNotices:await page.locator('.scope-notice').count(),scopeRules:await page.locator('.scope-exclusions > ul > li').count(),overflow:await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)}));
+    await page.close();
+  }
 } finally {await browser.close();}

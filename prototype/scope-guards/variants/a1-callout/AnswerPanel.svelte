@@ -205,8 +205,8 @@
               {/if}
             {/if}
 
-            {#if !busy && rows.length > 0 && demo.selected === 'opioid-use-disorder-treatment'}
-              <GuardNotice {demo} {question} />
+            {#if !busy && rows.length > 0}
+              <GuardNotice {demo} {question} showSupersession={demo.selected === 'opioid-use-disorder-treatment'} />
             {/if}
 
             {#if !busy && (rows.length > 0 || serialized !== '')}
