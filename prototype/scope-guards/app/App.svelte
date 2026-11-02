@@ -45,7 +45,7 @@
   let pageGoalCalls = $state(0);
   const demo = injected ?? new DemoController(createPrototypeEngine(() => evaluationDate, delta => { pageGoalCalls += delta; }, () => gathering ? runDate : evaluationDate) as any);
   (window as any).__demo = demo;
-  async function run() { if (gathering) return; gathering = true; runDate = evaluationDate; guardRecords = null; try { await demo.run(); await refreshGuards(); } finally { gathering = false; } }
+  async function run(rerun = false) { if (gathering) return; gathering = true; runDate = evaluationDate; guardRecords = null; try { await (rerun ? demo.retry() : demo.run()); await refreshGuards(); } finally { gathering = false; } }
   async function refreshGuards() { try { guardRecords = await loadGuardRecords(demo, runDate); } catch(error) { guardRecords = {error:String(error)}; } }
   // svelte-ignore state_referenced_locally
   const chat = injectedChat ?? new ChatController({ host: demo, client: new HttpChatClient() });
@@ -221,7 +221,8 @@
             void demo.cancel();
           }}
           onRetry={() => {
-            void demo.retry();
+            if (demo.state.kind === 'boot-error') void demo.retry();
+            else void run(true);
           }}
         />
       </div>
