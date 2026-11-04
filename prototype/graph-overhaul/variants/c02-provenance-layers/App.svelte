@@ -37,7 +37,9 @@
   const nodes = $derived(columns.map((_,c) => {
     const map = new Map<string,{id:string;label:string;row:number;positions:number[]}>();
     visible.forEach((row,i) => {const id=row.ids[c]; const prior=map.get(id); if(prior) prior.positions.push(i); else map.set(id,{id,label:row.labels[c],row:i,positions:[i]});});
-    return [...map.values()].map(n => ({...n,y:n.positions.reduce((a,b)=>a+b,0)/n.positions.length*52+32}));
+    const items = [...map.values()].map(n => ({...n,y:n.positions.reduce((a,b)=>a+b,0)/n.positions.length*52+32})).sort((a,b)=>a.y-b.y);
+    let previous = -12;
+    return items.map((n,i)=>{const upper=(visible.length-1)*52+32-(items.length-1-i)*44;const y=Math.max(previous+44,Math.min(n.y,upper));previous=y;return {...n,y};});
   }));
   function nodeY(id:string,c:number) { return nodes[c].find(n=>n.id===id)?.y ?? 32; }
   const title = $derived(state.view === 'overview' ? 'From a question to the source.' : state.view === 'trace' ? question?.question ?? 'Question not found' : state.view === 'rule' ? 'Inside one rule' : `Find “${state.query}” in the knowledge base`);
