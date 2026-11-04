@@ -14,4 +14,4 @@ Mobile: six-stage route becomes one vertical list; selected statement chosen abo
 Principles: columns answer 'where did this come from'; curved wires preserve chain continuity; one blue route through gray context; document + page nodes merge by identity, selection lights every row touching that identity. Overview = one route per recommendation, explicit representative-sentence sampling; trace = every statement in answer order.
 node = question / answer statement / clinical rule or labelled text reading / sentence / document / PDF page
 edge = ordered provenance link, not causation or a claim that a rule fired
-model source = questions.statements + rules + documents.sentences + documents.page; overview representatives = first sentence per recommendation
+model source = questions.statements + rules + documents.sentences + documents.page; overview representatives = first clinical-rule sentence per recommendation
