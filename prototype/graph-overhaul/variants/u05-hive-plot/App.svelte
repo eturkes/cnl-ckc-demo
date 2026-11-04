@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { indexGuideline, loadGuideline, markReady, readHash, writeHash, type Guideline, type HashState, type Rule } from '../../shared/data.js';
+  import { indexGuideline, loadGuideline, markReady, readHash, writeHash, type Guideline, type HashState, type Rule } from '../../../shared/data.js';
   let g = $state.raw<Guideline | null>(null);
   let state = $state.raw<HashState>(readHash());
   let query = $state('');
@@ -17,7 +17,7 @@
   const refs = $derived(state.view === 'trace' ? question?.statements ?? [] : state.view === 'rule' ? [{document:state.document,sentence:state.sentence}] : state.view === 'explore' ? matches : []);
   const active = $derived(new Set(refs.map(r => `${r.document}:${r.sentence}`)));
   const rec = (r: Rule) => ix?.docs.get(r.document)?.rec ?? 1;
-  const lit = (r: Rule) => active.has(key(r)) || (selectedRec !== null && rec(r) === selectedRec);
+  const lit = (r: Rule) => selectedRec !== null ? rec(r) === selectedRec : active.has(key(r));
   const point = (axis: number, i: number, count: number) => {
     const radius = 70 + (count <= 1 ? 0 : i / (count - 1)) * 205;
     const angle = [-90,150,30][axis] * Math.PI / 180;
