@@ -15,5 +15,5 @@ Type = Atkinson Hyperlegible Next for controls + map; Literata for source passag
 Mobile = map full width, inspector beneath; no compressed split view.
 Principles = recommendation numbers are real guideline order; size exposes unequal evidence volume; shared concepts connect hubs without implying causation; orbit dots reveal the document corpus without unreadable labels; selected recommendation opens readable source and logic.
 node = recommendation hub sized by attached documents; orbit node = implementation or supporting document.
-edge = hub↔hub shared non-generic clinical concepts, width = distinct shared concept count; hub→document = membership.
+edge = hub↔hub shared non-generic clinical concepts, weight = sum of minimum mention counts per shared concept, width = logarithmic weight; hub→document = membership.
 model source = recommendations.{grade,implementation,supporting}, concepts.{label,mentions}, documents.{rec,sentences,source,page}, rules; all guideline.json.
