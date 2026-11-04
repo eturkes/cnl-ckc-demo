@@ -21,7 +21,7 @@
     for (const c of g.concepts) {
       if (!c.mentions.some(m => m.startsWith(`${id}:`)) || /^(patient|clinician|have|be|recommendation|opioid-therapy)$/.test(c.label)) continue;
       const families = new Set(c.mentions.map(m => ix?.docs.get(m.slice(0,m.lastIndexOf(':')))?.rec).filter((n): n is number => n != null && n !== rec));
-      for (const n of families) { const old = counts.get(n); counts.set(n,{count:(old?.count ?? 0)+1,label:old?.label ?? c.label}); }
+      for (const n of families) { const old = counts.get(n); counts.set(n,{count:(old?.count ?? 0)+1,label:!old || (c.label.includes('-') && !old.label.includes('-')) ? c.label : old.label}); }
     }
     return [...counts].sort((a,b)=>b[1].count-a[1].count).slice(0,3);
   }
