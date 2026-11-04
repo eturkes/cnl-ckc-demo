@@ -24,7 +24,7 @@
     <span class="role">{rule ? clean(rule.subject) : 'Text reading, not a clinical parse'}</span>
     {#if rule}
       {#each rule.actions as action}
-        <div class="box action"><b>{action.polarity === 'negative' ? 'Do not ' : ''}{action.qualifiers.filter((q): q is string => typeof q === 'string').map(clean).join(' ')} {clean(action.verb)}</b> {clean(action.object)}{#each action.modifiers as m} {m.preposition} {clean(m.value)}{/each}</div>
+        <div class="box action"><b>{action.qualifiers.filter((q): q is string => typeof q === 'string').map(clean).join(' ')} {clean(action.verb)}</b> {clean(action.object)}{#each action.modifiers as m} {m.preposition} {clean(m.value)}{/each}</div>
       {/each}
     {:else if sentence}<div class="box action">{clean(sentence.conclusion)}</div>{/if}
   </div>
