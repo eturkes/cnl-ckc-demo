@@ -46,9 +46,17 @@
     }
     links=rows;
     cy?.destroy();
-    cy = cytoscape({container:canvas,elements,style:[{selector:'node',style:{'background-color':'data(fill)','width':'data(size)','height':'data(size)','label':'data(label)','color':token('--graph-label'),'font-size':28,'font-family':'Atkinson Hyperlegible Next','text-valign':'center','text-wrap':'wrap','text-outline-width':0}},{selector:'edge',style:{'line-color':token('--graph-edge'),'width':'data(weight)','opacity':.28,'curve-style':'bezier'}},{selector:'.satellite',style:{'width':5,'height':5,'label':'','border-width':0}},{selector:'.membership',style:{'width':.5,'opacity':.2}},{selector:'.dim',style:{'opacity':.28}},{selector:':selected',style:{'border-width':4,'border-color':token('--text')}}],layout:{name:'cose',animate:false,randomize:false,nodeRepulsion:()=>180000,idealEdgeLength:()=>190,numIter:600,padding:70},wheelSensitivity:.15});
+    cy = cytoscape({container:canvas,elements,style:[{selector:'node',style:{'background-color':'data(fill)','width':'data(size)','height':'data(size)','label':'data(label)','color':token('--graph-label'),'font-size':28,'font-family':'Atkinson Hyperlegible Next','text-valign':'center','text-wrap':'wrap','text-outline-width':0}},{selector:'edge',style:{'line-color':token('--graph-edge'),'width':'data(weight)','opacity':.28,'curve-style':'bezier'}},{selector:'.satellite',style:{'width':5,'height':5,'label':'','border-width':0}},{selector:'.membership',style:{'width':.5,'opacity':.2}},{selector:'.dim',style:{'background-opacity':.22,'color':token('--text')}},{selector:':selected',style:{'border-width':4,'border-color':token('--text')}}],layout:{name:'cose',animate:false,randomize:false,nodeRepulsion:()=>180000,idealEdgeLength:()=>190,numIter:600,padding:70},wheelSensitivity:.15});
     const core = cy;
-    core.nodes().positions(n => ({ x: n.position('x') * 2.3, y: n.position('y') * 2.3 }));
+    const hubs=core.nodes().map(n=>({id:n.id(),x:n.position('x')*2.3,y:n.position('y')*2.3}));
+    // Symmetric force equilibria can stack hubs; separate their document halos before fitting.
+    for(let pass=0;pass<80;pass++) for(let a=0;a<hubs.length;a++) for(let b=a+1;b<hubs.length;b++) {
+      const x=hubs[b].x-hubs[a].x, y=hubs[b].y-hubs[a].y, distance=Math.hypot(x,y);
+      if(distance>=240) continue;
+      const angle=(a+b)*2.3999632297, ux=distance>.01?x/distance:Math.cos(angle), uy=distance>.01?y/distance:Math.sin(angle), push=(240-distance)/2;
+      hubs[a].x-=ux*push;hubs[a].y-=uy*push;hubs[b].x+=ux*push;hubs[b].y+=uy*push;
+    }
+    for(const hub of hubs) core.getElementById(hub.id).position({x:hub.x,y:hub.y});
     for (const r of data.recommendations) {
       const center=core.getElementById(r.id).position(); const ids=[...r.implementation,...r.supporting];
       ids.forEach((id,i)=> { const angle=i*2.3999632297; const radius=55+Math.sqrt(i)*8; const orbit=`${r.number}/${id}`; core.add([{data:{id:orbit,doc:id,size:5,fill:token(i<r.implementation.length?'--graph-event':'--text-muted')},position:{x:center.x+Math.cos(angle)*radius,y:center.y+Math.sin(angle)*radius},classes:'satellite'},{data:{id:`m${orbit}`,source:r.id,target:orbit,weight:.5},classes:'membership'}]); });
