@@ -11,9 +11,10 @@
   $effect(() => { if (!g && !error) return; void state; void tick().then(markReady); });
   const ix = $derived(g ? indexGuideline(g) : null);
   const docs = $derived(g ? [...g.documents].sort((a,b) => a.page-b.page || (a.rec ?? 0)-(b.rec ?? 0) || a.id.localeCompare(b.id)) : []);
-  const pos = $derived(new Map(docs.map((d,i) => [d.id, 25 + i * 1050 / Math.max(1,docs.length-1)])));
-  const bands = $derived.by(() => { const runs: { rec:number|null; start:number; end:number }[]=[]; docs.forEach((d,i) => { const last=runs.at(-1); if (!last || last.rec!==d.rec) runs.push({rec:d.rec,start:i,end:i}); else last.end=i; }); return runs; });
   const question = $derived(state.view === 'trace' ? g?.questions.find(q => q.id === state.question) : undefined);
+  const chartDocs = $derived(state.view === 'trace' ? docs.filter(d => question?.documents.includes(d.id)) : docs);
+  const pos = $derived(new Map(chartDocs.map((d,i) => [d.id, 25 + i * 1050 / Math.max(1,chartDocs.length-1)])));
+  const bands = $derived.by(() => { const runs: { rec:number|null; start:number; end:number }[]=[]; chartDocs.forEach((d,i) => { const last=runs.at(-1); if (!last || last.rec!==d.rec) runs.push({rec:d.rec,start:i,end:i}); else last.end=i; }); return runs; });
   const query = $derived(state.view === 'explore' ? state.query : '');
   const matches = $derived(state.view === 'explore' ? docs.filter(d => `${d.id} ${d.source} ${d.sentences.map(s => s.ace).join(' ')}`.toLowerCase().includes(query.toLowerCase())) : []);
   const focusDoc = $derived(state.view === 'rule' ? ix?.docs.get(state.document) : state.view === 'trace' ? ix?.docs.get(question?.statements[0]?.document ?? '') : state.view === 'explore' ? matches[0] : ix?.docs.get(selected));
@@ -54,12 +55,12 @@
       <div class="caption"><strong>{state.view==='trace' ? 'One answer across the guideline' : state.view==='explore' ? `Documents matching “${query}”` : 'The guideline in document order'}</strong><span>{docs.length} documents / {g.recommendations.length} recommendations</span></div>
       <svg viewBox="0 0 1100 360" role="img" aria-label="Documents in page order, joined by shared-concept arcs. Exact connections are listed below.">
         {#each shownLinks as l}<path d={arc(l.a,l.b)} class:lit={state.view==='trace' || highlighted.has(l.a) || highlighted.has(l.b)}><title>{short(l.a)} and {short(l.b)}: {l.labels.join(', ')}</title></path>{/each}
-        {#each bands as band}<rect x={25+band.start*1050/Math.max(1,docs.length-1)} y="309" width={Math.max(1,(band.end-band.start)*1050/Math.max(1,docs.length-1))} height="18" fill="var(--surface-sunken)"/>{#if band.end-band.start>15}<text x={25+(band.start+band.end)/2*1050/Math.max(1,docs.length-1)} y="323" text-anchor="middle">{band.rec ? `R${band.rec}` : 'Scope'}</text>{/if}{/each}
+        {#each bands as band}<rect x={25+band.start*1050/Math.max(1,chartDocs.length-1)} y="309" width={Math.max(1,(band.end-band.start)*1050/Math.max(1,chartDocs.length-1))} height="18" fill="var(--surface-sunken)"/>{#if band.end-band.start>15}<text x={25+(band.start+band.end)/2*1050/Math.max(1,chartDocs.length-1)} y="323" text-anchor="middle">{band.rec ? `R${band.rec}` : 'Scope'}</text>{/if}{/each}
         <line x1="25" x2="1075" y1="300" y2="300"/>
-        {#each docs as d}<a href={`#rule=${d.id}:${d.sentences[0]?.n ?? 1}`} onclick={e => {e.preventDefault();selected=d.id;navigate({view:'rule',document:d.id,sentence:d.sentences[0]?.n ?? 1});}}><line x1={pos.get(d.id)} x2={pos.get(d.id)} y1={d.kind==='recommendation' ? 290 : 298} y2={d.kind==='recommendation' ? 320 : 308} class:node-selected={highlighted.has(d.id)} class="node"/><title>{d.id}, page {d.page}, recommendation {d.rec ?? 'guideline-wide'}</title></a>{/each}
-        {#each docs.filter((d,i,a) => i===0 || d.page!==a[i-1].page).filter((_,i)=>i%5===0) as d}<text x={pos.get(d.id)} y="342" text-anchor="middle">p. {d.page}</text>{/each}
+        {#each chartDocs as d}<a href={`#rule=${d.id}:${d.sentences[0]?.n ?? 1}`} onclick={e => {e.preventDefault();selected=d.id;navigate({view:'rule',document:d.id,sentence:d.sentences[0]?.n ?? 1});}}><line x1={pos.get(d.id)} x2={pos.get(d.id)} y1={d.kind==='recommendation' ? 290 : 298} y2={d.kind==='recommendation' ? 320 : 308} class:node-selected={highlighted.has(d.id)} class="node"/><title>{d.id}, page {d.page}, recommendation {d.rec ?? 'guideline-wide'}</title></a>{/each}
+        {#if state.view==='trace'}{#each chartDocs as d}<text x={Math.max(75,Math.min(1020,pos.get(d.id) ?? 25))} y="342" text-anchor="middle">{short(d.id)} / p. {d.page}</text>{/each}{:else}{#each chartDocs.filter((d,i,a) => i===0 || d.page!==a[i-1].page).filter((_,i)=>i%5===0) as d}<text x={pos.get(d.id)} y="342" text-anchor="middle">p. {d.page}</text>{/each}{/if}
       </svg>
-      <p class="legend">Ticks = documents; long ticks = recommendations. Arcs = {state.view==='trace' ? 'consecutive answer citations, not inference links' : 'shared concepts, not logical entailment'}. Position follows page order, with equal document spacing.</p>
+      <p class="legend">{state.view==='trace' ? `Citation detail: ${chartDocs.length} cited documents. Open Guideline shape for every document.` : 'All documents shown; bands group recommendation families.'} Ticks = documents; long ticks = recommendations. Arcs = {state.view==='trace' ? 'consecutive answer citations, not inference links' : 'shared concepts, not logical entailment'}. Position follows page order, with equal document spacing.</p>
       <details><summary>How to read this view</summary><p>The overview shows the 90 document pairs with the most shared concepts. Generic roles and verbs are removed; concepts in more than 45 documents are omitted. Every document remains on the axis. Recommendation families appear in the document labels below.</p></details>
     </section>
     <div class="reading">
