@@ -1,0 +1,17 @@
+premise = clinical hand-offs between recommendations, constrained by literal action→condition matches; no invented full treatment sequence.
+form = directed branching network over recommendations; connected nodes above, unmatched nodes below; graph ranks derive from reachability, not a clinical stage list.
+node = each of the 12 recommendation records; clinical title = distinct action verbs + objects from its parsed rules.
+edge = positive non-fact/non-capability action A whose article/adverb-stripped object and regular third-person verb occur together as a positive phrase in another recommendation's condition B; cross-recommendation matches aggregate, every A/B pair retained; this matches one phrase only, never proves B's whole condition.
+model source = guideline.json recommendations + rules; original conditions and source documents kept whole; network.mjs action wording reused through g.network edges.
+hand-made: none; no synonym mapping, care-stage taxonomy, rec order asserting chronology, or OUD transition.
+colours = document violet #696cb7, entity green #0f7558, event ochre #734300, value ink #342a36, action blue #174f9e; existing theme tokens only, no added node fill set.
+type = Atkinson Hyperlegible Next 32/22/16/14, source prose Literata 14; lines bounded by panel width.
+wireframe =
+[Care hand-offs                 overview | trace | rule]
+[Literal matches only. Not a treatment algorithm.     ]
+[search                                               ]
+[      R5 ─continue─> R4 ─prescribe─> R10 ][rule / match]
+[        └─────────> R7            └> R11][conditions  ]
+[unmatched recommendations as selectable nodes       ]
+[scope exclusions / supersessions / full edge table  ]
+mobile = network reflows to vertical recommendation list + explicit link buttons, followed by evidence; no shrunken desktop labels.
