@@ -22,7 +22,7 @@
   let view = $state.raw<HashState>(readHash());
   let picked = $state('');
   let selectedLine = $state('');
-  let search = $state(view.view === 'explore' ? view.query : '');
+  let search = $state(untrack(() => view.view === 'explore' ? view.query : ''));
   let container = $state<HTMLDivElement | undefined>();
   let cy = $state.raw<cytoscape.Core | undefined>();
 
@@ -186,10 +186,10 @@
           { selector: 'edge.negative', style: { 'line-style': 'dashed', 'line-dash-pattern': [7, 4] } },
           { selector: 'edge.fact', style: { 'line-style': 'dotted' } },
           { selector: '.faded', style: { opacity: 0.12 } },
-          { selector: 'node.faded', style: { 'text-opacity': 0.35 } },
+          { selector: 'node.faded', style: { 'text-opacity': 0 } },
           {
             selector: 'edge.lit',
-            style: { opacity: 1, width: 'mapData(width, 1, 6, 3, 6)', 'line-color': token('--action'), 'target-arrow-color': token('--action'), label: 'data(litVerb)', 'z-index': 9 },
+            style: { opacity: 1, width: 'mapData(width, 1, 6, 3, 6)', 'line-color': token('--action'), 'target-arrow-color': token('--action'), 'z-index': 9 },
           },
           { selector: 'edge.hover', style: { opacity: 1, label: 'data(verb)', 'z-index': 10 } },
           // A hovered lit line keeps the lit relationships' label, never its group's other verbs.
@@ -326,7 +326,7 @@
           <span><i class="line dashed"></i>Should not</span>
           <span><i class="line dotted"></i>Statement of fact</span>
         </div>
-        <p class="note">Prototype reading: terminal “example” referents become clinical terms, with example status on the edge. Bare patient, benefit and risk endpoints become attached advice loops. A loop is not a self-relation. Every original action and condition remains. Each line joins a situation to what clinicians act on in it, and is labelled with what the recommendations say, one or more rules per line. Select a line to read its rule, or the rules behind it; select a concept to see every relationship it takes part in.</p>
+        <p class="note">Prototype reading: example terms keep their complete KB names in the relationship list attached to the most frequent clinical subject in their recommendation, rather than becoming nodes. Bare patient, benefit and risk endpoints become attached advice loops. A loop is not a self-relation. Every original action and condition remains. Each line joins a situation to what clinicians act on in it, and is labelled with what the recommendations say, one or more rules per line. Hover a line to read its verb; select it to read every supporting rule; select a concept to see every relationship it takes part in.</p>
       </section>
 
       <aside>
