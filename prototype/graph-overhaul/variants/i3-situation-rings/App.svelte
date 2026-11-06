@@ -44,8 +44,14 @@
   const nodes = $derived(new Map((g?.network.nodes ?? []).map((n) => [n.id, n])));
   const edges = $derived(g?.network.edges ?? []);
   const label = (id: string) => nodes.get(id)?.label ?? id;
-  const kind = (n: NetworkNode) =>
-    n.roles.includes('situation') ? (n.roles.length > 1 ? 'both' : 'situation') : 'acted-on';
+  const kind = (n: NetworkNode) => (n.roles.length > 1 ? 'several' : n.roles[0] ?? 'acted-on');
+  const KIND_TEXT = {
+    situation: 'A patient situation',
+    'acted-on': 'Something clinicians act on',
+    subject: 'The subject of a statement of fact or capability',
+    several: 'A concept with several roles',
+  } as const;
+  const ROLE_TEXT = { situation: 'patient situation', 'acted-on': 'acted on by clinicians', subject: 'subject of a statement' } as const;
   const ruleKey = (document: string, sentence: number) => `${document}:${String(sentence)}`;
 
   const question = $derived(view.view === 'trace' ? g?.questions.find((q) => q.id === view.question) : undefined);
@@ -69,7 +75,8 @@
     if (focus !== undefined) return edges.filter((e) => e.source === focus.id || e.target === focus.id);
     return [];
   });
-  const outgoing = $derived(focus === undefined ? [] : edges.filter((e) => e.source === focus.id));
+  const outgoing = $derived(focus === undefined ? [] : edges.filter((e) => e.source === focus.id && e.modal !== 'fact' && e.modal !== 'can'));
+  const statements = $derived(focus === undefined ? [] : edges.filter((e) => e.source === focus.id && (e.modal === 'fact' || e.modal === 'can')));
   const incoming = $derived(focus === undefined ? [] : edges.filter((e) => e.target === focus.id && e.source !== focus.id));
   const situations = $derived(
     [...nodes.values()]
@@ -124,7 +131,8 @@
     const bend=(i%3-1)*22;
     const cx=(a.x+b.x)/2-dy/len*bend, cy=(a.y+b.y)/2+dx/len*bend;
     const mx=.25*a.x+.5*cx+.25*b.x, my=.25*a.y+.5*cy+.25*b.y;
-    const verbs=[...new Set(group.map(e=>e.verb))];
+    const own = group.filter(e => lit.some(x => x.id === e.id));
+    const verbs=[...new Set((own.length > 0 ? own : group).map(e=>e.verb))];
     const self = e.source === e.target;
     const path = self ? `M ${a.x-7} ${a.y} C ${a.x-75} ${a.y-80} ${a.x+75} ${a.y-80} ${a.x+7} ${a.y}` : `M ${a.x} ${a.y} Q ${cx} ${cy} ${b.x-dx/len*9} ${b.y-dy/len*9}`;
     return {id,group,a,b,mx: self?a.x:mx,my: self?a.y-60:my,path,text:verbs.join(' / '),negative:e.negative,fact:e.modal==='fact'};
@@ -151,7 +159,9 @@
       occupied.push(best); return {...d,...best,rows};
     });
   });
-  function selectLine(group: NetworkEdge[]) {
+  function selectLine(all: NetworkEdge[]) {
+    const own = all.filter(e => lit.some(x => x.id === e.id));
+    const group = own.length > 0 ? own : all;
     const keys=[...new Set(group.map(e=>e.rule))];
     if(keys.length===1) openRule(keys[0]); else openNode(group[0].source);
   }
@@ -217,7 +227,7 @@
             <circle cx="600" cy="410" r="290" class="orbit"/><circle cx="600" cy="410" r="135" class="orbit"/>
             {#each drawing as d (d.id)}
               <path d={d.path} class="edge" class:lit={litIds.has(d.id)} class:dim={litIds.size>0&&!litIds.has(d.id)} class:negative={d.negative} class:fact={d.fact} marker-end="url(#arrow)" />
-              <path d={d.path} class="hit" role="button" tabindex="0" aria-label={`${d.a.n.label} ${d.text} ${d.b.n.label}`} onclick={()=>selectLine(d.group)} onkeydown={e=>{if(e.key==='Enter'||e.key===' ') {e.preventDefault();selectLine(d.group);}}} onmouseenter={()=>hovered=d.id} onmouseleave={()=>hovered=''} />
+              <path d={d.path} class="hit" role="button" tabindex="0" aria-label={`${d.a.n.label} ${d.text} ${d.b.n.label}`} onclick={()=>selectLine(d.group)} onkeydown={e=>{if(e.key==='Enter'||e.key===' ') {e.preventDefault();selectLine(d.group);}}} onmouseenter={()=>hovered=d.id} onmouseleave={()=>hovered=''} onfocus={()=>hovered=d.id} onblur={()=>hovered=''} />
             {/each}
             {#each [...placed.values()] as p (p.n.id)}
               {@const left=Math.cos(p.angle)<0}
@@ -243,12 +253,13 @@
         <div class="legend">
           <span><i class="dot situation"></i>Patient situation</span>
           <span><i class="dot acted-on"></i>What the clinician acts on</span>
-          <span><i class="dot both"></i>Both</span>
+          <span><i class="dot subject"></i>Subject of a statement</span>
+          <span><i class="dot several"></i>Several roles</span>
           <span><i class="line"></i>Should, can</span>
           <span><i class="line dashed"></i>Should not</span>
           <span><i class="line dotted"></i>Statement of fact</span>
         </div>
-        <p class="note">Each line is one action of one recommendation sentence, read as situation → action → what it acts on. Select a line to read its whole rule; select a concept to see every relationship it takes part in.</p>
+        <p class="note">Each line joins a situation to what clinicians act on in it, and is labelled with what the recommendations say, one or more rules per line. Select a line to read its rule, or the rules behind it; select a concept to see every relationship it takes part in.</p>
       </section>
 
       <aside id="relationships">
@@ -281,7 +292,7 @@
             <p class="note">Recommendation {doc?.rec ?? '—'}, sentence {view.sentence}</p>
             {#if rule}
               <dl>
-                <dt>Condition</dt><dd>{rule.condition?.replaceAll('-', ' ') ?? 'None: the rule applies without a condition.'}</dd>
+                <dt>Condition</dt><dd>{rule.condition?.replaceAll('-', ' ') ?? 'No condition stated in this sentence. The guideline’s scope exclusions still apply.'}</dd>
                 <dt>Who acts</dt><dd>{rule.subject.replaceAll('-', ' ')}</dd>
                 <dt>Strength</dt><dd>{rule.mode === 'fact' ? 'Statement of fact' : rule.mode}</dd>
                 <dt>In the network</dt>
@@ -308,7 +319,7 @@
         {:else if view.view === 'explore'}
           {#if focus}
             <h2>{focus.label}</h2>
-            <p class="note">{kind(focus) === 'situation' ? 'A patient situation' : kind(focus) === 'both' ? 'A patient situation and something clinicians act on' : 'Something clinicians act on'}, in {focus.rules.length} recommendation sentences.</p>
+            <p class="note">{KIND_TEXT[kind(focus)]}{kind(focus) === 'several' ? ` (${focus.roles.map((x) => ROLE_TEXT[x]).join(', ')})` : ''}, in {focus.rules.length} recommendation sentences.</p>
             {#if matches.length > 1}
               <details>
                 <summary>{matches.length} concepts match “{view.query}”</summary>
@@ -319,8 +330,12 @@
               <h3>In this situation, clinicians</h3>
               {#each outgoing as e (e.id)}<div class="item">{@render relation(e, false)}<button class="link" onclick={() => openRule(e.rule)}>Read the rule</button></div>{/each}
             {/if}
+            {#if statements.length > 0}
+              <h3>What the guideline states about it</h3>
+              {#each statements as e (e.id)}<div class="item">{@render relation(e)}<button class="link" onclick={() => openRule(e.rule)}>Read the sentence</button></div>{/each}
+            {/if}
             {#if incoming.length > 0}
-              <h3>Recommendations that act on it</h3>
+              <h3>Relationships that lead to it</h3>
               {#each incoming as e (e.id)}<div class="item">{@render relation(e)}<button class="link" onclick={() => openRule(e.rule)}>Read the rule</button></div>{/each}
             {/if}
           {:else}
@@ -406,7 +421,8 @@
   .node circle { stroke: var(--surface-raised); stroke-width: 2; }
   .node .situation { fill: var(--graph-entity); }
   .node .acted-on { fill: var(--graph-event); }
-  .node .both { fill: var(--graph-operator); }
+  .node .subject { fill: var(--graph-value); }
+  .node .several { fill: var(--graph-operator); }
   .node text { fill: var(--text); font-size: 14px; font-weight: 650; paint-order: stroke; stroke: var(--surface-raised); stroke-width: 4; stroke-linejoin: round; }
   .callout { cursor: pointer; }
   .callout rect { fill: var(--surface-raised); stroke: var(--action); stroke-width: .8; }
@@ -417,7 +433,8 @@
   .dot { width: 12px; height: 12px; border-radius: 50%; }
   .dot.situation { background: var(--graph-entity); }
   .dot.acted-on { background: var(--graph-event); }
-  .dot.both { background: var(--graph-operator); }
+  .dot.subject { background: var(--graph-value); }
+  .dot.several { background: var(--graph-operator); }
   .line { width: 26px; border-top: 2px solid var(--text-muted); }
   .line.dashed { border-top-style: dashed; }
   .line.dotted { border-top-style: dotted; }
