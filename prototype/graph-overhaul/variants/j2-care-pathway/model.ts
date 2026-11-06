@@ -22,5 +22,25 @@ export function pathway(g: Guideline) {
       link.matches.push({from,to,action,phrase:hit[0]}); links.set(id,link);
     }
   }
-  return {nodes:g.recommendations,links:[...links.values()]};
+  const events = new Map<string,{id:string;label:string;actor:string;verb:string;object:string;rules:Rule[]}>();
+  for (const r of g.rules) for (const hit of (r.condition??'').matchAll(/\b(clinician|patient) (considers|starts|prescribes|continues|changes|receives|has) (?:an?|the) ([\w-]+)/gu)) {
+    const [,actor,verb,object]=hit;
+    if (!/opioid|dosage-increase/u.test(object)) continue;
+    const id=`${actor} ${verb} ${object}`;
+    const event=events.get(id)??{id,label:readable(`${actor} ${verb} ${object}`),actor,verb,object,rules:[]};
+    event.rules.push(r);events.set(id,event);
+  }
+  // The order is editorial, not a chronology asserted by the KB.
+  const order=['considers','starts','prescribes','continues','receives','changes','has'];
+  const orderOf=(e:{verb:string;object:string})=>e.verb==='considers'&&e.object==='dosage-increase'?4.5:order.indexOf(e.verb);
+  const careSteps=[...events.values()].sort((a,b)=>orderOf(a)-orderOf(b)||a.object.localeCompare(b.object)||a.actor.localeCompare(b.actor));
+  const eventLinks=new Map<string,{id:string;source:string;target:string;recLinks:string[]}>();
+  for(const link of links.values())for(const m of link.matches){
+    const source=careSteps.filter(s=>s.rules.includes(m.from)).sort((a,b)=>(m.from.condition??'').indexOf(`${a.actor} ${a.verb}`)-(m.from.condition??'').indexOf(`${b.actor} ${b.verb}`))[0];
+    const target=careSteps.find(s=>s.rules.includes(m.to)&&m.phrase.startsWith(s.verb)&&m.phrase.endsWith(s.object));
+    if(!source||!target||source.id===target.id)continue;
+    const id=`${source.id}>${target.id}`;const edge=eventLinks.get(id)??{id,source:source.id,target:target.id,recLinks:[]};
+    if(!edge.recLinks.includes(link.id))edge.recLinks.push(link.id);eventLinks.set(id,edge);
+  }
+  return {nodes:g.recommendations,links:[...links.values()],careSteps,eventLinks:[...eventLinks.values()]};
 }
