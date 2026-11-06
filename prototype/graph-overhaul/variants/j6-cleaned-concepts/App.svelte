@@ -30,6 +30,7 @@
     const onHash = () => {
       view = readHash();
       picked = '';
+      selectedLine = '';
       if (view.view === 'explore') search = view.query;
     };
     addEventListener('hashchange', onHash);
@@ -124,6 +125,7 @@
             data: {
               id: n.id,
               label: n.label,
+              fullLabel: n.label,
               fill: token(FILL[kind(n)]),
               size: 14 + Math.sqrt(n.rules.length) * 5,
             },
@@ -210,7 +212,7 @@
           numIter: 5000,
           padding: 20,
         } as cytoscape.LayoutOptions,
-        minZoom: 0.25,
+        minZoom: 0.03,
         maxZoom: 2.5,
         wheelSensitivity: 0.2,
         boxSelectionEnabled: false,
@@ -220,6 +222,8 @@
       core.on('tap', 'edge', (ev) => {
         selectedLine = ev.target.id();
       });
+      core.on('mouseover', 'node', (ev) => ev.target.style('label', ev.target.data('fullLabel')));
+      core.on('mouseout', 'node', (ev) => ev.target.removeStyle('label'));
       core.on('mouseover', 'edge', (ev) => ev.target.addClass('hover'));
       core.on('mouseout', 'edge', (ev) => ev.target.removeClass('hover'));
       cy = core;
@@ -239,6 +243,8 @@
     if (core === undefined || g === null) return;
     core.batch(() => {
       core.elements().removeClass('lit faded focus');
+      const overviewLabels = new Set([...nodes.values()].sort((a,b) => b.rules.length-a.rules.length || a.label.localeCompare(b.label)).slice(0,8).map(n => n.id));
+      for (const n of nodes.values()) core.getElementById(n.id).data('label', view.view === 'overview' && (innerWidth < 600 || !overviewLabels.has(n.id)) ? '' : n.label);
       // A lit line names only the lit relationships: a shared line never lends another rule's verb.
       for (const [id, group] of lines) {
         const own = group.filter((e) => litEdges.has(e.id));
@@ -269,8 +275,9 @@
 {#snippet relation(e: NetworkEdge, from: boolean = true)}
   <p class="relation">
     {#if from && e.source !== e.target}<button class="concept" onclick={() => openNode(e.source)}>{label(e.source)}</button>{/if}
+    {#if e.source === e.target}About <button class="concept" onclick={() => openNode(e.target)}>{label(e.target)}</button>:{/if}
     <span class="verb" class:negative={e.negative}>{e.verb}</span>
-    <button class="concept" onclick={() => openNode(e.target)}>{label(e.target)}</button>
+    {#if e.source !== e.target}<button class="concept" onclick={() => openNode(e.target)}>{label(e.target)}</button>{/if}
     {#if e.detail}<span class="detail">{e.detail}</span>{/if}
   </p>
   {#if e.when.length > 0}<p class="when">When {e.when.join('; ')}</p>{/if}
@@ -317,6 +324,13 @@
     <div class="workspace">
       <section class="network" aria-label="Clinical relationship network">
         <div class="canvas" bind:this={container} role="img" aria-label="Network of clinical concepts joined by the guideline's recommendations. The same relationships are listed beside it and in the table below."></div>
+        {#if view.view === 'overview'}
+          <div class="mobile-concepts"><p>Most shared concepts. Select one to read its network.</p>
+            {#each [...nodes.values()].sort((a,b) => b.rules.length-a.rules.length || a.label.localeCompare(b.label)).slice(0,8) as n (n.id)}
+              <button class="concept" onclick={() => openNode(n.id)}>{n.label}</button>
+            {/each}
+          </div>
+        {/if}
         <div class="legend">
           <span><i class="dot situation"></i>Patient situation</span>
           <span><i class="dot acted-on"></i>What the clinician acts on</span>
@@ -326,7 +340,7 @@
           <span><i class="line dashed"></i>Should not</span>
           <span><i class="line dotted"></i>Statement of fact</span>
         </div>
-        <p class="note">Prototype reading: example terms keep their complete KB names in the relationship list attached to the most frequent clinical subject in their recommendation, rather than becoming nodes. Bare patient, benefit and risk endpoints become attached advice loops. A loop is not a self-relation. Every original action and condition remains. Each line joins a situation to what clinicians act on in it, and is labelled with what the recommendations say, one or more rules per line. Hover a line to read its verb; select it to read every supporting rule; select a concept to see every relationship it takes part in.</p>
+        <p class="note">Prototype reading: example terms keep their complete KB names in the relationship list attached to the most frequent clinical subject in their recommendation, rather than becoming nodes. Bare patient, benefit and risk endpoints become attached advice loops. A loop is not a self-relation. Every original action and condition remains. In the overview, the eight most shared concepts are labelled; hover or select any dot to read the rest, or use the relationship selector below. Each line joins a situation to what clinicians act on in it, and is labelled with what the recommendations say, one or more rules per line. Hover a line to read its verb; select it to read every supporting rule; select a concept to see every relationship it takes part in.</p>
       </section>
 
       <aside>
@@ -496,6 +510,7 @@
   .workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .network { min-width: 0; border: 1px solid var(--border); background: var(--surface-raised); }
   .canvas { height: 660px; width: 100%; }
+  .mobile-concepts { display: none; }
   .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 16px; font-size: 13px; border-top: 1px solid var(--border); }
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
   .dot { width: 12px; height: 12px; border-radius: 50%; }
@@ -549,6 +564,7 @@
     .table { overflow-x: auto; }
     table { min-width: 640px; }
   }
+  @media (max-width: 600px) { .mobile-concepts { display: block; padding: 12px; } .mobile-concepts p { margin-top: 0; } .mobile-concepts button { margin: 3px; } }
   @media (max-width: 400px) {
     form > div { display: block; }
     form button { margin-top: 8px; width: 100%; }
