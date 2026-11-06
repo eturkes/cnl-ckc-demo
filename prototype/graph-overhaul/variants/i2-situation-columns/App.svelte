@@ -118,9 +118,11 @@
     const frontHeight = Math.max(240, activeEdges.length * 74);
     for (const [side, x] of [[left, 88], [right, 612]] as const) {
       const selected = side.filter((n) => active.has(n.id));
-      let below = 0;
-      for (const [i, n] of side.entries()) {
-        const y = active.size === 0 ? 92 + i * 76 : active.has(n.id) ? 92 + selected.indexOf(n) * frontHeight / Math.max(1, selected.length) : frontHeight + 180 + below++ * 76;
+      let cursor = active.size === 0 ? 30 : frontHeight + 140;
+      for (const n of side) {
+        const box = Math.max(50, wrap(n.label, 13).length * 26 + 14);
+        const y = active.size > 0 && active.has(n.id) ? 92 + selected.indexOf(n) * frontHeight / Math.max(1, selected.length) : cursor + box / 2;
+        if (active.size === 0 || !active.has(n.id)) cursor += box + 24;
         positions.set(n.id, { x, y });
       }
     }
@@ -209,7 +211,7 @@
             {/each}
             {#each lit as e (e.id)}
               {@const y = diagram.lane.get(e.id)!}
-              {@const words = wrap(e.verb, 24)}
+              {@const words = wrap(e.verb, 20)}
               <a href={`#rule=${e.rule}`} onclick={(event) => { event.preventDefault(); openRule(e.rule); }} aria-label={`Read rule: ${e.verb}`}>
                 <rect x="226" y={y - words.length * 11 - 3} width="248" height={words.length * 22 + 8} rx="3" class="label-back" />
                 <text x="350" y={y - (words.length - 1) * 11 + 6} text-anchor="middle" class="edge-label">{#each words as word, i}<tspan x="350" dy={i === 0 ? 0 : 22}>{word}</tspan>{/each}</text>
@@ -217,10 +219,10 @@
             {/each}
             {#each [...nodes.values()] as n (n.id)}
               {@const p = diagram.positions.get(n.id)!}
-              {@const words = wrap(n.label, 16)}
+              {@const words = wrap(n.label, 13)}
               <a href={`#explore=${encodeURIComponent(n.label)}`} onclick={(event) => { event.preventDefault(); openNode(n.id); }} class:dim={diagram.active.size > 0 && !diagram.active.has(n.id)} aria-label={`Explore ${n.label}`}>
-                <rect x={p.x - 78} y={p.y - Math.max(25, words.length * 11 + 7)} width="156" height={Math.max(50, words.length * 22 + 14)} rx="8" style={`fill:var(${FILL[kind(n)]})`} />
-                <text x={p.x} y={p.y - (words.length - 1) * 11 + 6} text-anchor="middle" class="node-label">{#each words as word, i}<tspan x={p.x} dy={i === 0 ? 0 : 22}>{word}</tspan>{/each}</text>
+                <rect x={p.x - 78} y={p.y - Math.max(25, words.length * 13 + 7)} width="156" height={Math.max(50, words.length * 26 + 14)} rx="8" style={`fill:var(${FILL[kind(n)]})`} />
+                <text x={p.x} y={p.y - (words.length - 1) * 13 + 6} text-anchor="middle" class="node-label">{#each words as word, i}<tspan x={p.x} dy={i === 0 ? 0 : 26}>{word}</tspan>{/each}</text>
               </a>
             {/each}
           </svg>
@@ -435,6 +437,8 @@
     nav { margin-top: 16px; }
     .workspace { grid-template-columns: minmax(0, 1fr); }
     .canvas { height: 440px; }
+    .node-label { font-size: 24px; }
+    .edge-label { font-size: 24px; }
     aside { max-height: none; overflow: visible; }
     form { display: block; }
     form > div { margin-top: 8px; }
