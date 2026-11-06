@@ -34,8 +34,14 @@
   const nodes = $derived(new Map((g?.network.nodes ?? []).map((n) => [n.id, n])));
   const edges = $derived(g?.network.edges ?? []);
   const label = (id: string) => nodes.get(id)?.label ?? id;
-  const kind = (n: NetworkNode) =>
-    n.roles.includes('situation') ? (n.roles.length > 1 ? 'both' : 'situation') : 'acted-on';
+  const kind = (n: NetworkNode) => (n.roles.length > 1 ? 'several' : n.roles[0] ?? 'acted-on');
+  const KIND_TEXT = {
+    situation: 'A patient situation',
+    'acted-on': 'Something clinicians act on',
+    subject: 'The subject of a statement of fact or capability',
+    several: 'A concept with several roles',
+  } as const;
+  const ROLE_TEXT = { situation: 'patient situation', 'acted-on': 'acted on by clinicians', subject: 'subject of a statement' } as const;
   const ruleKey = (document: string, sentence: number) => `${document}:${String(sentence)}`;
 
   const question = $derived(view.view === 'trace' ? g?.questions.find((q) => q.id === view.question) : undefined);
@@ -59,7 +65,8 @@
     if (focus !== undefined) return edges.filter((e) => e.source === focus.id || e.target === focus.id);
     return [];
   });
-  const outgoing = $derived(focus === undefined ? [] : edges.filter((e) => e.source === focus.id));
+  const outgoing = $derived(focus === undefined ? [] : edges.filter((e) => e.source === focus.id && e.modal !== 'fact' && e.modal !== 'can'));
+  const statements = $derived(focus === undefined ? [] : edges.filter((e) => e.source === focus.id && (e.modal === 'fact' || e.modal === 'can')));
   const incoming = $derived(focus === undefined ? [] : edges.filter((e) => e.target === focus.id && e.source !== focus.id));
   const situations = $derived(
     [...nodes.values()]
@@ -83,7 +90,7 @@
     picked = id;
   };
 
-  const FILL = { situation: '--graph-entity', 'acted-on': '--graph-event', both: '--graph-operator' } as const;
+  const FILL = { situation: '--graph-entity', 'acted-on': '--graph-event', subject: '--graph-value', several: '--graph-operator' } as const;
   const wrap = (text: string, max = 18) => {
     const out: string[] = [];
     for (const word of text.split(' ')) {
@@ -230,12 +237,13 @@
         <div class="legend">
           <span><i class="dot situation"></i>Patient situation</span>
           <span><i class="dot acted-on"></i>What the clinician acts on</span>
-          <span><i class="dot both"></i>Both</span>
+          <span><i class="dot subject"></i>Subject of a statement</span>
+          <span><i class="dot several"></i>Several roles</span>
           <span><i class="line"></i>Should, can</span>
           <span><i class="line dashed"></i>Should not</span>
           <span><i class="line dotted"></i>Statement of fact</span>
         </div>
-        <p class="note">Each line is one action of one recommendation sentence, read as situation → action → what it acts on. Select a line to read its whole rule; select a concept to see every relationship it takes part in.</p>
+        <p class="note">Each line is one relationship of one recommendation sentence. It starts at a patient situation or the subject of a statement and names what the guideline says about it. Select a line to read its whole rule; select a concept to see every relationship it takes part in.</p>
       </section>
 
       <aside>
@@ -268,7 +276,7 @@
             <p class="note">Recommendation {doc?.rec ?? '—'}, sentence {view.sentence}</p>
             {#if rule}
               <dl>
-                <dt>Condition</dt><dd>{rule.condition?.replaceAll('-', ' ') ?? 'None: the rule applies without a condition.'}</dd>
+                <dt>Condition</dt><dd>{rule.condition?.replaceAll('-', ' ') ?? 'No condition stated in this sentence. The guideline’s scope exclusions still apply.'}</dd>
                 <dt>Who acts</dt><dd>{rule.subject.replaceAll('-', ' ')}</dd>
                 <dt>Strength</dt><dd>{rule.mode === 'fact' ? 'Statement of fact' : rule.mode}</dd>
                 <dt>In the network</dt>
@@ -295,7 +303,7 @@
         {:else if view.view === 'explore'}
           {#if focus}
             <h2>{focus.label}</h2>
-            <p class="note">{kind(focus) === 'situation' ? 'A patient situation' : kind(focus) === 'both' ? 'A patient situation and something clinicians act on' : 'Something clinicians act on'}, in {focus.rules.length} recommendation sentences.</p>
+            <p class="note">{KIND_TEXT[kind(focus)]}{kind(focus) === 'several' ? ` (${focus.roles.map((x) => ROLE_TEXT[x]).join(', ')})` : ''}, in {focus.rules.length} recommendation sentences.</p>
             {#if matches.length > 1}
               <details>
                 <summary>{matches.length} concepts match “{view.query}”</summary>
@@ -306,8 +314,12 @@
               <h3>In this situation, clinicians</h3>
               {#each outgoing as e (e.id)}<div class="item">{@render relation(e, false)}<button class="link" onclick={() => openRule(e.rule)}>Read the rule</button></div>{/each}
             {/if}
+            {#if statements.length > 0}
+              <h3>What the guideline states about it</h3>
+              {#each statements as e (e.id)}<div class="item">{@render relation(e)}<button class="link" onclick={() => openRule(e.rule)}>Read the sentence</button></div>{/each}
+            {/if}
             {#if incoming.length > 0}
-              <h3>Recommendations that act on it</h3>
+              <h3>Relationships that lead to it</h3>
               {#each incoming as e (e.id)}<div class="item">{@render relation(e)}<button class="link" onclick={() => openRule(e.rule)}>Read the rule</button></div>{/each}
             {/if}
           {:else}
@@ -398,7 +410,8 @@
   .dot { width: 12px; height: 12px; border-radius: 50%; }
   .dot.situation { background: var(--graph-entity); }
   .dot.acted-on { background: var(--graph-event); }
-  .dot.both { background: var(--graph-operator); }
+  .dot.subject { background: var(--graph-value); }
+  .dot.several { background: var(--graph-operator); }
   .line { width: 26px; border-top: 2px solid var(--text-muted); }
   .line.dashed { border-top-style: dashed; }
   .line.dotted { border-top-style: dotted; }
