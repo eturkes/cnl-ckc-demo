@@ -433,6 +433,11 @@ export class EngineSession {
           `manifest records schema ${expected.schemaVersion} with ${expected.documents}`,
       );
     }
+    const initialized = decodeOnce(
+      engine.prolog.query("nb_setval('$clinical_run_context',none).").once(),
+    );
+    if (initialized.kind !== 'bindings')
+      throw new PrologFailure('run context initialization failed');
     this.#engine = engine;
     this.#contract = contract;
     return contract;
@@ -766,7 +771,29 @@ export class EngineSession {
       if (proof === undefined) return { kind: 'failure' };
       try {
         const late = (): boolean => Date.now() - started > spec.wallClockMs;
-        const steps = this.#proofSteps(engine, proof, late);
+        const decoded = this.#proofSteps(engine, proof, late);
+        const expected =
+          captured.evaluationDate === null
+            ? undefined
+            : `evaluation_date(${captured.evaluationDate.replaceAll('-', '')})`;
+        const removeDependencies = (items: ProofStep[]): ProofStep[] =>
+          items.flatMap((step) => {
+            if (step.kind === 'context') {
+              if (step.goal !== expected)
+                throw new DecodeError('proof date disagrees with admitted run context');
+              return [];
+            }
+            return [
+              step.kind === 'clause'
+                ? { ...step, children: removeDependencies(step.children) }
+                : step,
+            ];
+          });
+        const sourceSteps = removeDependencies(decoded);
+        const steps: ProofStep[] =
+          expected === undefined
+            ? sourceSteps
+            : [{ kind: 'context', goal: expected }, ...sourceSteps];
         this.#proofs.set(key, structuredClone(steps));
         return { kind: 'proof', steps };
       } catch (cause) {
