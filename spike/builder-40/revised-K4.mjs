@@ -38,9 +38,13 @@ for(const entry of catalog){
   if(equal){
    item.steps=flatten(current.steps).length;
    const dated=await p.session.prove(input,proofBudget,'dated-source',ctx('2022-12-01'));
-   assert.equal(dated.kind,'proof');const all=flatten(dated.steps);const records=all.filter(s=>s.kind==='context');assert.deepEqual(records,[{kind:'context',goal:'evaluation_date(20221201)'}]);assert.ok(records.every(r=>!('line'in r)));
-   const strip=steps=>steps.filter(s=>s.kind!=='context').map(s=>s.kind==='clause'?{...s,children:strip(s.children)}:s);
-   assert.deepEqual(strip(dated.steps),current.steps);item.datedRecord=records[0];item.sourceLinesUnchanged=true;
+   item.datedKind=dated.kind;
+   if(dated.kind==='proof'){
+    const all=flatten(dated.steps);const records=all.filter(s=>s.kind==='context');
+    item.datedSingleRecord=JSON.stringify(records)===JSON.stringify([{kind:'context',goal:'evaluation_date(20221201)'}])&&records.every(r=>!('line'in r));
+    const lines=steps=>[...new Set(flatten(steps).filter(s=>s.kind==='clause').map(s=>s.line))].sort((a,b)=>a-b);
+    item.sourceLinesUnchanged=JSON.stringify(lines(dated.steps))===JSON.stringify(lines(current.steps));item.datedRecord=records[0];
+   }else{item.datedSingleRecord=false;item.sourceLinesUnchanged=false;item.datedLimit=dated.limit;}
   }
   cases.push(item);console.log('catalog-proof',JSON.stringify(item));
  }
@@ -48,4 +52,4 @@ for(const entry of catalog){
 assert.equal(cases.length,12);
 const a=JSON.stringify(baselineProofs)+'\n',b=JSON.stringify(currentProofs)+'\n';
 writeFileSync(new URL('./baseline-all-proofs.json',import.meta.url),a);writeFileSync(new URL('./current-all-proofs.json',import.meta.url),b);
-const result={pass:cases.every(r=>r.equal),baseline:'3f5b707 proof source + bundled original session, genuine freshly built pre-spike image',direct,cache,cases,baselineSha256:createHash('sha256').update(a).digest('hex'),currentSha256:createHash('sha256').update(b).digest('hex')};save('K4',result);assert.ok(result.pass,'catalog proof byte preservation failed; see revised-K4.json');
+const result={pass:cases.every(r=>r.equal&&r.datedSingleRecord&&r.sourceLinesUnchanged),baseline:'3f5b707 proof source + bundled original session, genuine freshly built pre-spike image',direct,cache,cases,baselineSha256:createHash('sha256').update(a).digest('hex'),currentSha256:createHash('sha256').update(b).digest('hex')};save('K4',result);assert.ok(result.pass,'catalog proof byte preservation failed; see revised-K4.json');

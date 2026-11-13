@@ -1,0 +1,514 @@
+{
+  "pass": true,
+  "cases": [
+    {
+      "mode": "failure",
+      "prior": "absent",
+      "rawFirst": "absent",
+      "dateRead": true,
+      "outcome": {
+        "kind": "failure"
+      },
+      "undated": {
+        "V": "1",
+        "D": "_14074",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "exhaustion",
+      "prior": "absent",
+      "rawFirst": "absent",
+      "dateRead": true,
+      "outcome": {
+        "kind": "solutions",
+        "count": 3,
+        "display": [
+          {
+            "N": "1"
+          },
+          {
+            "N": "2"
+          },
+          {
+            "N": "3"
+          }
+        ]
+      },
+      "undated": {
+        "V": "1",
+        "D": "_16740",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "answer-cap",
+      "prior": "absent",
+      "rawFirst": "absent",
+      "dateRead": true,
+      "outcome": {
+        "kind": "limit",
+        "limit": "answer-cap",
+        "count": 1,
+        "display": [
+          {
+            "N": "1"
+          }
+        ]
+      },
+      "undated": {
+        "V": "1",
+        "D": "_19418",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "error",
+      "prior": "absent",
+      "rawFirst": "absent",
+      "dateRead": true,
+      "outcome": {
+        "kind": "error",
+        "error": {
+          "code": "prolog",
+          "message": "Unknown message: context_probe"
+        }
+      },
+      "undated": {
+        "V": "1",
+        "D": "_2026",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "cancel",
+      "prior": "absent",
+      "rawFirst": "absent",
+      "dateRead": true,
+      "outcome": {
+        "kind": "cancelled",
+        "count": 1,
+        "display": [
+          {
+            "N": "1"
+          }
+        ]
+      },
+      "undated": {
+        "V": "1",
+        "D": "_4878",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "inference",
+      "prior": "absent",
+      "rawFirst": "absent",
+      "dateRead": true,
+      "outcome": {
+        "kind": "limit",
+        "limit": "inference",
+        "count": 0,
+        "display": []
+      },
+      "undated": {
+        "V": "1",
+        "D": "_7516",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "depth",
+      "prior": "absent",
+      "rawFirst": "absent",
+      "dateRead": true,
+      "outcome": {
+        "kind": "limit",
+        "limit": "depth",
+        "count": 0,
+        "display": []
+      },
+      "undated": {
+        "V": "1",
+        "D": "_12042",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "stack",
+      "prior": "absent",
+      "rawFirst": "absent",
+      "dateRead": true,
+      "outcome": {
+        "kind": "limit",
+        "limit": "stack",
+        "count": 0,
+        "display": []
+      },
+      "undated": {
+        "V": "1",
+        "D": "_2704",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "soft-deadline",
+      "prior": "absent",
+      "rawFirst": "absent",
+      "dateRead": true,
+      "outcome": {
+        "kind": "limit",
+        "limit": "wall-clock",
+        "count": 1,
+        "display": [
+          {
+            "N": "1"
+          }
+        ]
+      },
+      "undated": {
+        "V": "1",
+        "D": "_5558",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "failure",
+      "prior": "none",
+      "rawFirst": "none",
+      "dateRead": true,
+      "outcome": {
+        "kind": "failure"
+      },
+      "undated": {
+        "V": "1",
+        "D": "_8198",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "exhaustion",
+      "prior": "none",
+      "rawFirst": "none",
+      "dateRead": true,
+      "outcome": {
+        "kind": "solutions",
+        "count": 3,
+        "display": [
+          {
+            "N": "1"
+          },
+          {
+            "N": "2"
+          },
+          {
+            "N": "3"
+          }
+        ]
+      },
+      "undated": {
+        "V": "1",
+        "D": "_10872",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "answer-cap",
+      "prior": "none",
+      "rawFirst": "none",
+      "dateRead": true,
+      "outcome": {
+        "kind": "limit",
+        "limit": "answer-cap",
+        "count": 1,
+        "display": [
+          {
+            "N": "1"
+          }
+        ]
+      },
+      "undated": {
+        "V": "1",
+        "D": "_13558",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "error",
+      "prior": "none",
+      "rawFirst": "none",
+      "dateRead": true,
+      "outcome": {
+        "kind": "error",
+        "error": {
+          "code": "prolog",
+          "message": "Unknown message: context_probe"
+        }
+      },
+      "undated": {
+        "V": "1",
+        "D": "_2060",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "cancel",
+      "prior": "none",
+      "rawFirst": "none",
+      "dateRead": true,
+      "outcome": {
+        "kind": "cancelled",
+        "count": 1,
+        "display": [
+          {
+            "N": "1"
+          }
+        ]
+      },
+      "undated": {
+        "V": "1",
+        "D": "_4920",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "inference",
+      "prior": "none",
+      "rawFirst": "none",
+      "dateRead": true,
+      "outcome": {
+        "kind": "limit",
+        "limit": "inference",
+        "count": 0,
+        "display": []
+      },
+      "undated": {
+        "V": "1",
+        "D": "_7566",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "depth",
+      "prior": "none",
+      "rawFirst": "none",
+      "dateRead": true,
+      "outcome": {
+        "kind": "limit",
+        "limit": "depth",
+        "count": 0,
+        "display": []
+      },
+      "undated": {
+        "V": "1",
+        "D": "_12100",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "stack",
+      "prior": "none",
+      "rawFirst": "none",
+      "dateRead": true,
+      "outcome": {
+        "kind": "limit",
+        "limit": "stack",
+        "count": 0,
+        "display": []
+      },
+      "undated": {
+        "V": "1",
+        "D": "_2742",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "soft-deadline",
+      "prior": "none",
+      "rawFirst": "none",
+      "dateRead": true,
+      "outcome": {
+        "kind": "limit",
+        "limit": "wall-clock",
+        "count": 1,
+        "display": [
+          {
+            "N": "1"
+          }
+        ]
+      },
+      "undated": {
+        "V": "1",
+        "D": "_5604",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "failure",
+      "prior": "date(20200101)",
+      "rawFirst": "date(20200101)",
+      "dateRead": true,
+      "outcome": {
+        "kind": "failure"
+      },
+      "undated": {
+        "V": "1",
+        "D": "_8264",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "exhaustion",
+      "prior": "date(20200101)",
+      "rawFirst": "date(20200101)",
+      "dateRead": true,
+      "outcome": {
+        "kind": "solutions",
+        "count": 3,
+        "display": [
+          {
+            "N": "1"
+          },
+          {
+            "N": "2"
+          },
+          {
+            "N": "3"
+          }
+        ]
+      },
+      "undated": {
+        "V": "1",
+        "D": "_11114",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "answer-cap",
+      "prior": "date(20200101)",
+      "rawFirst": "date(20200101)",
+      "dateRead": true,
+      "outcome": {
+        "kind": "limit",
+        "limit": "answer-cap",
+        "count": 1,
+        "display": [
+          {
+            "N": "1"
+          }
+        ]
+      },
+      "undated": {
+        "V": "1",
+        "D": "_13966",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "error",
+      "prior": "date(20200101)",
+      "rawFirst": "date(20200101)",
+      "dateRead": true,
+      "outcome": {
+        "kind": "error",
+        "error": {
+          "code": "prolog",
+          "message": "Unknown message: context_probe"
+        }
+      },
+      "undated": {
+        "V": "1",
+        "D": "_2074",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "cancel",
+      "prior": "date(20200101)",
+      "rawFirst": "date(20200101)",
+      "dateRead": true,
+      "outcome": {
+        "kind": "cancelled",
+        "count": 1,
+        "display": [
+          {
+            "N": "1"
+          }
+        ]
+      },
+      "undated": {
+        "V": "1",
+        "D": "_5100",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "inference",
+      "prior": "date(20200101)",
+      "rawFirst": "date(20200101)",
+      "dateRead": true,
+      "outcome": {
+        "kind": "limit",
+        "limit": "inference",
+        "count": 0,
+        "display": []
+      },
+      "undated": {
+        "V": "1",
+        "D": "_7912",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "depth",
+      "prior": "date(20200101)",
+      "rawFirst": "date(20200101)",
+      "dateRead": true,
+      "outcome": {
+        "kind": "limit",
+        "limit": "depth",
+        "count": 0,
+        "display": []
+      },
+      "undated": {
+        "V": "1",
+        "D": "_12612",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "stack",
+      "prior": "date(20200101)",
+      "rawFirst": "date(20200101)",
+      "dateRead": true,
+      "outcome": {
+        "kind": "limit",
+        "limit": "stack",
+        "count": 0,
+        "display": []
+      },
+      "undated": {
+        "V": "1",
+        "D": "_2760",
+        "Ds": "[]"
+      }
+    },
+    {
+      "mode": "soft-deadline",
+      "prior": "date(20200101)",
+      "rawFirst": "date(20200101)",
+      "dateRead": true,
+      "outcome": {
+        "kind": "limit",
+        "limit": "wall-clock",
+        "count": 0,
+        "display": []
+      },
+      "undated": {
+        "V": "1",
+        "D": "_5788",
+        "Ds": "[]"
+      }
+    }
+  ]
+}

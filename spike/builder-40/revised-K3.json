@@ -1,0 +1,101 @@
+{
+  "pass": true,
+  "stream": [
+    {
+      "N": "1",
+      "D": "20221201"
+    },
+    {
+      "N": "2",
+      "D": "20221201"
+    },
+    {
+      "N": "3",
+      "D": "20221201"
+    }
+  ],
+  "terminal": {
+    "kind": "solutions",
+    "count": 3,
+    "display": [
+      {
+        "N": "1",
+        "D": "20221201"
+      },
+      {
+        "N": "2",
+        "D": "20221201"
+      },
+      {
+        "N": "3",
+        "D": "20221201"
+      }
+    ]
+  },
+  "refusals": [
+    {
+      "kind": "query",
+      "result": {
+        "id": "B-query",
+        "kind": "error",
+        "error": {
+          "code": "busy",
+          "message": "engine busy: request B-query refused while A is active"
+        }
+      },
+      "before": {
+        "queries": 544,
+        "mi": 0,
+        "cache": 109
+      },
+      "after": {
+        "queries": 544,
+        "mi": 0,
+        "cache": 109
+      }
+    },
+    {
+      "kind": "proof",
+      "result": {
+        "id": "B-proof",
+        "kind": "error",
+        "error": {
+          "code": "busy",
+          "message": "engine busy: request B-proof refused while A is active"
+        }
+      },
+      "before": {
+        "queries": 544,
+        "mi": 0,
+        "cache": 109
+      },
+      "after": {
+        "queries": 544,
+        "mi": 0,
+        "cache": 109
+      }
+    }
+  ],
+  "afterClose": {
+    "query": {
+      "kind": "solutions",
+      "count": 1,
+      "display": [
+        {
+          "D": "20221229"
+        }
+      ]
+    },
+    "proof": {
+      "id": "B-proof-after",
+      "kind": "proof",
+      "steps": [
+        {
+          "kind": "context",
+          "goal": "evaluation_date(20221229)"
+        }
+      ]
+    }
+  },
+  "rawAfter": "none"
+}

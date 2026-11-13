@@ -1,0 +1,125 @@
+{
+  "pass": true,
+  "refused": [
+    {
+      "goal": "clinical_run(date(20221201),guideline_evaluation_date(D))",
+      "result": {
+        "id": "probe",
+        "kind": "error",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: clinical_run/2 is not on the read-only allowlist"
+        }
+      }
+    },
+    {
+      "goal": "clinical_run_enter(date(20221201),P)",
+      "result": {
+        "id": "probe",
+        "kind": "error",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: clinical_run_enter/2 is not on the read-only allowlist"
+        }
+      }
+    },
+    {
+      "goal": "clinical_run_leave(absent)",
+      "result": {
+        "id": "probe",
+        "kind": "error",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: clinical_run_leave/1 is not on the read-only allowlist"
+        }
+      }
+    },
+    {
+      "goal": "nb_setval('$clinical_run_context',date(20221201))",
+      "result": {
+        "id": "probe",
+        "kind": "error",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: nb_setval/2 is not on the read-only allowlist"
+        }
+      }
+    },
+    {
+      "goal": "nb_linkval('$clinical_run_context',date(20221201))",
+      "result": {
+        "id": "probe",
+        "kind": "error",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: nb_linkval/2 is not on the read-only allowlist"
+        }
+      }
+    },
+    {
+      "goal": "b_setval('$clinical_run_context',date(20221201))",
+      "result": {
+        "id": "probe",
+        "kind": "error",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: b_setval/2 is not on the read-only allowlist"
+        }
+      }
+    },
+    {
+      "goal": "nb_getval('$clinical_run_context',V)",
+      "result": {
+        "id": "probe",
+        "kind": "error",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: nb_getval/2 is not on the read-only allowlist"
+        }
+      }
+    },
+    {
+      "goal": "b_getval('$clinical_run_context',V)",
+      "result": {
+        "id": "probe",
+        "kind": "error",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: b_getval/2 is not on the read-only allowlist"
+        }
+      }
+    },
+    {
+      "goal": "nb_current('$clinical_run_context',V)",
+      "result": {
+        "id": "probe",
+        "kind": "error",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: nb_current/2 is not on the read-only allowlist"
+        }
+      }
+    },
+    {
+      "goal": "nb_delete('$clinical_run_context')",
+      "result": {
+        "id": "probe",
+        "kind": "error",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: nb_delete/1 is not on the read-only allowlist"
+        }
+      }
+    }
+  ],
+  "positive": {
+    "kind": "solutions",
+    "count": 1,
+    "display": [
+      {
+        "V": "1",
+        "D": "20221201"
+      }
+    ]
+  }
+}
