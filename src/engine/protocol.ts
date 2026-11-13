@@ -49,7 +49,12 @@ export const PROOF_BUDGET_MAX: Readonly<BudgetSpec> = Object.freeze({
   answerCap: 1,
 });
 
+export interface RunContext {
+  readonly evaluationDate: string | null;
+}
+
 export type EngineErrorCode =
+  | 'busy'
   /** The image failed to fetch, load, or initialize. */
   | 'boot'
   /** The booted engine disagreed with the build manifest. */
@@ -150,7 +155,13 @@ export interface ProofComparison {
  * interpreter discharges a goal, and they are kept distinct so a reader never has
  * to tell a quoted clause from a hypothesis by looking at its text.
  */
-export type ProofStep = ProofClause | ProofAssumption | ProofNegation | ProofComparison;
+export interface ProofContext {
+  kind: 'context';
+  goal: string;
+}
+
+export type ProofStep =
+  ProofClause | ProofAssumption | ProofNegation | ProofComparison | ProofContext;
 
 /** Every terminal result of a selected-solution proof request. */
 export type ProofOutcome =
@@ -186,8 +197,8 @@ export interface BootProgress {
 export type EngineRequestBody =
   | { kind: 'boot' }
   /** `readonly` present = a model-written goal, run through the allowlist (`readonly.ts`). */
-  | { kind: 'query'; goal: string; budget: BudgetSpec; readonly?: true }
-  | { kind: 'proof'; input: ProofInput; budget: BudgetSpec }
+  | { kind: 'query'; goal: string; budget: BudgetSpec; readonly?: true; context?: RunContext }
+  | { kind: 'proof'; input: ProofInput; budget: BudgetSpec; context?: RunContext }
   | { kind: 'consult'; source: string }
   | { kind: 'cancel'; target: string };
 

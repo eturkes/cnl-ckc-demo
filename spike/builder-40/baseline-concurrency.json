@@ -1,0 +1,29 @@
+{
+  "first": {
+    "kind": "solutions",
+    "count": 3,
+    "display": [
+      {
+        "N": "1"
+      },
+      {
+        "N": "2"
+      },
+      {
+        "N": "3"
+      }
+    ]
+  },
+  "second": {
+    "kind": "error",
+    "error": {
+      "code": "prolog",
+      "message": "findall_loop/4: Unknown procedure: system:guideline_document/4"
+    }
+  },
+  "streamed": [
+    "1",
+    "2",
+    "3"
+  ]
+}

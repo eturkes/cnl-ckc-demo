@@ -1,0 +1,4 @@
+*.pvm
+*.log
+session.mjs
+current-proof.json

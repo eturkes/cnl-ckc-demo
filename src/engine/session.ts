@@ -30,6 +30,7 @@ import type {
   SolveResult,
   LimitKind,
   PlSolution,
+  RunContext,
 } from './protocol.js';
 
 export type { SolveResult };
@@ -199,6 +200,24 @@ const proofBudget = (budget: BudgetSpec): BudgetSpec => ({
 
 const bareGoal = (goal: string): string => goal.trim().replace(/\.$/u, '');
 
+const UNDATED: RunContext = Object.freeze({ evaluationDate: null });
+const runContext = (input: RunContext): Readonly<RunContext> => {
+  const date = input?.evaluationDate;
+  if (date === null) return UNDATED;
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(date)) {
+    throw new PrologFailure('evaluation date must be an ISO calendar date or null');
+  }
+  const instant = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(instant.getTime()) || instant.toISOString().slice(0, 10) !== date) {
+    throw new PrologFailure('evaluation date is not a valid calendar date');
+  }
+  return Object.freeze({ evaluationDate: date });
+};
+const contextTerm = (context: RunContext): string =>
+  context.evaluationDate === null ? 'none' : `date(${context.evaluationDate.replaceAll('-', '')})`;
+const inContext = (context: RunContext, goal: string): string =>
+  `clinical_run(${contextTerm(context)},(${bareGoal(goal)}))`;
+
 /** Extract the names from term_string/3's `variable_names` option result. */
 const variableNames = (term: PlTerm | undefined): Set<string> => {
   if (term?.kind !== 'list') throw new DecodeError('goal variable_names is not a list');
@@ -292,6 +311,23 @@ export class EngineSession {
   /** In-flight boot, so concurrent callers share one image load. */
   #booting: Promise<EngineContract> | undefined;
   #active: string | undefined;
+  #request: string | undefined;
+
+  #admit(id: string): () => void {
+    this.#checkIdle(id);
+    this.#request = id || 'anonymous';
+    return () => {
+      this.#request = undefined;
+    };
+  }
+
+  #checkIdle(id: string): void {
+    if (this.#request !== undefined) {
+      throw new BusyFailure(
+        `engine busy: request ${id || 'anonymous'} refused while ${this.#request} is active`,
+      );
+    }
+  }
   #cancelling = false;
   /** Cancels that arrived before their query did; see `requestCancel`. */
   readonly #deferred = new Set<string>();
@@ -437,130 +473,137 @@ export class EngineSession {
     id = '',
     onSolution?: (solution: PlSolution) => void,
     parsed = false,
+    context: RunContext = UNDATED,
   ): Promise<SolveResult> {
-    const engine = this.#require();
-    assertGoalAvoidsReserved(goal);
-    // An unparsable goal yields no solution instead of raising, so without this
-    // guard a malformed goal is indistinguishable from an honest zero-answer run. The
-    // read-only path passes `parsed`: it runs the engine's own rendering of a term it parsed.
-    if (!parsed) {
-      const read = decodeOnce(engine.prolog.query('term_string(T,S).', { S: goal }).once());
-      if (read.kind !== 'bindings') {
-        throw new PrologFailure(
-          read.kind === 'prolog-error' ? read.message : `goal does not parse: ${goal}`,
-        );
-      }
-    }
-
-    // Any goal may assert or retract, so no earlier proof survives a query, before or after.
-    this.#proofs.clear();
-    const restore = this.#lowerStack(engine, budget.stackBytes);
-    let uncap = (): void => undefined;
-    this.#active = id;
-    this.#cancelling = this.#deferred.delete(id);
-    const started = Date.now();
-    // The deadline bounds display rendering too (m1u3 P3.3): rendering stops at the first display
-    // that ends past it, and only solutions rendered whole before it return or stream.
-    const late = (): boolean => Date.now() - started > budget.wallClockMs;
-    const encode = createEncoder(engine.prolog);
-    const solutions: PlSolution[] = [];
-    let spent = 0;
-    let query: ReturnType<Engine['prolog']['query']> | undefined;
-    // A cancel held from before dispatch settles the run without proving a solution:
-    // the caller asked to stop before any answer existed.
-    let stopped: LimitKind | 'cancelled' | undefined = this.#cancelling ? 'cancelled' : undefined;
-    let exhausted = false;
+    const release = this.#admit(id);
     try {
-      if (parsed) uncap = this.#capIntegers(engine);
-      query = engine.prolog.query(meteredGoal(goal, budget));
-      const iterator = query[Symbol.iterator]();
-      while (stopped === undefined) {
-        const step = iterator.next();
-        const value = stepValue(step);
-        // A final solution can arrive together with `done: true`; reading `value`
-        // before `done` is what keeps the last answer.
-        if (value !== undefined) {
-          const result = decodeOnce(value);
-          if (result.kind === 'prolog-error') throw new PrologFailure(result.message);
-          if (result.kind === 'bindings') {
-            const outcome = readOutcome(result.bindings);
-            if (outcome.kind === 'limit') {
-              stopped = outcome.limit;
-            } else if (outcome.kind === 'resource') {
-              throw new PrologFailure(`unclassified resource error: ${outcome.resource}`);
-            } else if ((spent += outcome.spent ?? 0) > budget.inferences) {
-              // The whole request outspent its budget across steps that each stayed inside it;
-              // the solution or exhaustion that crossed the line is discarded with the run.
-              stopped = 'inference';
-            } else if (outcome.final) {
-              // Exhausted inside budget: the terminal record carries the last step and no answer.
-              // Only the meter's resume marker is left to backtrack into, so the run ends here
-              // rather than yielding with its query still open to another request.
-              exhausted = true;
-            } else if (solutions.length >= budget.answerCap) {
-              // Proving one solution past the cap and discarding it is the only thing
-              // that separates a truncated run from a run holding exactly `answerCap`
-              // answers, which owes the caller honest exhaustion instead.
-              stopped = 'answer-cap';
-            } else {
-              // Rendering is an engine query of its own; the meter resumes after it.
-              const display: Record<string, string> = {};
-              for (const [name, term] of Object.entries(outcome.bindings)) {
-                display[name] = this.#display(engine, encode(term), late);
+      const captured = runContext(context);
+      const engine = this.#require();
+      assertGoalAvoidsReserved(goal);
+      // An unparsable goal yields no solution instead of raising, so without this
+      // guard a malformed goal is indistinguishable from an honest zero-answer run. The
+      // read-only path passes `parsed`: it runs the engine's own rendering of a term it parsed.
+      if (!parsed) {
+        const read = decodeOnce(engine.prolog.query('term_string(T,S).', { S: goal }).once());
+        if (read.kind !== 'bindings') {
+          throw new PrologFailure(
+            read.kind === 'prolog-error' ? read.message : `goal does not parse: ${goal}`,
+          );
+        }
+      }
+
+      // Any goal may assert or retract, so no earlier proof survives a query, before or after.
+      this.#proofs.clear();
+      const restore = this.#lowerStack(engine, budget.stackBytes);
+      let uncap = (): void => undefined;
+      this.#active = id;
+      this.#cancelling = this.#deferred.delete(id);
+      const started = Date.now();
+      // The deadline bounds display rendering too (m1u3 P3.3): rendering stops at the first display
+      // that ends past it, and only solutions rendered whole before it return or stream.
+      const late = (): boolean => Date.now() - started > budget.wallClockMs;
+      const encode = createEncoder(engine.prolog);
+      const solutions: PlSolution[] = [];
+      let spent = 0;
+      let query: ReturnType<Engine['prolog']['query']> | undefined;
+      // A cancel held from before dispatch settles the run without proving a solution:
+      // the caller asked to stop before any answer existed.
+      let stopped: LimitKind | 'cancelled' | undefined = this.#cancelling ? 'cancelled' : undefined;
+      let exhausted = false;
+      try {
+        if (parsed) uncap = this.#capIntegers(engine);
+        query = engine.prolog.query(meteredGoal(inContext(captured, goal), budget));
+        const iterator = query[Symbol.iterator]();
+        while (stopped === undefined) {
+          const step = iterator.next();
+          const value = stepValue(step);
+          // A final solution can arrive together with `done: true`; reading `value`
+          // before `done` is what keeps the last answer.
+          if (value !== undefined) {
+            const result = decodeOnce(value);
+            if (result.kind === 'prolog-error') throw new PrologFailure(result.message);
+            if (result.kind === 'bindings') {
+              const outcome = readOutcome(result.bindings);
+              if (outcome.kind === 'limit') {
+                stopped = outcome.limit;
+              } else if (outcome.kind === 'resource') {
+                throw new PrologFailure(`unclassified resource error: ${outcome.resource}`);
+              } else if ((spent += outcome.spent ?? 0) > budget.inferences) {
+                // The whole request outspent its budget across steps that each stayed inside it;
+                // the solution or exhaustion that crossed the line is discarded with the run.
+                stopped = 'inference';
+              } else if (outcome.final) {
+                // Exhausted inside budget: the terminal record carries the last step and no answer.
+                // Only the meter's resume marker is left to backtrack into, so the run ends here
+                // rather than yielding with its query still open to another request.
+                exhausted = true;
+              } else if (solutions.length >= budget.answerCap) {
+                // Proving one solution past the cap and discarding it is the only thing
+                // that separates a truncated run from a run holding exactly `answerCap`
+                // answers, which owes the caller honest exhaustion instead.
+                stopped = 'answer-cap';
+              } else {
+                // Rendering is an engine query of its own; the meter resumes after it.
+                const display: Record<string, string> = {};
+                for (const [name, term] of Object.entries(outcome.bindings)) {
+                  display[name] = this.#display(engine, encode(term), late);
+                }
+                const solution = { bindings: outcome.bindings, display };
+                solutions.push(solution);
+                notify(onSolution, solution);
               }
-              const solution = { bindings: outcome.bindings, display };
-              solutions.push(solution);
-              notify(onSolution, solution);
+            }
+          }
+          // The step that exhausted the goal is read against the deadline like any other step.
+          if (exhausted && late()) stopped = 'wall-clock';
+          if (stopped !== undefined || exhausted || step.done === true) break;
+          // The only point where a posted cancel can land, and the only point where
+          // elapsed time is observable: `next()` itself is synchronous and uninterruptible.
+          await yieldToEvents();
+          // A consult that poisoned the engine during the yield discards this run too.
+          this.#require();
+          if (this.#cancelling) {
+            stopped = 'cancelled';
+            break;
+          }
+          if (late()) {
+            stopped = 'wall-clock';
+            break;
+          }
+        }
+      } catch (cause) {
+        if (cause instanceof LateRender) stopped = 'wall-clock';
+        // A heap trap keeps the answers rendered before it; any other trap answers `aborted`.
+        else if (cause instanceof WebAssembly.RuntimeError && this.#trap() === 'heap') {
+          stopped = 'heap';
+        } else if (cause instanceof WebAssembly.RuntimeError) throw new RuntimeAborted(ABORTED);
+        else throw cause;
+      } finally {
+        // A trapped runtime is never called again, its cleanup included.
+        // Each undo runs whatever the one before it throws: an engine left capped or narrowed would
+        // answer every later request under this one's limits.
+        if (this.#aborted === undefined) {
+          try {
+            query?.close?.();
+          } finally {
+            try {
+              uncap();
+            } finally {
+              restore();
             }
           }
         }
-        // The step that exhausted the goal is read against the deadline like any other step.
-        if (exhausted && late()) stopped = 'wall-clock';
-        if (stopped !== undefined || exhausted || step.done === true) break;
-        // The only point where a posted cancel can land, and the only point where
-        // elapsed time is observable: `next()` itself is synchronous and uninterruptible.
-        await yieldToEvents();
-        // A consult that poisoned the engine during the yield discards this run too.
-        this.#require();
-        if (this.#cancelling) {
-          stopped = 'cancelled';
-          break;
-        }
-        if (late()) {
-          stopped = 'wall-clock';
-          break;
-        }
+        this.#active = undefined;
+        this.#cancelling = false;
+        this.#proofs.clear();
       }
-    } catch (cause) {
-      if (cause instanceof LateRender) stopped = 'wall-clock';
-      // A heap trap keeps the answers rendered before it; any other trap answers `aborted`.
-      else if (cause instanceof WebAssembly.RuntimeError && this.#trap() === 'heap') {
-        stopped = 'heap';
-      } else if (cause instanceof WebAssembly.RuntimeError) throw new RuntimeAborted(ABORTED);
-      else throw cause;
-    } finally {
-      // A trapped runtime is never called again, its cleanup included.
-      // Each undo runs whatever the one before it throws: an engine left capped or narrowed would
-      // answer every later request under this one's limits.
-      if (this.#aborted === undefined) {
-        try {
-          query?.close?.();
-        } finally {
-          try {
-            uncap();
-          } finally {
-            restore();
-          }
-        }
-      }
-      this.#active = undefined;
-      this.#cancelling = false;
-      this.#proofs.clear();
-    }
 
-    if (stopped === 'cancelled') return { kind: 'cancelled', solutions };
-    if (stopped !== undefined) return { kind: 'limit', limit: stopped, solutions };
-    return solutions.length === 0 ? { kind: 'failure' } : { kind: 'solutions', solutions };
+      if (stopped === 'cancelled') return { kind: 'cancelled', solutions };
+      if (stopped !== undefined) return { kind: 'limit', limit: stopped, solutions };
+      return solutions.length === 0 ? { kind: 'failure' } : { kind: 'solutions', solutions };
+    } finally {
+      release();
+    }
   }
 
   /**
@@ -574,155 +617,164 @@ export class EngineSession {
     input: ProofInput,
     budget: BudgetSpec,
     id = '',
+    context: RunContext = UNDATED,
   ): Promise<Exclude<ProofOutcome, { kind: 'error' }>> {
-    const engine = this.#require();
-    const spec = proofBudget(validateBudget(budget));
-    const { goal, selected } = readProofInput(input);
-    assertGoalAvoidsReserved(goal);
-    // The budget is part of the key: a tighter budget re-derives, so a budget trip still trips.
-    // Length-prefixed parts, so no part can forge a boundary; the serialization ban in `src/`
-    // (kb:asset-check) rules out a JSON-encoded key here.
-    const key = [
-      goal,
-      ...Object.entries(selected ?? {})
-        .sort(([a], [b]) => (a < b ? -1 : 1))
-        .flat(),
-      ...Object.entries(spec).flat().map(String),
-    ]
-      .map((part) => `${String(part.length)}:${part}`)
-      .join('');
-    const cached = this.#proofs.get(key);
-    if (cached !== undefined) {
-      // The derivation path's cancel admission, kept: a cancel posted ahead of this request or
-      // directly behind it still settles it as `cancelled`.
+    const release = this.#admit(id);
+    try {
+      const captured = runContext(context);
+      const engine = this.#require();
+      const spec = proofBudget(validateBudget(budget));
+      const { goal, selected } = readProofInput(input);
+      assertGoalAvoidsReserved(goal);
+      // The budget is part of the key: a tighter budget re-derives, so a budget trip still trips.
+      // Length-prefixed parts, so no part can forge a boundary; the serialization ban in `src/`
+      // (kb:asset-check) rules out a JSON-encoded key here.
+      const key = [
+        contextTerm(captured),
+        goal,
+        ...Object.entries(selected ?? {})
+          .sort(([a], [b]) => (a < b ? -1 : 1))
+          .flat(),
+        ...Object.entries(spec).flat().map(String),
+      ]
+        .map((part) => `${String(part.length)}:${part}`)
+        .join('');
+      const cached = this.#proofs.get(key);
+      if (cached !== undefined) {
+        // The derivation path's cancel admission, kept: a cancel posted ahead of this request or
+        // directly behind it still settles it as `cancelled`.
+        this.#active = id;
+        this.#cancelling = this.#deferred.delete(id);
+        try {
+          await yieldToEvents();
+          if (this.#cancelling) return { kind: 'cancelled' };
+          // A consult that poisoned the engine during the yield ends this request too.
+          this.#require();
+          // A solve or consult that ran during the yield cleared the map: derive afresh below.
+          if (this.#proofs.get(key) === cached) {
+            return { kind: 'proof', steps: structuredClone(cached) };
+          }
+        } finally {
+          this.#active = undefined;
+          this.#cancelling = false;
+        }
+      }
+
+      // Parse independently before wrapping. `term_string/2` otherwise turns bad
+      // syntax into a zero-solution proof, indistinguishable from an honest failure.
+      const parsed = decodeOnce(
+        engine.prolog.query('term_string(T,S,[variable_names(Vs)]).', { S: goal }).once(),
+      );
+      if (parsed.kind !== 'bindings') {
+        throw new PrologFailure(
+          parsed.kind === 'prolog-error' ? parsed.message : `goal does not parse: ${goal}`,
+        );
+      }
+      const names = variableNames(parsed.bindings.Vs);
+      for (const internal of PROOF_INTERNALS) {
+        if (names.has(internal)) {
+          throw new PrologFailure(`goal may not name reserved proof variable ${internal}`);
+        }
+      }
+
+      /** Native bindings passed to the one proof query. */
+      const initial: Record<string, unknown> = {};
+      const encode = createEncoder(engine.prolog);
+      for (const [name, canonical] of Object.entries(selected ?? {})) {
+        if (!PROOF_VARIABLE.test(name)) {
+          throw new PrologFailure(`selected binding name is not a Prolog variable: ${name}`);
+        }
+        if (!names.has(name))
+          throw new PrologFailure(`selected binding ${name} is absent from goal`);
+        const rebound = decodeOnce(
+          engine.prolog.query('term_string(T,S),ground(T).', { S: canonical }).once(),
+        );
+        if (rebound.kind !== 'bindings' || rebound.bindings.T === undefined) {
+          throw new PrologFailure(
+            rebound.kind === 'prolog-error'
+              ? rebound.message
+              : `selected binding ${name} is not a ground canonical term`,
+          );
+        }
+        initial[name] = encode(rebound.bindings.T);
+      }
+
+      const constrained = bareGoal(goal);
+      // The first arm derives the selected proof. The second preserves the MI's
+      // third state: no proof because its own one-level schema cap was reached.
+      const metaGoal =
+        `once(((mi((${constrained}),1,${PROOF_TREE}),${PROOF_STATE}=proved);` +
+        `(mi_limited((${constrained}),1),${PROOF_STATE}=limited)))`;
+
+      const restore = this.#lowerStack(engine, spec.stackBytes);
       this.#active = id;
       this.#cancelling = this.#deferred.delete(id);
+      const started = Date.now();
+      const query = engine.prolog.query(wrapGoal(inContext(captured, metaGoal), spec), initial);
+      const iterator = query[Symbol.iterator]();
+      let proof: PlTerm | undefined;
+      let stopped: LimitKind | 'cancelled' | undefined = this.#cancelling ? 'cancelled' : undefined;
       try {
+        // Admit a cancel posted directly behind this request before entering the
+        // one synchronous interpreter step. Once that step starts, only the hard
+        // client watchdog can interrupt the worker.
         await yieldToEvents();
-        if (this.#cancelling) return { kind: 'cancelled' };
-        // A consult that poisoned the engine during the yield ends this request too.
-        this.#require();
-        // A solve or consult that ran during the yield cleared the map: derive afresh below.
-        if (this.#proofs.get(key) === cached) {
-          return { kind: 'proof', steps: structuredClone(cached) };
+        if (this.#cancelling) stopped = 'cancelled';
+        // A consult that poisoned the engine during the yield discards it for this request too.
+        if (stopped === undefined) this.#require();
+        if (stopped === undefined) {
+          const step = iterator.next();
+          const value = stepValue(step);
+          if (value !== undefined) {
+            const result = decodeOnce(value);
+            if (result.kind === 'prolog-error') throw new PrologFailure(result.message);
+            if (result.kind === 'bindings') {
+              const outcome = readOutcome(result.bindings);
+              if (outcome.kind === 'limit') {
+                stopped = outcome.limit;
+              } else if (outcome.kind === 'resource') {
+                throw new PrologFailure(`unclassified resource error: ${outcome.resource}`);
+              } else {
+                const state = outcome.bindings[PROOF_STATE];
+                if (state?.kind !== 'atom') {
+                  throw new DecodeError('proof result carries no state');
+                }
+                if (state.value === 'limited') stopped = 'depth';
+                else if (state.value === 'proved') {
+                  proof = outcome.bindings[PROOF_TREE];
+                  if (proof === undefined) throw new DecodeError('proved result carries no tree');
+                } else throw new DecodeError(`unknown proof state ${state.value}`);
+              }
+            }
+          }
+          if (Date.now() - started > spec.wallClockMs) stopped ??= 'wall-clock';
         }
+      } catch (cause) {
+        if (cause instanceof WebAssembly.RuntimeError) this.#trap();
+        throw cause;
       } finally {
+        if (this.#aborted === undefined) {
+          query.close?.();
+          restore();
+        }
         this.#active = undefined;
         this.#cancelling = false;
       }
-    }
 
-    // Parse independently before wrapping. `term_string/2` otherwise turns bad
-    // syntax into a zero-solution proof, indistinguishable from an honest failure.
-    const parsed = decodeOnce(
-      engine.prolog.query('term_string(T,S,[variable_names(Vs)]).', { S: goal }).once(),
-    );
-    if (parsed.kind !== 'bindings') {
-      throw new PrologFailure(
-        parsed.kind === 'prolog-error' ? parsed.message : `goal does not parse: ${goal}`,
-      );
-    }
-    const names = variableNames(parsed.bindings.Vs);
-    for (const internal of PROOF_INTERNALS) {
-      if (names.has(internal)) {
-        throw new PrologFailure(`goal may not name reserved proof variable ${internal}`);
+      if (stopped === 'cancelled') return { kind: 'cancelled' };
+      if (stopped !== undefined) return { kind: 'limit', limit: stopped };
+      if (proof === undefined) return { kind: 'failure' };
+      try {
+        const late = (): boolean => Date.now() - started > spec.wallClockMs;
+        const steps = this.#proofSteps(engine, proof, late);
+        this.#proofs.set(key, structuredClone(steps));
+        return { kind: 'proof', steps };
+      } catch (cause) {
+        if (cause instanceof LateRender) return { kind: 'limit', limit: 'wall-clock' };
+        throw cause;
       }
-    }
-
-    /** Native bindings passed to the one proof query. */
-    const initial: Record<string, unknown> = {};
-    const encode = createEncoder(engine.prolog);
-    for (const [name, canonical] of Object.entries(selected ?? {})) {
-      if (!PROOF_VARIABLE.test(name)) {
-        throw new PrologFailure(`selected binding name is not a Prolog variable: ${name}`);
-      }
-      if (!names.has(name)) throw new PrologFailure(`selected binding ${name} is absent from goal`);
-      const rebound = decodeOnce(
-        engine.prolog.query('term_string(T,S),ground(T).', { S: canonical }).once(),
-      );
-      if (rebound.kind !== 'bindings' || rebound.bindings.T === undefined) {
-        throw new PrologFailure(
-          rebound.kind === 'prolog-error'
-            ? rebound.message
-            : `selected binding ${name} is not a ground canonical term`,
-        );
-      }
-      initial[name] = encode(rebound.bindings.T);
-    }
-
-    const constrained = bareGoal(goal);
-    // The first arm derives the selected proof. The second preserves the MI's
-    // third state: no proof because its own one-level schema cap was reached.
-    const metaGoal =
-      `once(((mi((${constrained}),1,${PROOF_TREE}),${PROOF_STATE}=proved);` +
-      `(mi_limited((${constrained}),1),${PROOF_STATE}=limited)))`;
-
-    const restore = this.#lowerStack(engine, spec.stackBytes);
-    this.#active = id;
-    this.#cancelling = this.#deferred.delete(id);
-    const started = Date.now();
-    const query = engine.prolog.query(wrapGoal(metaGoal, spec), initial);
-    const iterator = query[Symbol.iterator]();
-    let proof: PlTerm | undefined;
-    let stopped: LimitKind | 'cancelled' | undefined = this.#cancelling ? 'cancelled' : undefined;
-    try {
-      // Admit a cancel posted directly behind this request before entering the
-      // one synchronous interpreter step. Once that step starts, only the hard
-      // client watchdog can interrupt the worker.
-      await yieldToEvents();
-      if (this.#cancelling) stopped = 'cancelled';
-      // A consult that poisoned the engine during the yield discards it for this request too.
-      if (stopped === undefined) this.#require();
-      if (stopped === undefined) {
-        const step = iterator.next();
-        const value = stepValue(step);
-        if (value !== undefined) {
-          const result = decodeOnce(value);
-          if (result.kind === 'prolog-error') throw new PrologFailure(result.message);
-          if (result.kind === 'bindings') {
-            const outcome = readOutcome(result.bindings);
-            if (outcome.kind === 'limit') {
-              stopped = outcome.limit;
-            } else if (outcome.kind === 'resource') {
-              throw new PrologFailure(`unclassified resource error: ${outcome.resource}`);
-            } else {
-              const state = outcome.bindings[PROOF_STATE];
-              if (state?.kind !== 'atom') {
-                throw new DecodeError('proof result carries no state');
-              }
-              if (state.value === 'limited') stopped = 'depth';
-              else if (state.value === 'proved') {
-                proof = outcome.bindings[PROOF_TREE];
-                if (proof === undefined) throw new DecodeError('proved result carries no tree');
-              } else throw new DecodeError(`unknown proof state ${state.value}`);
-            }
-          }
-        }
-        if (Date.now() - started > spec.wallClockMs) stopped ??= 'wall-clock';
-      }
-    } catch (cause) {
-      if (cause instanceof WebAssembly.RuntimeError) this.#trap();
-      throw cause;
     } finally {
-      if (this.#aborted === undefined) {
-        query.close?.();
-        restore();
-      }
-      this.#active = undefined;
-      this.#cancelling = false;
-    }
-
-    if (stopped === 'cancelled') return { kind: 'cancelled' };
-    if (stopped !== undefined) return { kind: 'limit', limit: stopped };
-    if (proof === undefined) return { kind: 'failure' };
-    try {
-      const late = (): boolean => Date.now() - started > spec.wallClockMs;
-      const steps = this.#proofSteps(engine, proof, late);
-      this.#proofs.set(key, structuredClone(steps));
-      return { kind: 'proof', steps };
-    } catch (cause) {
-      if (cause instanceof LateRender) return { kind: 'limit', limit: 'wall-clock' };
-      throw cause;
+      release();
     }
   }
 
@@ -735,6 +787,7 @@ export class EngineSession {
    * poisons the session rather than merely failing the request.
    */
   consult(source: string): void {
+    this.#checkIdle('consult');
     const engine = this.#require();
     const { drain } = this.#options;
     if (drain === undefined) throw new ConsultFailure('runtime loading needs a diagnostic sink');
@@ -760,6 +813,8 @@ export class EngineSession {
   ): Promise<EngineResponse> {
     const { id } = request;
     try {
+      if (request.kind === 'query' || request.kind === 'proof' || request.kind === 'consult')
+        this.#checkIdle(id);
       switch (request.kind) {
         case 'boot':
           return {
@@ -785,12 +840,13 @@ export class EngineSession {
             id,
             (solution) => progress?.({ id, kind: 'partial', solution }),
             readonly,
+            request.context,
           );
           return solved.kind === 'failure' ? { id, kind: 'failure' } : { id, ...solved };
         }
         case 'proof': {
           const budget = validateBudget(request.budget);
-          const proven = await this.prove(request.input, budget, id);
+          const proven = await this.prove(request.input, budget, id, request.context);
           if (proven.kind === 'limit') {
             return { id, kind: 'limit', limit: proven.limit, solutions: [] };
           }
@@ -948,6 +1004,12 @@ export class EngineSession {
         steps.push({ kind: 'negation', goal: this.#display(engine, display(goal), late) });
         continue;
       }
+      if (item.functor === 'context' && item.args.length === 1) {
+        const goal = item.args[0];
+        if (goal?.kind !== 'compound') throw new DecodeError('context carries an invalid goal');
+        steps.push({ kind: 'context', goal: this.#display(engine, display(goal), late) });
+        continue;
+      }
       if (item.functor === 'builtin' && item.args.length === 1) {
         const goal = item.args[0];
         if (goal?.kind !== 'compound') throw new DecodeError('comparison carries an invalid goal');
@@ -1022,6 +1084,10 @@ export class ContractMismatch extends Error {
   override name = 'ContractMismatch';
 }
 
+export class BusyFailure extends Error {
+  override name = 'BusyFailure';
+}
+
 export class PrologFailure extends Error {
   override name = 'PrologFailure';
 }
@@ -1056,6 +1122,7 @@ const isReadonly = (request: EngineRequest & { kind: 'query' }): boolean => {
 };
 
 const classify = (cause: unknown, kind: EngineRequest['kind']): EngineError => {
+  if (cause instanceof BusyFailure) return fail('busy', cause);
   if (cause instanceof RuntimeAborted) return fail('aborted', cause);
   if (cause instanceof GuardRefusal) return fail('guard', cause);
   if (cause instanceof ContractMismatch) return fail('contract', cause);
