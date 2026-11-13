@@ -12,16 +12,22 @@ cy.fit(cy.nodes(), 24);
 const fitZoom = cy.zoom(), fitPan = { ...cy.pan() };
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 const forced = new Set(cy.getElementById('acute-pain').closedNeighborhood().nodes().map((n) => n.id()));
-const set = async (multiplier = 1, mode = 'normal') => {
-  cy.zoom(fitZoom * multiplier); cy.pan({ x: cy.width()/2 - (cy.width()/2-fitPan.x)*multiplier, y: cy.height()/2 - (cy.height()/2-fitPan.y)*multiplier });
-  const z = cy.zoom();
+let activeMode = 'normal';
+const styleLabels = () => {
+  const z = cy.zoom(), mode = activeMode;
   cy.batch(() => {
     cy.nodes().forEach((n) => { const own = byId.get(n.id()); n.style({ label: mode==='all' || own.revealZoom <= z || mode==='forced' && forced.has(n.id()) ? own.label.text : '', 'font-size': data.font.px/z }); });
     cy.edges().forEach((e) => e.style({ label: mode==='loops' && e.isLoop() ? e.data('verb') : '', 'font-size': data.font.px/z }));
   });
-  await nextFrame();
   const shown = cy.nodes().filter((n) => n.style('label') !== '').length;
-  document.getElementById('status').textContent = `${shown} of ${data.nodes.length} concept labels; ${multiplier}× fit; zoom ${z.toFixed(4)}`;
+  document.getElementById('status').textContent = `${shown} of ${data.nodes.length} concept labels; ${(z/fitZoom).toFixed(1)}× fit; zoom ${z.toFixed(4)}`;
+};
+cy.on('zoom', styleLabels);
+const set = async (multiplier = 1, mode = 'normal') => {
+  activeMode = mode;
+  cy.zoom(fitZoom * multiplier); cy.pan({ x: cy.width()/2 - (cy.width()/2-fitPan.x)*multiplier, y: cy.height()/2 - (cy.height()/2-fitPan.y)*multiplier });
+  styleLabels();
+  await nextFrame();
 };
 const boxes = (elements) => elements.filter((e) => e.style('label') !== '').map((e) => {
   e.boundingBox({ includeLabels:true, useCache:false });
@@ -41,5 +47,5 @@ const read = () => {
   const nodeBoxes=boxes(cy.nodes()), loopBoxes=boxes(cy.edges().filter((e)=>e.isLoop()));
   return { zoom:cy.zoom(), total:data.nodes.length, shown:nodeBoxes.length, share:nodeBoxes.length/data.nodes.length, forcedTotal:forced.size, nodeOverlaps:overlaps(nodeBoxes), loopLabels:loopBoxes.length, loopOverlaps:overlaps(loopBoxes), allOverlaps:overlaps([...nodeBoxes,...loopBoxes]), nodeBoxes, loopBoxes };
 };
-window.__spike = { cy, data, set, read, fitZoom };
+window.__spike = { cy, data, set, read, fitZoom, overlaps };
 await set(); window.__ready=true;
