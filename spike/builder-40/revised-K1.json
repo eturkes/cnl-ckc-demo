@@ -1,0 +1,343 @@
+{
+  "pass": true,
+  "dates": [
+    {
+      "date": null,
+      "native": [],
+      "interpreted": []
+    },
+    {
+      "date": "2022-12-01",
+      "native": [
+        "20221201"
+      ],
+      "interpreted": [
+        "20221201"
+      ]
+    },
+    {
+      "date": "2022-12-29",
+      "native": [
+        "20221229"
+      ],
+      "interpreted": [
+        "20221229"
+      ]
+    },
+    {
+      "date": "2023-01-01",
+      "native": [
+        "20230101"
+      ],
+      "interpreted": [
+        "20230101"
+      ]
+    }
+  ],
+  "independentHeads": [
+    1,
+    2,
+    3
+  ],
+  "nativeHeads": [
+    1,
+    2,
+    3
+  ],
+  "cases": [
+    {
+      "sentence": 1,
+      "variant": "full",
+      "date": null,
+      "premises": 2,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 1,
+      "variant": "full",
+      "date": "2022-12-01",
+      "premises": 2,
+      "native": true,
+      "interpreterStates": [
+        "proved"
+      ]
+    },
+    {
+      "sentence": 1,
+      "variant": "full",
+      "date": "2022-12-29",
+      "premises": 2,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 1,
+      "variant": "full",
+      "date": "2023-01-01",
+      "premises": 2,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 1,
+      "variant": "missing-premise",
+      "date": null,
+      "premises": 1,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 1,
+      "variant": "missing-premise",
+      "date": "2022-12-01",
+      "premises": 1,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 1,
+      "variant": "missing-premise",
+      "date": "2022-12-29",
+      "premises": 1,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 1,
+      "variant": "missing-premise",
+      "date": "2023-01-01",
+      "premises": 1,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 1,
+      "variant": "matching-exclusion",
+      "date": null,
+      "premises": 3,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 1,
+      "variant": "matching-exclusion",
+      "date": "2022-12-01",
+      "premises": 3,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 1,
+      "variant": "matching-exclusion",
+      "date": "2022-12-29",
+      "premises": 3,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 1,
+      "variant": "matching-exclusion",
+      "date": "2023-01-01",
+      "premises": 3,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 2,
+      "variant": "full",
+      "date": null,
+      "premises": 16,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 2,
+      "variant": "full",
+      "date": "2022-12-01",
+      "premises": 16,
+      "native": true,
+      "interpreterStates": [
+        "proved"
+      ]
+    },
+    {
+      "sentence": 2,
+      "variant": "full",
+      "date": "2022-12-29",
+      "premises": 16,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 2,
+      "variant": "full",
+      "date": "2023-01-01",
+      "premises": 16,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 2,
+      "variant": "missing-premise",
+      "date": null,
+      "premises": 15,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 2,
+      "variant": "missing-premise",
+      "date": "2022-12-01",
+      "premises": 15,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 2,
+      "variant": "missing-premise",
+      "date": "2022-12-29",
+      "premises": 15,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 2,
+      "variant": "missing-premise",
+      "date": "2023-01-01",
+      "premises": 15,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 2,
+      "variant": "matching-exclusion",
+      "date": null,
+      "premises": 17,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 2,
+      "variant": "matching-exclusion",
+      "date": "2022-12-01",
+      "premises": 17,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 2,
+      "variant": "matching-exclusion",
+      "date": "2022-12-29",
+      "premises": 17,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 2,
+      "variant": "matching-exclusion",
+      "date": "2023-01-01",
+      "premises": 17,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 3,
+      "variant": "full",
+      "date": null,
+      "premises": 2,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 3,
+      "variant": "full",
+      "date": "2022-12-01",
+      "premises": 2,
+      "native": true,
+      "interpreterStates": [
+        "proved"
+      ]
+    },
+    {
+      "sentence": 3,
+      "variant": "full",
+      "date": "2022-12-29",
+      "premises": 2,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 3,
+      "variant": "full",
+      "date": "2023-01-01",
+      "premises": 2,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 3,
+      "variant": "missing-premise",
+      "date": null,
+      "premises": 1,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 3,
+      "variant": "missing-premise",
+      "date": "2022-12-01",
+      "premises": 1,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 3,
+      "variant": "missing-premise",
+      "date": "2022-12-29",
+      "premises": 1,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 3,
+      "variant": "missing-premise",
+      "date": "2023-01-01",
+      "premises": 1,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 3,
+      "variant": "matching-exclusion",
+      "date": null,
+      "premises": 3,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 3,
+      "variant": "matching-exclusion",
+      "date": "2022-12-01",
+      "premises": 3,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 3,
+      "variant": "matching-exclusion",
+      "date": "2022-12-29",
+      "premises": 3,
+      "native": false,
+      "interpreterStates": []
+    },
+    {
+      "sentence": 3,
+      "variant": "matching-exclusion",
+      "date": "2023-01-01",
+      "premises": 3,
+      "native": false,
+      "interpreterStates": []
+    }
+  ]
+}

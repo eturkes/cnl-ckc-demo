@@ -1,0 +1,392 @@
+{
+  "pass": true,
+  "descriptiveOnly": true,
+  "host": {
+    "hostname": "t25-480",
+    "cpu": "Intel(R) Core(TM) i7-8650U CPU @ 1.90GHz",
+    "cores": 8,
+    "loadBefore": [
+      27.42,
+      27.26,
+      27.76
+    ],
+    "node": "v26.13.0",
+    "imageSha256": "3bb51a19c45f3db2753b7b1c18319ce7c7268c030102232129fb937044af45cc",
+    "loadAfter": [
+      31.04,
+      28.27,
+      28.07
+    ]
+  },
+  "goal": "clinical_advice('starting-opioid-therapy',Source,Answer)",
+  "budget": {
+    "stackBytes": 16777216,
+    "depth": 256,
+    "inferences": 1000000,
+    "wallClockMs": 30000,
+    "answerCap": 1000
+  },
+  "method": "same saved-image bytes; same goal and budgets; solve clears proof cache every call; cold first-call pairs AB and BA; 12 warmed pairs with balanced order; equality of complete displayed-solution multisets",
+  "cold": [
+    {
+      "order": [
+        "baseline",
+        "wrapped"
+      ],
+      "baseline": {
+        "ms": 2840.9343839999997,
+        "inferences": 47035,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "wrapped": {
+        "ms": 1276.8095739999999,
+        "inferences": 47046,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "delta": {
+        "inferences": 11,
+        "inferencesPercent": 0.023386839587535846,
+        "ms": -1564.1248099999998,
+        "msPercent": -55.05670313292248
+      }
+    },
+    {
+      "order": [
+        "wrapped",
+        "baseline"
+      ],
+      "wrapped": {
+        "ms": 1014.5756930000007,
+        "inferences": 47046,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "baseline": {
+        "ms": 1292.4359650000006,
+        "inferences": 47035,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "delta": {
+        "inferences": 11,
+        "inferencesPercent": 0.023386839587535846,
+        "ms": -277.8602719999999,
+        "msPercent": -21.498958519000965
+      }
+    }
+  ],
+  "warm": [
+    {
+      "order": [
+        "baseline",
+        "wrapped"
+      ],
+      "baseline": {
+        "ms": 2802.1516470000006,
+        "inferences": 47025,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "wrapped": {
+        "ms": 3513.3608480000003,
+        "inferences": 47034,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "delta": {
+        "inferences": 9,
+        "inferencesPercent": 0.019138755980852018,
+        "ms": 711.2092009999997,
+        "msPercent": 25.380824830141655
+      }
+    },
+    {
+      "order": [
+        "wrapped",
+        "baseline"
+      ],
+      "wrapped": {
+        "ms": 3702.756336999999,
+        "inferences": 47034,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "baseline": {
+        "ms": 1039.356563999998,
+        "inferences": 47025,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "delta": {
+        "inferences": 9,
+        "inferencesPercent": 0.019138755980852018,
+        "ms": 2663.399773000001,
+        "msPercent": 256.2546738291448
+      }
+    },
+    {
+      "order": [
+        "baseline",
+        "wrapped"
+      ],
+      "baseline": {
+        "ms": 1150.0417049999996,
+        "inferences": 47025,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "wrapped": {
+        "ms": 2525.3279939999993,
+        "inferences": 47034,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "delta": {
+        "inferences": 9,
+        "inferencesPercent": 0.019138755980852018,
+        "ms": 1375.2862889999997,
+        "msPercent": 119.58577528281897
+      }
+    },
+    {
+      "order": [
+        "wrapped",
+        "baseline"
+      ],
+      "wrapped": {
+        "ms": 875.2905520000022,
+        "inferences": 47034,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "baseline": {
+        "ms": 1122.5444229999994,
+        "inferences": 47025,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "delta": {
+        "inferences": 9,
+        "inferencesPercent": 0.019138755980852018,
+        "ms": -247.25387099999716,
+        "msPercent": -22.026199225079335
+      }
+    },
+    {
+      "order": [
+        "baseline",
+        "wrapped"
+      ],
+      "baseline": {
+        "ms": 2947.5427939999972,
+        "inferences": 47025,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "wrapped": {
+        "ms": 1934.8502430000008,
+        "inferences": 47034,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "delta": {
+        "inferences": 9,
+        "inferencesPercent": 0.019138755980852018,
+        "ms": -1012.6925509999965,
+        "msPercent": -34.35717890377803
+      }
+    },
+    {
+      "order": [
+        "wrapped",
+        "baseline"
+      ],
+      "wrapped": {
+        "ms": 1423.8089189999955,
+        "inferences": 47034,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "baseline": {
+        "ms": 653.7396679999947,
+        "inferences": 47025,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "delta": {
+        "inferences": 9,
+        "inferencesPercent": 0.019138755980852018,
+        "ms": 770.0692510000008,
+        "msPercent": 117.79448130414
+      }
+    },
+    {
+      "order": [
+        "baseline",
+        "wrapped"
+      ],
+      "baseline": {
+        "ms": 835.3086190000031,
+        "inferences": 47025,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "wrapped": {
+        "ms": 734.0163940000057,
+        "inferences": 47034,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "delta": {
+        "inferences": 9,
+        "inferencesPercent": 0.019138755980852018,
+        "ms": -101.29222499999742,
+        "msPercent": -12.126323456504052
+      }
+    },
+    {
+      "order": [
+        "wrapped",
+        "baseline"
+      ],
+      "wrapped": {
+        "ms": 1575.7589939999962,
+        "inferences": 47034,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "baseline": {
+        "ms": 1683.9519470000014,
+        "inferences": 47025,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "delta": {
+        "inferences": 9,
+        "inferencesPercent": 0.019138755980852018,
+        "ms": -108.19295300000522,
+        "msPercent": -6.424943015313078
+      }
+    },
+    {
+      "order": [
+        "baseline",
+        "wrapped"
+      ],
+      "baseline": {
+        "ms": 1584.9323100000038,
+        "inferences": 47025,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "wrapped": {
+        "ms": 6935.761554999997,
+        "inferences": 47034,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "delta": {
+        "inferences": 9,
+        "inferencesPercent": 0.019138755980852018,
+        "ms": 5350.8292449999935,
+        "msPercent": 337.6061684930873
+      }
+    },
+    {
+      "order": [
+        "wrapped",
+        "baseline"
+      ],
+      "wrapped": {
+        "ms": 892.1075500000006,
+        "inferences": 47034,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "baseline": {
+        "ms": 764.4579830000002,
+        "inferences": 47025,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "delta": {
+        "inferences": 9,
+        "inferencesPercent": 0.019138755980852018,
+        "ms": 127.64956700000039,
+        "msPercent": 16.698048792565267
+      }
+    },
+    {
+      "order": [
+        "baseline",
+        "wrapped"
+      ],
+      "baseline": {
+        "ms": 4319.048954999998,
+        "inferences": 47025,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "wrapped": {
+        "ms": 2047.6342189999996,
+        "inferences": 47034,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "delta": {
+        "inferences": 9,
+        "inferencesPercent": 0.019138755980852018,
+        "ms": -2271.414735999999,
+        "msPercent": -52.590622603859785
+      }
+    },
+    {
+      "order": [
+        "wrapped",
+        "baseline"
+      ],
+      "wrapped": {
+        "ms": 4222.084407000002,
+        "inferences": 47034,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "baseline": {
+        "ms": 1196.5908529999942,
+        "inferences": 47025,
+        "solutions": 2,
+        "multiset": "70280a338ffd65d9d08d065e821de1f7cdcbdec6eba0b97cbd87987ab9ee9a47"
+      },
+      "delta": {
+        "inferences": 9,
+        "inferencesPercent": 0.019138755980852018,
+        "ms": 3025.493554000008,
+        "msPercent": 252.84277799840598
+      }
+    }
+  ],
+  "summary": {
+    "inferences": {
+      "min": 9,
+      "median": 9,
+      "max": 9
+    },
+    "inferencesPercent": {
+      "min": 0.019138755980852018,
+      "median": 0.019138755980852018,
+      "max": 0.019138755980852018
+    },
+    "ms": {
+      "min": -2271.414735999999,
+      "median": 419.429384,
+      "max": 5350.8292449999935
+    },
+    "msPercent": {
+      "min": -52.590622603859785,
+      "median": 21.03943681135346,
+      "max": 337.6061684930873
+    }
+  }
+}

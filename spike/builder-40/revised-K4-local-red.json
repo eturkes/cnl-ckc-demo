@@ -1,0 +1,199 @@
+{
+  "pass": false,
+  "baseline": "3f5b707 proof source + bundled original session, genuine freshly built pre-spike image",
+  "direct": [
+    {
+      "goal": "guideline_evaluation_date(D)",
+      "proof": {
+        "kind": "proof",
+        "steps": [
+          {
+            "kind": "context",
+            "goal": "evaluation_date(20221201)"
+          }
+        ]
+      }
+    },
+    {
+      "goal": "(guideline_evaluation_date(D),guideline_evaluation_date(D))",
+      "proof": {
+        "kind": "proof",
+        "steps": [
+          {
+            "kind": "context",
+            "goal": "evaluation_date(20221201)"
+          }
+        ]
+      }
+    }
+  ],
+  "cache": [
+    {
+      "date": "2022-12-01",
+      "miRuns": 1
+    },
+    {
+      "date": "2022-12-29",
+      "miRuns": 1
+    },
+    {
+      "date": "2023-01-01",
+      "miRuns": 1
+    },
+    {
+      "date": "2023-01-01",
+      "miRuns": 0
+    }
+  ],
+  "cases": [
+    {
+      "question": "when-to-use-opioids",
+      "document": "cdc2022-opioid-rec01",
+      "oldKind": "limit",
+      "currentKind": "proof",
+      "oldLimit": "wall-clock",
+      "equal": false
+    },
+    {
+      "question": "when-to-use-opioids",
+      "document": "cdc2022-opioid-rec02",
+      "oldKind": "limit",
+      "currentKind": "limit",
+      "oldLimit": "wall-clock",
+      "currentLimit": "wall-clock",
+      "equal": false
+    },
+    {
+      "question": "starting-opioid-therapy",
+      "document": "cdc2022-opioid-rec03",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 333,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    },
+    {
+      "question": "starting-opioid-therapy",
+      "document": "cdc2022-opioid-rec04",
+      "oldKind": "proof",
+      "currentKind": "limit",
+      "currentLimit": "wall-clock",
+      "equal": false
+    },
+    {
+      "question": "acute-pain-prescription-duration",
+      "document": "cdc2022-opioid-rec06",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 118,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    },
+    {
+      "question": "opioid-follow-up",
+      "document": "cdc2022-opioid-rec07",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 582,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    },
+    {
+      "question": "opioid-safety",
+      "document": "cdc2022-opioid-rec08",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 234,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    },
+    {
+      "question": "opioid-safety",
+      "document": "cdc2022-opioid-rec09",
+      "oldKind": "limit",
+      "currentKind": "proof",
+      "oldLimit": "wall-clock",
+      "equal": false
+    },
+    {
+      "question": "opioid-safety",
+      "document": "cdc2022-opioid-rec10",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 322,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    },
+    {
+      "question": "opioid-safety",
+      "document": "cdc2022-opioid-rec11",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 178,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    },
+    {
+      "question": "continuing-or-tapering-opioids",
+      "document": "cdc2022-opioid-rec05",
+      "oldKind": "limit",
+      "currentKind": "limit",
+      "oldLimit": "wall-clock",
+      "currentLimit": "wall-clock",
+      "equal": false
+    },
+    {
+      "question": "opioid-use-disorder-treatment",
+      "document": "cdc2022-opioid-rec12",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 234,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    }
+  ],
+  "baselineSha256": "76a173c6240ed5a2604cb75c068d16b6eaa4837d6d15134a3cad1aaf52aeb01e",
+  "currentSha256": "ff72c630fea4496d8095f5e954e8c16a2d5285b6745be72d1d6f846b0e22e9f5"
+}

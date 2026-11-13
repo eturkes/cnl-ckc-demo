@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import os from 'node:os';
+const host={hostname:os.hostname(),cpu:os.cpus()[0].model,cores:os.cpus().length,loadBefore:os.loadavg(),node:process.version};
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
-import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {EngineSession as BaselineSession} from './baseline-session.mjs';
 import {PROOF_SOURCE} from '../../tools/kb/proof.mjs';
@@ -8,7 +9,8 @@ import {payloadSource} from '../../tools/kb/paths.mjs';
 import {verifyBag} from '../../tools/kb/bag.mjs';
 import {buildImage} from '../../tools/kb/produce.mjs';
 import {make,ctx,decoded,flatten,save,loadImage,contract} from './revised-support.mjs';
-import {catalog,proofBudget,ROOT} from './common.mjs';
+import {catalog,proofBudget} from './common.mjs';
+import {PROOF_SOURCE as oldProof} from './pre-spike-proof.mjs';
 const p=await make();
 const direct=[];
 for(const goal of ['guideline_evaluation_date(D)','(guideline_evaluation_date(D),guideline_evaluation_date(D))']){
@@ -21,8 +23,6 @@ const cache=[];for(const date of ['2022-12-01','2022-12-29','2023-01-01','2023-0
 const archive=readdirSync(new URL('../../kb/',import.meta.url)).find(n=>n.endsWith('.tar.gz'));
 const files=verifyBag(readFileSync(new URL('../../kb/'+archive,import.meta.url))).files;
 const source=payloadSource(files).source;
-const oldModule=execFileSync('git',['show','3f5b707:tools/kb/proof.mjs'],{cwd:ROOT,encoding:'utf8'});
-const oldProof=(await import('data:text/javascript;base64,'+Buffer.from(oldModule).toString('base64'))).PROOF_SOURCE;
 assert.equal(source.split(PROOF_SOURCE).length,2);
 const oldImage=(await buildImage(source.replace(PROOF_SOURCE,oldProof))).image;
 const baseline=new BaselineSession({expected:contract,loadImage});await baseline.boot(oldImage);
@@ -52,4 +52,4 @@ for(const entry of catalog){
 assert.equal(cases.length,12);
 const a=JSON.stringify(baselineProofs)+'\n',b=JSON.stringify(currentProofs)+'\n';
 writeFileSync(new URL('./baseline-all-proofs.json',import.meta.url),a);writeFileSync(new URL('./current-all-proofs.json',import.meta.url),b);
-const result={pass:cases.every(r=>r.equal&&r.datedSingleRecord&&r.sourceLinesUnchanged),baseline:'3f5b707 proof source + bundled original session, genuine freshly built pre-spike image',direct,cache,cases,baselineSha256:createHash('sha256').update(a).digest('hex'),currentSha256:createHash('sha256').update(b).digest('hex')};save('K4',result);assert.ok(result.pass,'catalog proof byte preservation failed; see revised-K4.json');
+const result={pass:cases.every(r=>r.equal&&r.datedSingleRecord&&r.sourceLinesUnchanged),host:{...host,loadAfter:os.loadavg()},baseline:'3f5b707 proof source + bundled original session, genuine freshly built pre-spike image',direct,cache,cases,baselineSha256:createHash('sha256').update(a).digest('hex'),currentSha256:createHash('sha256').update(b).digest('hex')};save('K4',result);assert.ok(result.pass,'catalog proof byte preservation failed; see revised-K4.json');

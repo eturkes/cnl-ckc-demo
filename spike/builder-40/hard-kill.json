@@ -1,7 +1,7 @@
 {
   "killed": {
     "code": 1,
-    "elapsedMs": 783.4703730000001
+    "elapsedMs": 152.6253979999999
   },
   "messages": [
     {
@@ -20,13 +20,14 @@
     }
   ],
   "replacement": {
-    "rawBeforeAnyWrapper": "absent",
+    "rawBeforeAnyWrapper": "none",
     "undated": {
       "kind": "solutions",
       "count": 1,
       "display": [
         {
-          "D": "_12384",
+          "V": "1",
+          "D": "_12746",
           "Ds": "[]"
         }
       ]
