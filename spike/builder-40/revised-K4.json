@@ -5,15 +5,15 @@
     "cpu": "Intel(R) Core(TM) i7-8665U CPU @ 1.90GHz",
     "cores": 8,
     "loadBefore": [
-      2.22,
-      1.77,
-      1.59
+      1.25,
+      1.51,
+      1.52
     ],
     "node": "v26.13.0",
     "loadAfter": [
-      2.03,
-      1.74,
-      1.59
+      1.44,
+      1.54,
+      1.53
     ]
   },
   "baseline": "3f5b707 proof source + bundled original session, genuine freshly built pre-spike image",
@@ -217,7 +217,15 @@
       "document": "cdc2022-opioid-rec05",
       "oldKind": "proof",
       "currentKind": "proof",
-      "equal": false
+      "equal": false,
+      "steps": 1521,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
     },
     {
       "question": "opioid-use-disorder-treatment",
@@ -236,5 +244,5 @@
     }
   ],
   "baselineSha256": "8550bf1ef1306970373d285a2e8d735da4ef8263e5cecbe53cf7a9446127e9db",
-  "currentSha256": "0ec35815111eb11a7eb7a5df2b12461254e872b050da7466c9a836a3e10e6f4c"
+  "currentSha256": "59268a898dbbbfec271c3e1e301c6c08571cc976564e7fcefae6ed8ae6e21d00"
 }

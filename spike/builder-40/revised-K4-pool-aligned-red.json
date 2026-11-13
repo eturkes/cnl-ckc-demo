@@ -1,0 +1,248 @@
+{
+  "pass": false,
+  "host": {
+    "hostname": "nixbox",
+    "cpu": "Intel(R) Core(TM) i7-8665U CPU @ 1.90GHz",
+    "cores": 8,
+    "loadBefore": [
+      1.25,
+      1.51,
+      1.52
+    ],
+    "node": "v26.13.0",
+    "loadAfter": [
+      1.44,
+      1.54,
+      1.53
+    ]
+  },
+  "baseline": "3f5b707 proof source + bundled original session, genuine freshly built pre-spike image",
+  "direct": [
+    {
+      "goal": "guideline_evaluation_date(D)",
+      "proof": {
+        "kind": "proof",
+        "steps": [
+          {
+            "kind": "context",
+            "goal": "evaluation_date(20221201)"
+          }
+        ]
+      }
+    },
+    {
+      "goal": "(guideline_evaluation_date(D),guideline_evaluation_date(D))",
+      "proof": {
+        "kind": "proof",
+        "steps": [
+          {
+            "kind": "context",
+            "goal": "evaluation_date(20221201)"
+          }
+        ]
+      }
+    }
+  ],
+  "cache": [
+    {
+      "date": "2022-12-01",
+      "miRuns": 1
+    },
+    {
+      "date": "2022-12-29",
+      "miRuns": 1
+    },
+    {
+      "date": "2023-01-01",
+      "miRuns": 1
+    },
+    {
+      "date": "2023-01-01",
+      "miRuns": 0
+    }
+  ],
+  "cases": [
+    {
+      "question": "when-to-use-opioids",
+      "document": "cdc2022-opioid-rec01",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 708,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    },
+    {
+      "question": "when-to-use-opioids",
+      "document": "cdc2022-opioid-rec02",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 2344,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    },
+    {
+      "question": "starting-opioid-therapy",
+      "document": "cdc2022-opioid-rec03",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 333,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    },
+    {
+      "question": "starting-opioid-therapy",
+      "document": "cdc2022-opioid-rec04",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 1327,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    },
+    {
+      "question": "acute-pain-prescription-duration",
+      "document": "cdc2022-opioid-rec06",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 118,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    },
+    {
+      "question": "opioid-follow-up",
+      "document": "cdc2022-opioid-rec07",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 582,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    },
+    {
+      "question": "opioid-safety",
+      "document": "cdc2022-opioid-rec08",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 234,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    },
+    {
+      "question": "opioid-safety",
+      "document": "cdc2022-opioid-rec09",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 1612,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    },
+    {
+      "question": "opioid-safety",
+      "document": "cdc2022-opioid-rec10",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 322,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    },
+    {
+      "question": "opioid-safety",
+      "document": "cdc2022-opioid-rec11",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 178,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    },
+    {
+      "question": "continuing-or-tapering-opioids",
+      "document": "cdc2022-opioid-rec05",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": false,
+      "steps": 1521,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    },
+    {
+      "question": "opioid-use-disorder-treatment",
+      "document": "cdc2022-opioid-rec12",
+      "oldKind": "proof",
+      "currentKind": "proof",
+      "equal": true,
+      "steps": 234,
+      "datedKind": "proof",
+      "datedSingleRecord": true,
+      "sourceLinesUnchanged": true,
+      "datedRecord": {
+        "kind": "context",
+        "goal": "evaluation_date(20221201)"
+      }
+    }
+  ],
+  "baselineSha256": "8550bf1ef1306970373d285a2e8d735da4ef8263e5cecbe53cf7a9446127e9db",
+  "currentSha256": "59268a898dbbbfec271c3e1e301c6c08571cc976564e7fcefae6ed8ae6e21d00"
+}
