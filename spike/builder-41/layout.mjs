@@ -13,7 +13,7 @@ const sfnt = await fontverter.convert(raw, 'sfnt');
 const rawCmap = new Face(new Blob(raw)).collectUnicodes().length;
 const face = new Face(new Blob(sfnt));
 const font = new Font(face);
-font.setVariations([new Variation('wght', 400)]);
+font.setVariations([new Variation('wght', 600)]);
 const FONT_PX = 12, WRAP_PX = 110, PAINS = ['acute-pain', 'subacute-pain', 'chronic-pain'];
 const widths = new Map();
 const width = (text) => {
@@ -62,7 +62,7 @@ for (let i = 0; i < priority.length; i++) {
   }
   a.revealZoom = z;
 }
-const out = { font: { family: 'Atkinson Hyperlegible Next', weight: 400, px: FONT_PX, wrapPx: WRAP_PX, rawCmap, sfntCmap: face.collectUnicodes().length }, nodes, lines: network.lines, painRow: PAINS.map((id) => ({ id, ...nodes.find((n) => n.id === id).position })) };
+const out = { font: { family: 'Atkinson Hyperlegible Next', weight: 600, px: FONT_PX, wrapPx: WRAP_PX, rawCmap, sfntCmap: face.collectUnicodes().length }, nodes, lines: network.lines, painRow: PAINS.map((id) => ({ id, ...nodes.find((n) => n.id === id).position })) };
 writeFileSync(process.argv[2] ?? new URL('./layout.json', import.meta.url), JSON.stringify(out));
 if (process.env.KEEP_CORE !== '1') cy.destroy();
 console.log(JSON.stringify({ event: 'done', destroyed: cy.destroyed(), totalMs: performance.now() - start }));

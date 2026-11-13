@@ -30,7 +30,7 @@ const run = (mode) => {
       for (const s of sources) {
         const sb = !s || BARE.has(s), tb = !target || BARE.has(target);
         if (sb && tb) { st.orphan++; continue; }
-        if (sb || tb) { st.attached++; const concept = sb ? target : s; lines.push({ id: `${id}|loop`, source: concept, target: concept, verb: e.args[2], rule: f.key }); nodes.set(concept, (nodes.get(concept) ?? 0) + 2); continue; }
+        if (sb || tb) { st.attached++; const concept = sb ? target : s; lines.push({ id: `${id}|loop|${concept}`, source: concept, target: concept, verb: e.args[2], rule: f.key }); nodes.set(concept, (nodes.get(concept) ?? 0) + 2); continue; }
         lines.push({ id: `${id}|${s}`, source: s, target, verb: e.args[2], rule: f.key });
         st.lines++; if (META.has(s) || META.has(target)) st.metaLines++;
         for (const n of [s, target]) nodes.set(n, (nodes.get(n) ?? 0) + 1);
