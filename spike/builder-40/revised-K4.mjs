@@ -26,30 +26,32 @@ const source=payloadSource(files).source;
 assert.equal(source.split(PROOF_SOURCE).length,2);
 const oldImage=(await buildImage(source.replace(PROOF_SOURCE,oldProof))).image;
 const baseline=new BaselineSession({expected:contract,loadImage});await baseline.boot(oldImage);
+const comparable=await make(); // Same undated proof-request history as the original; other probes use p.
 const cases=[];const baselineProofs=[],currentProofs=[];
 for(const entry of catalog){
  const docs=decoded(p.engine,`findall(Doc,clinical_source('${entry.id}',Doc,_),Docs)`).Docs.items.map(t=>t.value);assert.ok(docs.length);
  for(const document of docs){
   const input={constrainedGoal:`clinical_advice('${entry.id}',_,clinical_answer('${document}',_,_))`};
-  const old=await baseline.prove(input,proofBudget);const current=await p.session.prove(input,proofBudget);
+  const old=await baseline.prove(input,proofBudget);const current=await comparable.session.prove(input,proofBudget);
   baselineProofs.push({question:entry.id,document,proof:old});currentProofs.push({question:entry.id,document,proof:current});
   const equal=old.kind==='proof'&&current.kind==='proof'&&JSON.stringify(old)===JSON.stringify(current);
   const item={question:entry.id,document,oldKind:old.kind,currentKind:current.kind,...(old.limit?{oldLimit:old.limit}:{}),...(current.limit?{currentLimit:current.limit}:{}),equal};
-  if(equal){
-   item.steps=flatten(current.steps).length;
-   const dated=await p.session.prove(input,proofBudget,'dated-source',ctx('2022-12-01'));
-   item.datedKind=dated.kind;
-   if(dated.kind==='proof'){
-    const all=flatten(dated.steps);const records=all.filter(s=>s.kind==='context');
-    item.datedSingleRecord=JSON.stringify(records)===JSON.stringify([{kind:'context',goal:'evaluation_date(20221201)'}])&&records.every(r=>!('line'in r));
-    const lines=steps=>[...new Set(flatten(steps).filter(s=>s.kind==='clause').map(s=>s.line))].sort((a,b)=>a-b);
-    item.sourceLinesUnchanged=JSON.stringify(lines(dated.steps))===JSON.stringify(lines(current.steps));item.datedRecord=records[0];
-   }else{item.datedSingleRecord=false;item.sourceLinesUnchanged=false;item.datedLimit=dated.limit;}
-  }
+  if(current.kind==='proof')item.steps=flatten(current.steps).length;
   cases.push(item);console.log('catalog-proof',JSON.stringify(item));
  }
 }
 assert.equal(cases.length,12);
+for(let i=0;i<cases.length;i++){
+ const item=cases[i],current=currentProofs[i].proof;
+ const input={constrainedGoal:`clinical_advice('${item.question}',_,clinical_answer('${item.document}',_,_))`};
+ const dated=await p.session.prove(input,proofBudget,'dated-source',ctx('2022-12-01'));item.datedKind=dated.kind;
+ if(dated.kind==='proof'&&current.kind==='proof'){
+  const records=flatten(dated.steps).filter(s=>s.kind==='context');
+  item.datedSingleRecord=JSON.stringify(records)===JSON.stringify([{kind:'context',goal:'evaluation_date(20221201)'}])&&records.every(r=>!('line'in r));
+  const lines=steps=>[...new Set(flatten(steps).filter(s=>s.kind==='clause').map(s=>s.line))].sort((a,b)=>a-b);
+  item.sourceLinesUnchanged=JSON.stringify(lines(dated.steps))===JSON.stringify(lines(current.steps));item.datedRecord=records[0];
+ }else{item.datedSingleRecord=false;item.sourceLinesUnchanged=false;item.datedLimit=dated.limit;}
+}
 const a=JSON.stringify(baselineProofs)+'\n',b=JSON.stringify(currentProofs)+'\n';
 writeFileSync(new URL('./baseline-all-proofs.json',import.meta.url),a);writeFileSync(new URL('./current-all-proofs.json',import.meta.url),b);
 const result={pass:cases.every(r=>r.equal&&r.datedSingleRecord&&r.sourceLinesUnchanged),host:{...host,loadAfter:os.loadavg()},baseline:'3f5b707 proof source + bundled original session, genuine freshly built pre-spike image',direct,cache,cases,baselineSha256:createHash('sha256').update(a).digest('hex'),currentSha256:createHash('sha256').update(b).digest('hex')};save('K4',result);assert.ok(result.pass,'catalog proof byte preservation failed; see revised-K4.json');

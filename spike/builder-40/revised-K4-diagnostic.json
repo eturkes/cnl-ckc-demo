@@ -1,0 +1,36 @@
+{
+  "host": {
+    "hostname": "nixbox",
+    "load": [
+      1.62,
+      1.64,
+      1.57
+    ]
+  },
+  "literalK4Pass": false,
+  "changedFields": 19,
+  "everyChangedField": "negation.goal",
+  "nativeIndividualVariant": true,
+  "nativeCombinedVariant": true,
+  "sourceLineSetUnchanged": true,
+  "datedRecord": {
+    "kind": "context",
+    "goal": "evaluation_date(20221201)"
+  },
+  "datedSourceLinesUnchanged": true,
+  "baselineSelfByteStable": false,
+  "baselineSelfChangedFields": 19,
+  "baselineSelfNativeVariant": true,
+  "firstDifference": {
+    "path": "$.steps.62.children.2.goal",
+    "a": "','(guideline_entity(actual,_133890,'life-threatening-warning',countable),','(guideline_cardinality(actual,_133890,na,eq,1),','(guideline_event(actual,_133914,detect),','(guideline_arg(actual,_133914,1,'$clinical_hypothetical'('cdc2022-opioid-rec05',7,0)),guideline_arg(actual,_133914,2,_133890)))))",
+    "b": "','(guideline_entity(actual,_166800,'life-threatening-warning',countable),','(guideline_cardinality(actual,_166800,na,eq,1),','(guideline_event(actual,_166824,detect),','(guideline_arg(actual,_166824,1,'$clinical_hypothetical'('cdc2022-opioid-rec05',7,0)),guideline_arg(actual,_166824,2,_166800)))))",
+    "nativeVariant": true
+  },
+  "firstBaselineSelfDifference": {
+    "path": "$.steps.62.children.2.goal",
+    "a": "','(guideline_entity(actual,_118032,'life-threatening-warning',countable),','(guideline_cardinality(actual,_118032,na,eq,1),','(guideline_event(actual,_118056,detect),','(guideline_arg(actual,_118056,1,'$clinical_hypothetical'('cdc2022-opioid-rec05',7,0)),guideline_arg(actual,_118056,2,_118032)))))",
+    "b": "','(guideline_entity(actual,_30516,'life-threatening-warning',countable),','(guideline_cardinality(actual,_30516,na,eq,1),','(guideline_event(actual,_30540,detect),','(guideline_arg(actual,_30540,1,'$clinical_hypothetical'('cdc2022-opioid-rec05',7,0)),guideline_arg(actual,_30540,2,_30516)))))",
+    "nativeVariant": true
+  }
+}
