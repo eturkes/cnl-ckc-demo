@@ -1,0 +1,106 @@
+{
+  "invalid": [
+    {
+      "input": "2022-02-29",
+      "result": {
+        "id": "invalid",
+        "kind": "error",
+        "error": {
+          "code": "prolog",
+          "message": "evaluation date is not a valid calendar date"
+        }
+      }
+    },
+    {
+      "input": "2022-12-00",
+      "result": {
+        "id": "invalid",
+        "kind": "error",
+        "error": {
+          "code": "prolog",
+          "message": "evaluation date is not a valid calendar date"
+        }
+      }
+    },
+    {
+      "input": "2022-13-01",
+      "result": {
+        "id": "invalid",
+        "kind": "error",
+        "error": {
+          "code": "prolog",
+          "message": "evaluation date is not a valid calendar date"
+        }
+      }
+    },
+    {
+      "input": "2022-12-1",
+      "result": {
+        "id": "invalid",
+        "kind": "error",
+        "error": {
+          "code": "prolog",
+          "message": "evaluation date must be an ISO calendar date or null"
+        }
+      }
+    },
+    {
+      "input": "20221201",
+      "result": {
+        "id": "invalid",
+        "kind": "error",
+        "error": {
+          "code": "prolog",
+          "message": "evaluation date must be an ISO calendar date or null"
+        }
+      }
+    },
+    {
+      "input": "undefined",
+      "result": {
+        "id": "invalid",
+        "kind": "error",
+        "error": {
+          "code": "prolog",
+          "message": "evaluation date must be an ISO calendar date or null"
+        }
+      }
+    },
+    {
+      "input": "2022-12-01),true",
+      "result": {
+        "id": "invalid",
+        "kind": "error",
+        "error": {
+          "code": "prolog",
+          "message": "evaluation date must be an ISO calendar date or null"
+        }
+      }
+    }
+  ],
+  "leap": {
+    "kind": "solutions",
+    "count": 1,
+    "display": [
+      {
+        "D": "20200229"
+      }
+    ]
+  },
+  "attemptedOverrides": [
+    {
+      "evaluationDate": null,
+      "result": {
+        "id": "override",
+        "kind": "failure"
+      }
+    },
+    {
+      "evaluationDate": "2022-12-01",
+      "result": {
+        "id": "override",
+        "kind": "failure"
+      }
+    }
+  ]
+}
