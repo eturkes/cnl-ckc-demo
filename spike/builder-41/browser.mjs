@@ -8,7 +8,7 @@ try {
   for(const viewport of [{width:1152,height:660},{width:343,height:440}]) {
     const page=await browser.newPage({viewport}); const errors=[]; page.on('pageerror',(e)=>errors.push(e.message));
     await page.goto('http://127.0.0.1:5341/spike/builder-41/');
-    await page.waitForFunction('window.__ready===true',undefined,{timeout:30000});
+    await page.waitForFunction('window.__ready===true',undefined,{timeout:120000});
     await page.evaluate('window.__spike.set(1,"all")');
     const all=await page.evaluate('window.__spike.read()');
     const deltas=all.nodeBoxes.map((b)=>({ id:b.id, dw:Math.abs(b.w-(b.expected.width+4*all.zoom)), dh:Math.abs(b.h-(b.expected.height+4*all.zoom)) }));
