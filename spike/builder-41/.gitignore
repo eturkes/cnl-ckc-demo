@@ -1,0 +1,5 @@
+frames.json
+network.json
+layout*.json
+browser-report.json
+*.log
