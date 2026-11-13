@@ -99,6 +99,9 @@ for (const prior of ['absent', 'none', 'date(20200101)']) {
     once(engine, prior === 'absent' ? `(nb_current(${key},_)->nb_delete(${key});true)` : `nb_setval(${key},${prior})`);
     assert.equal(rawContext(), prior);
     const outcome = await request(goal, '2022-12-01', { budget: { ...budget, ...limits } }, r => { if (r.kind === 'partial') onPartial?.(); });
+    const expected = { exhausted: ['solutions'], 'closed-early': ['limit', 'answer-cap'], error: ['error', 'prolog'], failure: ['failure'], cancel: ['cancelled'], 'inference-limit': ['limit', 'inference'], 'deadline-soft': ['limit', 'wall-clock'] }[mode];
+    assert.equal(outcome.kind, expected[0], mode);
+    if (expected[1]) assert.equal(outcome.limit ?? outcome.error?.code, expected[1], mode);
     const raw = rawContext();
     assert.equal(raw, prior, mode + ': raw before later wrapper');
     const next = displays(await request('findall(D,guideline_evaluation_date(D),Ds).'));

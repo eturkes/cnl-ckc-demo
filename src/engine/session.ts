@@ -340,7 +340,7 @@ export class EngineSession {
    */
   #aborted: 'heap' | 'aborted' | undefined;
   /**
-   * Proofs this engine already derived, by goal + selected bindings + budget. A session holds
+   * Proofs this engine already derived, by context + goal + selected bindings + budget. A session holds
    * one image for its whole life, and every request that can change the engine — any `solve`
    * goal, any `consult` — clears the map on entry and exit, so a hit is a proof the loaded
    * knowledge base still derives. The meta-interpreter itself only reads clauses.
@@ -930,10 +930,9 @@ export class EngineSession {
   /**
    * Narrow the stack for one query and hand back its undo.
    *
-   * The undo runs from a `finally`, not from `setup_call_cleanup/3`, because the
-   * driver abandons the iterator on a cap, a cancel or a deadline — exactly the paths
-   * where in-Prolog cleanup never runs. The restored value is read back, so a failed
-   * restore is a thrown error rather than a quietly crippled engine.
+   * The flag lowers before query creation, so JS finally owns restoration even if creation
+   * fails. Closing a started query also runs its Prolog cleanups. A worker kill runs neither
+   * cleanup path and discards the runtime. Read-back refuses a failed stack restoration.
    */
   #lowerStack(engine: Engine, bytes: number): () => void {
     const previous = requireInteger(this.#queryOne(engine, STACK_FLAG_GOAL).V, 'stack limit');
@@ -976,11 +975,8 @@ export class EngineSession {
   /**
    * Decode the MI's proof list into a structured-clone-safe tree.
    *
-   * The interpreter discharges a goal four ways and each arrives as its own
-   * functor: `node/3` resolved against a compiled clause, `assumption/1` was
-   * granted as a query-local premise, `naf/1` was proved absent, `builtin/1` was a
-   * comparison evaluated in place. Every arm is decoded — dropping one would
-   * under-report what the derivation actually used.
+   * Preserve every discharge: clause, assumption, negation, comparison and run context.
+   * Dropping an arm would hide a derivation's dependency.
    */
   #proofSteps(engine: Engine, term: PlTerm, late: () => boolean): ProofStep[] {
     if (term.kind !== 'list') throw new DecodeError('proof tree is not a list');

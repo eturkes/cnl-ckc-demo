@@ -1,0 +1,807 @@
+{
+  "K1": {
+    "pass": true,
+    "dates": [
+      {
+        "date": null,
+        "native": [],
+        "interpreted": []
+      },
+      {
+        "date": "2022-12-01",
+        "native": [
+          "20221201"
+        ],
+        "interpreted": [
+          "20221201"
+        ]
+      },
+      {
+        "date": "2022-12-29",
+        "native": [
+          "20221229"
+        ],
+        "interpreted": [
+          "20221229"
+        ]
+      },
+      {
+        "date": "2023-01-01",
+        "native": [
+          "20230101"
+        ],
+        "interpreted": [
+          "20230101"
+        ]
+      }
+    ],
+    "deontic": [
+      {
+        "sentence": 1,
+        "date": null,
+        "premises": 2,
+        "native": "no",
+        "interpreted": "no"
+      },
+      {
+        "sentence": 1,
+        "date": "2022-12-01",
+        "premises": 2,
+        "native": "yes",
+        "interpreted": "yes"
+      },
+      {
+        "sentence": 1,
+        "date": "2022-12-29",
+        "premises": 2,
+        "native": "no",
+        "interpreted": "no"
+      },
+      {
+        "sentence": 1,
+        "date": "2023-01-01",
+        "premises": 2,
+        "native": "no",
+        "interpreted": "no"
+      },
+      {
+        "sentence": 2,
+        "date": null,
+        "premises": 16,
+        "native": "no",
+        "interpreted": "no"
+      },
+      {
+        "sentence": 2,
+        "date": "2022-12-01",
+        "premises": 16,
+        "native": "yes",
+        "interpreted": "yes"
+      },
+      {
+        "sentence": 2,
+        "date": "2022-12-29",
+        "premises": 16,
+        "native": "no",
+        "interpreted": "no"
+      },
+      {
+        "sentence": 2,
+        "date": "2023-01-01",
+        "premises": 16,
+        "native": "no",
+        "interpreted": "no"
+      },
+      {
+        "sentence": 3,
+        "date": null,
+        "premises": 2,
+        "native": "no",
+        "interpreted": "no"
+      },
+      {
+        "sentence": 3,
+        "date": "2022-12-01",
+        "premises": 2,
+        "native": "yes",
+        "interpreted": "yes"
+      },
+      {
+        "sentence": 3,
+        "date": "2022-12-29",
+        "premises": 2,
+        "native": "no",
+        "interpreted": "no"
+      },
+      {
+        "sentence": 3,
+        "date": "2023-01-01",
+        "premises": 2,
+        "native": "no",
+        "interpreted": "no"
+      }
+    ],
+    "oracle": "separate saved image per sentence; static antecedent facts; no runtime assertion"
+  },
+  "K2": {
+    "observablePass": true,
+    "terminals": [
+      {
+        "mode": "exhausted",
+        "prior": "absent",
+        "raw": "absent",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "solutions",
+          "count": 3,
+          "display": [
+            {
+              "N": "1",
+              "D": "20221201"
+            },
+            {
+              "N": "2",
+              "D": "20221201"
+            },
+            {
+              "N": "3",
+              "D": "20221201"
+            }
+          ]
+        }
+      },
+      {
+        "mode": "closed-early",
+        "prior": "absent",
+        "raw": "absent",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "limit",
+          "limit": "answer-cap",
+          "count": 1,
+          "display": [
+            {
+              "N": "1",
+              "D": "20221201"
+            }
+          ]
+        }
+      },
+      {
+        "mode": "error",
+        "prior": "absent",
+        "raw": "absent",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "error",
+          "error": {
+            "code": "prolog",
+            "message": "Unknown message: context_probe"
+          }
+        }
+      },
+      {
+        "mode": "failure",
+        "prior": "absent",
+        "raw": "absent",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "failure"
+        }
+      },
+      {
+        "mode": "cancel",
+        "prior": "absent",
+        "raw": "absent",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "cancelled",
+          "count": 1,
+          "display": [
+            {
+              "N": "1",
+              "D": "20221201"
+            }
+          ]
+        }
+      },
+      {
+        "mode": "inference-limit",
+        "prior": "absent",
+        "raw": "absent",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "limit",
+          "limit": "inference",
+          "count": 0,
+          "display": []
+        }
+      },
+      {
+        "mode": "deadline-soft",
+        "prior": "absent",
+        "raw": "absent",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "limit",
+          "limit": "wall-clock",
+          "count": 1,
+          "display": [
+            {
+              "N": "1",
+              "D": "20221201"
+            }
+          ]
+        }
+      },
+      {
+        "mode": "exhausted",
+        "prior": "none",
+        "raw": "none",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "solutions",
+          "count": 3,
+          "display": [
+            {
+              "N": "1",
+              "D": "20221201"
+            },
+            {
+              "N": "2",
+              "D": "20221201"
+            },
+            {
+              "N": "3",
+              "D": "20221201"
+            }
+          ]
+        }
+      },
+      {
+        "mode": "closed-early",
+        "prior": "none",
+        "raw": "none",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "limit",
+          "limit": "answer-cap",
+          "count": 1,
+          "display": [
+            {
+              "N": "1",
+              "D": "20221201"
+            }
+          ]
+        }
+      },
+      {
+        "mode": "error",
+        "prior": "none",
+        "raw": "none",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "error",
+          "error": {
+            "code": "prolog",
+            "message": "Unknown message: context_probe"
+          }
+        }
+      },
+      {
+        "mode": "failure",
+        "prior": "none",
+        "raw": "none",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "failure"
+        }
+      },
+      {
+        "mode": "cancel",
+        "prior": "none",
+        "raw": "none",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "cancelled",
+          "count": 1,
+          "display": [
+            {
+              "N": "1",
+              "D": "20221201"
+            }
+          ]
+        }
+      },
+      {
+        "mode": "inference-limit",
+        "prior": "none",
+        "raw": "none",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "limit",
+          "limit": "inference",
+          "count": 0,
+          "display": []
+        }
+      },
+      {
+        "mode": "deadline-soft",
+        "prior": "none",
+        "raw": "none",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "limit",
+          "limit": "wall-clock",
+          "count": 1,
+          "display": [
+            {
+              "N": "1",
+              "D": "20221201"
+            }
+          ]
+        }
+      },
+      {
+        "mode": "exhausted",
+        "prior": "date(20200101)",
+        "raw": "date(20200101)",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "solutions",
+          "count": 3,
+          "display": [
+            {
+              "N": "1",
+              "D": "20221201"
+            },
+            {
+              "N": "2",
+              "D": "20221201"
+            },
+            {
+              "N": "3",
+              "D": "20221201"
+            }
+          ]
+        }
+      },
+      {
+        "mode": "closed-early",
+        "prior": "date(20200101)",
+        "raw": "date(20200101)",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "limit",
+          "limit": "answer-cap",
+          "count": 1,
+          "display": [
+            {
+              "N": "1",
+              "D": "20221201"
+            }
+          ]
+        }
+      },
+      {
+        "mode": "error",
+        "prior": "date(20200101)",
+        "raw": "date(20200101)",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "error",
+          "error": {
+            "code": "prolog",
+            "message": "Unknown message: context_probe"
+          }
+        }
+      },
+      {
+        "mode": "failure",
+        "prior": "date(20200101)",
+        "raw": "date(20200101)",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "failure"
+        }
+      },
+      {
+        "mode": "cancel",
+        "prior": "date(20200101)",
+        "raw": "date(20200101)",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "cancelled",
+          "count": 1,
+          "display": [
+            {
+              "N": "1",
+              "D": "20221201"
+            }
+          ]
+        }
+      },
+      {
+        "mode": "inference-limit",
+        "prior": "date(20200101)",
+        "raw": "date(20200101)",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "limit",
+          "limit": "inference",
+          "count": 0,
+          "display": []
+        }
+      },
+      {
+        "mode": "deadline-soft",
+        "prior": "date(20200101)",
+        "raw": "date(20200101)",
+        "nextUndated": "[]",
+        "outcome": {
+          "kind": "limit",
+          "limit": "wall-clock",
+          "count": 1,
+          "display": [
+            {
+              "N": "1",
+              "D": "20221201"
+            }
+          ]
+        }
+      }
+    ],
+    "hardKill": "pending separate worker probe; terminated runtime raw state not observable"
+  },
+  "K3": {
+    "pass": true,
+    "shipped": {
+      "first": {
+        "kind": "solutions",
+        "count": 3,
+        "display": [
+          {
+            "N": "1"
+          },
+          {
+            "N": "2"
+          },
+          {
+            "N": "3"
+          }
+        ]
+      },
+      "second": {
+        "kind": "error",
+        "error": {
+          "code": "prolog",
+          "message": "findall_loop/4: Unknown procedure: system:guideline_document/4"
+        }
+      },
+      "streamed": [
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    "spike": {
+      "first": {
+        "kind": "solutions",
+        "count": 3,
+        "display": [
+          {
+            "N": "1",
+            "D": "20221201"
+          },
+          {
+            "N": "2",
+            "D": "20221201"
+          },
+          {
+            "N": "3",
+            "D": "20221201"
+          }
+        ]
+      },
+      "second": {
+        "kind": "error",
+        "error": {
+          "code": "busy",
+          "message": "engine busy: request B refused while A is active"
+        }
+      },
+      "streamed": [
+        {
+          "N": "1",
+          "D": "20221201"
+        },
+        {
+          "N": "2",
+          "D": "20221201"
+        },
+        {
+          "N": "3",
+          "D": "20221201"
+        }
+      ],
+      "rawAfter": "absent",
+      "mutatedCallerDate": "2023-01-01"
+    }
+  },
+  "K4": {
+    "pass": true,
+    "dated": {
+      "id": "dated-proof",
+      "kind": "proof",
+      "steps": [
+        {
+          "kind": "context",
+          "goal": "evaluation_date(20221201)"
+        }
+      ]
+    },
+    "contextLeaves": 1,
+    "undatedByteEqual": true,
+    "undatedProofs": 1,
+    "undatedSteps": 333
+  },
+  "K5": {
+    "pass": true,
+    "refusals": [
+      {
+        "goal": "clinical_run(date(20221201),guideline_evaluation_date(D))",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: clinical_run/2 is not on the read-only allowlist"
+        }
+      },
+      {
+        "goal": "clinical_run_enter(date(20221201),P)",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: clinical_run_enter/2 is not on the read-only allowlist"
+        }
+      },
+      {
+        "goal": "clinical_run_leave(absent)",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: clinical_run_leave/1 is not on the read-only allowlist"
+        }
+      },
+      {
+        "goal": "nb_setval('$clinical_run_context',date(20221201))",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: nb_setval/2 is not on the read-only allowlist"
+        }
+      },
+      {
+        "goal": "nb_linkval('$clinical_run_context',date(20221201))",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: nb_linkval/2 is not on the read-only allowlist"
+        }
+      },
+      {
+        "goal": "b_setval('$clinical_run_context',date(20221201))",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: b_setval/2 is not on the read-only allowlist"
+        }
+      },
+      {
+        "goal": "nb_getval('$clinical_run_context',V)",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: nb_getval/2 is not on the read-only allowlist"
+        }
+      },
+      {
+        "goal": "b_getval('$clinical_run_context',V)",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: b_getval/2 is not on the read-only allowlist"
+        }
+      },
+      {
+        "goal": "nb_current('$clinical_run_context',V)",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: nb_current/2 is not on the read-only allowlist"
+        }
+      },
+      {
+        "goal": "nb_delete('$clinical_run_context')",
+        "error": {
+          "code": "guard",
+          "message": "read-only query refused: nb_delete/1 is not on the read-only allowlist"
+        }
+      }
+    ],
+    "positive": {
+      "kind": "solutions",
+      "count": 1,
+      "display": [
+        {
+          "D": "20221201"
+        }
+      ]
+    }
+  },
+  "K6": {
+    "pass": true,
+    "method": "9 alternating 10000-call true batches; 7 paired 10-call native catalog-answer batches; process performance.now; in-engine inference deltas",
+    "addedInferences": 11,
+    "addedMs": 0.013390158599999268,
+    "catalog": "starting-opioid-therapy",
+    "catalogInferences": 8213.1,
+    "catalogMs": 267.17030119999833,
+    "catalogAddedInferences": 10,
+    "catalogAddedMs": -64.21219440000132,
+    "pairs": [
+      {
+        "wrapped": {
+          "inferences": 12.0001,
+          "ms": 0.02841832249999861
+        },
+        "bare": {
+          "inferences": 1.0001,
+          "ms": 0.0014538060999999289
+        }
+      },
+      {
+        "bare": {
+          "inferences": 1.0001,
+          "ms": 0.00027474660000007136
+        },
+        "wrapped": {
+          "inferences": 12.0001,
+          "ms": 0.011775463599999784
+        }
+      },
+      {
+        "wrapped": {
+          "inferences": 12.0001,
+          "ms": 0.02539074500000279
+        },
+        "bare": {
+          "inferences": 1.0001,
+          "ms": 0.000706935400000657
+        }
+      },
+      {
+        "bare": {
+          "inferences": 1.0001,
+          "ms": 0.0007910669000004418
+        },
+        "wrapped": {
+          "inferences": 12.0001,
+          "ms": 0.016492635200000952
+        }
+      },
+      {
+        "wrapped": {
+          "inferences": 12.0001,
+          "ms": 0.005149260899997898
+        },
+        "bare": {
+          "inferences": 1.0001,
+          "ms": 0.00032973429999838116
+        }
+      },
+      {
+        "bare": {
+          "inferences": 1.0001,
+          "ms": 0.0002935946999990847
+        },
+        "wrapped": {
+          "inferences": 12.0001,
+          "ms": 0.015499149700000998
+        }
+      },
+      {
+        "wrapped": {
+          "inferences": 12.0001,
+          "ms": 0.013646177200000966
+        },
+        "bare": {
+          "inferences": 1.0001,
+          "ms": 0.00025601860000169834
+        }
+      },
+      {
+        "bare": {
+          "inferences": 1.0001,
+          "ms": 0.0004297886999993352
+        },
+        "wrapped": {
+          "inferences": 12.0001,
+          "ms": 0.007539503499999409
+        }
+      },
+      {
+        "wrapped": {
+          "inferences": 12.0001,
+          "ms": 0.007028281699999934
+        },
+        "bare": {
+          "inferences": 1.0001,
+          "ms": 0.00070008450000023
+        }
+      }
+    ],
+    "answers": [
+      {
+        "bare": {
+          "inferences": 8213.1,
+          "ms": 217.50230319999974
+        },
+        "wrapped": {
+          "inferences": 8223.1,
+          "ms": 245.7514783999999
+        }
+      },
+      {
+        "bare": {
+          "inferences": 8213.1,
+          "ms": 287.9721614000009
+        },
+        "wrapped": {
+          "inferences": 8223.1,
+          "ms": 223.7599669999996
+        }
+      },
+      {
+        "bare": {
+          "inferences": 8213.1,
+          "ms": 344.0103299999988
+        },
+        "wrapped": {
+          "inferences": 8223.1,
+          "ms": 278.46186309999905
+        }
+      },
+      {
+        "bare": {
+          "inferences": 8213.1,
+          "ms": 267.17030119999833
+        },
+        "wrapped": {
+          "inferences": 8223.1,
+          "ms": 199.46565829999744
+        }
+      },
+      {
+        "bare": {
+          "inferences": 8213.1,
+          "ms": 283.0139976000006
+        },
+        "wrapped": {
+          "inferences": 8223.1,
+          "ms": 164.40467159999827
+        }
+      },
+      {
+        "bare": {
+          "inferences": 8213.1,
+          "ms": 172.51727989999927
+        },
+        "wrapped": {
+          "inferences": 8223.1,
+          "ms": 126.6074208999984
+        }
+      },
+      {
+        "bare": {
+          "inferences": 8213.1,
+          "ms": 143.0226875000022
+        },
+        "wrapped": {
+          "inferences": 8223.1,
+          "ms": 205.39751489999762
+        }
+      }
+    ]
+  }
+}

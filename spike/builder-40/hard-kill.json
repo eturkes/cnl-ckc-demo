@@ -1,0 +1,36 @@
+{
+  "killed": {
+    "code": 1,
+    "elapsedMs": 279.76408400000037
+  },
+  "messages": [
+    {
+      "type": "ready"
+    },
+    {
+      "type": "partial",
+      "display": {
+        "N": "1",
+        "D": "20221201"
+      },
+      "raw": {
+        "$t": "s",
+        "v": "date(20221201)"
+      }
+    }
+  ],
+  "replacement": {
+    "rawBeforeAnyWrapper": "absent",
+    "undated": {
+      "kind": "solutions",
+      "count": 1,
+      "display": [
+        {
+          "D": "_12384",
+          "Ds": "[]"
+        }
+      ]
+    }
+  },
+  "restorationInKilledRuntime": "unobservable: runtime and its memory were terminated, not unwound"
+}

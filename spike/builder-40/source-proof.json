@@ -1,0 +1,115 @@
+{
+  "sourceProofs": [
+    {
+      "sentence": 1,
+      "contextLeaves": 1,
+      "sourceNodes": 1,
+      "contextLeaf": {
+        "kind": "compound",
+        "functor": "context",
+        "args": [
+          {
+            "kind": "compound",
+            "functor": "evaluation_date",
+            "args": [
+              {
+                "kind": "integer",
+                "value": 20221201
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sentence": 2,
+      "contextLeaves": 1,
+      "sourceNodes": 1,
+      "contextLeaf": {
+        "kind": "compound",
+        "functor": "context",
+        "args": [
+          {
+            "kind": "compound",
+            "functor": "evaluation_date",
+            "args": [
+              {
+                "kind": "integer",
+                "value": 20221201
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sentence": 3,
+      "contextLeaves": 1,
+      "sourceNodes": 1,
+      "contextLeaf": {
+        "kind": "compound",
+        "functor": "context",
+        "args": [
+          {
+            "kind": "compound",
+            "functor": "evaluation_date",
+            "args": [
+              {
+                "kind": "integer",
+                "value": 20221201
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "cache": [
+    {
+      "date": "2022-12-01",
+      "result": {
+        "kind": "proof",
+        "steps": [
+          {
+            "kind": "context",
+            "goal": "evaluation_date(20221201)"
+          }
+        ]
+      },
+      "miRuns": 1
+    },
+    {
+      "date": "2023-01-01",
+      "result": {
+        "kind": "proof",
+        "steps": [
+          {
+            "kind": "context",
+            "goal": "evaluation_date(20230101)"
+          }
+        ]
+      },
+      "miRuns": 1
+    },
+    {
+      "date": "2023-01-01",
+      "result": {
+        "kind": "proof",
+        "steps": [
+          {
+            "kind": "context",
+            "goal": "evaluation_date(20230101)"
+          }
+        ]
+      },
+      "miRuns": 0
+    },
+    {
+      "date": null,
+      "result": {
+        "kind": "failure"
+      },
+      "miRuns": 1
+    }
+  ]
+}

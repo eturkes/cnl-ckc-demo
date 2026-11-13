@@ -150,16 +150,13 @@ export interface ProofComparison {
   goal: string;
 }
 
-/**
- * One entry of the live proof tree. The four arms are the four ways the
- * interpreter discharges a goal, and they are kept distinct so a reader never has
- * to tell a quoted clause from a hypothesis by looking at its text.
- */
+/** A trusted run premise, distinct from KB clauses and model-written assumptions. */
 export interface ProofContext {
   kind: 'context';
   goal: string;
 }
 
+/** Keep every discharge distinct so the tree never presents a premise as a source clause. */
 export type ProofStep =
   ProofClause | ProofAssumption | ProofNegation | ProofComparison | ProofContext;
 
