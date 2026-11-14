@@ -2,7 +2,13 @@ import fc from 'fast-check';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { EngineClient, QueryOutcome } from '../src/engine/client.js';
-import type { BudgetSpec, PlSolution, ProofInput, ProofOutcome } from '../src/engine/protocol.js';
+import type {
+  BudgetSpec,
+  PlSolution,
+  ProofInput,
+  ProofOutcome,
+  ProofStep,
+} from '../src/engine/protocol.js';
 import { QUESTION_CATALOG } from '../src/questions/catalog.js';
 
 import { alpha } from './acceptance-gi-bag.js';
@@ -46,8 +52,17 @@ const readDate = (context: RunContext): Promise<QueryOutcome> =>
   client.query('guideline_evaluation_date(D)', budget, context);
 const expectedDate = (value: string): PlSolution => ({
   bindings: { D: { kind: 'integer', value: Number(value.replaceAll('-', '')) } },
-  display: { D: value.replaceAll('-', '') },
+  display: { D: String(Number(value.replaceAll('-', ''))) },
 });
+
+const alphaStep = (step: ProofStep): ProofStep => {
+  if (step.kind === 'clause')
+    return { ...step, head: alpha(step.head), children: step.children.map(alphaStep) };
+  if ('head' in step) return { ...step, head: alpha(step.head) };
+  return { ...step, goal: alpha(step.goal) };
+};
+const alphaProof = (proof: ProofOutcome): ProofOutcome =>
+  proof.kind === 'proof' ? { ...proof, steps: proof.steps.map(alphaStep) } : proof;
 
 // The same context claim holds at both RPC methods, before malformed goal parsing.
 describe('gi acceptance A1 — run context at the public engine API', () => {
@@ -233,7 +248,7 @@ describe('gi acceptance A1 — run context at the public engine API', () => {
     const after = await client.prove(input, budget, NONE);
     expect(before.kind).toBe('proof');
     expect(after.kind).toBe('proof');
-    expect(alpha(JSON.stringify(after))).toBe(alpha(JSON.stringify(before)));
+    expect(alphaProof(after)).toEqual(alphaProof(before));
     expect(JSON.stringify(after)).not.toContain('"kind":"context"');
   });
 });

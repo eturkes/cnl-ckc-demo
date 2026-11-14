@@ -96,9 +96,7 @@ describe('gi acceptance A7 — full export coverage and shared boundaries', () =
     expect(new Set(buckets)).not.toContain(undefined);
     for (const bucket of buckets)
       expect(['line', 'loop', 'shared', 'statement', 'example']).toContain(bucket);
-    const occurrences = rows.filter(
-      (row) => Object.hasOwn(row, 'bucket') && Object.hasOwn(row, 'kind'),
-    );
+    const occurrences = rows.filter((row) => Object.hasOwn(row, 'bucket'));
     expect(occurrences.length, 'typed sentence occurrences').toBeGreaterThan(0);
     for (const row of occurrences)
       expect(['recommendation', 'implementation', 'supporting']).toContain(row.kind);

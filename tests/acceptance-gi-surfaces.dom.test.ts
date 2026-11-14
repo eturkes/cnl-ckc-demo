@@ -25,9 +25,21 @@ const payloadFetch = (input: RequestInfo | URL): Promise<Response> => {
   const relative = assetPaths.find((path) => basename(path) === name);
   if (relative === undefined)
     return Promise.resolve(new Response(`unserved acceptance asset: ${name}`, { status: 404 }));
-  return Promise.resolve(
-    new Response(new Uint8Array(readFileSync(join(generated, relative))), { status: 200 }),
-  );
+  const bytes = readFileSync(join(generated, relative));
+  if (name.includes('corpus-index')) {
+    const index = JSON.parse(bytes.toString('utf8')) as {
+      schemaVersion: number;
+      documents: { id: string }[];
+    };
+    // A6 concerns one document's marks; list enumeration belongs to characterization.
+    const document = index.documents.find(({ id }) => id === 'cdc2022-opioid-rec12-imp08');
+    if (document === undefined)
+      throw new Error('superseded corpus document missing from fixture index');
+    return Promise.resolve(
+      new Response(JSON.stringify({ ...index, documents: [document] }), { status: 200 }),
+    );
+  }
+  return Promise.resolve(new Response(new Uint8Array(bytes), { status: 200 }));
 };
 const text = (node: Node | null): string => node?.textContent?.replace(/\s+/gu, ' ').trim() ?? '';
 let root: HTMLElement;
@@ -247,27 +259,41 @@ describe('gi acceptance A5 — chat captures the turn date and shares the exclus
     expect(engine.scopeDates).toContain('2022-12-30');
   });
 
-  it('A5.2 shows no exclusion line for a reply with model text alone', async () => {
-    replay.push({
-      events: [
-        { type: 'conversation', id: 'acceptance-model' },
-        {
-          type: 'answer',
-          text: JSON.stringify({
-            segments: [
-              { text: 'A model-only explanation.', source: 'model', queries: [], urls: [] },
+  it.each(['model', 'web', 'mixed'] as const)(
+    'A5.2 shows no exclusion line for %s parts without KB',
+    async (kind) => {
+      const url = supersessionRecords[0]?.url;
+      if (url === undefined) throw new Error('supersession URL missing from bag oracle');
+      const segments = [
+        ...(kind === 'web'
+          ? []
+          : [{ text: 'A model-only explanation.', source: 'model', queries: [], urls: [] }]),
+        ...(kind === 'model'
+          ? []
+          : [{ text: 'A web explanation.', source: 'web', queries: [], urls: [url] }]),
+      ];
+      replay.push({
+        events: [
+          { type: 'conversation', id: `acceptance-${kind}` },
+          {
+            type: 'search',
+            query: 'superseding law',
+            opened: undefined,
+            results: [
+              { url, title: 'Superseding law', domain: 'govinfo.gov', snippet: 'The law.' },
             ],
-          }),
-        },
-        { type: 'done' },
-      ],
-    });
-    await chat.submit('Explain the demo.');
-    flushSync();
-    const turn = one('[data-evaluation-date=""]');
-    expect(text(turn)).toContain('A model-only explanation.');
-    expect(turn.querySelector('[data-scope-exclusions]')).toBeNull();
-  });
+          },
+          { type: 'answer', text: JSON.stringify({ segments }) },
+          { type: 'done' },
+        ],
+      });
+      await chat.submit('Explain the demo.');
+      flushSync();
+      const turn = one('[data-evaluation-date=""]');
+      for (const segment of segments) expect(text(turn)).toContain(segment.text);
+      expect(turn.querySelector('[data-scope-exclusions]')).toBeNull();
+    },
+  );
 });
 
 describe('gi acceptance A6 — corpus supersession marks stay independent of evaluation date', () => {
