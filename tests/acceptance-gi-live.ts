@@ -21,42 +21,41 @@ const loadImage: ImageLoader = async (bytes) => {
   return (typeof factory === 'function' ? factory : factory.default)(bytes)({});
 };
 
-export const liveClient = (): EngineClient => {
-  class LiveWorker {
-    #ended = false;
-    readonly #session = new EngineSession({
-      loadImage,
-      expected: manifest.contract,
-      drain: () => [],
-    });
-    readonly #listeners = new Map<string, ((event: unknown) => void)[]>();
-    addEventListener(type: string, listener: (event: unknown) => void): void {
-      this.#listeners.set(type, [...(this.#listeners.get(type) ?? []), listener]);
-    }
-    #emit(response: EngineResponse): void {
-      if (!this.#ended)
-        for (const listener of this.#listeners.get('message') ?? []) listener({ data: response });
-    }
-    postMessage(request: EngineRequest): void {
-      setTimeout(() => {
-        if (this.#ended) return;
-        void this.#session
-          .handle(request, image, (response) => this.#emit(response))
-          .then(
-            (response) => this.#emit(response),
-            (cause: unknown) => {
-              if (this.#ended) return;
-              for (const listener of this.#listeners.get('error') ?? [])
-                listener({
-                  message: cause instanceof Error ? cause.message : String(cause),
-                });
-            },
-          );
-      }, 0);
-    }
-    terminate(): void {
-      this.#ended = true;
-    }
+export class LiveWorker {
+  #ended = false;
+  readonly #session = new EngineSession({
+    loadImage,
+    expected: manifest.contract,
+    drain: () => [],
+  });
+  readonly #listeners = new Map<string, ((event: unknown) => void)[]>();
+  addEventListener(type: string, listener: (event: unknown) => void): void {
+    this.#listeners.set(type, [...(this.#listeners.get(type) ?? []), listener]);
   }
-  return new EngineClient({ spawn: () => new LiveWorker() as unknown as Worker });
-};
+  #emit(response: EngineResponse): void {
+    if (!this.#ended)
+      for (const listener of this.#listeners.get('message') ?? []) listener({ data: response });
+  }
+  postMessage(request: EngineRequest): void {
+    setTimeout(() => {
+      if (this.#ended) return;
+      void this.#session
+        .handle(request, image, (response) => this.#emit(response))
+        .then(
+          (response) => this.#emit(response),
+          (cause: unknown) => {
+            if (this.#ended) return;
+            for (const listener of this.#listeners.get('error') ?? [])
+              listener({
+                message: cause instanceof Error ? cause.message : String(cause),
+              });
+          },
+        );
+    }, 0);
+  }
+  terminate(): void {
+    this.#ended = true;
+  }
+}
+export const liveClient = (): EngineClient =>
+  new EngineClient({ spawn: () => new LiveWorker() as unknown as Worker });
