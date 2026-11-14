@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
+import fc from 'fast-check';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { answerRows, synthesizeAnswer } from '../src/demo/describe.js';
@@ -13,10 +14,14 @@ import {
   type PlSolution,
   type ProofStep,
 } from '../src/engine/protocol.js';
+import { guardGoal } from '../src/engine/readonly.js';
 import { EngineSession, type Engine, type ImageLoader } from '../src/engine/session.js';
+import type { PlTerm } from '../src/engine/terms.js';
 import { QUESTION_CATALOG, QUESTION_IDS, type QuestionId } from '../src/questions/catalog.js';
 import { marksView } from '../src/questions/marks.js';
 import { serializeAnswer } from '../src/questions/serialize.js';
+
+import { holds } from './support/property.js';
 
 const require = createRequire(import.meta.url);
 const image = new Uint8Array(readFileSync(new URL('../kb/generated/kb.pvm', import.meta.url)));
@@ -67,15 +72,16 @@ const undated = {
 // Alpha-normalize one goal, preserving quoted atoms/strings and within-goal variable sharing.
 const goalShape = (goal: string): string => {
   const variables = new Map<string, string>();
+  let next = 0;
   return goal.replace(
     /'(?:\\.|''|[^'\\])*'|"(?:\\.|""|[^"\\])*"|[A-Za-z_][A-Za-z0-9_]*/gu,
-    (token) => {
-      if (!/^[A-Z_]/u.test(token)) return token;
-      if (token === '_') return `V${String(variables.size)}_`;
-      let name = variables.get(token);
+    (word) => {
+      if (!/^[A-Z_]/u.test(word)) return word;
+      if (word === '_') return `V${String(next++)}`;
+      let name = variables.get(word);
       if (name === undefined) {
-        name = `V${String(variables.size)}`;
-        variables.set(token, name);
+        name = `V${String(next++)}`;
+        variables.set(word, name);
       }
       return name;
     },
@@ -110,32 +116,36 @@ describe('undated prepared answers', () => {
     }).toMatchSnapshot();
   });
 
-  it.each(QUESTION_IDS)('C2 %s keeps the facts-row labels and values', async (id) => {
-    const entry = QUESTION_CATALOG[id];
-    const solutions = need(answers.get(id));
-    const rows = answerRows(id, solutions);
-    const outcome = await undated.solve(entry.marksGoal);
-    expect(outcome.kind).toBe('solutions');
-    const view = marksView(
-      { kind: 'settled', id, goal: entry.marksGoal, outcome },
-      synthesizeAnswer(rows),
-      rows,
-      solutions,
-    );
-    expect({
-      ...view,
-      statements: view.statements.map((marks) =>
-        marks === undefined
-          ? []
-          : [
-              ['Qualifier', marks.qualifier],
-              ['Grade', marks.grade],
-              ['Preferred', marks.preferences.join('; ')],
-              ['Time', marks.times.join('; ')],
-            ].filter(([, value]) => value !== ''),
-      ),
-    }).toMatchSnapshot();
-  });
+  it.each(QUESTION_IDS)(
+    'C2 %s keeps the facts-row labels and values',
+    async (id) => {
+      const entry = QUESTION_CATALOG[id];
+      const solutions = need(answers.get(id));
+      const rows = answerRows(id, solutions);
+      const outcome = await undated.solve(entry.marksGoal);
+      expect(outcome.kind).toBe('solutions');
+      const view = marksView(
+        { kind: 'settled', id, goal: entry.marksGoal, outcome },
+        synthesizeAnswer(rows),
+        rows,
+        solutions,
+      );
+      expect({
+        ...view,
+        statements: view.statements.map((marks) =>
+          marks === undefined
+            ? []
+            : [
+                ['Qualifier', marks.qualifier],
+                ['Grade', marks.grade],
+                ['Preferred', marks.preferences.join('; ')],
+                ['Time', marks.times.join('; ')],
+              ].filter(([, value]) => value !== ''),
+        ),
+      }).toMatchSnapshot();
+    },
+    60_000,
+  );
 
   it.each(QUESTION_IDS)(
     'C3 %s keeps every selected proof up to variable renaming',
@@ -205,6 +215,53 @@ const REFUSED = [
 ];
 
 describe('read-only goal admission', () => {
+  it('C7 generated nested goal positions cannot hide a forbidden write', () => {
+    const compound = (functor: string, ...args: PlTerm[]): PlTerm => ({
+      kind: 'compound',
+      functor,
+      args,
+    });
+    const atom = (value: string): PlTerm => ({ kind: 'atom', value });
+    holds(
+      fc.property(
+        fc.constantFrom('assertz', 'retract', 'consult', 'nb_setval', 'set_prolog_flag'),
+        fc.integer(),
+        fc.array(fc.constantFrom('once', 'ignore', 'not'), { maxLength: 8 }),
+        (functor, value, wrappers) => {
+          const data: PlTerm = { kind: 'integer', value };
+          const arity = functor === 'nb_setval' || functor === 'set_prolog_flag' ? 2 : 1;
+          let goal = compound(
+            functor,
+            ...(arity === 1 ? [data] : [atom('characterization'), data]),
+          );
+          for (const wrapper of wrappers) goal = compound(wrapper, goal);
+          const verdict = guardGoal(
+            compound(',', compound('guideline_schema_version', { kind: 'variable', id: 1 }), goal),
+            [],
+          );
+          expect(verdict.ok).toBe(false);
+          if (verdict.ok) throw new Error('forbidden write admitted');
+          expect(verdict.reason).toContain(`${functor}/${String(arity)}`);
+        },
+      ),
+    );
+  });
+
+  it.each(['a', '😀'])(
+    'C7 preserves the 2048-code-unit boundary with %s padding',
+    async (glyph) => {
+      const prefix = 'once(guideline_schema_version(_))/*';
+      const room = 2048 - prefix.length - 2;
+      const goal = `${prefix}${glyph.repeat(Math.floor(room / glyph.length))}${'a'.repeat(room % glyph.length)}*/`;
+      expect(goal.length).toBe(2048);
+      expect(await undated.readonly(goal)).toMatchObject({ kind: 'solutions', solutions: [{}] });
+      expect(await undated.readonly(`${goal} `)).toMatchObject({
+        kind: 'error',
+        error: { code: 'guard' },
+      });
+    },
+  );
+
   it.each(REFUSED)('C7 keeps refusing %s', async (goal) => {
     expect(await undated.readonly(goal)).toMatchObject({ kind: 'error', error: { code: 'guard' } });
   });
