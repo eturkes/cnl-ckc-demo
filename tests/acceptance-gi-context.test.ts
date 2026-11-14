@@ -65,7 +65,7 @@ describe('gi acceptance A1 — run context at the public engine API', () => {
     await fc.assert(
       fc.asyncProperty(
         fc.date({
-          min: new Date('1600-01-01T00:00:00Z'),
+          min: new Date('0001-01-01T00:00:00Z'),
           max: new Date('9999-12-31T00:00:00Z'),
           noInvalidDate: true,
         }),
@@ -118,6 +118,58 @@ describe('gi acceptance A1 — run context at the public engine API', () => {
       ),
       { seed: SEED, numRuns: 32 },
     );
+  });
+
+  it.each([
+    undefined,
+    null,
+    {},
+    { evaluationDate: undefined },
+    { evaluationDate: 20221228 },
+    { evaluationDate: false },
+    { evaluationDate: new Date('2022-12-28') },
+  ])('A1.3b refuses missing or malformed context %j', async (value) => {
+    const context = value as RunContext;
+    expect(await client.query('(', budget, context)).toMatchObject({
+      kind: 'error',
+      error: { code: 'context' },
+    });
+    expect(await client.prove({ constrainedGoal: '(' }, budget, context)).toMatchObject({
+      kind: 'error',
+      error: { code: 'context' },
+    });
+  });
+
+  it('A1.7 restores the undated default after a dated error and a dated capped run', async () => {
+    expect(
+      await client.query('throw(acceptance_expected)', budget, { evaluationDate: '2022-12-28' }),
+    ).toMatchObject({ kind: 'error', error: { code: 'prolog' } });
+    expect(await readDate(NONE)).toEqual({ kind: 'failure' });
+    expect(
+      await client.query(
+        'repeat,guideline_evaluation_date(D)',
+        { ...budget, answerCap: 2 },
+        { evaluationDate: '2022-12-28' },
+      ),
+    ).toMatchObject({
+      kind: 'limit',
+      limit: 'answer-cap',
+      solutions: [expectedDate('2022-12-28'), expectedDate('2022-12-28')],
+    });
+    expect(await readDate(NONE)).toEqual({ kind: 'failure' });
+  });
+
+  it('A1.8 still refuses model-written context mutation', async () => {
+    for (const goal of [
+      'assertz(guideline_evaluation_date(20221228))',
+      'retractall(guideline_evaluation_date(_))',
+      'assertz(clinical_context(a,b,c))',
+    ]) {
+      expect(
+        await client.query(goal, budget, NONE, undefined, undefined, { readonly: true }),
+      ).toMatchObject({ kind: 'error', error: { code: 'guard' } });
+    }
+    expect(await readDate(NONE)).toEqual({ kind: 'failure' });
   });
 
   it('A1.5 freezes admitted context and refuses an overlapping request by name before parsing', async () => {
