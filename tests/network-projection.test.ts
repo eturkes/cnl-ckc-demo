@@ -1,103 +1,29 @@
-// g2 N1–N12. Expectations = contract + verified bag + independent g1-frame role oracle.
+// g2 N1–N12: public producer → pure contract graders + constructed/generated regressions.
 import fc from 'fast-check';
 import { beforeAll, describe, expect, it } from 'vitest';
-import {
-  deriveFrames,
-  canonicalClause,
-  readClause,
-  renderClause,
-  referent,
-} from '../tools/kb/frames.mjs';
+import { deriveFrames } from '../tools/kb/frames.mjs';
 import { census, NETWORK_PATH } from '../tools/kb/network.mjs';
 import * as tables from '../tools/kb/network-tables.mjs';
-import {
-  atom,
-  bodyEvents,
-  chain,
-  concept,
-  consumed,
-  embeddedUnder,
-  key,
-  oracleFrame,
-  owned,
-  reading,
-  readable,
-  roles,
-  sentenceKey,
-  shared,
-  starts,
-  unique,
-  type Event,
-  type OracleFrame,
-} from './support/network-oracle.js';
+import { oracleFrame, roles } from './support/network-oracle.js';
+import * as graders from './support/network-graders.js';
 import {
   envelope,
   fact,
   files,
   gid,
   project,
-  subjectTables,
   synthetic,
   type Network,
-  type Occurrence,
 } from './support/network-subject.js';
 import { holds } from './support/property.js';
 
-const scan = (input: Map<string, Uint8Array>): Map<string, string> => {
-  const out = new Map<string, string>();
-  for (const [path, bytes] of input) {
-    const document = /data\/guidelines\/[^/]+\/pl\/([^/]+)\.pl$/u.exec(path)?.[1];
-    if (document === undefined) continue;
-    for (const line of new TextDecoder('utf8', { fatal: true }).decode(bytes).split('\n')) {
-      const m = /^% S([1-9][0-9]*): (.*)$/u.exec(line);
-      if (m === null) continue;
-      const k = `${document}:${m[1] ?? ''}`;
-      expect(out.has(k), `duplicate input sentence ${k}`).toBe(false);
-      out.set(k, m[2] ?? '');
-    }
-  }
-  return out;
-};
-const texts = scan(files);
 const framed = deriveFrames(files);
-const oracle = framed.frames.map(oracleFrame);
-const byFrame = new Map(
-  oracle.map((o) => [`${sentenceKey(o.frame)}#${String(o.frame.variant)}`, o]),
-);
-const examplesOf = (o: OracleFrame, e: Event): string[] =>
-  unique([
-    o.nouns.get(e.subject ?? '') ?? '',
-    ...e.args.filter((a) => a.args[2] === '2').map((a) => o.nouns.get(a.args[3] ?? '') ?? ''),
-  ]);
-const sentenceSpecial = (o: OracleFrame): boolean =>
-  o.heads.some((h) => h.name === 'grade') ||
-  framed.records.some(
-    (r) => sentenceKey(r) === sentenceKey(o.frame) && r.name === 'guideline_exclusion',
-  );
-const expected = oracle.flatMap((o) =>
-  sentenceSpecial(o) ? [] : o.main.map((e) => ({ o, e, key: key(o, e) })),
-);
+const ref = graders.reference(framed, files, envelope);
+const oracle = ref.oracle;
 let asset: Network;
-let occurrences: Map<string, Occurrence>;
 beforeAll(() => {
   asset = project();
-  occurrences = new Map(asset.occurrences.map((o) => [o.key, o]));
 });
-const source = (occ: Occurrence): { o: OracleFrame; e: Event } => {
-  const o = byFrame.get(`${sentenceKey(occ)}#${String(occ.variant)}`);
-  const e = o?.events.find((e) => e.id === occ.event);
-  if (o === undefined || e === undefined) throw new Error(`unresolvable occurrence ${occ.key}`);
-  return { o, e };
-};
-const fullEach = <T>(values: readonly T[], check: (v: T) => void): void => {
-  expect(values.length).toBeGreaterThan(0);
-  for (const v of values) check(v);
-  holds(
-    fc.property(fc.integer({ min: 0, max: values.length - 1 }), (i) => {
-      check(values[i] as T);
-    }),
-  );
-};
 const syntheticClaim = (
   document: string,
   sentence: number,
@@ -124,57 +50,12 @@ const syntheticClaim = (
 
 describe('clinical network contract', () => {
   it('N1 every bag sentence has exactly one coverage record and the asset keeps its input envelope', () => {
-    const actual = asset.coverage.map(sentenceKey);
-    expect(new Set(actual).size).toBe(actual.length);
-    expect([...actual].sort()).toEqual([...texts.keys()].sort());
-    expect(asset.schemaVersion).toBe(1);
-    expect(asset.envelope).toEqual(envelope);
+    graders.N1(asset, ref, tables);
     expect(NETWORK_PATH).toBe('graph/clinical-network.json');
-    const order = [...asset.coverage].sort(
-      (a, b) => a.document.localeCompare(b.document) || a.sentence - b.sentence,
-    );
-    expect(asset.coverage).toEqual(order);
-    const variants = new Map<string, number>();
-    for (const o of oracle)
-      variants.set(sentenceKey(o.frame), (variants.get(sentenceKey(o.frame)) ?? 0) + 1);
-    const keys = new Map<string, string[]>();
-    for (const o of asset.occurrences)
-      keys.set(sentenceKey(o), [...(keys.get(sentenceKey(o)) ?? []), o.key]);
-    fullEach(asset.coverage, (c) => {
-      expect(c.variants, sentenceKey(c)).toBe(variants.get(sentenceKey(c)) ?? 0);
-      expect([...c.occurrences].sort(), sentenceKey(c)).toEqual(
-        [...(keys.get(sentenceKey(c)) ?? [])].sort(),
-      );
-    });
   });
 
   it('N2 every main event has one bucket and embedded events remain in the parent payload', () => {
-    expect(asset.occurrences.map((o) => o.key).sort()).toEqual(expected.map((o) => o.key).sort());
-    expect(occurrences.size).toBe(asset.occurrences.length);
-    fullEach(expected, ({ o, e, key: k }) => {
-      const actual = occurrences.get(k);
-      expect(actual, k).toBeDefined();
-      expect(actual?.bucket, k).toBe(roles(o, e).bucket);
-      for (const embedded of embeddedUnder(o, e)) {
-        expect(occurrences.has(key(o, embedded)), key(o, embedded)).toBe(false);
-        expect(
-          actual?.payload.some((h) => h.line === embedded.head.line),
-          k,
-        ).toBe(true);
-      }
-      const locations = {
-        line: asset.lines.filter((x) => x.occurrences.includes(k)).length,
-        loop: asset.loops.filter((x) => x.occurrences.includes(k)).length,
-        shared: asset.statements.filter((x) => x.form === 'shared' && x.occurrences.includes(k))
-          .length,
-        statement: asset.statements.filter(
-          (x) => x.form === 'statement' && x.occurrences.includes(k),
-        ).length,
-        example: asset.examples.filter((x) => x.occurrence === k).length,
-      };
-      for (const [bucket, count] of Object.entries(locations))
-        expect(count > 0, `${k} in ${bucket}`).toBe(bucket === actual?.bucket);
-    });
+    graders.N2(asset, ref, tables);
     for (const [suffix, n, embeddedVerb] of [
       ['rec05-imp25', 7, 'taper'],
       ['s60-07', 2, 'need'],
@@ -220,18 +101,7 @@ describe('clinical network contract', () => {
   });
 
   it('N3 every line loop and statement reading preserves its ordered chain and qualifiers', () => {
-    fullEach(asset.occurrences, (occ) => {
-      const { o, e } = source(occ);
-      expect(occ.chain, occ.key).toEqual(chain(o, e));
-      expect(occ.reading, occ.key).toBe(reading(o, e, texts.get(sentenceKey(occ)) ?? ''));
-    });
-    fullEach([...asset.lines, ...asset.loops], (line) => {
-      expect(line.occurrences.length, line.id).toBeGreaterThan(0);
-      for (const k of line.occurrences) expect(line.reading, k).toBe(occurrences.get(k)?.reading);
-    });
-    const negative = asset.occurrences.filter((o) => o.chain[0] === 'should' && o.chain[1] === '-');
-    expect(negative.length).toBeGreaterThan(0);
-    for (const o of negative) expect(o.reading, o.key).toMatch(/^should not /u);
+    graders.N3(asset, ref, tables);
     const document = 'network-finite';
     const claim = syntheticClaim(document, 1, 'should');
     claim.text = 'An opioid-therapy treats a chronic-pain.';
@@ -244,6 +114,7 @@ describe('clinical network contract', () => {
   });
 
   it('N4 neither a negation box nor negation-as-failure can supply a source', () => {
+    graders.N4(asset, ref, tables);
     const document = 'network-negation';
     const b = gid(document, 1, 'box', 1);
     const r = (n: number): string => gid(document, 1, 'ref', n);
@@ -279,34 +150,10 @@ describe('clinical network contract', () => {
     );
     expect(model.occurrences).toHaveLength(1);
     expect(model.occurrences[0]?.sources).toEqual(['positive-pain']);
-    fullEach(asset.occurrences, (occ) => {
-      const { o, e } = source(occ);
-      if (roles(o, e).rule.sources === 'S2')
-        expect(occ.sources, occ.key).toEqual(starts(o).filter((s) => s !== occ.target));
-    });
   });
 
   it('N5 independent T1 T2 T3 and S1 S2 S3 S4 oracle reproduces every occurrence', () => {
-    fullEach(asset.occurrences, (occ) => {
-      const { o, e } = source(occ);
-      const r = roles(o, e);
-      expect(
-        {
-          actor: occ.actor,
-          target: occ.target,
-          sources: occ.sources,
-          rule: occ.rule,
-          bucket: occ.bucket,
-        },
-        occ.key,
-      ).toEqual({
-        actor: r.actor,
-        target: r.target,
-        sources: r.sources,
-        rule: r.rule,
-        bucket: r.bucket,
-      });
-    });
+    graders.N5(asset, ref, tables);
     // Generated claims move actor, object, starts, quantities and modal structure independently.
     holds(
       fc.property(
@@ -393,26 +240,11 @@ describe('clinical network contract', () => {
   });
 
   it('N6 owned consequent literals are consumed once or retained with their complete payload', () => {
-    fullEach(asset.occurrences, (occ) => {
-      const { o, e } = source(occ);
-      const used = consumed(o, e);
-      const own = owned(o, e);
-      for (const h of own) {
-        expect(occ.lines, `${occ.key} owned ${String(h.line)}`).toContain(h.line);
-        if (used.has(h.line)) continue;
-        const p = occ.payload.find((p) => p.line === h.line);
-        expect(p, `${occ.key} payload ${String(h.line)} ${h.name}`).toBeDefined();
-        expect(p?.name, occ.key).toBe(h.name);
-        expect(p?.args, `${occ.key} args ${String(h.line)}`).toEqual(
-          h.args.slice(1).map((a) => o.nouns.get(a) ?? o.properties.get(a) ?? a),
-        );
-      }
-      expect(new Set(occ.lines).size, occ.key).toBe(occ.lines.length);
-      expect(new Set(occ.payload.map((p) => p.line)).size, occ.key).toBe(occ.payload.length);
-    });
+    graders.N6(asset, ref, tables);
   });
 
   it('N7 joint negation or possibility becomes one shared statement rather than per-event lines', () => {
+    graders.N7(asset, ref, tables);
     const document = 'network-shared';
     const cases = ['-', 'may', 'can', 'should', 'must'].map((op, i) => {
       const n = i + 1;
@@ -458,13 +290,10 @@ describe('clinical network contract', () => {
         ).toBe(false);
       }
     }
-    fullEach(
-      expected.filter(({ o, e }) => shared(o, e)),
-      ({ key: k }) => expect(occurrences.get(k)?.bucket, k).toBe('shared'),
-    );
   });
 
   it('N8 guard supersession payload condition and document kind participate in complete line identity', () => {
+    graders.N8(asset, ref, tables);
     // Equal ACE text + roles + reading. Only metadata or payload changes; guards must not vanish.
     const document = 'network-identity';
     const base = syntheticClaim(document, 1, 'should');
@@ -523,201 +352,26 @@ describe('clinical network contract', () => {
     expect(owner(1).id).toBe(owner(5).id);
     expect(owner(1).occurrences).toHaveLength(2);
     expect(new Set([1, 2, 3, 4, 6, 7].map((n) => owner(n).id)).size).toBe(6);
-    // The real asset's merge provenance is total: every listed key exists and keeps its ends.
-    fullEach(asset.lines, (line) => {
-      for (const k of line.occurrences) {
-        const occ = occurrences.get(k);
-        expect(occ, k).toBeDefined();
-        expect(occ?.sources, k).toContain(line.source);
-        expect(occ?.target, k).toBe(line.target);
-        expect(occ?.kind, k).toBe(line.kind);
-        expect(occ?.superseded !== null, k).toBe(line.superseded);
-      }
-    });
   });
 
   it('N9 every exclusion supersession and guard survives without an evaluation-date exemption', () => {
-    const exclusion = framed.records.filter((r) => r.name === 'guideline_exclusion');
-    const supersession = framed.records.filter((r) => r.name === 'guideline_supersession');
-    expect(exclusion).toHaveLength(12);
-    expect(asset.boundaries.conditions).toHaveLength(8);
-    expect(asset.boundaries.concept).toBe('recommendation');
-    expect(asset.boundaries.reading).toBe('recommendations do not apply');
-    expect(asset.boundaries.conditions.flatMap((c) => c.sources.map(sentenceKey)).sort()).toEqual(
-      exclusion.map(sentenceKey).sort(),
-    );
-    // Records with alpha-equivalent clause bodies share a condition, never English-text keys.
-    const bodyKey = (r: (typeof exclusion)[number]): string => {
-      const path = [...files.keys()].find((p) => p.endsWith(`/pl/${r.document}.pl`));
-      const lines = new TextDecoder().decode(files.get(path ?? '')).split('\n');
-      let s = 0;
-      const text = lines.find((line) => {
-        const m = /^% S([0-9]+):/u.exec(line);
-        if (m !== null) s = Number(m[1]);
-        return s === r.sentence && line.startsWith('guideline_exclusion(');
-      });
-      if (text === undefined) throw new Error('exclusion clause missing');
-      const { head, body } = readClause(text);
-      const canonical = canonicalClause(head, body);
-      return renderClause(canonical.head, canonical.body);
-    };
-    const groups = new Map<string, string[]>();
-    for (const r of exclusion)
-      groups.set(bodyKey(r), [...(groups.get(bodyKey(r)) ?? []), sentenceKey(r)]);
-    expect(
-      asset.boundaries.conditions.map((c) => c.sources.map(sentenceKey).sort().join('\0')).sort(),
-    ).toEqual([...groups.values()].map((g) => g.sort().join('\0')).sort());
-    fullEach(asset.boundaries.conditions, (c) => {
-      expect(c.id).toBe(sentenceKey(c.sources[0] as { document: string; sentence: number }));
-      expect(c.text).toBe(texts.get(c.id));
-    });
-    expect(supersession).toHaveLength(3);
-    for (const r of supersession) {
-      const os = asset.occurrences.filter((o) => sentenceKey(o) === sentenceKey(r));
-      expect(os.length, sentenceKey(r)).toBeGreaterThan(0);
-      const recordSource = /^source\('((?:[^']|'')*)','((?:[^']|'')*)'\)$/u.exec(r.args[2] ?? '');
-      expect(recordSource, sentenceKey(r)).not.toBeNull();
-      for (const o of os)
-        expect(o.superseded, o.key).toEqual({
-          law: (recordSource?.[1] ?? '').replaceAll("''", "'"),
-          url: (recordSource?.[2] ?? '').replaceAll("''", "'"),
-          date: Number(r.args[3]),
-        });
-    }
-    fullEach(asset.occurrences, (occ) => {
-      const { o, e } = source(occ);
-      const ancestors = new Set<string>([e.context]);
-      let ctx = e.context;
-      while (ctx !== 'actual') {
-        const parent = o.contexts.get(ctx)?.parent;
-        if (parent === undefined) break;
-        ancestors.add(parent);
-        ctx = parent;
-      }
-      const guards = o.frame.heads.filter(
-        (h) => h.name === 'guideline_operator' && ancestors.has(referent(o.frame, h.args[1] ?? '')),
-      );
-      const scope = unique(
-        guards.map((h) => h.guards.scope).filter((s): s is string => s !== null),
-      );
-      const dates = unique(
-        guards.map((h) => h.guards.supersession).filter((s): s is string => s !== null),
-      );
-      expect(occ.guards.scope === null, occ.key).toBe(scope.length === 0);
-      if (scope.length > 0) expect(atom(String(occ.guards.scope)), occ.key).toBe(atom(scope[0]));
-      expect(occ.guards.supersession === null, occ.key).toBe(dates.length === 0);
-      if (dates.length > 0) expect(Number(occ.guards.supersession), occ.key).toBe(Number(dates[0]));
-    });
+    graders.N9(asset, ref, tables);
   });
 
   it('N10 every example stays sentence-reachable and item-searchable without becoming a concept', () => {
-    const cases = expected.filter(({ o, e }) => roles(o, e).bucket === 'example');
-    expect(asset.examples).toHaveLength(cases.length);
-    fullEach(cases, ({ o, e, key: k }) => {
-      const example = asset.examples.find((x) => x.occurrence === k);
-      expect(example, k).toBeDefined();
-      expect(example?.sentence, k).toBe(sentenceKey(o.frame));
-      expect(example?.items.slice().sort(), k).toEqual(examplesOf(o, e).sort());
-      expect(
-        asset.coverage.find((c) => sentenceKey(c) === sentenceKey(o.frame))?.occurrences,
-        k,
-      ).toContain(k);
-      for (const item of example?.items ?? []) {
-        expect(
-          asset.examples.filter((x) => x.items.includes(item)).map((x) => x.occurrence),
-          item,
-        ).toContain(k);
-        expect(
-          asset.concepts.some((c) => c.id === item),
-          item,
-        ).toBe(false);
-      }
-      expect(
-        asset.lines.some((l) => l.occurrences.includes(k)),
-        k,
-      ).toBe(false);
-      expect(
-        asset.loops.some((l) => l.occurrences.includes(k)),
-        k,
-      ).toBe(false);
-    });
+    graders.N10(asset, ref, tables);
     expect(asset.examples.some((x) => x.sentence === 'cdc2022-opioid-rec05:9')).toBe(true);
     expect(asset.examples.some((x) => x.sentence === 'cdc2022-opioid-rec05:10')).toBe(true);
   });
 
   it('N11 every condition is its own complete controlled-language sentence and concepts keep KB nouns', () => {
-    fullEach(asset.coverage, (c) => expect(c.text, sentenceKey(c)).toBe(texts.get(sentenceKey(c))));
-    fullEach(asset.concepts, (c) => {
-      expect(c.label, c.id).toBe(readable(c.id));
-      expect(concept(c.id), c.id).toBe(true);
-    });
-    const sourceNouns = new Set(oracle.flatMap((o) => [...o.nouns.values()]));
-    for (const c of asset.concepts) expect(sourceNouns.has(c.id), c.id).toBe(true);
+    graders.N11(asset, ref, tables);
   });
 
   it('N12 declared tables equal their independent census partition without overlaps or dual concept complements', () => {
-    const subjects = new Set<string>();
-    const complements = new Set<string>();
-    const situations = new Set<string>();
-    const time = new Set<string>();
-    for (const o of oracle) {
-      for (const e of bodyEvents(o).filter((e) => e.context === 'actual' && !e.head.negated)) {
-        const noun = o.nouns.get(e.subject ?? '');
-        if (noun !== undefined) subjects.add(noun);
-      }
-      for (const e of o.main) {
-        const r = roles(o, e);
-        if (e.args.every((a) => a.args[2] !== '2')) {
-          for (const p of e.phrases) complements.add(`${e.verb} ${p.args[2] ?? ''}`);
-          expect(
-            e.phrases.filter(
-              (p) =>
-                tables.COMPLEMENTS.has(`${e.verb} ${p.args[2] ?? ''}`) &&
-                concept(o.nouns.get(p.args[3] ?? '') ?? null),
-            ).length,
-            key(o, e),
-          ).toBeLessThanOrEqual(1);
-        }
-        if (!concept(r.actor) && starts(o).filter((s) => s !== r.target).length === 0)
-          for (const p of e.phrases.filter((p) => p.args[2] === 'for')) {
-            const noun = o.nouns.get(p.args[3] ?? '');
-            if (noun !== undefined) situations.add(noun);
-          }
-        // Read candidate targets before time-data rejection.
-        const object = e.args.find((a) => a.args[2] === '2');
-        const nouns =
-          object !== undefined && o.nouns.has(object.args[3] ?? '')
-            ? [o.nouns.get(object.args[3] ?? '')]
-            : object !== undefined && o.properties.has(object.args[3] ?? '')
-              ? e.phrases
-                  .filter((p) => p.args[2] === 'for')
-                  .map((p) => o.nouns.get(p.args[3] ?? ''))
-              : object === undefined
-                ? e.phrases
-                    .filter((p) => tables.COMPLEMENTS.has(`${e.verb} ${p.args[2] ?? ''}`))
-                    .map((p) => o.nouns.get(p.args[3] ?? ''))
-                : [];
-        for (const n of nouns) if (n !== undefined && tables.TIME_WORD.test(n)) time.add(n);
-      }
-    }
-    const actual = subjectTables();
-    const partition = (
-      name: string,
-      candidates: Set<string>,
-      included: Iterable<string>,
-      excluded: Record<string, string[]>,
-    ): void => {
-      const yes = [...included];
-      const no = Object.values(excluded).flat();
-      expect(new Set([...yes, ...no]).size, `${name} overlaps or duplicates`).toBe(
-        yes.length + no.length,
-      );
-      expect([...yes, ...no].sort(), name).toEqual([...candidates].sort());
-    };
-    partition('patient roles', subjects, actual.PATIENT_ROLES, actual.PATIENT_ROLE_EXCLUSIONS);
-    partition('complements', complements, actual.COMPLEMENTS, actual.COMPLEMENT_EXCLUSIONS);
-    partition('situations', situations, actual.SITUATIONS.keys(), actual.SITUATION_EXCLUSIONS);
-    partition('time data', time, actual.TIME_DATA, actual.TIME_DATA_EXCLUSIONS);
+    graders.N12(asset, ref, tables);
+    const { subjects, complements, situations, time } = graders.tableCensus(ref, tables);
+    const actual = tables;
     const publicCensus = census(framed.frames, tables);
     expect([...publicCensus.subjects.keys()].sort()).toEqual([...subjects].sort());
     expect([...publicCensus.complements.keys()].sort()).toEqual([...complements].sort());

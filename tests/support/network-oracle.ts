@@ -148,10 +148,10 @@ export const oracleFrame = (frame: Frame): OracleFrame => {
   return o;
 };
 export const bodyEvents = (o: OracleFrame): Event[] => eventList(o.body);
-export const starts = (o: OracleFrame): string[] => {
+export const starts = (o: OracleFrame, t: typeof tables = tables): string[] => {
   const eligible = bodyEvents(o).filter((e) => e.context === 'actual' && !e.head.negated);
   const situations = eligible.filter((e) =>
-    tables.PATIENT_ROLES.has(o.nouns.get(e.subject ?? '') ?? ''),
+    t.PATIENT_ROLES.has(o.nouns.get(e.subject ?? '') ?? ''),
   );
   const courses = eligible.filter((e) =>
     ['start', 'continue', 'prescribe', 'give', 'receive'].includes(e.verb),
@@ -172,7 +172,7 @@ export const shared = (o: OracleFrame, e: Event): boolean => {
   }
   return false;
 };
-export const roles = (o: OracleFrame, e: Event): Role => {
+export const roles = (o: OracleFrame, e: Event, t: typeof tables = tables): Role => {
   const actor = o.nouns.get(e.subject ?? '') ?? null;
   const object = e.args.find((a) => a.args[2] === '2');
   let selected: Literal | null = null;
@@ -189,9 +189,7 @@ export const roles = (o: OracleFrame, e: Event): Role => {
       targetRule = 'T2';
     }
   } else if (object === undefined) {
-    const complements = e.phrases.filter((p) =>
-      tables.COMPLEMENTS.has(`${e.verb} ${p.args[2] ?? ''}`),
-    );
+    const complements = e.phrases.filter((p) => t.COMPLEMENTS.has(`${e.verb} ${p.args[2] ?? ''}`));
     selected =
       complements.find((p) => concept(o.nouns.get(p.args[3] ?? '') ?? null)) ??
       complements[0] ??
@@ -201,7 +199,7 @@ export const roles = (o: OracleFrame, e: Event): Role => {
       targetRule = 'T3';
     }
   }
-  if (target !== null && tables.TIME_DATA.has(target)) {
+  if (target !== null && t.TIME_DATA.has(target)) {
     target = null;
     targetRule = null;
     selected = null;
@@ -212,14 +210,14 @@ export const roles = (o: OracleFrame, e: Event): Role => {
     sources = [actor];
     sourceRule = 'S1';
   } else {
-    sources = starts(o).filter((s) => s !== target);
+    sources = starts(o, t).filter((s) => s !== target);
     sourceRule = sources.length > 0 ? 'S2' : 'S4';
     if (sources.length === 0) {
       sources = unique(
         e.phrases
           .filter((p) => p.args[2] === 'for')
           .map((p) => o.nouns.get(p.args[3] ?? '') ?? null)
-          .filter((n): n is string => n !== null && tables.SITUATIONS.has(n)),
+          .filter((n): n is string => n !== null && t.SITUATIONS.has(n)),
       );
       if (sources.length > 0) sourceRule = 'S3';
     }
@@ -256,7 +254,12 @@ export const chain = (o: OracleFrame, e: Event): string[] => {
   if (original === undefined) throw new Error('oracle event missing');
   return chainOf(o.frame, original.args[0] ?? '');
 };
-export const reading = (o: OracleFrame, e: Event, text: string): string => {
+export const reading = (
+  o: OracleFrame,
+  e: Event,
+  text: string,
+  t: typeof tables = tables,
+): string => {
   const modal = chain(o, e).map((op, i) =>
     op === '-' ? (i === 0 ? 'it is false that' : 'not') : op,
   );
@@ -283,7 +286,7 @@ export const reading = (o: OracleFrame, e: Event, text: string): string => {
       throw new Error(`${sentenceKey(o.frame)}: no finite form of ${e.verb}`);
     verb = found;
   }
-  const r = roles(o, e);
+  const r = roles(o, e, t);
   const propertyArg = e.args.find((a) => a.args[2] === '2');
   const property =
     r.rule.target === 'T2' ? atom(o.properties.get(propertyArg?.args[3] ?? '') ?? '') : '';
@@ -313,8 +316,8 @@ export const owned = (o: OracleFrame, e: Event): Literal[] => {
   }
   return o.heads.filter((h) => h.name !== 'operator' && refs.has(h.args[1] ?? ''));
 };
-export const consumed = (o: OracleFrame, e: Event): Set<number> => {
-  const r = roles(o, e);
+export const consumed = (o: OracleFrame, e: Event, t: typeof tables = tables): Set<number> => {
+  const r = roles(o, e, t);
   const refs = new Set(
     [e.subject, r.selected?.args[3]].filter((x): x is string => x !== undefined && x !== null),
   );
