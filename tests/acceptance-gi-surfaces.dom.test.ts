@@ -1,4 +1,4 @@
-// Public App driven over the real saved image; only the canvas adapter is replaceable.
+// Public App over the declared DemoEngine fake; record inputs derive from verified bag bytes.
 import { readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
@@ -9,12 +9,12 @@ import App from '../src/App.svelte';
 import { ChatController } from '../src/chat/ChatController.svelte.js';
 import type { ChatClient, TurnEnd } from '../src/chat/client.js';
 import type { ChatEvent } from '../src/chat/events.js';
-import { DemoController } from '../src/demo/DemoController.svelte.js';
+import { DemoController, type DemoEngine } from '../src/demo/DemoController.svelte.js';
 import { locale } from '../src/i18n/locale.svelte.js';
 import { QUESTION_IDS, type QuestionId } from '../src/questions/catalog.js';
 
 import { ROOT, supersessionRecords } from './acceptance-gi-bag.js';
-import { LiveWorker } from './acceptance-gi-live.js';
+import { AcceptanceEngine } from './acceptance-gi-fake.js';
 
 const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
 const generated = join(ROOT, 'kb/generated');
@@ -33,6 +33,7 @@ const text = (node: Node | null): string => node?.textContent?.replace(/\s+/gu, 
 let root: HTMLElement;
 let app: ReturnType<typeof mount>;
 let demo: DemoController;
+let engine: AcceptanceEngine;
 let chat: ChatController;
 interface ScriptedTurn {
   events: readonly ChatEvent[];
@@ -110,7 +111,6 @@ const assertRecords = (group: Element, derived: boolean): void => {
 beforeEach(async () => {
   locale.set('en');
   replay = [];
-  vi.stubGlobal('Worker', LiveWorker);
   vi.stubGlobal('fetch', payloadFetch);
   vi.stubGlobal(
     'ResizeObserver',
@@ -126,7 +126,8 @@ beforeEach(async () => {
   });
   root = document.createElement('div');
   document.body.append(root);
-  demo = new DemoController();
+  engine = new AcceptanceEngine();
+  demo = new DemoController(engine as unknown as DemoEngine);
   chat = new ChatController({ host: demo, client: new ScriptedChat() });
   app = mount(App, { target: root, props: { controller: demo, chat } });
   flushSync();
@@ -162,6 +163,7 @@ describe('gi acceptance A4 — answer scope and retained evaluation context', ()
       flushSync();
       expect(text(expansion)).not.toBe('');
       expect(one('[data-answer-date]').getAttribute('data-answer-date')).toBe('');
+      expect(engine.scopeDates).toContain(null);
     },
   );
 
@@ -225,6 +227,12 @@ describe('gi acceptance A5 — chat captures the turn date and shares the exclus
     const turn = one('[data-evaluation-date="2022-12-28"]');
     expect(turn.querySelector('[data-scope-exclusions]')).not.toBeNull();
     for (const record of supersessionRecords) expect(text(turn)).toContain(record.text);
+    const card = one('[data-chat-card="q-acceptance-one"]', turn);
+    expect(text(card)).toContain('guideline_supersession(D,S,R,T)');
+    expect(text(card)).toContain('2022-12-28');
+    expect(text(card)).not.toContain('clinical_run(');
+    expect(engine.queryDates).toEqual(['2022-12-28']);
+    expect(engine.scopeDates).toContain('2022-12-28');
     const before = text(turn);
     setDate('2022-12-30');
     expect(turn.getAttribute('data-evaluation-date')).toBe('2022-12-28');
@@ -235,6 +243,8 @@ describe('gi acceptance A5 — chat captures the turn date and shares the exclus
       one('[data-evaluation-date="2022-12-30"]').querySelector('[data-scope-exclusions]'),
     ).not.toBeNull();
     expect(turn.getAttribute('data-evaluation-date')).toBe('2022-12-28');
+    expect(engine.queryDates).toEqual(['2022-12-28', '2022-12-30']);
+    expect(engine.scopeDates).toContain('2022-12-30');
   });
 
   it('A5.2 shows no exclusion line for a reply with model text alone', async () => {
