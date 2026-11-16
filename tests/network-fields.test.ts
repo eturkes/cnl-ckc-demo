@@ -35,6 +35,7 @@ import {
   inheritedRange,
   project,
   root,
+  synthetic,
   type Network,
 } from './support/network-subject.js';
 import { holds } from './support/property.js';
@@ -1067,5 +1068,50 @@ describe('clinical network fields', () => {
       fc.constantFrom('opioid-therapy', 'chronic-pain', 'acute-pain'),
       check,
     ));
+  });
+
+  it('G2R-D8 an earlier range low keeps clause attribution at its S2 block', () => {
+    const document = 'g2r-earlier-range';
+    const low = gid(document, 1, 'ref', 1);
+    const r1 = (n: number): string => gid(document, 1, 'ref', n);
+    const r2 = (n: number): string => gid(document, 2, 'ref', n);
+    const input = synthetic(document, [
+      {
+        text: 'At least 8 hours elapse.',
+        clauses: [
+          fact('entity', 'actual', low, 'hour', 'countable'),
+          fact('cardinality', 'actual', low, 'na', 'geq', '8'),
+          fact('unit', 'actual', low, 'hour'),
+          fact('event', 'actual', r1(2), 'elapse'),
+          fact('arg', 'actual', r1(2), '1', low),
+        ],
+      },
+      {
+        text: 'A clinician waits for the hours to 12 hours.',
+        clauses: [
+          fact('entity', 'actual', r2(1), 'clinician', 'countable'),
+          fact('cardinality', 'actual', r2(1), 'na', 'eq', '1'),
+          fact('entity', 'actual', r2(4), 'hour', 'countable'),
+          fact('cardinality', 'actual', r2(4), 'na', 'eq', '12'),
+          fact('unit', 'actual', r2(4), 'hour'),
+          fact('event', 'actual', r2(5), 'wait'),
+          fact('arg', 'actual', r2(5), '1', r2(1)),
+          fact('pp', 'actual', r2(5), 'for', low),
+          fact('interval', 'actual', r2(5), 'duration', low, 'hour', 'none'),
+          fact('pp', 'actual', r2(5), 'to', r2(4)),
+          fact('range', 'actual', low, r2(4)),
+        ],
+      },
+    ]);
+    const sites = parseClauseSites(input);
+    expect(sites.filter((s) => s.predicate === 'guideline_range').map((s) => s.sentence)).toEqual([2]);
+    const wait = project(input).occurrences.find((o) => o.sentence === 2);
+    expect(wait?.key).toBe(`${document}:2#1@ref(5)`);
+    expect(wait?.payload.filter((p) => p.name === 'range').map((p) => p.args)).toEqual([
+      ['hour', 'hour'],
+    ]);
+    expect(wait?.payload.filter((p) => p.name === 'interval').map((p) => p.args)).toEqual([
+      ['ref(5)', 'duration', 'hour', 'hour', 'none'],
+    ]);
   });
 });
