@@ -1,0 +1,9 @@
+layout-check: 288x320@2: 36 shown sets; 1 focus views; early rejection
+layout-check: 343x440@3: 31 shown sets; 1 focus views; early rejection
+layout-check: 1152x660@1: 34 shown sets; 1 focus views; early rejection
+layout-check: wall=40.757s
+layout-check: R1: 288x320@2/sample/0.018614228930284842/text "acute pain": font 600 0.241985px "Atkinson Hyperlegible Next" expected 600 13px "Atkinson Hyperlegible Next"
+layout-check: R1: 288x320@2/sample/0.018614228930284842/text "subacute pain": font 600 0.241985px "Atkinson Hyperlegible Next" expected 600 13px "Atkinson Hyperlegible Next"
+layout-check: R1: 288x320@2/sample/0.02897907305099323/text "acute pain": font 600 0.376728px "Atkinson Hyperlegible Next" expected 600 13px "Atkinson Hyperlegible Next"
+layout-check: R1: 288x320@2/sample/0.02897907305099323/text "subacute pain": font 600 0.376728px "Atkinson Hyperlegible Next" expected 600 13px "Atkinson Hyperlegible Next"
+layout-check: FAIL 1 predicates
