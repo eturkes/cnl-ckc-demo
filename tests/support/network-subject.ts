@@ -37,3 +37,59 @@ export const gid = (document: string, sentence: number, kind: 'ref' | 'box', n: 
   `'$guideline_id'(${kind === 'box' ? 'context' : 'product'},'${document}',${String(sentence)},${kind}(${String(n)}),[])`;
 export const fact = (name: string, ...args: string[]): string =>
   `guideline_${name}(${args.join(',')}).`;
+
+/** README-dist Skolem identity: coordinates plus the citing clause's dependency terms. */
+export const dependentGid = (
+  document: string,
+  sentence: number,
+  kind: 'ref' | 'box',
+  n: number,
+  deps: readonly string[],
+): string => gid(document, sentence, kind, n).replace(',[])', `,[${deps.join(',')}])`);
+
+/** g2r W2 verbatim; the optional ordinary argument also cites Low but owns no time pattern. */
+export const inheritedRange = (ordinaryArgument = false): Map<string, Uint8Array> => {
+  const document = 'range-inherited';
+  const id = (kind: 'ref' | 'box', n: number): string =>
+    dependentGid(document, 1, kind, n, ['Q', 'B', 'C']);
+  const context = id('box', 1);
+  const high = id('ref', 4);
+  const event = id('ref', 5);
+  const other = id('ref', 6);
+  const body = [
+    'guideline_event(actual,B,elapse)',
+    'guideline_arg(actual,B,1,Q)',
+    'guideline_cardinality(actual,Q,na,D,N)',
+    'guideline_unit(actual,Q,U)',
+    'guideline_satisfies(D,N,U,geq,8,hour)',
+    'guideline_entity(actual,C,clinician,countable)',
+    'guideline_cardinality(actual,C,na,eq,1)',
+  ].join(', ');
+  const heads = [
+    fact('operator', 'actual', context, 'should'),
+    fact('entity', context, high, 'hour', 'countable'),
+    fact('cardinality', context, high, 'na', 'eq', '12'),
+    fact('unit', context, high, 'hour'),
+    fact('event', context, event, 'wait'),
+    fact('arg', context, event, '1', 'C'),
+    fact('pp', context, event, 'to', high),
+    fact('range', context, 'Q', high),
+    fact('pp', context, event, 'for', 'Q'),
+    fact('interval', context, event, 'duration', 'Q', 'hour', 'none'),
+    ...(ordinaryArgument
+      ? [
+          fact('event', context, other, 'mention'),
+          fact('arg', context, other, '1', 'C'),
+          fact('arg', context, other, '2', 'Q'),
+        ]
+      : []),
+  ];
+  return synthetic(document, [
+    {
+      text: ordinaryArgument
+        ? 'If at least 8 hours elapse then every clinician should wait for the hours to 12 hours and mention the hours.'
+        : 'If at least 8 hours elapse then every clinician should wait for the hours to 12 hours.',
+      clauses: heads.map((head) => `${head.slice(0, -1)} :- ${body}.`),
+    },
+  ]);
+};

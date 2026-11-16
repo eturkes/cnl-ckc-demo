@@ -30,6 +30,7 @@ import {
   fact,
   files,
   gid,
+  inheritedRange,
   project,
   root,
   type Network,
@@ -983,5 +984,26 @@ describe('clinical network fields', () => {
     const model = derive(bag([{ id: doc, sentences: [{ ...plain, clauses: guarded }] }]));
     const o = model.occurrences.find((x) => x.document === doc);
     expect(o?.guards).toEqual({ scope: null, supersession: '20221229' });
+  });
+
+  it('G2R-D1 W2 inherits its range low and owns every consequent literal', () => {
+    const input = inheritedRange();
+    const { frames } = deriveFrames(input);
+    expect(frames).toHaveLength(1);
+    const frame = frames[0];
+    const model = project(input);
+    expect(model.occurrences).toHaveLength(1);
+    const wait = model.occurrences[0];
+    expect(wait).toMatchObject({ key: 'range-inherited:1#1@ref(5)', event: 'ref(5)' });
+    expect(wait?.payload.filter((p) => p.name === 'range').map((p) => p.args)).toEqual([
+      ['dep(0)', 'hour'],
+    ]);
+    expect(wait?.payload.filter((p) => p.name === 'interval').map((p) => p.args)).toEqual([
+      ['ref(5)', 'duration', 'dep(0)', 'hour', 'none'],
+    ]);
+    for (const head of frame?.heads ?? []) {
+      if (head.name === 'guideline_operator') continue;
+      expect(model.occurrences.filter((o) => o.lines.includes(head.line)), head.name).toHaveLength(1);
+    }
   });
 });
