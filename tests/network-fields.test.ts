@@ -1006,4 +1006,22 @@ describe('clinical network fields', () => {
       expect(model.occurrences.filter((o) => o.lines.includes(head.line)), head.name).toHaveLength(1);
     }
   });
+
+  it('G2R-D2 a range follows its interval rather than an ordinary argument with the same low', () => {
+    const model = project(inheritedRange(true));
+    expect(model.occurrences.map((o) => o.key).sort()).toEqual([
+      'range-inherited:1#1@ref(5)',
+      'range-inherited:1#1@ref(6)',
+    ]);
+    const wait = model.occurrences.find((o) => o.event === 'ref(5)');
+    const mention = model.occurrences.find((o) => o.event === 'ref(6)');
+    expect(wait?.payload.filter((p) => p.name === 'range').map((p) => p.args)).toEqual([
+      ['dep(0)', 'hour'],
+    ]);
+    expect(wait?.payload.filter((p) => p.name === 'interval').map((p) => p.args)).toEqual([
+      ['ref(5)', 'duration', 'dep(0)', 'hour', 'none'],
+    ]);
+    expect(mention?.payload.filter((p) => p.name === 'range' || p.name === 'interval')).toEqual([]);
+    expect(model.occurrences.filter((o) => o.payload.some((p) => p.name === 'range')).map((o) => o.event)).toEqual(['ref(5)']);
+  });
 });
