@@ -35,6 +35,18 @@ else if (kind === 'G7') {
   if (n === undefined) throw new Error('positive control: secondary component required');
   n.x = first.x;
   n.y = first.y;
+} else if (kind === 'G8-inventory') {
+  const key = Object.keys(asset.focus)[0];
+  if (key === undefined) throw new Error('positive control: focus view required');
+  delete asset.focus[key];
+} else if (kind === 'G8-overlap') {
+  const pair = Object.values(asset.focus).find((points) => points.length >= 2);
+  const a = pair?.[0];
+  const b = pair?.[1];
+  if (a === undefined || b === undefined)
+    throw new Error('positive control: two focus points required');
+  b[1] = a[1];
+  b[2] = a[2];
 } else if (kind === 'G9') first.W = 4000;
 else throw new Error(`unknown planted defect ${kind}`);
 writeFileSync(output, JSON.stringify(asset));

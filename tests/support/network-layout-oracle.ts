@@ -29,8 +29,9 @@ export type Network = {
   schemaVersion: number;
   envelope: Record<string, string>;
   concepts: { id: string; label: string; class?: string }[];
-  lines: { id: string; source: string; target: string; reading?: string }[];
-  loops: { id: string; concept: string; reading: string }[];
+  lines: { id: string; source: string; target: string; reading?: string; occurrences?: string[] }[];
+  loops: { id: string; concept: string; reading: string; occurrences?: string[] }[];
+  occurrences?: { key: string; document: string; sentence: number }[];
   [key: string]: unknown;
 };
 export type Layout = {
@@ -40,6 +41,7 @@ export type Layout = {
   row: { y: number; D: number };
   nodes: Node[];
   blocks: (Size & { id: string; readings: string[][] })[];
+  focus: Record<string, [string, number, number][]>;
 };
 export type Canvas = { width: number; height: number };
 export type Frame = { zoom: number; pan: { x: number; y: number } };
