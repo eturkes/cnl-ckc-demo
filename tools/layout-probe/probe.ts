@@ -180,8 +180,17 @@ const boot = async (input: {
   ink: Ink;
   sentinel?: boolean;
   failFast?: boolean;
+  canvas: { width: number; height: number; dpr: number };
 }) => {
   failFast = input.failFast ?? false;
+  if (
+    devicePixelRatio !== input.canvas.dpr ||
+    host.clientWidth !== input.canvas.width ||
+    host.clientHeight !== input.canvas.height
+  )
+    throw new Error(
+      `DPR calibration failed: requested ${JSON.stringify(input.canvas)}, actual ${String(host.clientWidth)}x${String(host.clientHeight)}@${String(devicePixelRatio)}`,
+    );
   sets = input.sets;
   frames.clear();
   ink = input.ink;
@@ -224,12 +233,17 @@ const boot = async (input: {
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
   draw();
   req(
-    host.querySelectorAll('canvas').length === 1 &&
-      canvas.width === host.clientWidth * devicePixelRatio &&
-      canvas.height === host.clientHeight * devicePixelRatio,
-    'R3',
-    'canvas backing store does not match DPR',
+    host.querySelectorAll('canvas').length === 1,
+    'R2',
+    'adapter did not append exactly one canvas',
   );
+  if (
+    canvas.width !== input.canvas.width * input.canvas.dpr ||
+    canvas.height !== input.canvas.height * input.canvas.dpr
+  )
+    throw new Error(
+      `canvas backing-store calibration failed: ${String(canvas.width)}x${String(canvas.height)}, expected ${String(input.canvas.width * input.canvas.dpr)}x${String(input.canvas.height * input.canvas.dpr)}`,
+    );
   const fit = fullFrame().zoom;
   boundaries = scene.layout.nodes.filter((n) => n.reveal > fit);
   req(boundaries.length >= 5 && sets.length > 0, 'R3', 'empty reveal/focus inventory');

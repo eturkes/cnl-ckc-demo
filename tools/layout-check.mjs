@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { createServer } from 'vite';
 
-import { launch } from './browser.mjs';
+import { launch } from './layout-probe/browser.mjs';
 import { focusSets } from './kb/layout.mjs';
 import { inkOf } from './layout-probe/ink.mjs';
 import { failedPredicate, predicateFailure } from './layout-probe/failure.mjs';
@@ -183,7 +183,7 @@ try {
     await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
     await page.waitForFunction('window.layoutProbe !== undefined');
     const inventory = /** @type {{ boundaries: number, focus: number }} */ (
-      await run(page, '(input) => window.layoutProbe.boot(input)', payload)
+      await run(page, '(input) => window.layoutProbe.boot(input)', { ...payload, canvas: viewport })
     );
     phase = `${at}/full-samples`;
     await run(page, 'window.layoutProbe.samples()');
@@ -290,7 +290,11 @@ try {
   });
   await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
   await page.waitForFunction('window.layoutProbe !== undefined');
-  await run(page, '(input) => window.layoutProbe.boot(input)', { ...payload, sentinel: true });
+  await run(page, '(input) => window.layoutProbe.boot(input)', {
+    ...payload,
+    sentinel: true,
+    canvas: { width: 1152, height: 660, dpr: 1 },
+  });
   const cases = /** @type {{ labels: string[], boundaries: { id: string, reveal: number }[] }} */ (
     await run(page, 'window.layoutProbe.pixelCases()')
   );

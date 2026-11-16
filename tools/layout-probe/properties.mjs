@@ -5,7 +5,7 @@ import { failedPredicate } from './failure.mjs';
  * @param {import('../browser.mjs').Page} page
  * @param {(page: import('../browser.mjs').Page, expression: string, arg?: unknown) => Promise<unknown>} run
  * @param {{ width: number, height: number }} viewport
- * @param {{ concepts: {id:string}[], lines: {id:string}[] }} network
+ * @param {{ readonly concepts: readonly {readonly id:string}[], readonly lines: readonly {readonly id:string}[] }} network
  * @param {boolean} failFast
  * @param {(ok:boolean,rule:string,detail:string)=>void} require_
  */

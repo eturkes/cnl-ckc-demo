@@ -1,0 +1,4 @@
+pinned shell /home/eturkes/Projects/cnl-ckc-demo/.claude/worktrees/agent-abb05350c55c78cb3/node_modules/.cache/ms-playwright/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell
+{"requested":1,"observed":{"dpr":1,"width":288,"height":320,"media":[true,false,false]}}
+{"requested":2,"observed":{"dpr":2,"width":288,"height":320,"media":[false,true,false]}}
+{"requested":3,"observed":{"dpr":3,"width":288,"height":320,"media":[false,false,true]}}

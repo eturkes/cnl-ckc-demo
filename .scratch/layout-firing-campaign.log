@@ -1,0 +1,40 @@
+heavy: all 2 slots busy, waiting:
+slot 1: 1506499 since 07:31:09: nice -n 19 /home/eturkes/Projects/cnl-ckc/.scratch/imp/d1e/inventory.sh /home/eturkes/Projects/cnl-ckc/.scratch/imp/d1e /home/eturkes/Projects/cnl-ckc/.scratch/worktrees/rerun /home/eturkes/Projects/cnl-ckc/.scratch/worktrees/d1e/prototype/sb1/ta/target/release/ta
+slot 2: 995387 since 06:27:22: nice -n 19 /home/eturkes/Projects/cnl-ckc/.scratch/imp/d1e/x100.sh /home/eturkes/Projects/cnl-ckc/.scratch/imp/d1e /home/eturkes/Projects/cnl-ckc/.scratch/worktrees/rerun
+[worktree-agent-abb05350c55c78cb3 d05929d] test(g4b strict witness): one Canvas contract defect planted → require R3 refusal
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FIRING strict rc=1 layout-check: R3: 288x320@2/boundary/in/opioid-therapy/0.0490500637650829/shown-set missing=opioid-therapy extra=none
+FAIL-FAST strict rc=1
+[worktree-agent-abb05350c55c78cb3 d35b2af] test(g4b strict firing): planted renderer defect → R3 rejects it
+ 4 files changed, 29 insertions(+), 1 deletion(-)
+ create mode 100644 .scratch/layout-fast-red.log
+ create mode 100644 .scratch/layout-fire-strict.log
+ create mode 100644 .scratch/layout-firing.tsv
+[worktree-agent-abb05350c55c78cb3 ce14727] test(g4b sizes witness): one Canvas contract defect planted → require R1 refusal
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FIRING sizes rc=1 layout-check: R1: 288x320@2/sample/0.018614228930284842/text "acute pain": font 600 0.241985px "Atkinson Hyperlegible Next" expected 600 13px "Atkinson Hyperlegible Next"
+[worktree-agent-abb05350c55c78cb3 e3f366e] test(g4b sizes firing): planted renderer defect → R1 rejects it
+ 3 files changed, 11 insertions(+), 1 deletion(-)
+ create mode 100644 .scratch/layout-fire-sizes.log
+[worktree-agent-abb05350c55c78cb3 3eb5ec5] test(g4b gap witness): one Canvas contract defect planted → require R2 refusal
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FIRING gap rc=1 layout-check: R2: 288x320@2/concept:acute-pain/acute-pain/block/0: baseline 66 expected 70
+[worktree-agent-abb05350c55c78cb3 107a7e4] test(g4b gap firing): planted renderer defect → R2 rejects it
+ 3 files changed, 11 insertions(+), 1 deletion(-)
+ create mode 100644 .scratch/layout-fire-gap.log
+[worktree-agent-abb05350c55c78cb3 456e900] test(g4b cap witness): one Canvas contract defect planted → require R2 refusal
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FIRING cap rc=1 layout-check: R2: 288x320@2/concept:acute-pain/acute-pain/block/2: missing/duplicate/wrong line
+[worktree-agent-abb05350c55c78cb3 06f889e] test(g4b cap firing): planted renderer defect → R2 rejects it
+ 3 files changed, 12 insertions(+), 1 deletion(-)
+ create mode 100644 .scratch/layout-fire-cap.log
+[worktree-agent-abb05350c55c78cb3 d6d3c72] test(g4b invisible witness): one Canvas contract defect planted → require R3PX refusal
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FIRING invisible rc=1 layout-check: R3PX: acute-pain@1 expected=true sentinel ink inside=0 outside=0 layers=1
+[worktree-agent-abb05350c55c78cb3 6a87900] test(g4b invisible firing): planted renderer defect → R3PX rejects it
+ 3 files changed, 15 insertions(+), 1 deletion(-)
+ create mode 100644 .scratch/layout-fire-invisible.log
+[worktree-agent-abb05350c55c78cb3 3616694] test(g4b dpr witness): one Canvas contract defect planted → require R3 refusal
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FIRING dpr rc=0 
+Unexpected witness verdict. Stop without credit.
