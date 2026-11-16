@@ -22,7 +22,7 @@ import { parseClauseSites } from '../tools/kb/provenance.mjs';
 
 import { bagFiles } from './clinical-test-support.js';
 import { holds } from './support/property.js';
-import { fact, gid, synthetic } from './support/network-subject.js';
+import { dependentGid, earlierReference, fact, gid, synthetic } from './support/network-subject.js';
 
 const sites = parseClauseSites(bagFiles);
 const { frames, records } = sentenceFrames(sites);
@@ -306,6 +306,24 @@ describe('sentence frames', () => {
         { text: 'There is a naloxone.', clauses: [fact('entity', 'actual', id, 'naloxone', 'countable')] },
       ]);
       expect(() => deriveFrames(firstPosition), id).toThrow(/prolog-sentence:.*line/u);
+    }
+  });
+
+  it('G2R-D10 an earlier referent with an unbound dependency is refused by referent and variable', () => {
+    const oldId = dependentGid('earlier-arg', 1, 'ref', 1, ['B']);
+    for (const variable of ['_', 'Z']) {
+      const unbound = dependentGid('earlier-arg', 1, 'ref', 1, [variable]);
+      const input = new Map(
+        [...earlierReference('arg')].map(([path, bytes]) => [
+          path,
+          new TextEncoder().encode(decoder.decode(bytes).replaceAll(oldId, unbound)),
+        ]),
+      );
+      const run = (): unknown => deriveFrames(input);
+      expect(run, variable).toThrow(FrameError);
+      expect(run, variable).toThrow(/unbound/iu);
+      expect(run, variable).toThrow(/earlier-arg.*(?:1|ref\(1\))/u);
+      expect(run, variable).toThrow(/variable|dep\([0-9]+\)|\b[A-Z]\b|_/u);
     }
   });
 });
