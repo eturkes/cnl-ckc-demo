@@ -6,14 +6,15 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 export const CLOSURE_FILES = [
   ['font', join(root, 'node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2')],
   ['geometry', join(root, 'src/network/geometry.ts')],
+  ['focus', join(root, 'src/network/focus.ts')],
   ['layout', join(root, 'tools/kb/layout.mjs')],
   ['child', join(root, 'tools/kb/layout-child.mjs')],
   ['lockfile', join(root, 'pnpm-lock.yaml')],
 ];
-export const measureLabel = (text) => ({ lines: [text], W: 0, H: 0 });
+export const measureLabel = async (text) => ({ lines: [text], W: 0, H: 0 });
 export const closureOf = () => ({ digest: '0'.repeat(64), parts: {} });
 export const validateLayout = () => [];
-export const layoutNetwork = () => ({ metrics: {}, row: { y: 0, D: 0 }, nodes: [], blocks: [] });
+export const layoutNetwork = (network) => ({ metrics: {}, row: { y: 0, D: 0 }, nodes: network.concepts.map((c) => ({ id: c.id, label: [c.label], x: 0, y: 0, W: 60, H: 19, reveal: 1, degree: 0, component: 0 })), blocks: [] });
 let serial = 0;
 export const buildLayout = async (network, options = {}) => {
   const dir = options.cacheDir;

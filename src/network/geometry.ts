@@ -1,7 +1,7 @@
 // tester-11 red witness only; MAIN merges tests, never this stub.
-import { fullFrame } from '../../tests/support/network-layout-oracle.ts';
-export const METRICS = {};
-export const ANCHORS: string[] = [];
+import { fullFrame, metrics, anchors } from '../../tests/support/network-layout-oracle.ts';
+export const METRICS = metrics;
+export const ANCHORS: string[] = anchors;
 export const labelWidth = (): number => 0;
 export const labelHeight = (): number => 0;
 export const boxOf = (): { left: number; right: number; top: number; bottom: number } => ({

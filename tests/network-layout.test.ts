@@ -108,7 +108,7 @@ const cacheOptions = (): BuildOptions => ({
   deadlineMs: 4000,
   postLayoutMs: 700,
 });
-const childPath = (name: string): string => join(root, `tests/support/network-layout-${name}.mjs`);
+const childPath = (name: string): string => join(root, `tests/support/network-layout-${name}.ts`);
 const decode = (result: Build): Layout =>
   JSON.parse(Buffer.from(result.bytes).toString('utf8')) as Layout;
 const checkedNode = (id: string): Node => {
@@ -166,6 +166,25 @@ const generatedNode = fc.record({
   H: fc.integer({ min: 1, max: 500 }),
   degree: fc.integer({ min: 0, max: 100 }),
 });
+const defects = ['missing-node', 'bad-row', 'overlap', 'bad-reveal', 'hidden-anchor'] as const;
+const corrupt = (source: Layout, defect: (typeof defects)[number]): Layout => {
+  const broken = structuredClone(source);
+  const a = broken.nodes[0];
+  const b = broken.nodes[1];
+  if (a === undefined || b === undefined) throw new Error('layout must contain anchors');
+  if (defect === 'missing-node') broken.nodes.pop();
+  if (defect === 'bad-row') a.y -= 1;
+  if (defect === 'overlap') {
+    b.x = a.x;
+    b.y = a.y;
+  }
+  if (defect === 'bad-reveal') {
+    expect(broken.nodes.some((n) => !anchors.includes(n.id) && n.reveal > 0)).toBe(true);
+    for (const n of broken.nodes) if (!anchors.includes(n.id)) n.reveal = 0;
+  }
+  if (defect === 'hidden-anchor') a.reveal = 1;
+  return broken;
+};
 
 // Asset predicates use independent geometry/shaping, not validateLayout's verdict.
 describe('clinical network layout asset', () => {
@@ -227,6 +246,7 @@ describe('clinical network layout asset', () => {
       'network',
       'font',
       'geometry',
+      'focus',
       'layout',
       'child',
       'lockfile',
@@ -244,6 +264,7 @@ describe('clinical network layout asset', () => {
     const expectedPaths: FilePart[] = [
       ['font', fileURLToPath(fontPath)],
       ['geometry', join(root, 'src/network/geometry.ts')],
+      ['focus', join(root, 'src/network/focus.ts')],
       ['layout', join(root, 'tools/kb/layout.mjs')],
       ['child', join(root, 'tools/kb/layout-child.mjs')],
       ['lockfile', join(root, 'pnpm-lock.yaml')],
@@ -363,6 +384,13 @@ describe('clinical network layout asset', () => {
   );
 });
 
+describe('clinical network layout validator', () => {
+  it.each(defects)('G1 validator grades the real asset then rejects %s under G1-G5', (defect) => {
+    expect(producer.validateLayout(layout, network)).toEqual([]);
+    expect(producer.validateLayout(corrupt(layout, defect), network).length).toBeGreaterThan(0);
+  });
+});
+
 describe('clinical network shared geometry', () => {
   it('G6 metrics, width, height and optional block offsets follow the screen box model (property)', () => {
     expect(geometry.METRICS).toEqual(metrics);
@@ -451,6 +479,22 @@ describe('clinical network shared geometry', () => {
     );
   });
 
+  it('G6 pinned minimal counterexamples retain coincident boxes and anchor-first reveal order', () => {
+    const a = node('a', { W: 1, H: 1 });
+    const b = node('b', { W: 1, H: 1 });
+    expect(geometry.sep(a, b)).toBe(Infinity);
+    expect(geometry.overlaps(a, b, 1)).toBe(true);
+    expect(geometry.reveals([b, a])).toEqual([
+      { id: 'a', reveal: 0 },
+      { id: 'b', reveal: Infinity },
+    ]);
+    const nodes = [
+      node('concept-0', { W: 1, H: 1 }),
+      ...anchors.map((id, i) => node(id, { x: i * 10000 })),
+    ];
+    expect(geometry.reveals(nodes)).toEqual(revelation(nodes));
+  });
+
   it('G4 generated reveal schedules stay collision-free at every threshold and reachable midpoint (property)', () => {
     holds(
       fc.property(fc.array(generatedNode, { minLength: 2, maxLength: 12 }), (values) => {
@@ -461,7 +505,15 @@ describe('clinical network shared geometry', () => {
           reveal: schedule.find((s) => s.id === n.id)?.reveal ?? NaN,
         }));
         expect(schedule).toEqual(revelation(nodes));
-        const zooms = [0, 1, ...schedule.map((s) => s.reveal).filter(Number.isFinite)];
+        const thresholds = [
+          0,
+          1,
+          ...schedule.map((s) => s.reveal).filter((z) => Number.isFinite(z) && z >= 0 && z <= 1),
+        ].sort((a, b) => a - b);
+        const zooms = [
+          ...thresholds,
+          ...thresholds.slice(1).map((z, i) => (z + (thresholds[i] ?? 0)) / 2),
+        ];
         for (const z of zooms)
           expect(
             pairProblems(
@@ -549,6 +601,16 @@ describe('clinical network label measurement', () => {
 });
 
 describe('clinical network build child and cache', () => {
+  it('G2 anchors in separate line components refuse the build by name', async () => {
+    const net = synthetic();
+    net.lines = net.lines.filter(
+      (line) => line.source !== 'acute-pain' && line.target !== 'acute-pain',
+    );
+    await expect(producer.buildLayout(net, { ...cacheOptions(), force: true })).rejects.toThrow(
+      /anchor/iu,
+    );
+  }, 6000);
+
   it('G10 two fresh forced children produce byte-identical complete assets', async () => {
     const net = synthetic();
     const original = structuredClone(net);
@@ -574,10 +636,8 @@ describe('clinical network build child and cache', () => {
       postLayoutMs: 100,
       child: childPath('held-timer'),
     });
-    await expect(run).rejects.toMatchObject({
-      name: 'LayoutError',
-      message: expect.stringContaining('post-layout exit deadline'),
-    });
+    await expect(run).rejects.toThrow('post-layout exit deadline');
+    await expect(run).rejects.toHaveProperty('name', 'LayoutError');
   }, 6000);
 
   it('G11 endless layout refuses by its whole-run deadline', async () => {
@@ -588,10 +648,8 @@ describe('clinical network build child and cache', () => {
       postLayoutMs: 100,
       child: childPath('endless'),
     });
-    await expect(run).rejects.toMatchObject({
-      name: 'LayoutError',
-      message: expect.stringContaining('whole-run deadline'),
-    });
+    await expect(run).rejects.toThrow('whole-run deadline');
+    await expect(run).rejects.toHaveProperty('name', 'LayoutError');
   }, 3000);
 
   it('G11 normal child exits on its own and returns a usable artifact before the deadlines', async () => {
@@ -628,26 +686,13 @@ describe('clinical network build child and cache', () => {
     ).rejects.toThrow('whole-run deadline');
   }, 6000);
 
-  it.each(['missing-node', 'bad-row', 'overlap', 'bad-reveal', 'hidden-anchor'])(
+  it.each(defects)(
     'G12 cache hit grades G1-G5 and refuses planted %s',
     async (defect) => {
       const net = synthetic();
       const options = cacheOptions();
       const first = await producer.buildLayout(net, options);
-      const broken = decode(first);
-      const a = broken.nodes[0];
-      const b = broken.nodes[1];
-      if (a === undefined || b === undefined)
-        throw new Error('synthetic layout must contain anchors');
-      if (defect === 'missing-node') broken.nodes.pop();
-      if (defect === 'bad-row') a.y -= 1;
-      if (defect === 'overlap') {
-        b.x = a.x;
-        b.y = a.y;
-      }
-      if (defect === 'bad-reveal')
-        for (const n of broken.nodes) if (!anchors.includes(n.id)) n.reveal = 0;
-      if (defect === 'hidden-anchor') a.reveal = 1;
+      const broken = corrupt(decode(first), defect);
       writeFileSync(first.path, JSON.stringify(broken));
       await expect(
         producer.buildLayout(net, { ...options, child: childPath('endless'), deadlineMs: 150 }),
@@ -656,17 +701,19 @@ describe('clinical network build child and cache', () => {
     6000,
   );
 
-  it.each(['network', 'font', 'geometry', 'layout', 'child', 'lockfile'])(
+  it.each(['network', 'font', 'geometry', 'focus', 'layout', 'child', 'lockfile'])(
     'G12 changing only closure part %s recomputes its digest and misses the cache',
     async (changed) => {
       const net = synthetic();
       const options = cacheOptions();
       const dir = temporary();
-      const files: FilePart[] = ['font', 'geometry', 'layout', 'child', 'lockfile'].map((name) => {
-        const path = join(dir, name);
-        writeFileSync(path, `${name}:original`);
-        return [name, path];
-      });
+      const files: FilePart[] = ['font', 'geometry', 'focus', 'layout', 'child', 'lockfile'].map(
+        (name) => {
+          const path = join(dir, name);
+          writeFileSync(path, `${name}:original`);
+          return [name, path];
+        },
+      );
       const before = hashFiles(net, files);
       expect(producer.closureOf(net, files)).toEqual(before);
       const first = await producer.buildLayout(net, { ...options, closureFiles: files });
