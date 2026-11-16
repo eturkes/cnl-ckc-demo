@@ -9,6 +9,7 @@ import {
   bodyBoxes,
   canonicalClause,
   chainOf,
+  deriveFrames,
   FrameError,
   frameKey,
   readClause,
@@ -21,6 +22,7 @@ import { parseClauseSites } from '../tools/kb/provenance.mjs';
 
 import { bagFiles } from './clinical-test-support.js';
 import { holds } from './support/property.js';
+import { fact, gid, synthetic } from './support/network-subject.js';
 
 const sites = parseClauseSites(bagFiles);
 const { frames, records } = sentenceFrames(sites);
@@ -263,5 +265,47 @@ describe('sentence frames', () => {
     expect(
       frames.reduce((n, f) => n + f.heads.filter((h) => h.name === 'guideline_event').length, 0),
     ).toBe(scannedEvents);
+  });
+
+  it('G2R-D5 foreign documents, future sentences and earlier non-product ids stay refused by name', () => {
+    const document = 'g2r-invalid';
+    const first = gid(document, 1, 'ref', 1);
+    const actor = gid(document, 2, 'ref', 1);
+    const event = gid(document, 2, 'ref', 2);
+    const invalid = [
+      { id: gid('another-document', 1, 'ref', 1), reading: 'another-document:1' },
+      { id: gid(document, 3, 'ref', 1), reading: `${document}:3` },
+      { id: gid(document, 1, 'box', 1), reading: `${document}:1` },
+      { id: `'$guideline_id'(witness,'${document}',1,ref(1),[])`, reading: `${document}:1` },
+    ];
+    for (const { id, reading } of invalid) {
+      const sentences = [
+        {
+          text: 'There is a naloxone.',
+          clauses: [
+            fact('entity', 'actual', first, 'naloxone', 'countable'),
+            fact('cardinality', 'actual', first, 'na', 'eq', '1'),
+          ],
+        },
+        {
+          text: 'A clinician considers the naloxone.',
+          clauses: [
+            fact('entity', 'actual', actor, 'clinician', 'countable'),
+            fact('cardinality', 'actual', actor, 'na', 'eq', '1'),
+            fact('event', 'actual', event, 'consider'),
+            fact('arg', 'actual', event, '1', actor),
+            fact('arg', 'actual', event, '2', id),
+          ],
+        },
+      ];
+      const run = (): unknown => deriveFrames(synthetic(document, sentences));
+      expect(run, id).toThrow(FrameError);
+      expect(run, id).toThrow(`id names ${reading}`);
+      const firstPosition = synthetic(document, [
+        sentences[0] as (typeof sentences)[number],
+        { text: 'There is a naloxone.', clauses: [fact('entity', 'actual', id, 'naloxone', 'countable')] },
+      ]);
+      expect(() => deriveFrames(firstPosition), id).toThrow(/prolog-sentence:.*line/u);
+    }
   });
 });
