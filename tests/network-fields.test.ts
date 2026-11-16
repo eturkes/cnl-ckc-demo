@@ -1041,7 +1041,16 @@ describe('clinical network fields', () => {
     const input = earlierReference('order', 1, 'therapy-start');
     const { frames } = deriveFrames(input);
     const second = frames.find((f) => f.sentence === 2);
-    expect(second?.deps).toEqual(['A', 'B']);
+    // g1 canonicalizes body variables first: S2's own Deps = clinician then patient;
+    // the earlier product cites only that patient, never a replacement dependency list.
+    const ownDeps = second?.body.flatMap((item) =>
+      'literal' in item && item.literal.name === 'guideline_entity'
+        ? item.literal.args.slice(1, 2)
+        : [],
+    );
+    expect(ownDeps).toHaveLength(2);
+    expect(second?.deps).toEqual(ownDeps);
+    expect(second?.deps).not.toEqual(ownDeps?.slice(1));
     const model = project(input);
     const occurrence = model.occurrences.find((o) => o.sentence === 2);
     expect(occurrence).toMatchObject({
