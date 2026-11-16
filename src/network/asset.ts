@@ -11,6 +11,8 @@ export interface LayoutNode {
   W: number;
   H: number;
   reveal: number;
+  degree: number;
+  anchor: boolean;
 }
 export interface LayoutBlock {
   id: string;

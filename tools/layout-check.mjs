@@ -65,14 +65,15 @@ const CANVASES = [
   { width: 343, height: 440 },
   { width: 1152, height: 660 },
 ];
+/** @param {string} path @returns {unknown} */
+const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 const network = /** @type {Parameters<typeof focusSets>[0]} */ (
-  /** @type {unknown} */ (
-    JSON.parse(readFileSync(resolve(ROOT, 'kb/generated/graph/clinical-network.json'), 'utf8'))
-  )
+  readJson(resolve(ROOT, 'kb/generated/graph/clinical-network.json'))
 );
 const sets = focusSets(network);
 /** @param {import('./browser.mjs').Page} page @param {string} expression @param {unknown} [arg] */
-const run = (page, expression, arg) => page.evaluate(expression, arg);
+const run = (page, expression, arg) =>
+  page.evaluate(arg === undefined ? expression : `(${expression})(${JSON.stringify(arg)})`);
 /** @param {import('./browser.mjs').Page} page */
 const resultOf = async (page) =>
   /** @type {import('./layout-probe/probe.js').Result} */ (
@@ -91,6 +92,7 @@ const control = async () => {
   };
   child.stdout.on('data', scan);
   child.stderr.on('data', scan);
+  /** @type {number | null} */
   const code = await new Promise((resolve_, reject) => {
     child.once('error', reject);
     child.once('close', (/** @type {number | null} */ code) => resolve_(code));

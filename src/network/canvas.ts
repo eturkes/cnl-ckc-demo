@@ -114,7 +114,9 @@ export const mountNetworkCanvas = (
         data: { id: n.id },
         style: {
           'background-color': token(
-            `--concept-${n.class}` in {} ? `--concept-${n.class}` : '--concept-other',
+            tokens.getPropertyValue(`--concept-${n.class}`).trim() !== ''
+              ? `--concept-${n.class}`
+              : '--concept-other',
           ),
         },
       }));
@@ -139,7 +141,7 @@ export const mountNetworkCanvas = (
               'text-halign': 'center',
               'text-valign': 'bottom',
               'text-wrap': 'wrap',
-              'text-max-width': 1e9,
+              'text-max-width': '1000000000px',
               color: text,
               'text-outline-color': outline,
               'border-width': 0,

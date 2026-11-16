@@ -253,11 +253,20 @@ const boot = async (input: FocusSet[], sentinel = false) => {
     canvas.style.setProperty('--text-muted', '#ff00ff');
   }
   adapter = mountNetworkCanvas(canvas, () => undefined);
+  full();
   cy = (canvas as unknown as { _cyreg: { cy: Core } })._cyreg.cy;
   require_(!!cy, 'R2', 'container has no Cytoscape registration');
-  full();
   await paint();
-  const fit = frameFull(scene.layout, size).zoom;
+  const fit = frameFull(
+    {
+      nodes: scene.layout.nodes.map((n) => ({
+        ...n,
+        degree: 0,
+        anchor: ANCHORS.some((a) => a === n.id),
+      })),
+    },
+    size,
+  ).zoom;
   boundaries = [
     ...new Set(scene.layout.nodes.filter((n) => n.reveal > fit).map((n) => n.reveal)),
   ].sort((a, b) => a - b);
@@ -271,7 +280,16 @@ const boot = async (input: FocusSet[], sentinel = false) => {
 
 const samples = () => {
   full();
-  const frame = frameFull(scene.layout, size);
+  const frame = frameFull(
+    {
+      nodes: scene.layout.nodes.map((n) => ({
+        ...n,
+        degree: 0,
+        anchor: ANCHORS.some((a) => a === n.id),
+      })),
+    },
+    size,
+  );
   checkFrame(frame, 'full/fit');
   require_(
     near(cy.minZoom(), frame.zoom) && near(cy.maxZoom(), METRICS.maxZoom),
@@ -395,7 +413,16 @@ const show = async (key: string) => {
 const pixelCases = () => {
   const three = scene.layout.nodes.find((n) => n.label.length === 3);
   if (!three) throw new Error('no three-line label');
-  const fit = frameFull(scene.layout, size).zoom;
+  const fit = frameFull(
+    {
+      nodes: scene.layout.nodes.map((n) => ({
+        ...n,
+        degree: 0,
+        anchor: ANCHORS.some((a) => a === n.id),
+      })),
+    },
+    size,
+  ).zoom;
   const candidates = scene.layout.nodes.filter((n) => n.reveal > fit && n.reveal < 1);
   const sampled = Array.from(
     { length: 5 },
