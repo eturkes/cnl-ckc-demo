@@ -26,6 +26,7 @@ import {
   sentenceKey,
 } from './support/network-oracle.js';
 import {
+  earlierReference,
   envelope,
   fact,
   files,
@@ -1023,5 +1024,25 @@ describe('clinical network fields', () => {
     ]);
     expect(mention?.payload.filter((p) => p.name === 'range' || p.name === 'interval')).toEqual([]);
     expect(model.occurrences.filter((o) => o.payload.some((p) => p.name === 'range')).map((o) => o.event)).toEqual(['ref(5)']);
+  });
+
+  it('G2R-D3 an earlier order object keeps its noun and S2 keeps its own dependency list', () => {
+    const input = earlierReference('order', 1, 'therapy-start');
+    const { frames } = deriveFrames(input);
+    const second = frames.find((f) => f.sentence === 2);
+    expect(second?.deps).toEqual(['A', 'B']);
+    const model = project(input);
+    const occurrence = model.occurrences.find((o) => o.sentence === 2);
+    expect(occurrence).toMatchObject({
+      key: 'earlier-order:2#1@ref(2)',
+      bucket: 'loop',
+      target: 'opioid-therapy',
+    });
+    expect(occurrence?.payload.filter((p) => p.name === 'order').map((p) => p.args)).toEqual([
+      ['ref(2)', 'before', 'therapy-start'],
+    ]);
+    expect(occurrence?.payload.filter((p) => p.name === 'pp' && p.args[1] === 'before').map((p) => p.args)).toEqual([
+      ['ref(2)', 'before', 'therapy-start'],
+    ]);
   });
 });

@@ -93,3 +93,58 @@ export const inheritedRange = (ordinaryArgument = false): Map<string, Uint8Array
     },
   ]);
 };
+
+/** S2 cites S1's product with bound Deps; its own same-slot product names another noun. */
+export const earlierReference = (
+  kind: 'order' | 'arg',
+  slot = 1,
+  noun = 'opioid-therapy',
+): Map<string, Uint8Array> => {
+  const document = `earlier-${kind}`;
+  const first = dependentGid(document, 1, 'ref', slot, ['X']);
+  const earlier = dependentGid(document, 1, 'ref', slot, ['B']);
+  const current = (n: number): string => dependentGid(document, 2, 'ref', n, ['A', 'B']);
+  const context = dependentGid(document, 2, 'box', 1, ['A', 'B']);
+  const body1 = 'guideline_entity(actual,X,patient,countable), guideline_cardinality(actual,X,na,eq,1)';
+  const body2 = [
+    'guideline_entity(actual,A,clinician,countable)',
+    'guideline_cardinality(actual,A,na,eq,1)',
+    'guideline_entity(actual,B,patient,countable)',
+    'guideline_cardinality(actual,B,na,eq,1)',
+  ].join(', ');
+  const target = kind === 'arg' ? earlier : current(slot + 2);
+  const heads = [
+    fact('operator', 'actual', context, 'should'),
+    fact('entity', context, current(slot), 'naloxone', 'countable'),
+    fact('cardinality', context, current(slot), 'na', 'eq', '1'),
+    ...(kind === 'order'
+      ? [
+          fact('entity', context, target, "'opioid-therapy'", 'countable'),
+          fact('cardinality', context, target, 'na', 'eq', '1'),
+        ]
+      : []),
+    fact('event', context, current(slot + 1), 'consider'),
+    fact('arg', context, current(slot + 1), '1', 'A'),
+    fact('arg', context, current(slot + 1), '2', target),
+    fact('pp', context, current(slot + 1), 'with', current(slot)),
+    ...(kind === 'order'
+      ? [
+          fact('pp', context, current(slot + 1), 'before', earlier),
+          fact('order', context, current(slot + 1), 'before', earlier),
+        ]
+      : []),
+  ];
+  return synthetic(document, [
+    {
+      text: `If there is a patient then there is an ${noun}.`,
+      clauses: [
+        fact('entity', 'actual', first, `'${noun}'`, 'countable'),
+        fact('cardinality', 'actual', first, 'na', 'eq', '1'),
+      ].map((head) => `${head.slice(0, -1)} :- ${body1}.`),
+    },
+    {
+      text: `If there is a clinician and there is a patient then the clinician should consider ${kind === 'arg' ? `the ${noun}` : 'an opioid-therapy'} with a naloxone${kind === 'order' ? ` before the ${noun}` : ''}.`,
+      clauses: heads.map((head) => `${head.slice(0, -1)} :- ${body2}.`),
+    },
+  ]);
+};
