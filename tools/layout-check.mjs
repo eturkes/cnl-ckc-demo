@@ -9,10 +9,12 @@ import { createServer } from 'vite';
 
 import { launch } from './browser.mjs';
 import { focusSets } from './kb/layout.mjs';
+import { inkOf } from './layout-probe/ink.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const TIMEOUT = 1_800_000;
-const CONTROL_TIMEOUT = 5_000;
+const TIMEOUT = 600_000;
+const started = performance.now();
+const CONTROL_TIMEOUT = 15_000;
 const GRACE = 3_000;
 const CONTROL = process.env['LAYOUT_CHECK_CONTROL'];
 const budget = CONTROL === 'hang' ? CONTROL_TIMEOUT : TIMEOUT;
@@ -59,11 +61,11 @@ if (args.length !== 0 && !(args[0] === '--shots' && args.length === 2 && args[1]
   throw new Error('usage: node tools/layout-check.mjs [--shots <dir>]');
 const shots = resolve(args[1] ?? resolve(ROOT, '.probe/layout-check'));
 mkdirSync(shots, { recursive: true });
-/** @type {{ width: number, height: number }[]} */
+/** @type {{ width: number, height: number, dpr: number }[]} */
 const CANVASES = [
-  { width: 288, height: 320 },
-  { width: 343, height: 440 },
-  { width: 1152, height: 660 },
+  { width: 288, height: 320, dpr: 2 },
+  { width: 343, height: 440, dpr: 3 },
+  { width: 1152, height: 660, dpr: 1 },
 ];
 /** @param {string} path @returns {unknown} */
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
@@ -71,6 +73,16 @@ const network = /** @type {Parameters<typeof focusSets>[0]} */ (
   readJson(resolve(ROOT, 'kb/generated/graph/clinical-network.json'))
 );
 const sets = focusSets(network);
+const layout = /** @type {{ nodes: { label: string[] }[], blocks: { readings: string[][] }[] }} */ (
+  readJson(resolve(ROOT, 'kb/generated/graph/clinical-network-layout.json'))
+);
+const payload = {
+  sets,
+  ink: await inkOf([
+    ...layout.nodes.flatMap((n) => n.label),
+    ...layout.blocks.flatMap((b) => b.readings.flat()),
+  ]),
+};
 /** @param {import('./browser.mjs').Page} page @param {string} expression @param {unknown} [arg] */
 const run = (page, expression, arg) =>
   page.evaluate(arg === undefined ? expression : `(${expression})(${JSON.stringify(arg)})`);
@@ -98,7 +110,8 @@ const control = async () => {
     child.once('close', (/** @type {number | null} */ code) => resolve_(code));
   });
   require_(
-    code === 1 && output.includes('EXIT: whole-run timeout 5000 ms during control/hang'),
+    code === 1 &&
+      output.includes(`EXIT: whole-run timeout ${String(CONTROL_TIMEOUT)} ms during control/hang`),
     'EXIT',
     `timeout control rc=${String(code)}: ${output.trim()}`,
   );
@@ -134,32 +147,38 @@ try {
     throw new Error('timeout control returned');
   }
   for (const viewport of CANVASES) {
-    const at = `${String(viewport.width)}x${String(viewport.height)}`;
+    const at = `${String(viewport.width)}x${String(viewport.height)}@${String(viewport.dpr)}`;
     phase = `${at}/open`;
-    const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+    const page = await browser.newPage({
+      viewport: { width: viewport.width, height: viewport.height },
+      deviceScaleFactor: viewport.dpr,
+    });
     page.on('pageerror', (error) => require_(false, 'PAGE', `${at}: ${error.message}`));
     await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
     await page.waitForFunction('window.layoutProbe !== undefined');
     const inventory = /** @type {{ boundaries: number, focus: number }} */ (
-      await run(page, '(sets) => window.layoutProbe.boot(sets)', sets)
+      await run(page, '(input) => window.layoutProbe.boot(input)', payload)
     );
     phase = `${at}/full-samples`;
     await run(page, 'window.layoutProbe.samples()');
     // A known-bad mount is already refused. Exhaustion buys signal only on a still-viable mount.
-    const viable = Object.keys((await resultOf(page)).errors).length === 0;
+    await run(page, 'window.layoutProbe.preflight()');
+    let viable = Object.keys((await resultOf(page)).errors).length === 0;
     if (viable) {
       for (const direction of ['in', 'out']) {
-        for (let start = 0; start < inventory.boundaries; start += 24) {
+        for (let start = 0; viable && start < inventory.boundaries; start += 24) {
           phase = `${at}/reveal-${direction}/${String(start)}`;
           await run(page, '(a) => window.layoutProbe.revealBatch(a.start, 24, a.direction)', {
             start,
             direction,
           });
+          viable = Object.keys((await resultOf(page)).errors).length === 0;
         }
       }
-      for (let start = 0; start < inventory.focus; start += 24) {
+      for (let start = 0; viable && start < inventory.focus; start += 24) {
         phase = `${at}/focus/${String(start)}`;
         await run(page, '(start) => window.layoutProbe.focusBatch(start, 24)', start);
+        viable = Object.keys((await resultOf(page)).errors).length === 0;
       }
     } else {
       // Block placement/capping still needs a focus reading after a failed full-view predicate.
@@ -193,6 +212,23 @@ try {
       await run(page, 'window.layoutProbe.paint()');
       await run(page, '(a) => window.layoutProbe.panEnd(a.id, a.before)', pan);
     }
+    phase = `${at}/R6-taps`;
+    const targets =
+      /** @type {{ id: string, dot: { x: number, y: number }, label: { x: number, y: number }, empty: { x: number, y: number }, before: number }} */ (
+        await run(page, 'window.layoutProbe.interactionTargets()')
+      );
+    const pointer = /** @type {import('playwright').Page} */ (/** @type {unknown} */ (page)).mouse;
+    let selectionCount = targets.before;
+    for (const kind of ['dot', 'label', 'empty']) {
+      const p = kind === 'dot' ? targets.dot : kind === 'label' ? targets.label : targets.empty;
+      await pointer.click(p.x, p.y);
+      selectionCount = /** @type {number} */ (
+        await run(page, '(a) => window.layoutProbe.selection(a.expected, a.before)', {
+          expected: kind === 'empty' ? null : targets.id,
+          before: selectionCount,
+        })
+      );
+    }
     const result = await resultOf(page);
     collect(result, at);
     if (viable) {
@@ -219,12 +255,12 @@ try {
   // Independent second mount: sentinel label/block ink is absent from every other element.
   phase = 'R3PX/open';
   const page = await browser.newPage({
-    viewport: { width: 1152, height: 660 },
+    viewport: { width: 1152, height: 660, dpr: 1 },
     deviceScaleFactor: 1,
   });
   await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
   await page.waitForFunction('window.layoutProbe !== undefined');
-  await run(page, '(sets) => window.layoutProbe.boot(sets, true)', sets);
+  await run(page, '(input) => window.layoutProbe.boot(input)', { ...payload, sentinel: true });
   const cases = /** @type {{ labels: string[], boundaries: { id: string, reveal: number }[] }} */ (
     await run(page, 'window.layoutProbe.pixelCases()')
   );
@@ -275,7 +311,7 @@ if (failures.size > 0) {
   process.exitCode = 1;
 } else
   console.log(
-    `layout-check: R1-R5 hold; ${JSON.stringify(totals)}; timeout control refused control/hang; ${shots === undefined ? 'R4 captures not requested' : 'six R4 captures written (inspection required)'}`,
+    `layout-check: R1-R6 hold; wall=${((performance.now() - started) / 1000).toFixed(3)}s; ${JSON.stringify(totals)}; timeout control refused control/hang; ${shots === undefined ? 'R4 captures not requested' : 'six R4 captures written (inspection required)'}`,
   );
 const exitGuard = setTimeout(() => {
   console.error(`layout-check: EXIT: event loop live ${String(GRACE)} ms after teardown`);
