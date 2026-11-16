@@ -1,0 +1,9 @@
+layout-check: 288x320@2: 36 shown sets; 1 focus views; early rejection
+layout-check: 343x440@3: 31 shown sets; 1 focus views; early rejection
+layout-check: 1152x660@1: 34 shown sets; 1 focus views; early rejection
+layout-check: wall=30.284s
+layout-check: R3: 288x320@2/zoom-property/0/acute-pain: dot fill differs from token
+layout-check: R3: 288x320@2/zoom-property/0/subacute-pain: dot fill differs from token
+layout-check: R3: 288x320@2/zoom-property/0/chronic-pain: dot fill differs from token
+layout-check: R3: 288x320@2/zoom-property/1/acute-pain: dot fill differs from token
+layout-check: FAIL 1 predicates

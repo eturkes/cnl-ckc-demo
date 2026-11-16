@@ -1,4 +1,4 @@
-// Browser-executed Canvas calls are evidence; no renderer-authored records enter this layer.
+// Browser-executed calls + browser-read state; no renderer-authored records enter this layer.
 export interface State {
   transform: number[];
   font: string;
@@ -16,6 +16,7 @@ export interface Call {
   state: State;
   left?: number;
   right?: number;
+  advance?: number;
 }
 const clock = new Map<number, FrameRequestCallback>();
 let requestId = 0;
@@ -37,7 +38,7 @@ export const flush = () => {
 let calls: Call[] = [];
 let lastTransform: Call | undefined;
 let host: HTMLElement | undefined;
-const measurements = new Map<string, { left: number; right: number }>();
+const measurements = new Map<string, { left: number; right: number; advance: number }>();
 export const observe = (container: HTMLElement) => {
   host = container;
   calls = [];
@@ -45,6 +46,84 @@ export const observe = (container: HTMLElement) => {
 };
 export const frame = () => calls;
 const prototype = CanvasRenderingContext2D.prototype;
+// Intern immutable state snapshots. Native setters/restore/reset/resize invalidate browser reads;
+// each call still carries its exact state, without allocating one DOMMatrix per path command.
+const cache = new WeakMap<CanvasRenderingContext2D, { state?: State; dirty: Set<string> }>();
+const contexts = new WeakMap<HTMLCanvasElement, CanvasRenderingContext2D>();
+const invalidate = (ctx: CanvasRenderingContext2D, property = 'all') => {
+  const c = cache.get(ctx) ?? { dirty: new Set<string>() };
+  c.dirty.add(property);
+  cache.set(ctx, c);
+};
+for (const property of [
+  'font',
+  'textAlign',
+  'textBaseline',
+  'lineWidth',
+  'fillStyle',
+  'strokeStyle',
+  'globalAlpha',
+  'lineJoin',
+]) {
+  const descriptor = Object.getOwnPropertyDescriptor(prototype, property);
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- native setter receives its original context through Reflect.apply
+  const setter = descriptor?.set as
+    ((this: CanvasRenderingContext2D, value: unknown) => void) | undefined;
+  if (!descriptor || !setter) throw new Error(`missing native setter ${property}`);
+  Object.defineProperty(prototype, property, {
+    ...descriptor,
+    set: function (this: CanvasRenderingContext2D, value: unknown) {
+      Reflect.apply(setter, this, [value]);
+      invalidate(this, property);
+    },
+  });
+}
+for (const property of ['width', 'height']) {
+  const descriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, property);
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- native setter receives its original context through Reflect.apply
+  const setter = descriptor?.set as ((this: HTMLCanvasElement, value: unknown) => void) | undefined;
+  if (!descriptor || !setter) throw new Error(`missing canvas setter ${property}`);
+  Object.defineProperty(HTMLCanvasElement.prototype, property, {
+    ...descriptor,
+    set: function (this: HTMLCanvasElement, value: unknown) {
+      Reflect.apply(setter, this, [value]);
+      const ctx = contexts.get(this);
+      if (ctx) invalidate(ctx);
+    },
+  });
+}
+const snapshot = (ctx: CanvasRenderingContext2D): State => {
+  contexts.set(ctx.canvas, ctx);
+  const c = cache.get(ctx) ?? { dirty: new Set(['all']) };
+  if (!c.state || c.dirty.size) {
+    const all = !c.state || c.dirty.has('all');
+    const old = c.state;
+    const changed = (name: string) => all || c.dirty.has(name);
+    const m = changed('transform') ? ctx.getTransform() : undefined;
+    c.state = {
+      transform: m ? [m.a, m.b, m.c, m.d, m.e, m.f] : (old?.transform ?? []),
+      font: changed('font') ? ctx.font : (old?.font ?? ''),
+      align: changed('textAlign') ? ctx.textAlign : (old?.align ?? 'start'),
+      baseline: changed('textBaseline') ? ctx.textBaseline : (old?.baseline ?? 'alphabetic'),
+      width: changed('lineWidth') ? ctx.lineWidth : (old?.width ?? 0),
+      fill: changed('fillStyle')
+        ? typeof ctx.fillStyle === 'string'
+          ? ctx.fillStyle
+          : 'non-solid'
+        : (old?.fill ?? ''),
+      stroke: changed('strokeStyle')
+        ? typeof ctx.strokeStyle === 'string'
+          ? ctx.strokeStyle
+          : 'non-solid'
+        : (old?.stroke ?? ''),
+      alpha: changed('globalAlpha') ? ctx.globalAlpha : (old?.alpha ?? 0),
+      join: changed('lineJoin') ? ctx.lineJoin : (old?.join ?? 'miter'),
+    };
+    c.dirty.clear();
+    cache.set(ctx, c);
+  }
+  return c.state;
+};
 for (const name of [
   'fillText',
   'strokeText',
@@ -58,35 +137,42 @@ for (const name of [
   'setTransform',
   'beginPath',
   'closePath',
+  'restore',
+  'reset',
+  'translate',
+  'rotate',
+  'scale',
+  'transform',
+  'resetTransform',
 ] as const) {
-  // eslint-disable-next-line @typescript-eslint/unbound-method -- interception preserves the actual context through Reflect.apply
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- native context preserved through Reflect.apply
   const original = prototype[name] as unknown as (...args: unknown[]) => unknown;
   Object.defineProperty(prototype, name, {
     configurable: true,
     writable: true,
     value: function (this: CanvasRenderingContext2D, ...args: unknown[]) {
       const result: unknown = Reflect.apply(original, this, args);
+      if (['restore', 'reset'].includes(name)) invalidate(this);
+      if (
+        ['setTransform', 'translate', 'rotate', 'scale', 'transform', 'resetTransform'].includes(
+          name,
+        )
+      )
+        invalidate(this, 'transform');
       if (!host?.contains(this.canvas)) return result;
-      const m = this.getTransform();
-      const state: State = {
-        transform: [m.a, m.b, m.c, m.d, m.e, m.f],
-        font: this.font,
-        align: this.textAlign,
-        baseline: this.textBaseline,
-        width: this.lineWidth,
-        fill: typeof this.fillStyle === 'string' ? this.fillStyle : 'non-solid',
-        stroke: typeof this.strokeStyle === 'string' ? this.strokeStyle : 'non-solid',
-        alpha: this.globalAlpha,
-        join: this.lineJoin,
-      };
+      const state = snapshot(this);
       const call: Call = { name, args, state };
       if (name === 'fillText' || name === 'strokeText') {
         const text = String(args[0]);
         const key = `${state.font}\0${state.align}\0${state.baseline}\0${text}`;
         let measured = measurements.get(key);
         if (!measured) {
-          const metrics = this.measureText(text);
-          measured = { left: metrics.actualBoundingBoxLeft, right: metrics.actualBoundingBoxRight };
+          const m = this.measureText(text);
+          measured = {
+            left: m.actualBoundingBoxLeft,
+            right: m.actualBoundingBoxRight,
+            advance: m.width,
+          };
           measurements.set(key, measured);
         }
         Object.assign(call, measured);

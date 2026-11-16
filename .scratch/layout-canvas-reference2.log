@@ -1,0 +1,8 @@
+layout-check: 288x320@2: 8273 shown sets; 2939 focus views; exhausted
+layout-check: 343x440@3: 8268 shown sets; 2939 focus views; exhausted
+layout-check: EXIT: whole-run timeout 600000 ms during 1152x660@1/reveal-out/1272
+layout-check: wall=600.014s
+layout-check: HARNESS: 1152x660@1/reveal-out/1272: page.evaluate: Target page, context or browser has been closed
+    at run (/home/eturkes/Projects/cnl-ckc-demo/.claude/worktrees/agent-abb05350c55c78cb3/tools/layout-check.mjs:88:8)
+    at /home/eturkes/Projects/cnl-ckc-demo/.claude/worktrees/agent-abb05350c55c78cb3/tools/layout-check.mjs:171:17
+layout-check: FAIL 1 predicates

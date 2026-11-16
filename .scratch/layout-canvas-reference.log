@@ -1,0 +1,12 @@
+layout-check: 288x320@2: 206 shown sets; 0 focus views; early rejection
+layout-check: 343x440@3: 8268 shown sets; 2939 focus views; exhausted
+layout-check: 1152x660@1: 8204 shown sets; 2939 focus views; exhausted
+layout-check: R6: 288x320@2/boundary/in/previous-opioid-overdose/0.08953768404633503/nonopioid-therapy/subacute-pain: 0/1 paths
+layout-check: R6: 288x320@2/boundary/in/previous-opioid-overdose/0.08953768404633503/recommendation-5/subacute-pain: 0/1 paths
+layout-check: R6: 288x320@2/boundary/in/previous-opioid-overdose/0.08953768413587271/nonopioid-therapy/subacute-pain: 0/1 paths
+layout-check: R6: 288x320@2/boundary/in/previous-opioid-overdose/0.08953768413587271/recommendation-5/subacute-pain: 0/1 paths
+layout-check: R3PX: opioid@0.07557745081411325 expected=false sentinel ink inside=68 outside=13 layers=1
+layout-check: R3PX: opioid@0.0755774508896907 expected=true sentinel ink inside=241 outside=13 layers=1
+layout-check: R3PX: sentinel/sentinel pixel outside every region 223,35 at DPR 1
+layout-check: R3PX: sentinel/sentinel pixel outside every region 224,35 at DPR 1
+layout-check: FAIL 2 predicates

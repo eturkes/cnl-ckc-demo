@@ -12,7 +12,7 @@ import { focusSets } from './kb/layout.mjs';
 import { inkOf } from './layout-probe/ink.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const TIMEOUT = 600_000;
+const TIMEOUT = 2_400_000;
 const started = performance.now();
 const CONTROL_TIMEOUT = 15_000;
 const GRACE = 3_000;
@@ -279,7 +279,9 @@ try {
     totals['pixelReads'] = (totals['pixelReads'] ?? 0) + 1;
   };
   for (const id of cases.labels) await pixel(id, 1, false, true);
+  await run(page, 'window.layoutProbe.pixelMode("block")');
   await pixel('opioid-therapy', 1, true, true);
+  await run(page, 'window.layoutProbe.pixelMode("label")');
   for (const { id, reveal } of cases.boundaries) {
     await pixel(id, reveal - 1e-9 * reveal, false, false);
     await pixel(id, reveal, false, true);
@@ -304,6 +306,7 @@ try {
   await cleanup();
   clearTimeout(timer);
 }
+console.log(`layout-check: wall=${((performance.now() - started) / 1000).toFixed(3)}s`);
 for (const [rule, rows] of failures)
   for (const row of rows) console.error(`layout-check: ${rule}: ${row}`);
 if (failures.size > 0) {

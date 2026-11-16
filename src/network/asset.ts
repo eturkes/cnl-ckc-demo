@@ -1,5 +1,6 @@
 // Tester-only interface fixture; MAIN imports the lane, never this file.
 export interface NetworkAsset {
+  classes: { id: string; filled: boolean }[];
   concepts: { id: string; label: string; class: string }[];
   lines: { id: string; source: string; target: string }[];
 }

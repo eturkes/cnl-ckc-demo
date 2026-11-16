@@ -31,6 +31,7 @@ export const mountNetworkCanvas = (
   if (!ctx) throw new Error('no context');
   let current: NetworkCanvasView | undefined;
   let ready = false;
+  let disposed = false;
   let pending = 0;
   let generation = 0;
   let zoom = 1;
@@ -53,6 +54,7 @@ export const mountNetworkCanvas = (
     return value;
   };
   const schedule = () => {
+    if (disposed) return;
     if (!pending)
       pending = requestAnimationFrame(() => {
         pending = 0;
@@ -189,6 +191,21 @@ export const mountNetworkCanvas = (
     }
     canvas.dataset.drawnGeneration = String(generation);
   };
+  const frames = new WeakMap<NetworkScene, Map<string, ReturnType<typeof frameFull>>>();
+  const cachedFull = (scene: NetworkScene, size: { width: number; height: number }) => {
+    let cache = frames.get(scene);
+    if (!cache) {
+      cache = new Map();
+      frames.set(scene, cache);
+    }
+    const key = `${String(size.width)}:${String(size.height)}`;
+    let f = cache.get(key);
+    if (!f) {
+      f = frameFull(scene.layout, size);
+      cache.set(key, f);
+    }
+    return f;
+  };
   const show = (view: NetworkCanvasView) => {
     const sizes = new Map(view.scene.layout.nodes.map((n) => [n.id, n]));
     const selected =
@@ -213,15 +230,18 @@ export const mountNetworkCanvas = (
       return l;
     });
     if (current?.scene !== view.scene) {
-      colours = Object.fromEntries(
+      const nextColours = Object.fromEntries(
         ['--text', '--text-muted', '--graph-edge', '--surface-sunken', '--concept-other'].map(
           (key) => [key, token(key)],
         ),
       );
       for (const concept of view.scene.network.concepts)
-        colours[concept.id] =
-          getComputedStyle(host).getPropertyValue(`--concept-${concept.class}`).trim() ||
-          token('--concept-other');
+        nextColours[concept.id] = view.scene.network.classes.some(
+          (c) => c.id === concept.class && c.filled,
+        )
+          ? token(`--concept-${concept.class}`)
+          : token('--concept-other');
+      colours = nextColours;
     }
     current = view;
     points = candidate;
@@ -230,7 +250,7 @@ export const mountNetworkCanvas = (
     const size = { width: host.clientWidth, height: host.clientHeight };
     const frame =
       view.kind === 'full'
-        ? frameFull(view.scene.layout, size)
+        ? cachedFull(view.scene, size)
         : frameFocus(
             { subject: view.subject, nodes: selected.map(([id, x, y]) => ({ id, x, y })) },
             sizes,
@@ -251,27 +271,50 @@ export const mountNetworkCanvas = (
     zoom = next;
     schedule();
   };
-  let pointer: { x: number; y: number; startX: number; startY: number; time: number } | undefined;
+  const pointers = new Map<
+    number,
+    { x: number; y: number; startX: number; startY: number; time: number }
+  >();
+  let pinched = false;
   const down = (event: PointerEvent) => {
     canvas.setPointerCapture(event.pointerId);
-    pointer = {
+    pointers.set(event.pointerId, {
       x: event.offsetX,
       y: event.offsetY,
       startX: event.offsetX,
       startY: event.offsetY,
       time: performance.now(),
-    };
+    });
+    if (pointers.size > 1) pinched = true;
   };
   const move = (event: PointerEvent) => {
+    const pointer = pointers.get(event.pointerId);
     if (!pointer) return;
-    pan = { x: pan.x + event.offsetX - pointer.x, y: pan.y + event.offsetY - pointer.y };
-    pointer.x = event.offsetX;
-    pointer.y = event.offsetY;
+    if (pointers.size >= 2) {
+      const pair = [...pointers.values()];
+      const a = pair[0];
+      const b = pair[1];
+      if (!a || !b) return;
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      pointer.x = event.offsetX;
+      pointer.y = event.offsetY;
+      const next = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const ratio = Math.hypot(a.x - b.x, a.y - b.y) / distance;
+      zoomTo(zoom * ratio, mid);
+      pan = { x: pan.x + next.x - mid.x, y: pan.y + next.y - mid.y };
+    } else {
+      pan = { x: pan.x + event.offsetX - pointer.x, y: pan.y + event.offsetY - pointer.y };
+      pointer.x = event.offsetX;
+      pointer.y = event.offsetY;
+    }
     schedule();
   };
   const up = (event: PointerEvent) => {
+    const pointer = pointers.get(event.pointerId);
     if (!pointer) return;
     if (
+      !pinched &&
       Math.hypot(event.offsetX - pointer.startX, event.offsetY - pointer.startY) < 6 &&
       performance.now() - pointer.time < 600 &&
       current
@@ -299,7 +342,12 @@ export const mountNetworkCanvas = (
         });
       if (hit) onSelect(hit.n.id);
     }
-    pointer = undefined;
+    pointers.delete(event.pointerId);
+    if (!pointers.size) pinched = false;
+  };
+  const cancel = (event: PointerEvent) => {
+    pointers.delete(event.pointerId);
+    if (!pointers.size) pinched = false;
   };
   const wheel = (event: WheelEvent) => {
     event.preventDefault();
@@ -308,25 +356,31 @@ export const mountNetworkCanvas = (
   canvas.addEventListener('pointerdown', down);
   canvas.addEventListener('pointermove', move);
   canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', cancel);
   canvas.addEventListener('wheel', wheel, { passive: false });
   const observer = new ResizeObserver(() => {
     if (current) show(current);
   });
   observer.observe(host);
   void document.fonts.load(NETWORK_FONT).then(() => {
-    ready = true;
-    schedule();
+    if (!disposed) {
+      ready = true;
+      schedule();
+    }
   });
   return {
     show,
     zoomTo,
     camera: () => ({ zoom, pan: { ...pan }, minZoom, maxZoom }),
     destroy: () => {
+      disposed = true;
+      pointers.clear();
       observer.disconnect();
       cancelAnimationFrame(pending);
       canvas.removeEventListener('pointerdown', down);
       canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerup', up);
+      canvas.removeEventListener('pointercancel', cancel);
       canvas.removeEventListener('wheel', wheel);
       canvas.remove();
     },

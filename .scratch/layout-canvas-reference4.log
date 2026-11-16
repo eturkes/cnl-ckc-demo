@@ -1,0 +1,8 @@
+heavy: all 2 slots busy, waiting:
+slot 1: 222389 since 04:30:43: env GATE_LEDGER=none ./gate
+slot 2: 631228 since 05:17:42: nice -n 10 /usr/bin/python3 -I .scratch/imp/tas-close/floor/watch.py /home/eturkes/Projects/cnl-ckc/.scratch/imp/tas-close/floor/sb1_checker-r2 /home/eturkes/Projects/cnl-ckc/.scratch/worktrees/tas-close/prototype/sb1/checker /home/eturkes/Projects/cnl-ckc/.scratch/imp/tas-close/floor/watch-r2-uv-1.tsv 20
+layout-check: 288x320@2: 8294 shown sets; 2939 focus views; exhausted
+layout-check: 343x440@3: 8285 shown sets; 2939 focus views; exhausted
+layout-check: 1152x660@1: 8224 shown sets; 2939 focus views; exhausted
+layout-check: wall=345.395s
+layout-check: R1-R6 hold; wall=345.396s; {"shots":6,"frames":24803,"dots":1272397,"textCalls":1089258,"shownSets":24803,"overlapFrames":8995,"paths":2498340,"sampleZooms":30,"zoomProperties":48,"boundaries-in":7944,"boundaries-out":7944,"focusViews":8817,"panReadings":1,"taps":9,"pixelReads":13}; timeout control refused control/hang; six R4 captures written (inspection required)

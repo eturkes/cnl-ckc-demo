@@ -32,12 +32,14 @@ let adapter: NetworkCanvas;
 let scene: NetworkScene;
 let sets: FocusSet[];
 let ink: Ink;
-let nodes: NodeModel[];
+let nodes: readonly NodeModel[];
 let subject: string | null = null;
 let viewLines: NetworkScene['network']['lines'];
 let boundaries: NodeModel[];
 let canvas: HTMLCanvasElement;
 let font: string;
+let colours: Record<string, string> = {};
+let sentinelPart: 'label' | 'block' = 'label';
 const selected: string[] = [];
 const result: Result = { errors: {}, counts: {} };
 const req = (ok: boolean, rule: string, message: string) => {
@@ -62,7 +64,17 @@ const layoutForFrame = () => ({
     degree: 0,
   })),
 });
-const fullFrame = () => frameFull(layoutForFrame(), size());
+const frames = new Map<string, ReturnType<typeof frameFull>>();
+const fullFrame = () => {
+  const dimensions = size();
+  const key = `${String(dimensions.width)}:${String(dimensions.height)}`;
+  let f = frames.get(key);
+  if (!f) {
+    f = frameFull(layoutForFrame(), dimensions);
+    frames.set(key, f);
+  }
+  return f;
+};
 const camera = (): Camera => adapter.camera();
 const full = () => {
   adapter.show({ kind: 'full', scene });
@@ -87,7 +99,9 @@ const focus = (set: FocusSet) => {
 const draw = () => {
   flush();
   req(
-    canvas.dataset.viewGeneration === canvas.dataset.drawnGeneration,
+    canvas.dataset.viewGeneration !== undefined &&
+      /^\d+$/u.test(canvas.dataset.viewGeneration) &&
+      canvas.dataset.viewGeneration === canvas.dataset.drawnGeneration,
     'R2',
     'view/drawn generation mismatch',
   );
@@ -104,6 +118,7 @@ const read = (at: string, overlap = false) => {
     ...size(),
     dpr: devicePixelRatio,
     font,
+    colours,
     ink,
     at,
     overlap,
@@ -123,9 +138,29 @@ const show = async (key: string) => {
     focus(set);
   }
   await paint();
+  read(`show/${key}`, true);
+};
+const readColours = () => {
+  const c = document.createElement('canvas').getContext('2d');
+  if (!c) throw new Error('colour context absent');
+  const css = getComputedStyle(host);
+  const normal = (key: string) => {
+    c.fillStyle = css.getPropertyValue(key).trim();
+    return c.fillStyle;
+  };
+  colours = Object.fromEntries(
+    ['--text', '--text-muted', '--surface-sunken', '--graph-edge'].map((k) => [k, normal(k)]),
+  );
+  for (const n of scene.network.concepts)
+    colours[n.id] = normal(
+      scene.network.classes.some((c) => c.id === n.class && c.filled)
+        ? `--concept-${n.class}`
+        : '--concept-other',
+    );
 };
 const boot = async (input: { sets: FocusSet[]; ink: Ink; sentinel?: boolean }) => {
   sets = input.sets;
+  frames.clear();
   ink = input.ink;
   scene = {
     network: (await (await fetch('/clinical-network.json')).json()) as NetworkScene['network'],
@@ -151,8 +186,8 @@ const boot = async (input: { sets: FocusSet[]; ink: Ink; sentinel?: boolean }) =
   font = temporary.font;
   if (input.sentinel) {
     host.style.setProperty('--text', '#ff00ff');
-    host.style.setProperty('--text-muted', '#ff00ff');
   }
+  readColours();
   observe(host);
   adapter = mountNetworkCanvas(host, (id) => selected.push(id));
   full();
@@ -250,7 +285,100 @@ const focusBatch = (start: number, amount: number, inventory = true) => {
   }
   return result;
 };
+const interfaceChecks = () => {
+  const a = scene.layout.nodes[0];
+  const line = scene.network.lines[0];
+  if (!a || !line) throw new Error('empty interface input');
+  const refused = (id: string, call: () => void) => {
+    let named = false;
+    try {
+      call();
+    } catch (error) {
+      named = error instanceof Error && error.message.includes(id);
+    }
+    req(named, 'R6', `invalid view was not refused by name: ${id}`);
+  };
+  refused('missing:concept', () =>
+    adapter.show({
+      kind: 'focus',
+      scene,
+      subject: null,
+      nodes: [['missing:concept', 0, 0]],
+      lines: [],
+    }),
+  );
+  refused('missing:line', () =>
+    adapter.show({
+      kind: 'focus',
+      scene,
+      subject: a.id,
+      nodes: [[a.id, 0, 0]],
+      lines: ['missing:line'],
+    }),
+  );
+  refused(line.id, () =>
+    adapter.show({
+      kind: 'focus',
+      scene,
+      subject: null,
+      nodes: [[line.source, 0, 0]],
+      lines: [line.id],
+    }),
+  );
+  refused('missing:subject', () =>
+    adapter.show({
+      kind: 'focus',
+      scene,
+      subject: 'missing:subject',
+      nodes: [[a.id, 0, 0]],
+      lines: [],
+    }),
+  );
+  for (const token of [
+    '--graph-edge',
+    ...scene.network.classes
+      .filter((c) => c.filled)
+      .slice(0, 1)
+      .map((c) => `--concept-${c.id}`),
+  ]) {
+    const prior = host.style.getPropertyValue(token);
+    host.style.setProperty(token, 'initial');
+    refused(token, () => adapter.show({ kind: 'full', scene: { ...scene } }));
+    if (prior) host.style.setProperty(token, prior);
+    else host.style.removeProperty(token);
+  }
+  full();
+  let seed = 0x47b;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  for (let i = 0; i < 16; i++) {
+    const at =
+      i === 0
+        ? { x: host.clientWidth / 2, y: host.clientHeight / 2 }
+        : { x: random() * host.clientWidth, y: random() * host.clientHeight };
+    const before = camera();
+    const requested = i === 0 ? -1 : i === 1 ? 0 : i === 2 ? 2 : random();
+    const expected = Math.max(before.minZoom, Math.min(before.maxZoom, requested));
+    const ratio = expected / before.zoom;
+    if (i === 0) adapter.zoomTo(requested);
+    else adapter.zoomTo(requested, at);
+    const after = camera();
+    req(
+      near(after.zoom, expected) &&
+        near(after.pan.x, at.x - (at.x - before.pan.x) * ratio) &&
+        near(after.pan.y, at.y - (at.y - before.pan.y) * ratio),
+      'R3',
+      `generated zoom invariant ${String(i)}`,
+    );
+    read(`zoom-property/${String(i)}`);
+    count('zoomProperties');
+  }
+  full();
+};
 const preflight = () => {
+  interfaceChecks();
   for (const key of ['concept:acute-pain', 'concept:opioid-therapy']) {
     const i = sets.findIndex((s) => s.key === key);
     if (i < 0) throw new Error(`missing ${key}`);
@@ -289,7 +417,7 @@ const pixelPrepare = async (id: string, z: number, block = false) => {
     const fit = fullFrame();
     adapter.zoomTo(z, { x: n.x * fit.zoom + fit.pan.x, y: n.y * fit.zoom + fit.pan.y });
   }
-  draw();
+  read(`pixel/${id}`, true);
   return regionOf(id, block);
 };
 const pixelRead = (id: string, block = false) => {
@@ -298,10 +426,32 @@ const pixelRead = (id: string, block = false) => {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('pixel context absent');
   const bytes = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  const colourProbe = document.createElement('canvas').getContext('2d');
+  if (!colourProbe) throw new Error('colour context absent');
+  colourProbe.fillStyle = getComputedStyle(host).getPropertyValue('--surface-sunken');
+  colourProbe.fillRect(0, 0, 1, 1);
+  const background = colourProbe.getImageData(0, 0, 1, 1).data;
+  const red = background[0] ?? 0;
+  const green = background[1] ?? 0;
+  const blue = background[2] ?? 0;
+  const isSentinel = (r: number, g: number, b: number) => {
+    const a = (green - g) / green;
+    return (
+      a > 0 &&
+      (r > red || b > blue) &&
+      Math.abs(r - (red + (255 - red) * a)) <= 1 &&
+      Math.abs(b - (blue + (255 - blue) * a)) <= 1
+    );
+  };
+  req(
+    isSentinel(255, 0, 255) && !isSentinel(180, 25, 162),
+    'R3PX',
+    'sentinel blend discriminator control failed',
+  );
   const allowed = [
     ...new Map(
       unitsOf(nodes, subject, scene.layout.blocks, camera())
-        .filter((u) => u.part === 'label' || u.id === subject)
+        .filter((u) => u.part === sentinelPart)
         .map((u) => [`${u.id}:${u.part}`, u.region]),
     ).values(),
   ];
@@ -325,7 +475,7 @@ const pixelRead = (id: string, block = false) => {
       const r = bytes[at] ?? 0;
       const g = bytes[at + 1] ?? 0;
       const b = bytes[at + 2] ?? 0;
-      if (Math.min(r, b) - g <= 40 || Math.min(r, b) <= 130) continue;
+      if (!isSentinel(r, g, b)) continue;
       total++;
       if (expanded(target, x + 0.5, y + 0.5)) insideTarget++;
       if (
@@ -345,6 +495,22 @@ const pixelRead = (id: string, block = false) => {
     }
   count('pixelReads');
   return { id, inside: insideTarget, outside, total, layers: 1 };
+};
+const pixelMode = async (part: 'label' | 'block') => {
+  adapter.destroy();
+  host.style.removeProperty('--text');
+  host.style.removeProperty('--text-muted');
+  host.style.setProperty(part === 'label' ? '--text' : '--text-muted', '#ff00ff');
+  sentinelPart = part;
+  readColours();
+  observe(host);
+  adapter = mountNetworkCanvas(host, (id) => selected.push(id));
+  full();
+  canvas = host.querySelector('canvas') as HTMLCanvasElement;
+  await document.fonts.ready;
+  await Promise.resolve();
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  draw();
 };
 const panStart = async () => {
   const b = [...scene.layout.blocks].sort((a, b) => b.H - a.H || a.id.localeCompare(b.id))[0];
@@ -430,6 +596,7 @@ declare global {
       pixelCases: typeof pixelCases;
       pixelPrepare: typeof pixelPrepare;
       pixelRead: typeof pixelRead;
+      pixelMode: typeof pixelMode;
       panStart: typeof panStart;
       panEnd: typeof panEnd;
       interactionTargets: typeof interactionTargets;
@@ -450,6 +617,7 @@ window.layoutProbe = {
   pixelCases,
   pixelPrepare,
   pixelRead,
+  pixelMode,
   panStart,
   panEnd,
   interactionTargets,
