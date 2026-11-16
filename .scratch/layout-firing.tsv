@@ -1,0 +1,2 @@
+fault	revision	rc	expected	evidence
+strict	d05929d58d48ce13316d2e655fb04cea69a1e3a3	1	R3	layout-check: R3: 288x320@2/boundary/in/opioid-therapy/0.0490500637650829/shown-set missing=opioid-therapy extra=none

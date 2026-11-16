@@ -1,0 +1,13 @@
+layout-check: 288x320@2: 99 shown sets; 0 focus views; early rejection
+layout-check: 343x440@3: 94 shown sets; 0 focus views; early rejection
+layout-check: 1152x660@1: 97 shown sets; 0 focus views; early rejection
+layout-check: wall=51.456s
+layout-check: R3: 288x320@2/boundary/in/opioid-therapy/0.0490500637650829/shown-set missing=opioid-therapy extra=none
+layout-check: R3: 288x320@2/boundary/in/opioid/0.0755774508896907/shown-set missing=opioid extra=none
+layout-check: R3: 288x320@2/boundary/in/long-term-opioid-therapy/0.04950149031649679/shown-set missing=long-term-opioid-therapy extra=none
+layout-check: R3: 288x320@2/boundary/in/opioid-taper-and-discontinuation/0.12307790762381747/shown-set missing=opioid-taper-and-discontinuation extra=none
+layout-check: R3PX: opioid@0.0755774508896907 expected=true sentinel ink inside=0 outside=0 layers=1
+layout-check: R3PX: mental-health-specialist@0.9983525535420129 expected=true sentinel ink inside=0 outside=0 layers=1
+layout-check: R3PX: greatest-benefit-relative-to-risk-treatment@0.30988310775180183 expected=true sentinel ink inside=0 outside=0 layers=1
+layout-check: R3PX: transdermal-fentanyl-dose@0.9996296296296303 expected=true sentinel ink inside=0 outside=0 layers=1
+layout-check: FAIL 2 predicates
