@@ -303,7 +303,10 @@ describe('sentence frames', () => {
       expect(run, id).toThrow(`id names ${reading}`);
       const firstPosition = synthetic(document, [
         sentences[0] as (typeof sentences)[number],
-        { text: 'There is a naloxone.', clauses: [fact('entity', 'actual', id, 'naloxone', 'countable')] },
+        {
+          text: 'There is a naloxone.',
+          clauses: [fact('entity', 'actual', id, 'naloxone', 'countable')],
+        },
       ]);
       expect(() => deriveFrames(firstPosition), id).toThrow(/prolog-sentence:.*line/u);
     }

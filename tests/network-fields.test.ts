@@ -1008,7 +1008,10 @@ describe('clinical network fields', () => {
     ]);
     for (const head of frame?.heads ?? []) {
       if (head.name === 'guideline_operator') continue;
-      expect(model.occurrences.filter((o) => o.lines.includes(head.line)), head.name).toHaveLength(1);
+      expect(
+        model.occurrences.filter((o) => o.lines.includes(head.line)),
+        head.name,
+      ).toHaveLength(1);
     }
   });
 
@@ -1027,7 +1030,11 @@ describe('clinical network fields', () => {
       ['ref(5)', 'duration', 'dep(0)', 'hour', 'none'],
     ]);
     expect(mention?.payload.filter((p) => p.name === 'range' || p.name === 'interval')).toEqual([]);
-    expect(model.occurrences.filter((o) => o.payload.some((p) => p.name === 'range')).map((o) => o.event)).toEqual(['ref(5)']);
+    expect(
+      model.occurrences
+        .filter((o) => o.payload.some((p) => p.name === 'range'))
+        .map((o) => o.event),
+    ).toEqual(['ref(5)']);
   });
 
   it('G2R-D3 an earlier order object keeps its noun and S2 keeps its own dependency list', () => {
@@ -1045,9 +1052,11 @@ describe('clinical network fields', () => {
     expect(occurrence?.payload.filter((p) => p.name === 'order').map((p) => p.args)).toEqual([
       ['ref(2)', 'before', 'therapy-start'],
     ]);
-    expect(occurrence?.payload.filter((p) => p.name === 'pp' && p.args[1] === 'before').map((p) => p.args)).toEqual([
-      ['ref(2)', 'before', 'therapy-start'],
-    ]);
+    expect(
+      occurrence?.payload
+        .filter((p) => p.name === 'pp' && p.args[1] === 'before')
+        .map((p) => p.args),
+    ).toEqual([['ref(2)', 'before', 'therapy-start']]);
   });
 
   it('G2R-D4 an earlier argument targets its own noun across generated same-slot aliases', () => {
@@ -1064,11 +1073,13 @@ describe('clinical network fields', () => {
       expect(second[0]?.target).not.toBe('naloxone');
     };
     check(1, 'opioid-therapy');
-    holds(fc.property(
-      fc.integer({ min: 1, max: 30 }),
-      fc.constantFrom('opioid-therapy', 'chronic-pain', 'acute-pain'),
-      check,
-    ));
+    holds(
+      fc.property(
+        fc.integer({ min: 1, max: 30 }),
+        fc.constantFrom('opioid-therapy', 'chronic-pain', 'acute-pain'),
+        check,
+      ),
+    );
   });
 
   it('G2R-D8 an earlier range low keeps clause attribution at its S2 block', () => {
@@ -1105,7 +1116,9 @@ describe('clinical network fields', () => {
       },
     ]);
     const sites = parseClauseSites(input);
-    expect(sites.filter((s) => s.predicate === 'guideline_range').map((s) => s.sentence)).toEqual([2]);
+    expect(sites.filter((s) => s.predicate === 'guideline_range').map((s) => s.sentence)).toEqual([
+      2,
+    ]);
     const wait = project(input).occurrences.find((o) => o.sentence === 2);
     expect(wait?.key).toBe(`${document}:2#1@ref(5)`);
     expect(wait?.payload.filter((p) => p.name === 'range').map((p) => p.args)).toEqual([
@@ -1123,7 +1136,8 @@ describe('clinical network fields', () => {
       const earlier = (v: string): string => dependentGid(document, 1, 'ref', slot, [v]);
       const current = (n: number): string => dependentGid(document, 2, 'ref', n, ['A', 'B', 'C']);
       const context = dependentGid(document, 2, 'box', 1, ['A', 'B', 'C']);
-      const body1 = 'guideline_entity(actual,X,patient,countable), guideline_cardinality(actual,X,na,eq,1)';
+      const body1 =
+        'guideline_entity(actual,X,patient,countable), guideline_cardinality(actual,X,na,eq,1)';
       const body2 = [
         'guideline_entity(actual,A,patient,countable)',
         'guideline_cardinality(actual,A,na,eq,1)',
@@ -1156,15 +1170,21 @@ describe('clinical network fields', () => {
         },
       ]);
       const second = project(input).occurrences.filter((o) => o.sentence === 2);
-      expect(second.map((o) => o.key).sort()).toEqual([
-        `${document}:2#1@ref(${String(slot + 1)})`,
-        `${document}:2#1@ref(${String(slot + 2)})`,
-      ].sort());
+      expect(second.map((o) => o.key).sort()).toEqual(
+        [
+          `${document}:2#1@ref(${String(slot + 1)})`,
+          `${document}:2#1@ref(${String(slot + 2)})`,
+        ].sort(),
+      );
       expect(second.find((o) => o.event === `ref(${String(slot + 1)})`)).toMatchObject({
-        target: 'opioid-therapy', bucket: 'loop',
+        target: 'opioid-therapy',
+        bucket: 'loop',
       });
       expect(second.find((o) => o.event === `ref(${String(slot + 2)})`)).toMatchObject({
-        actor: 'opioid-therapy', sources: ['opioid-therapy'], target: 'naloxone', bucket: 'line',
+        actor: 'opioid-therapy',
+        sources: ['opioid-therapy'],
+        target: 'naloxone',
+        bucket: 'line',
       });
       expect(second.flatMap((o) => o.payload.filter((p) => p.name === 'event'))).toEqual([]);
     };

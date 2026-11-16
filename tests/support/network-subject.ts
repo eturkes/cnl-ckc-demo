@@ -105,7 +105,8 @@ export const earlierReference = (
   const earlier = dependentGid(document, 1, 'ref', slot, ['B']);
   const current = (n: number): string => dependentGid(document, 2, 'ref', n, ['A', 'B']);
   const context = dependentGid(document, 2, 'box', 1, ['A', 'B']);
-  const body1 = 'guideline_entity(actual,X,patient,countable), guideline_cardinality(actual,X,na,eq,1)';
+  const body1 =
+    'guideline_entity(actual,X,patient,countable), guideline_cardinality(actual,X,na,eq,1)';
   const body2 = [
     'guideline_entity(actual,A,clinician,countable)',
     'guideline_cardinality(actual,A,na,eq,1)',
