@@ -1,6 +1,7 @@
 import type { Call, State } from './observe.js';
 import { canCullAll } from './path.js';
 import { normalizePath, type Segment } from './shape.js';
+import { predicateFailure } from './failure.mjs';
 
 export interface Point {
   x: number;
@@ -151,6 +152,7 @@ export const grade = (input: {
   ink: Ink;
   at: string;
   overlap?: boolean;
+  failFast?: boolean;
 }): Result & { texts: TextReading[]; dots: Map<string, Point> } => {
   const {
     calls,
@@ -170,6 +172,7 @@ export const grade = (input: {
   const result: Result = { errors: {}, counts: { frames: 1 } };
   const req = (ok: boolean, rule: string, detail: string) => {
     if (!ok) {
+      if (input.failFast) throw predicateFailure(rule, `${at}/${detail}`);
       const row = (result.errors[rule] ??= []);
       if (row.length < 3) row.push(`${at}/${detail}`);
     }
@@ -195,6 +198,7 @@ export const grade = (input: {
   const arrows: { vertices: Point[]; state: State }[] = [];
   const paths: { start: Point; end: Point; control: Point | null; state: State }[] = [];
   let path: Call[] = [];
+  const transforms = new Set<readonly number[]>();
   for (const call of calls) {
     const m = call.state.transform;
     if (
@@ -211,17 +215,20 @@ export const grade = (input: {
       ].includes(call.name) ||
       call === calls[0]
     )
-      req(
-        m.length === 6 &&
-          near(m[0] ?? 0, dpr) &&
-          near(m[1] ?? 0, 0) &&
-          near(m[2] ?? 0, 0) &&
-          near(m[3] ?? 0, dpr) &&
-          near(m[4] ?? 0, 0) &&
-          near(m[5] ?? 0, 0),
-        'R3',
-        `DPR transform ${JSON.stringify(m)} expected ${String(dpr)}`,
-      );
+      if (!transforms.has(m)) {
+        transforms.add(m);
+        req(
+          m.length === 6 &&
+            near(m[0] ?? 0, dpr) &&
+            near(m[1] ?? 0, 0) &&
+            near(m[2] ?? 0, 0) &&
+            near(m[3] ?? 0, dpr) &&
+            near(m[4] ?? 0, 0) &&
+            near(m[5] ?? 0, 0),
+          'R3',
+          `DPR transform ${JSON.stringify(m)} expected ${String(dpr)}`,
+        );
+      }
     if (call.name === 'beginPath') {
       path = [];
       continue;
@@ -347,6 +354,7 @@ export const grade = (input: {
   const seen = new Map<string, { fills: number; strokes: number; last: string }>();
   const texts: TextReading[] = [];
   const drawn = new Set<string>();
+  const parts = new Set<string>();
   for (const call of calls.filter((c) => c.name === 'fillText' || c.name === 'strokeText')) {
     req(
       call.state.font === font,
@@ -416,8 +424,9 @@ export const grade = (input: {
     if (call.name === 'fillText') {
       req(record.strokes > 0, 'R2', `${unit.id}: halo must precede fill`);
       record.fills++;
-      if (unit.part === 'label') drawn.add(unit.id);
     } else record.strokes++;
+    if (unit.part === 'label') drawn.add(unit.id);
+    parts.add(`${unit.id}\0${unit.part}`);
     record.last = call.name;
     seen.set(id, record);
     texts.push({ unit, ink: rect, kind: call.name });
@@ -428,12 +437,12 @@ export const grade = (input: {
       unit.part === 'block' ||
       unit.id === subject ||
       (nodeMap.get(unit.id)?.reveal ?? Infinity) <= camera.zoom;
-    const any = unit.part === 'block' ? seen.has(`${unit.id}\0block\0${0}`) : drawn.has(unit.id);
-    const required = eligible && meets(screen, unit.region);
+    const any = parts.has(`${unit.id}\0${unit.part}`);
+    const required = unit.part === 'block' && eligible && meets(screen, unit.region);
     const record = seen.get(`${unit.id}\0${unit.part}\0${String(unit.index)}`);
     if (required || any)
       req(
-        (record?.fills ?? 0) >= 1 && (record?.strokes ?? 0) >= 1,
+        (record?.fills ?? 0) >= 1 && (record?.strokes ?? 0) >= 1 && record?.last === 'fillText',
         'R2',
         `${unit.id}/${unit.part}/${String(unit.index)}: missing/duplicate/wrong line`,
       );

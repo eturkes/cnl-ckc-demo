@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Blind rendered oracle for `.agent/contracts/g4.md` R1–R5. Budgets belong to layout:budget.
+// Blind rendered oracle for `.agent/contracts/g4.md` R1–R6. Budgets belong to layout:budget.
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -10,9 +10,11 @@ import { createServer } from 'vite';
 import { launch } from './browser.mjs';
 import { focusSets } from './kb/layout.mjs';
 import { inkOf } from './layout-probe/ink.mjs';
+import { failedPredicate, predicateFailure } from './layout-probe/failure.mjs';
+import { checkProperties } from './layout-probe/properties.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const TIMEOUT = 2_400_000;
+const TIMEOUT = 1_072_606;
 const started = performance.now();
 const CONTROL_TIMEOUT = 15_000;
 const GRACE = 3_000;
@@ -23,6 +25,8 @@ let browser;
 /** @type {Awaited<ReturnType<typeof createServer>> | undefined} */
 let server;
 let phase = 'startup';
+let timedOut = false;
+const PREDICATES = new Set(['R1', 'R2', 'R3', 'R3PX', 'R4', 'R5', 'R6']);
 const cleanup = async () => {
   const b = browser;
   const s = server;
@@ -35,11 +39,12 @@ const cleanup = async () => {
   }
 };
 const timer = setTimeout(() => {
-  console.error(`layout-check: EXIT: whole-run timeout ${String(budget)} ms during ${phase}`);
-  const hard = setTimeout(() => process.exit(1), GRACE);
+  timedOut = true;
+  console.error(`layout-check: EXIT whole-run timeout ${String(budget)} ms during ${phase}`);
+  const hard = setTimeout(() => process.exit(3), GRACE);
   void cleanup().finally(() => {
     clearTimeout(hard);
-    process.exit(1);
+    process.exit(3);
   });
 }, budget);
 /** @type {Map<string, string[]>} */
@@ -47,6 +52,7 @@ const failures = new Map();
 /** @param {boolean} ok @param {string} rule @param {string} detail */
 const require_ = (ok, rule, detail) => {
   if (ok) return;
+  if (failFast && PREDICATES.has(rule)) throw predicateFailure(rule, detail);
   const row = failures.get(rule) ?? [];
   if (row.length < 4) row.push(detail);
   failures.set(rule, row);
@@ -57,9 +63,21 @@ const collect = (result, at) => {
     for (const error of errors) require_(false, rule, `${at}/${error}`);
 };
 const args = process.argv.slice(2);
-if (args.length !== 0 && !(args[0] === '--shots' && args.length === 2 && args[1]))
-  throw new Error('usage: node tools/layout-check.mjs [--shots <dir>]');
-const shots = resolve(args[1] ?? resolve(ROOT, '.probe/layout-check'));
+let failFast = false;
+let shotArgument;
+const usage = () => {
+  console.error('usage: node tools/layout-check.mjs [--shots <dir>] [--fail-fast]');
+  process.exit(2);
+};
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === '--fail-fast' && !failFast) failFast = true;
+  else if (args[i] === '--shots' && shotArgument === undefined) {
+    const path = args[++i];
+    if (path === undefined || path.startsWith('--')) usage();
+    shotArgument = path;
+  } else usage();
+}
+const shots = resolve(shotArgument ?? resolve(ROOT, '.probe/layout-check'));
 mkdirSync(shots, { recursive: true });
 /** @type {{ width: number, height: number, dpr: number }[]} */
 const CANVASES = [
@@ -69,15 +87,17 @@ const CANVASES = [
 ];
 /** @param {string} path @returns {unknown} */
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
-const network = /** @type {Parameters<typeof focusSets>[0]} */ (
-  readJson(resolve(ROOT, 'kb/generated/graph/clinical-network.json'))
-);
+const network =
+  /** @type {Parameters<typeof focusSets>[0] & { lines: { id: string, source: string, target: string }[] }} */ (
+    readJson(resolve(ROOT, 'kb/generated/graph/clinical-network.json'))
+  );
 const sets = focusSets(network);
 const layout = /** @type {{ nodes: { label: string[] }[], blocks: { readings: string[][] }[] }} */ (
   readJson(resolve(ROOT, 'kb/generated/graph/clinical-network-layout.json'))
 );
 const payload = {
   sets,
+  failFast,
   ink: await inkOf([
     ...layout.nodes.flatMap((n) => n.label),
     ...layout.blocks.flatMap((b) => b.readings.flat()),
@@ -110,8 +130,8 @@ const control = async () => {
     child.once('close', (/** @type {number | null} */ code) => resolve_(code));
   });
   require_(
-    code === 1 &&
-      output.includes(`EXIT: whole-run timeout ${String(CONTROL_TIMEOUT)} ms during control/hang`),
+    code === 3 &&
+      output.includes(`EXIT whole-run timeout ${String(CONTROL_TIMEOUT)} ms during control/hang`),
     'EXIT',
     `timeout control rc=${String(code)}: ${output.trim()}`,
   );
@@ -124,6 +144,7 @@ try {
   if (CONTROL === undefined) {
     phase = 'timeout-control';
     await control();
+    if (failures.has('EXIT')) throw new Error('timeout control failed');
   }
   phase = 'vite-startup';
   server = await createServer({
@@ -153,7 +174,12 @@ try {
       viewport: { width: viewport.width, height: viewport.height },
       deviceScaleFactor: viewport.dpr,
     });
-    page.on('pageerror', (error) => require_(false, 'PAGE', `${at}: ${error.message}`));
+    page.on('pageerror', (error) => {
+      const rows = failures.get('PAGE') ?? [];
+      rows.push(`${at}: ${error.message}`);
+      failures.set('PAGE', rows);
+      if (failFast) void page.close().catch(() => undefined);
+    });
     await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
     await page.waitForFunction('window.layoutProbe !== undefined');
     const inventory = /** @type {{ boundaries: number, focus: number }} */ (
@@ -163,6 +189,10 @@ try {
     await run(page, 'window.layoutProbe.samples()');
     // A known-bad mount is already refused. Exhaustion buys signal only on a still-viable mount.
     await run(page, 'window.layoutProbe.preflight()');
+    if (Object.keys((await resultOf(page)).errors).length === 0) {
+      phase = `${at}/properties`;
+      await checkProperties(page, run, viewport, network, failFast, require_);
+    }
     let viable = Object.keys((await resultOf(page)).errors).length === 0;
     if (viable) {
       for (const direction of ['in', 'out']) {
@@ -296,14 +326,22 @@ try {
     'screenshot inventory did not produce six states',
   );
 } catch (cause) {
-  require_(
-    false,
-    'HARNESS',
-    `${phase}: ${cause instanceof Error ? (cause.stack ?? cause.message) : String(cause)}`,
-  );
+  const predicate = failedPredicate(cause);
+  if (predicate) {
+    const rows = failures.get(predicate.rule) ?? [];
+    rows.push(`${phase}: ${predicate.detail}`);
+    failures.set(predicate.rule, rows);
+  } else if (!timedOut)
+    failures.set('HARNESS', [
+      `${phase}: ${cause instanceof Error ? (cause.stack ?? cause.message) : String(cause)}`,
+    ]);
 } finally {
   phase = 'cleanup';
-  await cleanup();
+  try {
+    await cleanup();
+  } catch (cause) {
+    failures.set('EXIT', [`cleanup failed: ${String(cause)}`]);
+  }
   clearTimeout(timer);
 }
 console.log(`layout-check: wall=${((performance.now() - started) / 1000).toFixed(3)}s`);
@@ -311,13 +349,14 @@ for (const [rule, rows] of failures)
   for (const row of rows) console.error(`layout-check: ${rule}: ${row}`);
 if (failures.size > 0) {
   console.error(`layout-check: FAIL ${String(failures.size)} predicates`);
-  process.exitCode = 1;
-} else
+  process.exitCode = timedOut || [...failures.keys()].some((rule) => !PREDICATES.has(rule)) ? 3 : 1;
+} else if (timedOut) process.exitCode = 3;
+else
   console.log(
-    `layout-check: R1-R6 hold; wall=${((performance.now() - started) / 1000).toFixed(3)}s; ${JSON.stringify(totals)}; timeout control refused control/hang; ${shots === undefined ? 'R4 captures not requested' : 'six R4 captures written (inspection required)'}`,
+    `layout-check: R1-R3/R5-R6 hold; wall=${((performance.now() - started) / 1000).toFixed(3)}s; ${JSON.stringify(totals)}; timeout control refused control/hang; ${shots === undefined ? 'R4 captures not requested' : 'six R4 captures written (inspection required)'}`,
   );
 const exitGuard = setTimeout(() => {
   console.error(`layout-check: EXIT: event loop live ${String(GRACE)} ms after teardown`);
-  process.exit(1);
+  process.exit(3);
 }, GRACE);
 exitGuard.unref();

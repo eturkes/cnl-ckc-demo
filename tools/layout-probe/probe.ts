@@ -1,5 +1,6 @@
 import '../../src/app.css';
 import { flush, frame, observe } from './observe.js';
+import { failedPredicate, predicateFailure } from './failure.mjs';
 import {
   blockRegion,
   grade,
@@ -38,12 +39,14 @@ let viewLines: NetworkScene['network']['lines'];
 let boundaries: NodeModel[];
 let canvas: HTMLCanvasElement;
 let font: string;
+let failFast = false;
 let colours: Record<string, string> = {};
 let sentinelPart: 'label' | 'block' = 'label';
 const selected: string[] = [];
 const result: Result = { errors: {}, counts: {} };
 const req = (ok: boolean, rule: string, message: string) => {
   if (!ok) {
+    if (failFast) throw predicateFailure(rule, message);
     const row = (result.errors[rule] ??= []);
     if (row.length < 4 && !row.includes(message)) row.push(message);
   }
@@ -77,7 +80,11 @@ const fullFrame = () => {
 };
 const camera = (): Camera => adapter.camera();
 const full = () => {
-  adapter.show({ kind: 'full', scene });
+  try {
+    adapter.show({ kind: 'full', scene });
+  } catch (cause) {
+    throw predicateFailure('R2', `valid full view failed: ${String(cause)}`);
+  }
   nodes = scene.layout.nodes;
   subject = null;
   viewLines = scene.network.lines;
@@ -94,10 +101,19 @@ const focus = (set: FocusSet) => {
   subject = set.subject;
   const wanted = new Set(set.lines.map((l) => l.id));
   viewLines = scene.network.lines.filter((l) => wanted.has(l.id));
-  adapter.show({ kind: 'focus', scene, subject, nodes: tuple, lines: [...wanted] });
+  try {
+    adapter.show({ kind: 'focus', scene, subject, nodes: tuple, lines: [...wanted] });
+  } catch (cause) {
+    throw predicateFailure('R2', `valid focus failed: ${String(cause)}`);
+  }
 };
 const draw = () => {
-  flush();
+  try {
+    flush();
+  } catch (cause) {
+    if (failedPredicate(cause)) throw cause;
+    throw predicateFailure('R2', `draw failed: ${String(cause)}`);
+  }
   req(
     canvas.dataset.viewGeneration !== undefined &&
       /^\d+$/u.test(canvas.dataset.viewGeneration) &&
@@ -122,6 +138,7 @@ const read = (at: string, overlap = false) => {
     ink,
     at,
     overlap,
+    failFast,
   });
   collect(reading);
   return reading;
@@ -158,7 +175,13 @@ const readColours = () => {
         : '--concept-other',
     );
 };
-const boot = async (input: { sets: FocusSet[]; ink: Ink; sentinel?: boolean }) => {
+const boot = async (input: {
+  sets: FocusSet[];
+  ink: Ink;
+  sentinel?: boolean;
+  failFast?: boolean;
+}) => {
+  failFast = input.failFast ?? false;
   sets = input.sets;
   frames.clear();
   ink = input.ink;
@@ -167,7 +190,7 @@ const boot = async (input: { sets: FocusSet[]; ink: Ink; sentinel?: boolean }) =
     layout: (await (await fetch('/clinical-network-layout.json')).json()) as NetworkScene['layout'],
   };
   const query = `${String(METRICS.font.weight)} ${String(METRICS.font.size)}px "${METRICS.font.family}"`;
-  await document.fonts.load(query, 'acute pain');
+  await document.fonts.load(query, 'acute pain').catch(() => undefined);
   await document.fonts.ready;
   const loaded = [...document.fonts].some(
     (f) => f.family.replaceAll(/['"]/g, '') === METRICS.font.family && f.status === 'loaded',
@@ -178,7 +201,7 @@ const boot = async (input: { sets: FocusSet[]; ink: Ink; sentinel?: boolean }) =
   req(
     loaded && fetched && document.fonts.check(query),
     'R1',
-    `loaded FontFace=${String(loaded)} shipped latin resource=${String(fetched)} check=${String(document.fonts.check(query))}`,
+    `${METRICS.font.family}: loaded FontFace=${String(loaded)} shipped latin resource=${String(fetched)} check=${String(document.fonts.check(query))}`,
   );
   const temporary = document.createElement('canvas').getContext('2d');
   if (!temporary) throw new Error('font context absent');
@@ -189,7 +212,11 @@ const boot = async (input: { sets: FocusSet[]; ink: Ink; sentinel?: boolean }) =
   }
   readColours();
   observe(host);
-  adapter = mountNetworkCanvas(host, (id) => selected.push(id));
+  try {
+    adapter = mountNetworkCanvas(host, (id) => selected.push(id));
+  } catch (cause) {
+    throw predicateFailure('R2', `mount failed: ${String(cause)}`);
+  }
   full();
   canvas = host.querySelector('canvas') as HTMLCanvasElement;
   await document.fonts.ready;
@@ -377,6 +404,52 @@ const interfaceChecks = () => {
   }
   full();
 };
+type Trial =
+  | { kind: 'zoom'; zoom: number; x: number; y: number }
+  | { kind: 'concept' | 'line' | 'subject' | 'leaving'; id: string };
+const propertyCase = (trial: Trial) => {
+  full();
+  let ok = false;
+  let detail: string;
+  if (trial.kind === 'zoom') {
+    const before = camera();
+    const at = { x: trial.x, y: trial.y };
+    const z = Math.max(before.minZoom, Math.min(before.maxZoom, trial.zoom));
+    const ratio = z / before.zoom;
+    adapter.zoomTo(trial.zoom, at);
+    const after = camera();
+    ok =
+      near(after.zoom, z) &&
+      near(after.pan.x, at.x - (at.x - before.pan.x) * ratio) &&
+      near(after.pan.y, at.y - (at.y - before.pan.y) * ratio);
+    detail = `zoom point invariant ${JSON.stringify(trial)}`;
+    if (!ok && failFast) throw predicateFailure('R3', detail);
+    read('generated zoom');
+    count('generatedZooms');
+  } else {
+    const first = scene.layout.nodes[0];
+    if (!first) throw new Error('no concept');
+    try {
+      const line =
+        trial.kind === 'leaving' ? scene.network.lines.find((l) => l.id === trial.id) : undefined;
+      const id = line ? line.source : first.id;
+      adapter.show({
+        kind: 'focus',
+        scene,
+        subject: trial.kind === 'subject' ? trial.id : null,
+        nodes: trial.kind === 'concept' ? [[trial.id, 0, 0]] : [[id, 0, 0]],
+        lines: trial.kind === 'line' || trial.kind === 'leaving' ? [trial.id] : [],
+      });
+    } catch (cause) {
+      ok = cause instanceof Error && cause.message.includes(trial.id);
+    }
+    detail = `unknown ${trial.kind} not refused by name ${JSON.stringify(trial.id)}`;
+    count('generatedViews');
+    if (!ok && failFast) throw predicateFailure('R6', detail);
+  }
+  full();
+  return { ok, detail };
+};
 const preflight = () => {
   interfaceChecks();
   for (const key of ['concept:acute-pain', 'concept:opioid-therapy']) {
@@ -504,7 +577,11 @@ const pixelMode = async (part: 'label' | 'block') => {
   sentinelPart = part;
   readColours();
   observe(host);
-  adapter = mountNetworkCanvas(host, (id) => selected.push(id));
+  try {
+    adapter = mountNetworkCanvas(host, (id) => selected.push(id));
+  } catch (cause) {
+    throw predicateFailure('R2', `mount failed: ${String(cause)}`);
+  }
   full();
   canvas = host.querySelector('canvas') as HTMLCanvasElement;
   await document.fonts.ready;
@@ -590,6 +667,7 @@ declare global {
       boot: typeof boot;
       samples: typeof samples;
       preflight: typeof preflight;
+      propertyCase: typeof propertyCase;
       revealBatch: typeof revealBatch;
       focusBatch: typeof focusBatch;
       show: typeof show;
@@ -611,6 +689,7 @@ window.layoutProbe = {
   boot,
   samples,
   preflight,
+  propertyCase,
   revealBatch,
   focusBatch,
   show,

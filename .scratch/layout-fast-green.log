@@ -1,0 +1,8 @@
+heavy: all 2 slots busy, waiting:
+slot 1: 809240 since 06:06:05: env GATE_LEDGER=none ./gate
+slot 2: 995387 since 06:27:22: nice -n 19 /home/eturkes/Projects/cnl-ckc/.scratch/imp/d1e/x100.sh /home/eturkes/Projects/cnl-ckc/.scratch/imp/d1e /home/eturkes/Projects/cnl-ckc/.scratch/worktrees/rerun
+layout-check: 288x320@2: 8310 shown sets; 2939 focus views; exhausted
+layout-check: 343x440@3: 8301 shown sets; 2939 focus views; exhausted
+layout-check: 1152x660@1: 8240 shown sets; 2939 focus views; exhausted
+layout-check: wall=536.303s
+layout-check: R1-R3/R5-R6 hold; wall=536.303s; {"shots":6,"frames":24851,"dots":1332427,"textCalls":1090548,"shownSets":24851,"overlapFrames":8995,"paths":2565075,"sampleZooms":30,"zoomProperties":48,"generatedZooms":48,"generatedViews":192,"boundaries-in":7944,"boundaries-out":7944,"focusViews":8817,"panReadings":1,"taps":9,"pixelReads":13}; timeout control refused control/hang; six R4 captures written (inspection required)
