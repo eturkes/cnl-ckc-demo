@@ -1,0 +1,13 @@
+layout-check: wall=19.221s
+layout-check: R6: 288x320@2/full-samples: contact/line:4/stroked subpath is neither the declared straight line nor a quadratic
+    at predicateFailure (http://127.0.0.1:39655/failure.mjs:2:51)
+    at req (http://127.0.0.1:39655/oracle.ts:96:30)
+    at finish (http://127.0.0.1:39655/oracle.ts:206:6)
+    at grade (http://127.0.0.1:39655/oracle.ts:248:4)
+    at read (http://127.0.0.1:39655/probe.ts:116:18)
+    at propertyCase (http://127.0.0.1:39655/probe.ts:388:3)
+    at contact (http://127.0.0.1:39655/probe.ts:441:10)
+    at Object.preflight (http://127.0.0.1:39655/probe.ts:456:2)
+    at eval (eval at evaluate (:311:30), <anonymous>:1:20)
+    at eval (<anonymous>)
+layout-check: FAIL 1 predicates

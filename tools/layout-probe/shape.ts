@@ -21,7 +21,44 @@ export const normalizePath = (
   const end = segments.at(-1)?.end ?? start;
   const chord = subtract(end, start);
   const length = Math.hypot(chord.x, chord.y);
-  if (length <= EPS) return { end, control: null, valid: false };
+  if (length <= EPS) {
+    const points = segments.flatMap((s) => (s.control ? [s.control, s.end] : [s.end]));
+    if (![start, ...points].every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)))
+      return { end, control: null, valid: false };
+    const direction = points.find((p) => Math.hypot(p.x - start.x, p.y - start.y) > EPS);
+    if (!direction) return { end, control: null, valid: true };
+    const axis = subtract(direction, start);
+    const magnitude = Math.hypot(axis.x, axis.y);
+    if (!points.every((p) => Math.abs(cross(subtract(p, start), axis)) / magnitude <= EPS))
+      return { end, control: null, valid: false };
+    const project = (p: Point) => ((p.x - start.x) * axis.x + (p.y - start.y) * axis.y) / magnitude;
+    let from = 0;
+    let low = 0;
+    let high = 0;
+    for (const segment of segments) {
+      const to = project(segment.end);
+      const values = [from, to];
+      if (segment.control) {
+        const c = project(segment.control);
+        const denominator = from - 2 * c + to;
+        const t = denominator === 0 ? 0 : (from - c) / denominator;
+        if (t > 0 && t < 1) values.push((1 - t) ** 2 * from + 2 * (1 - t) * t * c + t * t * to);
+      }
+      low = Math.min(low, ...values);
+      high = Math.max(high, ...values);
+      from = to;
+    }
+    if (low < -EPS && high > EPS) return { end, control: null, valid: false };
+    const far = Math.abs(low) > Math.abs(high) ? low : high;
+    return {
+      end,
+      control: {
+        x: start.x + (2 * axis.x * far) / magnitude,
+        y: start.y + (2 * axis.y * far) / magnitude,
+      },
+      valid: true,
+    };
+  }
   const projected = (p: Point) =>
     ((p.x - start.x) * chord.x + (p.y - start.y) * chord.y) / (length * length);
   const collinear = (p: Point) => Math.abs(cross(subtract(p, start), chord)) / length <= EPS;

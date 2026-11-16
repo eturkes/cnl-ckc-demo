@@ -613,9 +613,10 @@ export const grade = (input: {
             y: (path.start.y + 2 * path.control.y + path.end.y) / 4,
           }
         : { x: (path.start.x + path.end.x) / 2, y: (path.start.y + path.end.y) / 2 };
-      const offset = Math.abs(
-        ((middle.x - path.start.x) * dy - (middle.y - path.start.y) * dx) / len,
-      );
+      const offset =
+        len <= TOL
+          ? Math.hypot(middle.x - path.start.x, middle.y - path.start.y)
+          : Math.abs(((middle.x - path.start.x) * dy - (middle.y - path.start.y) * dx) / len);
       actualOffsets.push(offset);
     }
     for (const value of actualOffsets) {

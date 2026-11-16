@@ -69,6 +69,8 @@ export const reflectedPathHits = (
   const dx = target.x - source.x;
   const dy = target.y - source.y;
   const length = Math.hypot(dx, dy);
+  // G4/G8 separate concept points; a violated premise cannot justify culling through NaN.
+  if (length === 0) return true;
   const ux = dx / length;
   const uy = dy / length;
   const end = { x: target.x - (targetRadius + 1) * ux, y: target.y - (targetRadius + 1) * uy };
