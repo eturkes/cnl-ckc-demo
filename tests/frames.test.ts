@@ -18,7 +18,7 @@ import {
   type Frame,
   type Item,
 } from '../tools/kb/frames.mjs';
-import { parseClauseSites } from '../tools/kb/provenance.mjs';
+import { parseClauseSites, ProvenanceError } from '../tools/kb/provenance.mjs';
 
 import { bagFiles } from './clinical-test-support.js';
 import { holds } from './support/property.js';
@@ -273,12 +273,12 @@ describe('sentence frames', () => {
     const actor = gid(document, 2, 'ref', 1);
     const event = gid(document, 2, 'ref', 2);
     const invalid = [
-      { id: gid('another-document', 1, 'ref', 1), reading: 'another-document:1' },
-      { id: gid(document, 3, 'ref', 1), reading: `${document}:3` },
-      { id: gid(document, 1, 'box', 1), reading: `${document}:1` },
-      { id: `'$guideline_id'(witness,'${document}',1,ref(1),[])`, reading: `${document}:1` },
+      gid('another-document', 1, 'ref', 1),
+      gid(document, 3, 'ref', 1),
+      gid(document, 1, 'box', 1),
+      `'$guideline_id'(witness,'${document}',1,ref(1),[])`,
     ];
-    for (const { id, reading } of invalid) {
+    for (const id of invalid) {
       const sentences = [
         {
           text: 'There is a naloxone.',
@@ -298,9 +298,7 @@ describe('sentence frames', () => {
           ],
         },
       ];
-      const run = (): unknown => deriveFrames(synthetic(document, sentences));
-      expect(run, id).toThrow(FrameError);
-      expect(run, id).toThrow(`id names ${reading}`);
+      const nonFirstPosition = synthetic(document, sentences);
       const firstPosition = synthetic(document, [
         sentences[0] as (typeof sentences)[number],
         {
@@ -308,7 +306,13 @@ describe('sentence frames', () => {
           clauses: [fact('entity', 'actual', id, 'naloxone', 'countable')],
         },
       ]);
-      expect(() => deriveFrames(firstPosition), id).toThrow(/prolog-sentence:.*line/u);
+      for (const input of [nonFirstPosition, firstPosition]) {
+        for (const read of [deriveFrames, parseClauseSites]) {
+          const run = (): unknown => read(input);
+          expect(run, id).toThrow(ProvenanceError);
+          expect(run, id).toThrow(/prolog-sentence:.*line [0-9]+/u);
+        }
+      }
     }
   });
 
