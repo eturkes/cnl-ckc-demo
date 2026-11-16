@@ -1,0 +1,6 @@
+import {createServer} from 'vite';
+import {launch} from '../tools/layout-probe/browser.mjs';
+import {resolve} from 'node:path';
+const server=await createServer({configFile:resolve('tools/layout-probe/vite.config.mjs'),logLevel:'error',server:{host:'127.0.0.1',port:0}});await server.listen();
+const browser=await launch(message=>{throw Error(message)});
+try{for(const dpr of [1,2,3]){const page=await browser.newPage({viewport:{width:288,height:320},deviceScaleFactor:dpr});await page.goto(server.resolvedUrls.local[0]);console.log(JSON.stringify(await page.evaluate(`(async()=>{await document.fonts.load('600 13px "Atkinson Hyperlegible Next"');await document.fonts.ready;const c=document.createElement('canvas').getContext('2d');c.font='600 13px "Atkinson Hyperlegible Next"';c.textAlign='center';return{dpr:devicePixelRatio,font:c.font,faces:[...document.fonts].filter(f=>f.family.includes('Atkinson Hyperlegible Next')).map(f=>({family:f.family,status:f.status,weight:f.weight})),samples:[1,2,3].map(scale=>{c.setTransform(scale,0,0,scale,0,0);const m=c.measureText('MME unit per day');return{scale,width:m.width,left:m.actualBoundingBoxLeft,right:m.actualBoundingBoxRight,ascent:m.actualBoundingBoxAscent,descent:m.actualBoundingBoxDescent};})};})()`)));await page.close();}}finally{await browser.close();await server.close();}

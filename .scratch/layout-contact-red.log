@@ -1,0 +1,12 @@
+layout-check: wall=17.053s
+layout-check: R2: 288x320@2/full-samples: sample/0.07023658173704168/MME-unit-per-day/label/0: ink {"left":-105.49124719828924,"right":7.508752801710756,"top":54.016096216454514,"bottom":71.72909621645451} outside {"left":-105.90724719828924,"right":6.924752801710753,"top":53.62309621645451,"bottom":72.62309621645451}
+    at predicateFailure (http://127.0.0.1:37185/failure.mjs:2:51)
+    at req (http://127.0.0.1:37185/oracle.ts:96:30)
+    at grade (http://127.0.0.1:37185/oracle.ts:296:3)
+    at read (http://127.0.0.1:37185/probe.ts:116:18)
+    at Object.samples (http://127.0.0.1:37185/probe.ts:227:3)
+    at eval (eval at evaluate (:311:30), <anonymous>:1:20)
+    at eval (<anonymous>)
+    at UtilityScript.evaluate (<anonymous>:311:30)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
+layout-check: FAIL 1 predicates

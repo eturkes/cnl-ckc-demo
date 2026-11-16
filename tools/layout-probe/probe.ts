@@ -474,7 +474,6 @@ const contact = () => {
     pairs.set(key, (pairs.get(key) ?? 0) + 1);
   }
   for (const line of scene.network.lines) {
-    if (pairs.get([line.source, line.target].sort().join('\0')) !== 1) continue;
     const a = lookup.get(line.source);
     const b = lookup.get(line.target);
     if (!a || !b) continue;

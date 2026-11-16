@@ -20,7 +20,7 @@ const CONTROL_TIMEOUT = 15_000;
 const GRACE = 3_000;
 const CONTROL = process.env['LAYOUT_CHECK_CONTROL'];
 const budget = CONTROL === 'hang' ? CONTROL_TIMEOUT : TIMEOUT;
-/** @type {import('./browser.mjs').Browser | undefined} */
+/** @type {import('playwright').Browser | undefined} */
 let browser;
 /** @type {Awaited<ReturnType<typeof createServer>> | undefined} */
 let server;
@@ -103,10 +103,10 @@ const payload = {
     ...layout.blocks.flatMap((b) => b.readings.flat()),
   ]),
 };
-/** @param {import('./browser.mjs').Page} page @param {string} expression @param {unknown} [arg] */
+/** @param {import('playwright').Page} page @param {string} expression @param {unknown} [arg] @returns {Promise<unknown>} */
 const run = (page, expression, arg) =>
   page.evaluate(arg === undefined ? expression : `(${expression})(${JSON.stringify(arg)})`);
-/** @param {import('./browser.mjs').Page} page */
+/** @param {import('playwright').Page} page */
 const resultOf = async (page) =>
   /** @type {import('./layout-probe/probe.js').Result} */ (
     await run(page, 'window.layoutProbe.result()')
@@ -229,7 +229,7 @@ try {
         /** @type {{ id: string, before: { x: number, y: number }, distance: number }} */ (
           await run(page, 'window.layoutProbe.panStart()')
         );
-      const mouse = /** @type {import('playwright').Page} */ (/** @type {unknown} */ (page)).mouse;
+      const mouse = page.mouse;
       let remaining = pan.distance;
       while (remaining > 0) {
         const distance = Math.min(remaining, viewport.height / 2);
@@ -247,7 +247,7 @@ try {
       /** @type {{ id: string, dot: { x: number, y: number }, label: { x: number, y: number }, empty: { x: number, y: number }, before: number }} */ (
         await run(page, 'window.layoutProbe.interactionTargets()')
       );
-    const pointer = /** @type {import('playwright').Page} */ (/** @type {unknown} */ (page)).mouse;
+    const pointer = page.mouse;
     let selectionCount = targets.before;
     for (const kind of ['dot', 'label', 'empty']) {
       const p = kind === 'dot' ? targets.dot : kind === 'label' ? targets.label : targets.empty;
@@ -285,7 +285,7 @@ try {
   // Independent second mount: sentinel label/block ink is absent from every other element.
   phase = 'R3PX/open';
   const page = await browser.newPage({
-    viewport: { width: 1152, height: 660, dpr: 1 },
+    viewport: { width: 1152, height: 660 },
     deviceScaleFactor: 1,
   });
   await page.goto(url, { waitUntil: 'load', timeout: 120_000 });

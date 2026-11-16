@@ -41,7 +41,7 @@ export const localShell = () => {
     throw new Error(`Chromium headless shell is not project-local: ${path}\n${INSTALL}`);
   return path;
 };
-/** @param {(message:string)=>never} fail @returns {Promise<import('../browser.mjs').Browser>} */
+/** @param {(message:string)=>never} fail @returns {Promise<import('playwright').Browser>} */
 export const launch = async (fail) => {
   try {
     const executablePath = localShell();

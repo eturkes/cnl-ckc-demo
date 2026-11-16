@@ -357,9 +357,9 @@ export const grade = (input: {
   const parts = new Set<string>();
   for (const call of calls.filter((c) => c.name === 'fillText' || c.name === 'strokeText')) {
     req(
-      call.state.font === font,
+      call.state.font === font && call.state.textRendering === 'geometricPrecision',
       'R1',
-      `text ${JSON.stringify(call.args[0])}: font ${call.state.font} expected ${font}`,
+      `text ${JSON.stringify(call.args[0])}: font ${call.state.font} rendering ${call.state.textRendering} expected ${font} geometricPrecision`,
     );
     req(
       call.state.align === 'center' &&
@@ -600,7 +600,7 @@ export const grade = (input: {
         )
       )
         drawnPaths.push(path);
-    req(drawnPaths.length <= group.length, 'R6', `${k}: extra path`);
+    req(drawnPaths.length <= group.length, 'R6', `${k.replaceAll('\0', '/')}: extra path`);
     const expectedOffsets = group.map((_, i) => Math.abs((i - (group.length - 1) / 2) * 10));
     const actualOffsets: number[] = [];
     for (const path of drawnPaths) {
@@ -620,14 +620,14 @@ export const grade = (input: {
     }
     for (const value of actualOffsets) {
       const i = expectedOffsets.findIndex((v) => near(v, value));
-      req(i >= 0, 'R6', `${k}: unexpected midpoint offset ${String(value)}`);
+      req(i >= 0, 'R6', `${k.replaceAll('\0', '/')}: unexpected midpoint offset ${String(value)}`);
       if (i >= 0) expectedOffsets.splice(i, 1);
     }
     const remaining = [...group];
     for (const path of drawnPaths) {
       const source = matchPoint(path.start)[0]?.n.id;
       const i = remaining.findIndex((line) => line.source === source);
-      req(i >= 0, 'R6', `${k}: unexpected direction count`);
+      req(i >= 0, 'R6', `${k.replaceAll('\0', '/')}: unexpected direction count`);
       if (i >= 0) remaining.splice(i, 1);
     }
     const directions = remaining.map((line) => ({

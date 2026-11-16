@@ -2,6 +2,7 @@
 export interface State {
   transform: number[];
   font: string;
+  textRendering: CanvasTextRendering;
   align: CanvasTextAlign;
   baseline: CanvasTextBaseline;
   width: number;
@@ -57,6 +58,7 @@ const invalidate = (ctx: CanvasRenderingContext2D, property = 'all') => {
 };
 for (const property of [
   'font',
+  'textRendering',
   'textAlign',
   'textBaseline',
   'lineWidth',
@@ -103,6 +105,7 @@ const snapshot = (ctx: CanvasRenderingContext2D): State => {
     c.state = {
       transform: m ? [m.a, m.b, m.c, m.d, m.e, m.f] : (old?.transform ?? []),
       font: changed('font') ? ctx.font : (old?.font ?? ''),
+      textRendering: changed('textRendering') ? ctx.textRendering : (old?.textRendering ?? 'auto'),
       align: changed('textAlign') ? ctx.textAlign : (old?.align ?? 'start'),
       baseline: changed('textBaseline') ? ctx.textBaseline : (old?.baseline ?? 'alphabetic'),
       width: changed('lineWidth') ? ctx.lineWidth : (old?.width ?? 0),
@@ -164,7 +167,7 @@ for (const name of [
       const call: Call = { name, args, state };
       if (name === 'fillText' || name === 'strokeText') {
         const text = String(args[0]);
-        const key = `${state.font}\0${state.align}\0${state.baseline}\0${text}`;
+        const key = `${state.font}\0${state.textRendering}\0${state.align}\0${state.baseline}\0${text}`;
         let measured = measurements.get(key);
         if (!measured) {
           const m = this.measureText(text);

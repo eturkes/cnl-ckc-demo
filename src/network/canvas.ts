@@ -145,6 +145,8 @@ export const mountNetworkCanvas = (
       c.arc(p.x, p.y, radius(node.id), 0, Math.PI * 2);
       c.fillStyle = colours[node.id] ?? '';
       c.fill();
+      if (FAULT === 'focus-only' && current.kind === 'focus' && node.id !== current.subject)
+        continue;
       if (
         current.kind === 'focus' ||
         FAULT === 'always' ||
@@ -154,6 +156,7 @@ export const mountNetworkCanvas = (
     }
     c.font =
       FAULT === 'sizes' ? `600 ${String(13 * zoom)}px "Atkinson Hyperlegible Next"` : NETWORK_FONT;
+    c.textRendering = FAULT === 'hinted' ? 'auto' : 'geometricPrecision';
     c.textAlign = 'center';
     c.textBaseline = 'alphabetic';
     c.lineJoin = 'round';
@@ -183,7 +186,7 @@ export const mountNetworkCanvas = (
           : undefined;
       if (block)
         text(
-          FAULT === 'cap' ? block.readings.flat().slice(0, 2) : block.readings.flat(),
+          FAULT === 'cap' ? block.readings.flat().slice(0, 3) : block.readings.flat(),
           p.x,
           y + node.H + (FAULT === 'gap' ? 0 : 4),
           colours['--text-muted'] ?? '',

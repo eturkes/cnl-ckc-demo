@@ -2,8 +2,8 @@ import fc from 'fast-check';
 import { failedPredicate } from './failure.mjs';
 
 /**
- * @param {import('../browser.mjs').Page} page
- * @param {(page: import('../browser.mjs').Page, expression: string, arg?: unknown) => Promise<unknown>} run
+ * @param {import('playwright').Page} page
+ * @param {(page: import('playwright').Page, expression: string, arg?: unknown) => Promise<unknown>} run
  * @param {{ width: number, height: number }} viewport
  * @param {{ readonly concepts: readonly {readonly id:string}[], readonly lines: readonly {readonly id:string}[] }} network
  * @param {boolean} failFast
