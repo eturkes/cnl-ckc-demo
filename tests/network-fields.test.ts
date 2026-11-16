@@ -4,6 +4,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { deriveFrames, frameKey } from '../tools/kb/frames.mjs';
 import {
@@ -36,6 +37,7 @@ import {
   root,
   type Network,
 } from './support/network-subject.js';
+import { holds } from './support/property.js';
 
 const asset: Network = project();
 const framed = deriveFrames(files);
@@ -1044,5 +1046,26 @@ describe('clinical network fields', () => {
     expect(occurrence?.payload.filter((p) => p.name === 'pp' && p.args[1] === 'before').map((p) => p.args)).toEqual([
       ['ref(2)', 'before', 'therapy-start'],
     ]);
+  });
+
+  it('G2R-D4 an earlier argument targets its own noun across generated same-slot aliases', () => {
+    const check = (slot: number, noun: string): void => {
+      const model = project(earlierReference('arg', slot, noun));
+      const second = model.occurrences.filter((o) => o.sentence === 2);
+      expect(second).toHaveLength(1);
+      expect(second[0]).toMatchObject({
+        key: `earlier-arg:2#1@ref(${String(slot + 1)})`,
+        target: noun,
+        bucket: 'loop',
+        rule: { target: 'T1' },
+      });
+      expect(second[0]?.target).not.toBe('naloxone');
+    };
+    check(1, 'opioid-therapy');
+    holds(fc.property(
+      fc.integer({ min: 1, max: 30 }),
+      fc.constantFrom('opioid-therapy', 'chronic-pain', 'acute-pain'),
+      check,
+    ));
   });
 });
