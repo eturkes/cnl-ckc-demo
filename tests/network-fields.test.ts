@@ -27,6 +27,7 @@ import {
   sentenceKey,
 } from './support/network-oracle.js';
 import {
+  dependentGid,
   earlierReference,
   envelope,
   fact,
@@ -1113,5 +1114,61 @@ describe('clinical network fields', () => {
     expect(wait?.payload.filter((p) => p.name === 'interval').map((p) => p.args)).toEqual([
       ['ref(5)', 'duration', 'hour', 'hour', 'none'],
     ]);
+  });
+
+  it('G2R-D9 distinct bound Deps keep earlier referents apart instead of embedding one event', () => {
+    const check = (slot: number): void => {
+      const document = 'g2r-dependency-identity';
+      const first = dependentGid(document, 1, 'ref', slot, ['X']);
+      const earlier = (v: string): string => dependentGid(document, 1, 'ref', slot, [v]);
+      const current = (n: number): string => dependentGid(document, 2, 'ref', n, ['A', 'B', 'C']);
+      const context = dependentGid(document, 2, 'box', 1, ['A', 'B', 'C']);
+      const body1 = 'guideline_entity(actual,X,patient,countable), guideline_cardinality(actual,X,na,eq,1)';
+      const body2 = [
+        'guideline_entity(actual,A,patient,countable)',
+        'guideline_cardinality(actual,A,na,eq,1)',
+        'guideline_entity(actual,B,patient,countable)',
+        'guideline_cardinality(actual,B,na,eq,1)',
+        'guideline_entity(actual,C,clinician,countable)',
+        'guideline_cardinality(actual,C,na,eq,1)',
+      ].join(', ');
+      const input = synthetic(document, [
+        {
+          text: 'If there is a patient then there is an opioid-therapy.',
+          clauses: [
+            fact('entity', 'actual', first, "'opioid-therapy'", 'countable'),
+            fact('cardinality', 'actual', first, 'na', 'eq', '1'),
+          ].map((head) => `${head.slice(0, -1)} :- ${body1}.`),
+        },
+        {
+          text: 'If there is a patient and there is another patient and there is a clinician then the clinician should consider an opioid-therapy and another opioid-therapy should treat a naloxone.',
+          clauses: [
+            fact('operator', 'actual', context, 'should'),
+            fact('entity', context, current(slot), 'naloxone', 'countable'),
+            fact('cardinality', context, current(slot), 'na', 'eq', '1'),
+            fact('event', context, current(slot + 1), 'consider'),
+            fact('arg', context, current(slot + 1), '1', 'C'),
+            fact('arg', context, current(slot + 1), '2', earlier('A')),
+            fact('event', context, current(slot + 2), 'treat'),
+            fact('arg', context, current(slot + 2), '1', earlier('B')),
+            fact('arg', context, current(slot + 2), '2', current(slot)),
+          ].map((head) => `${head.slice(0, -1)} :- ${body2}.`),
+        },
+      ]);
+      const second = project(input).occurrences.filter((o) => o.sentence === 2);
+      expect(second.map((o) => o.key).sort()).toEqual([
+        `${document}:2#1@ref(${String(slot + 1)})`,
+        `${document}:2#1@ref(${String(slot + 2)})`,
+      ].sort());
+      expect(second.find((o) => o.event === `ref(${String(slot + 1)})`)).toMatchObject({
+        target: 'opioid-therapy', bucket: 'loop',
+      });
+      expect(second.find((o) => o.event === `ref(${String(slot + 2)})`)).toMatchObject({
+        actor: 'opioid-therapy', sources: ['opioid-therapy'], target: 'naloxone', bucket: 'line',
+      });
+      expect(second.flatMap((o) => o.payload.filter((p) => p.name === 'event'))).toEqual([]);
+    };
+    check(1);
+    holds(fc.property(fc.integer({ min: 1, max: 30 }), check));
   });
 });
