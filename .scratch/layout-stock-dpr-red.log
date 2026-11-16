@@ -1,0 +1,12 @@
+layout-check: wall=16.702s
+layout-check: R3: 288x320@2/full-samples: sample/0.018614228930284842/DPR transform [1,0,0,1,0,0] expected 2
+    at predicateFailure (http://127.0.0.1:36959/failure.mjs:2:51)
+    at req (http://127.0.0.1:36959/oracle.ts:96:30)
+    at grade (http://127.0.0.1:36959/oracle.ts:146:5)
+    at read (http://127.0.0.1:36959/probe.ts:116:18)
+    at Object.samples (http://127.0.0.1:36959/probe.ts:227:3)
+    at eval (eval at evaluate (:311:30), <anonymous>:1:20)
+    at eval (<anonymous>)
+    at UtilityScript.evaluate (<anonymous>:311:30)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
+layout-check: FAIL 1 predicates

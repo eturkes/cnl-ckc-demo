@@ -419,7 +419,7 @@ const interfaceChecks = () => {
   full();
 };
 type Trial =
-  | { kind: 'zoom'; zoom: number; x: number; y: number }
+  | { kind: 'zoom'; zoom: number; x: number; y: number; name?: string }
   | { kind: 'concept' | 'line' | 'subject' | 'leaving'; id: string };
 const propertyCase = (trial: Trial) => {
   full();
@@ -438,7 +438,7 @@ const propertyCase = (trial: Trial) => {
       near(after.pan.y, at.y - (at.y - before.pan.y) * ratio);
     detail = `zoom point invariant ${JSON.stringify(trial)}`;
     if (!ok && failFast) throw predicateFailure('R3', detail);
-    read('generated zoom');
+    read(trial.name ?? 'generated zoom');
     count('generatedZooms');
   } else {
     const first = scene.layout.nodes[0];
@@ -464,8 +464,37 @@ const propertyCase = (trial: Trial) => {
   full();
   return { ok, detail };
 };
+const contact = () => {
+  full();
+  const fit = fullFrame();
+  const lookup = new Map(scene.layout.nodes.map((n) => [n.id, n]));
+  const pairs = new Map<string, number>();
+  for (const line of scene.network.lines) {
+    const key = [line.source, line.target].sort().join('\0');
+    pairs.set(key, (pairs.get(key) ?? 0) + 1);
+  }
+  for (const line of scene.network.lines) {
+    if (pairs.get([line.source, line.target].sort().join('\0')) !== 1) continue;
+    const a = lookup.get(line.source);
+    const b = lookup.get(line.target);
+    if (!a || !b) continue;
+    const radius = ANCHORS.some((id) => id === b.id) ? 9 : 5;
+    const zoom = (radius + 1) / Math.hypot(b.x - a.x, b.y - a.y);
+    if (zoom < fit.zoom || zoom > 1) continue;
+    count('contacts');
+    return propertyCase({
+      kind: 'zoom',
+      zoom,
+      x: a.x * fit.zoom + fit.pan.x,
+      y: a.y * fit.zoom + fit.pan.y,
+      name: `contact/${line.id}`,
+    });
+  }
+  return { ok: true, detail: 'no reachable single-line contact on this canvas' };
+};
 const preflight = () => {
   interfaceChecks();
+  contact();
   for (const key of ['concept:acute-pain', 'concept:opioid-therapy']) {
     const i = sets.findIndex((s) => s.key === key);
     if (i < 0) throw new Error(`missing ${key}`);
@@ -682,6 +711,7 @@ declare global {
       samples: typeof samples;
       preflight: typeof preflight;
       propertyCase: typeof propertyCase;
+      contact: typeof contact;
       revealBatch: typeof revealBatch;
       focusBatch: typeof focusBatch;
       show: typeof show;
@@ -704,6 +734,7 @@ window.layoutProbe = {
   samples,
   preflight,
   propertyCase,
+  contact,
   revealBatch,
   focusBatch,
   show,
