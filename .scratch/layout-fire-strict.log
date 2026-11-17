@@ -1,7 +1,7 @@
-layout-check: 288x320@2: 99 shown sets; 0 focus views; early rejection
-layout-check: 343x440@3: 94 shown sets; 0 focus views; early rejection
-layout-check: 1152x660@1: 97 shown sets; 0 focus views; early rejection
-layout-check: wall=51.456s
+layout-check: 288x320@2: 100 shown sets; 0 focus views; early rejection
+layout-check: 343x440@3: 95 shown sets; 0 focus views; early rejection
+layout-check: 1152x660@1: 98 shown sets; 0 focus views; early rejection
+layout-check: wall=36.794s
 layout-check: R3: 288x320@2/boundary/in/opioid-therapy/0.0490500637650829/shown-set missing=opioid-therapy extra=none
 layout-check: R3: 288x320@2/boundary/in/opioid/0.0755774508896907/shown-set missing=opioid extra=none
 layout-check: R3: 288x320@2/boundary/in/long-term-opioid-therapy/0.04950149031649679/shown-set missing=long-term-opioid-therapy extra=none
