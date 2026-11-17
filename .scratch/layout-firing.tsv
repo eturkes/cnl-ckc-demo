@@ -2,3 +2,4 @@ fault	revision	rc	expected	evidence
 strict	b0de8bcc8b2ff131783c4cccbb24c3762bfc2f58	1	R3	layout-check: R3: 288x320@2/boundary/in/opioid-therapy/0.0490500637650829/shown-set missing=opioid-therapy extra=none
 focus-only	7f4a3a680ddffcf99cfabba24eaeaa9e34b955c1	1	R3	layout-check: R3: 288x320@2/concept:acute-pain/shown-set missing=known-risk extra=none
 sizes	edae214dc118e16bdd2192f2a12961d78d4934a0	1	R1	layout-check: R1: 288x320@2/sample/0.018614228930284842/text "acute pain": font 600 0.241985px "Atkinson Hyperlegible Next" rendering geometricPrecision expected 600 13px "Atkinson Hyperlegible Next" geometricPrecision
+gap	c32b009d65e812f57d79c944f3acc9a28cd98d90	1	R2	layout-check: R2: 288x320@2/concept:acute-pain/acute-pain/block/0: baseline 66 expected 70
