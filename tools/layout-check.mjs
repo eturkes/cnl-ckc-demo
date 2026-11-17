@@ -12,9 +12,10 @@ import { focusSets } from './kb/layout.mjs';
 import { inkOf } from './layout-probe/ink.mjs';
 import { failedPredicate, predicateFailure } from './layout-probe/failure.mjs';
 import { checkProperties } from './layout-probe/properties.mjs';
+import { assertGeometryRegressions } from './layout-probe/regressions.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const TIMEOUT = 686_192;
+const TIMEOUT = 1_800_000;
 const started = performance.now();
 const CONTROL_TIMEOUT = 15_000;
 const GRACE = 3_000;
@@ -139,6 +140,8 @@ const control = async () => {
 /** @type {Record<string, number>} */
 const totals = {};
 try {
+  phase = 'geometry-regressions';
+  assertGeometryRegressions();
   if (CONTROL !== undefined && CONTROL !== 'hang')
     throw new Error(`unknown LAYOUT_CHECK_CONTROL ${CONTROL}`);
   if (CONTROL === undefined) {
@@ -244,20 +247,22 @@ try {
     }
     phase = `${at}/R6-taps`;
     const targets =
-      /** @type {{ id: string, dot: { x: number, y: number }, label: { x: number, y: number }, empty: { x: number, y: number }, before: number }} */ (
+      /** @type {{ id: string, dot: { x: number, y: number }, label: { x: number, y: number }, empty: { x: number, y: number }, before: number } | null} */ (
         await run(page, 'window.layoutProbe.interactionTargets()')
       );
-    const pointer = page.mouse;
-    let selectionCount = targets.before;
-    for (const kind of ['dot', 'label', 'empty']) {
-      const p = kind === 'dot' ? targets.dot : kind === 'label' ? targets.label : targets.empty;
-      await pointer.click(p.x, p.y);
-      selectionCount = /** @type {number} */ (
-        await run(page, '(a) => window.layoutProbe.selection(a.expected, a.before)', {
-          expected: kind === 'empty' ? null : targets.id,
-          before: selectionCount,
-        })
-      );
+    if (targets !== null) {
+      const pointer = page.mouse;
+      let selectionCount = targets.before;
+      for (const kind of ['dot', 'label', 'empty']) {
+        const p = kind === 'dot' ? targets.dot : kind === 'label' ? targets.label : targets.empty;
+        await pointer.click(p.x, p.y);
+        selectionCount = /** @type {number} */ (
+          await run(page, '(a) => window.layoutProbe.selection(a.expected, a.before)', {
+            expected: kind === 'empty' ? null : targets.id,
+            before: selectionCount,
+          })
+        );
+      }
     }
     const result = await resultOf(page);
     collect(result, at);

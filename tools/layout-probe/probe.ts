@@ -677,7 +677,10 @@ const interactionTargets = async () => {
   const n = nodes.find((n) => n.id === 'acute-pain');
   if (!n) throw new Error('no anchor');
   const p = reading.dots.get(n.id);
-  if (!p) throw new Error('anchor dot absent');
+  if (!p) {
+    req(false, 'R6', 'acute-pain: no observed anchor dot for a real pointer target');
+    return null;
+  }
   const r = labelRegion(n, p);
   return {
     id: n.id,

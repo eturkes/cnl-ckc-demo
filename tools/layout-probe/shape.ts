@@ -11,7 +11,9 @@ const subtract = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y })
 const roots = (a: number, b: number, c: number): number[] => {
   if (Math.abs(a) < 1e-12) return Math.abs(b) < 1e-12 ? [] : [-c / b];
   const d = b * b - 4 * a * c;
-  return d < 0 ? [] : [(-b - Math.sqrt(d)) / (2 * a), (-b + Math.sqrt(d)) / (2 * a)];
+  if (d < 0) return [];
+  const k = -0.5 * (b + Math.sign(b || 1) * Math.sqrt(d));
+  return k === 0 ? [-b / (2 * a)] : [k / a, c / k];
 };
 /** Normalize one geometric line/quadratic even when native calls subdivide or overdraw it. */
 export const normalizePath = (

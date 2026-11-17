@@ -1,0 +1,2 @@
+stock full fail-fast rc=0
+stock default/fail-fast count equality rc=0

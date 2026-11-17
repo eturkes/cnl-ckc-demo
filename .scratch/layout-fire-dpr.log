@@ -1,5 +1,7 @@
-layout-check: 288x320@2: 8310 shown sets; 2939 focus views; exhausted
-layout-check: 343x440@3: 8301 shown sets; 2939 focus views; exhausted
-layout-check: 1152x660@1: 8240 shown sets; 2939 focus views; exhausted
-layout-check: wall=562.757s
-layout-check: R1-R3/R5-R6 hold; wall=562.758s; {"shots":6,"frames":24851,"dots":1332427,"textCalls":1090548,"shownSets":24851,"overlapFrames":8995,"paths":2565075,"sampleZooms":30,"zoomProperties":48,"generatedZooms":48,"generatedViews":192,"boundaries-in":7944,"boundaries-out":7944,"focusViews":8817,"panReadings":1,"taps":9,"pixelReads":13}; timeout control refused control/hang; six R4 captures written (inspection required)
+layout-check: wall=19.020s
+layout-check: HARNESS: 288x320@2/R6-taps: page.evaluate: Error: anchor dot absent
+    at Object.interactionTargets (http://127.0.0.1:36525/probe.ts:607:16)
+    at async <anonymous>:337:30
+    at run (/home/eturkes/Projects/cnl-ckc-demo/.claude/worktrees/agent-abb05350c55c78cb3/tools/layout-check.mjs:108:8)
+    at /home/eturkes/Projects/cnl-ckc-demo/.claude/worktrees/agent-abb05350c55c78cb3/tools/layout-check.mjs:248:15
+layout-check: FAIL 1 predicates

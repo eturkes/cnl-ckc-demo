@@ -1,0 +1,22 @@
+{"start":{"x":3142.9173642932888,"y":5068.6423033142155},"control":{"x":3198.7299801899485,"y":5058.6423033142155},"end":{"x":3254.54259608661,"y":5068.6423033142155},"observed":{"end":{"x":3254.54259608661,"y":5068.6423033142155},"control":{"x":3198.7299801899485,"y":5058.6423033142155},"valid":false}}
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: a legal quadratic whose midpoint lies 5 px off its own chord
+
+false !== true
+
+    at file:///home/eturkes/Projects/cnl-ckc-demo/.claude/worktrees/agent-abb05350c55c78cb3/.scratch/layout-roots-regression.mjs:9:8
+    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)
+    at async node:internal/modules/esm/loader:650:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.13.0

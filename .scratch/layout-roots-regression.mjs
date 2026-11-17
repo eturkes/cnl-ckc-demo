@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {normalizePath} from '../tools/layout-probe/shape.ts';
+const css=(x,y)=>({x:x*3/3,y:y*3/3});
+const start=css(3142.9173642932888,5068.6423033142155);
+const control=css(3198.729980189949,5058.6423033142155);
+const end=css(3254.5425960866096,5068.6423033142155);
+const observed=normalizePath(start,[{control,end}]);
+console.log(JSON.stringify({start,control,end,observed}));
+assert.equal(observed.valid,true,'a legal quadratic whose midpoint lies 5 px off its own chord');
+console.log('roots regression: near-linear quadratic remains valid after DPR3 round-trip');
