@@ -14,7 +14,7 @@ import { failedPredicate, predicateFailure } from './layout-probe/failure.mjs';
 import { checkProperties } from './layout-probe/properties.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const TIMEOUT = 1_072_606;
+const TIMEOUT = 686_192;
 const started = performance.now();
 const CONTROL_TIMEOUT = 15_000;
 const GRACE = 3_000;

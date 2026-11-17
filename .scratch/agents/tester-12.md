@@ -1,6 +1,6 @@
 # tester-12 — blind Canvas rendered lane, R1–R6
 
-State = chromiumfish DPR failure found by the campaign. Previous deviceScaleFactor 2/3 runs actually exposed DPR 1; those DPR claims are withdrawn. Stock project-local Chromium calibration reads 1/2/3 correctly; full revalidation pending.
+State = calibrated stock default green, 343.096 s; stock fail-fast + twelve-case firing rerun next. Chromiumfish DPR-2/3 claims remain superseded (actual DPR 1). Source-stable stock shell revision1243 + geometricPrecision now supplies actual DPR 1/2/3.
 Subject = tester-only independent reference. MAIN's adapter stays unread; MAIN harvests lane files alone.
 
 | id | finding | evidence |
