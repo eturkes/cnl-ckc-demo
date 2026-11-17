@@ -2,7 +2,7 @@
 /**
  * @typedef {{name: string, ph: string, pid: number, tid: number, ts: number, cat?: string,
  * dur?: number, id2?: {local: string}, args?: {data?: {startTime: number}, begin_frame_id?: number,
- * frame_reporter?: {frame_sequence: number, state: string}, event_latency?: {event_type: string}}}} TraceEvent
+ * frame_reporter?: {frame_sequence: number, frame_source?: number, state: string}, event_latency?: {event_type: string}}}} TraceEvent
  * @typedef {{seq: number, gen: number, mark: number, beginFrame: number, presented: number | null}} Draw
  */
 export class TraceError extends Error {
@@ -69,15 +69,19 @@ export function presentedDraws(events) {
       ({ begin }) => begin.pid === event.pid && begin.args?.frame_reporter?.frame_sequence === n,
     );
     if (!relevant.length) throw new TraceError(`main frame ${n} has no frame reporter`);
+    const sources = new Set(relevant.map(({ begin }) => begin.args?.frame_reporter?.frame_source));
+    if (sources.size > 1)
+      throw new TraceError(`main frame ${n} reporters span several frame sources`);
     const all = relevant.filter(
       ({ begin }) => begin.args?.frame_reporter?.state === 'STATE_PRESENTED_ALL',
     );
+    if (all.length > 1) throw new TraceError(`main frame ${n} has several presented reporters`);
     return {
       seq,
       gen,
       mark: event.ts,
       beginFrame: n,
-      presented: all.length ? Math.min(...all.map(({ end }) => end.ts)) : null,
+      presented: all[0]?.end.ts ?? null,
     };
   });
 }
