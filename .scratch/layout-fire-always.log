@@ -1,0 +1,13 @@
+layout-check: 288x320@2: 37 shown sets; 1 focus views; early rejection
+layout-check: 343x440@3: 32 shown sets; 1 focus views; early rejection
+layout-check: 1152x660@1: 35 shown sets; 1 focus views; early rejection
+layout-check: wall=125.635s
+layout-check: R3: 288x320@2/sample/0.018614228930284842/shown-set missing=none extra=opioid-therapy
+layout-check: R3: 288x320@2/sample/0.018614228930284842/label-region overlap naloxone-cost-barrier/work-school-or-home-obligation-fulfillment-inability
+layout-check: R3: 288x320@2/sample/0.018614228930284842/label-region overlap naloxone-cost-barrier/relaxation-technique-education
+layout-check: R3: 288x320@2/sample/0.02897907305099323/shown-set missing=none extra=opioid-therapy
+layout-check: R3PX: opioid@0.07557745081411325 expected=false sentinel ink inside=382 outside=90 layers=1
+layout-check: R3PX: opioid@0.0755774508896907 expected=true sentinel ink inside=382 outside=90 layers=1
+layout-check: R3PX: mental-health-specialist@0.9983525525436604 expected=false sentinel ink inside=802 outside=0 layers=1
+layout-check: R3PX: greatest-benefit-relative-to-risk-treatment@0.3098831074419187 expected=false sentinel ink inside=1753 outside=140 layers=1
+layout-check: FAIL 2 predicates
