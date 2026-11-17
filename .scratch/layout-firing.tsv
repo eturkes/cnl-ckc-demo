@@ -9,3 +9,4 @@ dpr	11470d4bf8b5d023ddb5a08e68d53223c52d7589	1	R3	layout-check: R3: 288x320@2/sa
 parallel	8406e142b85ed7ad4657b1c6f0c30708e32fabbd	1	R6	layout-check: R6: 288x320@2/sample/0.018614228930284842/nonopioid-pharmacologic-therapy/specific-condition: unexpected midpoint offset 1.997226423395742e-15
 arrows	d1a0802117006d812aab1c01b10dcd277df75745	1	R6	layout-check: R6: 288x320@2/sample/0.018614228930284842/specific-condition/nonopioid-pharmacologic-therapy: arrowhead missing
 always	94223e9e34a5f0799536be2d1a7c1672159caf22	1	R3	layout-check: R3: 288x320@2/sample/0.018614228930284842/shown-set missing=none extra=opioid-therapy
+hinted	c820ff9a3cc2a3e55722b6a5cbf23ff1f2f728e4	1	R1	layout-check: R1: 288x320@2/sample/0.018614228930284842/text "acute pain": font 600 13px "Atkinson Hyperlegible Next" rendering auto expected 600 13px "Atkinson Hyperlegible Next" geometricPrecision

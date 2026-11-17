@@ -1,0 +1,13 @@
+layout-check: 288x320@2: 37 shown sets; 1 focus views; early rejection
+layout-check: 343x440@3: 32 shown sets; 1 focus views; early rejection
+layout-check: 1152x660@1: 35 shown sets; 1 focus views; early rejection
+layout-check: wall=61.995s
+layout-check: R1: 288x320@2/sample/0.018614228930284842/text "acute pain": font 600 13px "Atkinson Hyperlegible Next" rendering auto expected 600 13px "Atkinson Hyperlegible Next" geometricPrecision
+layout-check: R1: 288x320@2/sample/0.018614228930284842/text "subacute pain": font 600 13px "Atkinson Hyperlegible Next" rendering auto expected 600 13px "Atkinson Hyperlegible Next" geometricPrecision
+layout-check: R1: 288x320@2/sample/0.02897907305099323/text "acute pain": font 600 13px "Atkinson Hyperlegible Next" rendering auto expected 600 13px "Atkinson Hyperlegible Next" geometricPrecision
+layout-check: R1: 288x320@2/sample/0.02897907305099323/text "subacute pain": font 600 13px "Atkinson Hyperlegible Next" rendering auto expected 600 13px "Atkinson Hyperlegible Next" geometricPrecision
+layout-check: R2: 288x320@2/sample/0.07023658173704168/MME-unit-per-day/label/0: ink {"left":-105.49124719828924,"right":7.508752801710756,"top":54.016096216454514,"bottom":71.72909621645451} outside {"left":-105.90724719828924,"right":6.924752801710753,"top":53.62309621645451,"bottom":72.62309621645451}
+layout-check: R2: 288x320@2/sample/0.1093459761687073/palliative-care/label/0: ink {"left":-72.35803938046988,"right":20.641960619530124,"top":192.70787323044047,"bottom":210.42087323044046} outside {"left":-72.02353938046988,"right":20.307460619530126,"top":192.31487323044047,"bottom":211.31487323044047}
+layout-check: R2: 288x320@2/sample/0.1093459761687073/taper-progress-failure-despite-opioid-related-harm/label/0: ink {"left":176.96759858575197,"right":313.96759858575194,"top":328.7692582966864,"bottom":346.9502582966864} outside {"left":177.02009858575198,"right":313.91509858575193,"top":328.3762582966864,"bottom":378.5762582966864}
+layout-check: R2: 288x320@2/sample/0.26502185143312557/hydrocodone-bitartrate-microgram/label/1: ink {"left":163.75401176742514,"right":296.75401176742514,"top":106.34063519355135,"bottom":124.52163519355135} outside {"left":164.25701176742513,"right":296.25101176742515,"top":90.34763519355135,"bottom":124.94763519355135}
+layout-check: FAIL 2 predicates
