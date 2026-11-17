@@ -12,7 +12,8 @@ import {
   upperBound,
 } from '../tools/layout-budget/stats.mjs';
 import {
-  clockOffset,
+  clockMap,
+  CLOCK_MAP,
   eventLatencies,
   firstPresented,
   FRAME_TOLERANCE,
@@ -36,7 +37,7 @@ import {
   OTHER_PROCESS,
   reporter,
   simpleTrace,
-  sync,
+  clockAnchor,
   translate,
 } from './support/layout-budget-traces';
 import type { Draw, TraceEvent } from './support/layout-budget-traces';
@@ -699,23 +700,98 @@ describe('g4c trace endpoints', () => {
     );
   });
 
-  it('T3 clockOffset uses earliest sync startTime in ms to map the trace clock in microseconds', () => {
+  it('T3 clockMap returns the two explicit anchors midpoint and absolute spread in trace microseconds', () => {
     holds(
       fc.property(
         fc.integer({ min: 1000000, max: 1000000000 }),
-        fc.integer({ min: 1, max: 100000 }),
-        (traceUs, pageQuarterMs) => {
+        fc.integer({ min: 0, max: 100000 }),
+        fc.integer({ min: -2000, max: 2000 }),
+        (offset, pageQuarterMs, drift) => {
           const pageMs = pageQuarterMs / 4;
-          const events = [sync(traceUs + 100, pageMs + 10), sync(traceUs, pageMs)];
-          expect(clockOffset(events)).toBe(traceUs - pageMs * 1000);
-          expect(clockOffset([...events].reverse())).toBe(traceUs - pageMs * 1000);
+          const events = [
+            clockAnchor('start', offset + pageMs * 1000, pageMs),
+            clockAnchor('end', offset + (pageMs + 100) * 1000 + drift, pageMs + 100),
+            mark(1, 1, offset + 1000000),
+          ];
+          const expected = { offset: offset + drift / 2, spread: Math.abs(drift) };
+          expect(clockMap(events)).toEqual(expected);
+          expect(clockMap([...events].reverse())).toEqual(expected);
         },
       ),
     );
   });
 
-  it('T3 missing sync refuses with TraceError no sync mark', () => {
-    expectedError(() => clockOffset([mark(1, 1, 150)]), 'no sync mark');
+  it('T3 clock-map names and zero values are exact; trace translation moves offset alone', () => {
+    expect(CLOCK_MAP).toEqual(['budget:clock-map:start', 'budget:clock-map:end']);
+    const anchors = [clockAnchor('start', 0, 0), clockAnchor('end', 100000, 100)];
+    expect(clockMap(anchors)).toEqual({ offset: 0, spread: 0 });
+    holds(
+      fc.property(fc.integer({ min: -10000000, max: 10000000 }), (delta) => {
+        expect(clockMap(translate(anchors, delta))).toEqual({ offset: delta, spread: 0 });
+      }),
+    );
+  });
+
+  it('T3 every missing anchor refuses its exact name instead of accepting another budget mark', () => {
+    for (const anchor of ['start', 'end'] as const) {
+      const other = anchor === 'start' ? 'end' : 'start';
+      expectedError(
+        () => clockMap([clockAnchor(other, 100000, 10), mark(1, 1, 150)]),
+        `no budget:clock-map:${anchor} mark`,
+      );
+    }
+  });
+
+  it('T3 duplicate anchor counts refuse, even with identical timestamps and values', () => {
+    holds(
+      fc.property(fc.integer({ min: 2, max: 6 }), (count) => {
+        for (const anchor of ['start', 'end'] as const) {
+          const other = anchor === 'start' ? 'end' : 'start';
+          expectedError(
+            () =>
+              clockMap([
+                ...Array.from({ length: count }, () => clockAnchor(anchor, 100000, 10)),
+                clockAnchor(other, 200000, 110),
+              ]),
+            `${count} budget:clock-map:${anchor} marks`,
+          );
+        }
+      }),
+    );
+  });
+
+  it('T3 absent or nonfinite startTime refuses each anchor while finite negatives remain valid', () => {
+    for (const anchor of ['start', 'end'] as const) {
+      const other = anchor === 'start' ? 'end' : 'start';
+      for (const bad of [undefined, NaN, Infinity, -Infinity]) {
+        const event = clockAnchor(anchor, 100000, 10);
+        event.args = bad === undefined ? {} : { data: { startTime: bad } };
+        expectedError(
+          () => clockMap([event, clockAnchor(other, 200000, 110)]),
+          `budget:clock-map:${anchor} carries no startTime`,
+        );
+      }
+    }
+    expect(clockMap([clockAnchor('start', 1000, -1), clockAnchor('end', 2000, 0)])).toEqual({
+      offset: 2000,
+      spread: 0,
+    });
+  });
+
+  it('T3 anchors in distinct processes refuse independently of renderer draw noise', () => {
+    holds(
+      fc.property(fc.integer({ min: 1000, max: 1000000 }), (pid) => {
+        expectedError(
+          () =>
+            clockMap([
+              clockAnchor('start', 100000, 10),
+              clockAnchor('end', 200000, 110, pid),
+              mark(1, 1, 150),
+            ]),
+          'clock-map marks in several processes',
+        );
+      }),
+    );
   });
 
   it('T3 eventLatencies pair reused ids FIFO per process, select type from begin, and sort by begin', () => {
@@ -739,15 +815,22 @@ describe('g4c trace endpoints', () => {
     );
   });
 
-  it('T3 eventLatencies choose draw pid before sync pid, use sync without draws, and refuse without either', () => {
+  it('T3 eventLatencies prefer draw pid, fall back to clock-map start, and never use the end anchor', () => {
     const events = [...latency('0x1', 'TOUCH_RELEASED', 100, 900)];
-    expect(eventLatencies([...events, sync(50, 0)], 'TOUCH_RELEASED')).toEqual([
+    expect(eventLatencies([...events, clockAnchor('start', 50, 0)], 'TOUCH_RELEASED')).toEqual([
       { begin: 100, end: 900 },
     ]);
     expect(
-      eventLatencies([...events, mark(1, 1, 150), sync(10, 0, OTHER_PROCESS)], 'TOUCH_RELEASED'),
+      eventLatencies(
+        [...events, mark(1, 1, 150), clockAnchor('start', 10, 0, OTHER_PROCESS)],
+        'TOUCH_RELEASED',
+      ),
     ).toEqual([{ begin: 100, end: 900 }]);
     expectedError(() => eventLatencies(events, 'TOUCH_RELEASED'), 'no draw mark');
+    expectedError(
+      () => eventLatencies([...events, clockAnchor('end', 10, 0)], 'TOUCH_RELEASED'),
+      'no draw mark',
+    );
   });
 
   it('T4 firstPresented skips never-presented and other generations, then chooses first numeric seq', () => {
@@ -804,16 +887,27 @@ const expectWindows = (actual: GestureWindow[], expected: GestureWindow[]) => {
   actual.forEach((window, i) => {
     const reference = expected[i];
     if (!reference) throw new Error('window reference missing');
-    for (const field of ['moves', 'draws', 'presented', 'unmatched'] as const) {
+    for (const field of [
+      'moves',
+      'ticks',
+      'draws',
+      'presented',
+      'unmatched',
+      'tail',
+      'coreUnmatched',
+    ] as const) {
       expect(window[field]).toEqual(reference[field]);
     }
     for (const field of [
       'span',
+      'rate',
+      'maxGap',
       'initial',
       'recognition',
       'final',
       'freeze',
       'agreement',
+      'coreAgreement',
     ] as const) {
       const value = reference[field];
       if (value === null) expect(window[field]).toBeNull();
@@ -845,7 +939,16 @@ const twoLegs = () => {
     ...draws.flatMap((draw) => drawEvents(draw)),
     ...moves.flatMap((move, i) => latency(`0xm${i}`, 'TOUCH_MOVED', move.begin, move.end)),
   ];
-  return { draws, moves, events };
+  const owners = new Map<number, number | null>([
+    [1, 0],
+    [2, 0],
+    [3, 0],
+    [4, 0],
+    [5, 1],
+    [6, 1],
+    [7, 1],
+  ]);
+  return { draws, moves, events, owners, period: 10 };
 };
 
 describe('g4c amended presentation chains', () => {
@@ -1032,12 +1135,15 @@ describe('g4c amended presentation chains', () => {
 });
 
 describe('g4c gesture windows', () => {
-  it('W1 leg grouping includes finishing old draws and late redraws, cuts at next begin, and never spans legs', () => {
-    const { events } = twoLegs();
-    const windows = gestureWindows(events, 2);
+  it('W1 ownership keeps every new graph state, independently of move agreement or leg marks', () => {
+    const { events, owners, period } = twoLegs();
+    const windows = gestureWindows(events, 2, { owners, period });
     expectWindows(windows, [
       {
         moves: 2,
+        ticks: 2,
+        rate: 1000 / 13,
+        maxGap: 13,
         span: 13,
         draws: 3,
         presented: [20, 40, 70],
@@ -1047,9 +1153,15 @@ describe('g4c gesture windows', () => {
         freeze: null,
         agreement: 2 / 3,
         unmatched: [4],
+        tail: [4],
+        coreAgreement: 1,
+        coreUnmatched: [],
       },
       {
         moves: 2,
+        ticks: 2,
+        rate: 50,
+        maxGap: 20,
         span: 20,
         draws: 3,
         presented: [90, 120, 140],
@@ -1059,40 +1171,46 @@ describe('g4c gesture windows', () => {
         freeze: null,
         agreement: 2 / 3,
         unmatched: [7],
+        tail: [7],
+        coreAgreement: 1,
+        coreUnmatched: [],
       },
     ]);
-    expect(windows.flatMap((window) => cadence(window.presented, 10).intervals)).toEqual([
+    expect(windows.flatMap((window) => cadence(window.presented, period).intervals)).toEqual([
       20, 30, 30, 20,
     ]);
   });
 
-  it('W1 input event permutations preserve both windows, including reused async ids and foreign noise', () => {
-    const { events, draws, moves } = twoLegs();
+  it('W1 input event permutations preserve ownership windows, reused ids and foreign noise', () => {
+    const { events, draws, moves, owners, period } = twoLegs();
     const noise = [
       ...latency('0xm0', 'TOUCH_MOVED', 15000, 25000, OTHER_PROCESS),
       ...latency('0xm0', 'TOUCH_RELEASED', 15000, 25000),
     ];
+    const expected = [
+      windowOracle(draws, moves, 10000, 30000, 0, owners, period),
+      windowOracle(draws, moves, 80000, 100000, 1, owners, period),
+    ];
     holds(
       fc.property(shuffle([...events, ...noise]), (permuted) => {
-        expectWindows(gestureWindows(permuted, 2), [
-          windowOracle(draws, moves, 10000, 30000, 80000),
-          windowOracle(draws, moves, 80000, 100000),
-        ]);
+        expectWindows(gestureWindows(permuted, 2, { owners, period }), expected);
       }),
     );
   });
 
-  it('W1 generated timelines differentially grade inclusive move matching, graph-only draws and window tails', () => {
+  it('W1 generated timelines differentially grade graph-only owned draws, ticks and tails', () => {
     holds(
       fc.property(
         fc.array(
           fc.record({
             jitter: fc.integer({ min: -600, max: 600 }),
             gen: fc.constantFrom(-1, 0, 2),
+            owner: fc.constantFrom(-1, 0, 1, 2),
           }),
           { minLength: 2, maxLength: 12 },
         ),
-        (specs) => {
+        fc.integer({ min: 1, max: 30 }),
+        (specs, period) => {
           const begin = 1000000;
           const draws = specs.map((spec, i) =>
             makeDraw(i + 1, spec.gen, begin + 9000 + i * 10000, begin + 10000 + i * 10000),
@@ -1103,82 +1221,122 @@ describe('g4c gesture windows', () => {
           }));
           const end = begin + specs.length * 10000;
           draws.push(makeDraw(specs.length + 1, 1, end + 9000, end + 10000));
+          const owners = new Map<number, number | null>([[specs.length + 1, 0]]);
+          specs.forEach((spec, i) => {
+            if (spec.owner >= 0) owners.set(i + 1, spec.owner === 2 ? null : spec.owner);
+          });
           const events = [
             ...legMarks(0, begin, end),
             ...draws.flatMap((draw) => drawEvents(draw)),
             ...moves.flatMap((move, i) => latency(`0xm${i}`, 'TOUCH_MOVED', move.begin, move.end)),
           ];
-          expectWindows(gestureWindows(events.reverse(), 1), [
-            windowOracle(draws, moves, begin, end),
+          expectWindows(gestureWindows(events.reverse(), 1, { owners, period }), [
+            windowOracle(draws, moves, begin, end, 0, owners, period),
           ]);
         },
       ),
     );
   });
 
-  it('W1 a draw marked exactly at the next begin is excluded even if its presentation matched the prior leg', () => {
-    const draws = [makeDraw(1, 1, 15000, 20000), makeDraw(2, 1, 40000, 50000)];
+  it('W1 an old leg retains slow and late updates drawn at or after the next leg begins', () => {
+    const draws = [
+      makeDraw(1, 1, 15000, 70000),
+      makeDraw(2, 1, 40000, 90000),
+      makeDraw(3, 1, 50000, 110000),
+    ];
+    const owners = new Map<number, number | null>([
+      [1, 0],
+      [2, 0],
+      [3, 1],
+    ]);
+    const moves = [
+      { begin: 12000, end: 70000 },
+      { begin: 45000, end: 110000 },
+    ];
     const events = [
       ...legMarks(0, 10000, 30000),
       ...legMarks(1, 40000, 60000),
       ...draws.flatMap((draw) => drawEvents(draw)),
-      ...latency('0xa', 'TOUCH_MOVED', 12000, 20000),
-      ...latency('0xb', 'TOUCH_MOVED', 25000, 50000),
-      ...latency('0xc', 'TOUCH_MOVED', 45000, 50000),
+      ...moves.flatMap((move, i) => latency(`0xm${i}`, 'TOUCH_MOVED', move.begin, move.end)),
     ];
-    const result = gestureWindows(events, 2);
-    expect(result.map((window) => window.presented)).toEqual([[20], [50]]);
-    expect(result.map((window) => window.draws)).toEqual([1, 1]);
+    const result = gestureWindows(events, 2, { owners, period: 10 });
+    expect(result.map((window) => window.presented)).toEqual([[70, 90], [110]]);
+    expect(result.map((window) => window.draws)).toEqual([2, 1]);
+    expect(result[0]?.unmatched).toEqual([2]);
+    expect(result[1]?.freeze).toBe(65);
   });
 
-  it('W1 unchanged redraws neither start nor extend a window, while null preserves all updates', () => {
-    const { events } = twoLegs();
-    const changed = new Set([3, 5, 6]);
-    const windows = gestureWindows(events, 2, [], changed);
-    expect(
-      windows.map(({ draws, presented, freeze, unmatched }) => ({
-        draws,
-        presented,
-        freeze,
-        unmatched,
-      })),
-    ).toEqual([
-      { draws: 1, presented: [40], freeze: 18, unmatched: [] },
-      { draws: 2, presented: [90, 120], freeze: null, unmatched: [] },
+  it('W1 null, absent and other-leg owners never enter a leg, even when their frames match its moves', () => {
+    const { events, owners, period } = twoLegs();
+    const only = new Map<number, number | null>([
+      [1, 0],
+      [2, null],
+      [3, 1],
+      [5, 1],
+      [6, 1],
     ]);
-    expect(gestureWindows(events, 2, [], null)).toEqual(gestureWindows(events, 2));
-    expect(
-      gestureWindows(events, 2, [], new Set()).map(({ presented, freeze }) => ({
-        presented,
-        freeze,
-      })),
-    ).toEqual([
+    const windows = gestureWindows(events, 2, { owners: only, period });
+    expect(windows.map(({ presented, freeze }) => ({ presented, freeze }))).toEqual([
       { presented: [], freeze: 18 },
-      { presented: [], freeze: 20 },
+      { presented: [40, 90, 120], freeze: null },
     ]);
-    expect(gestureWindows(events, 2, [], new Set([4]))[0]?.presented).toEqual([]);
+    expect(
+      gestureWindows(events, 2, { owners: new Map(), period }).map((window) => window.presented),
+    ).toEqual([[], []]);
+    expect(gestureWindows(events, 2, { owners, period })[0]?.presented).toEqual([20, 40, 70]);
   });
 
-  it('W1 generated changed-seq sets agree with filtering the independent state-update timeline', () => {
-    const { events, draws, moves } = twoLegs();
+  it('W1 generated owner maps agree with the independent state-update timeline', () => {
+    const { events, draws, moves, period } = twoLegs();
     holds(
-      fc.property(fc.subarray([1, 2, 3, 4, 5, 6, 7]), (seqs) => {
-        const changed = new Set(seqs);
-        expectWindows(gestureWindows(events, 2, [], changed), [
-          windowOracle(draws, moves, 10000, 30000, 80000, undefined, changed),
-          windowOracle(draws, moves, 80000, 100000, Infinity, undefined, changed),
-        ]);
-      }),
+      fc.property(
+        fc.array(fc.constantFrom<number | null | undefined>(0, 1, null, undefined), {
+          minLength: 7,
+          maxLength: 7,
+        }),
+        (assigned) => {
+          const owners = new Map<number, number | null>();
+          assigned.forEach((owner, i) => {
+            if (owner !== undefined) owners.set(i + 1, owner);
+          });
+          expectWindows(gestureWindows(events, 2, { owners, period }), [
+            windowOracle(draws, moves, 10000, 30000, 0, owners, period),
+            windowOracle(draws, moves, 80000, 100000, 1, owners, period),
+          ]);
+        },
+      ),
     );
   });
 
-  it('W2 stalls use effective input times, not generated-move times; missing effective data stays null', () => {
-    const { events } = twoLegs();
+  it('W1 leg moves include both boundary begins while outside moves never contribute diagnostics', () => {
+    const draw = makeDraw(1, 1, 25000, 40000);
+    const moves = [
+      { begin: 9999, end: 40000 },
+      { begin: 10000, end: 20000 },
+      { begin: 30000, end: 35000 },
+      { begin: 30001, end: 40000 },
+    ];
+    const owners = new Map<number, number | null>([[1, 0]]);
+    const events = [
+      ...legMarks(0, 10000, 30000),
+      ...drawEvents(draw),
+      ...moves.flatMap((move, i) => latency(`0xm${i}`, 'TOUCH_MOVED', move.begin, move.end)),
+    ];
+    const window = gestureWindows(events, 1, { owners, period: 10 })[0];
+    expect(window?.moves).toBe(2);
+    expect(window?.ticks).toBe(2);
+    expect(window?.span).toBe(20);
+    expect(window?.agreement).toBe(0);
+    expect(window?.unmatched).toEqual([1]);
+  });
+
+  it('W2 stalls use independent effective times and retain null, absent and zero-valued fields', () => {
+    const { events, owners, period } = twoLegs();
     const effective: Effective[] = [
       { first: 14000, last: 26000 },
       { first: 80500, last: 100000 },
     ];
-    const result = gestureWindows(events, 2, effective);
+    const result = gestureWindows(events, 2, { owners, period, effective });
     expect(
       result.map(({ initial, recognition, final }) => ({ initial, recognition, final })),
     ).toEqual([
@@ -1186,84 +1344,121 @@ describe('g4c gesture windows', () => {
       { initial: 10, recognition: 9.5, final: 40 },
     ]);
     expect(
-      gestureWindows(events, 2).map(({ recognition, final }) => ({ recognition, final })),
+      gestureWindows(events, 2, { owners, period }).map(({ recognition, final }) => ({
+        recognition,
+        final,
+      })),
     ).toEqual([
       { recognition: null, final: null },
       { recognition: null, final: null },
     ]);
     expect(
-      gestureWindows(events, 2, [{ first: null, last: 26000 }, { first: 80500 }]).map(
-        ({ recognition, final }) => ({ recognition, final }),
-      ),
+      gestureWindows(events, 2, {
+        owners,
+        period,
+        effective: [{ first: null, last: 26000 }, { first: 80500 }],
+      }).map(({ recognition, final }) => ({ recognition, final })),
     ).toEqual([
       { recognition: null, final: 44 },
       { recognition: 9.5, final: null },
     ]);
+    expect(
+      gestureWindows(events, 2, { owners, period, effective: [null] })[0]?.recognition,
+    ).toBeNull();
+    expect(
+      gestureWindows(events, 2, { owners, period, effective: [{ first: 0, last: 0 }] })[0],
+    ).toMatchObject({ recognition: 20, final: 70 });
   });
 
-  it('W2 clock translation preserves stalls while presentation times translate in ms', () => {
+  it('W2 clock translation preserves all durations, ticks, owners and diagnostics', () => {
     holds(
       fc.property(fc.integer({ min: -5000, max: 5000000 }), (delta) => {
-        const { events, draws, moves } = twoLegs();
+        const { events, draws, moves, owners, period } = twoLegs();
         const effective = [
           { first: 14000, last: 26000 },
           { first: 80500, last: 100000 },
         ];
         const expected = [
-          windowOracle(draws, moves, 10000, 30000, 80000, effective[0]),
-          windowOracle(draws, moves, 80000, 100000, Infinity, effective[1]),
+          windowOracle(draws, moves, 10000, 30000, 0, owners, period, effective[0]),
+          windowOracle(draws, moves, 80000, 100000, 1, owners, period, effective[1]),
         ].map((window) => ({
           ...window,
           presented: window.presented.map((time) => (time * 1000 + delta) / 1000),
         }));
         expectWindows(
-          gestureWindows(
-            translate(events, delta),
-            2,
-            effective.map(({ first, last }) => ({ first: first + delta, last: last + delta })),
-          ),
+          gestureWindows(translate(events, delta), 2, {
+            owners,
+            period,
+            effective: effective.map(({ first, last }) => ({
+              first: first + delta,
+              last: last + delta,
+            })),
+          }),
           expected,
         );
       }),
     );
   });
 
-  it('W3 an empty/no-match/one-frame leg retains the declared freeze and never invents stalls', () => {
+  it('W3 no-move, unowned and one-frame windows keep freeze and null endpoints explicit', () => {
     const draw = makeDraw(1, 1, 15000, 20000);
     const base = [...legMarks(0, 10000, 30000), ...drawEvents(draw)];
-    const noMoves = gestureWindows(base, 1, [{ first: 12000, last: 25000 }]);
-    expectWindows(noMoves, [
-      {
-        moves: 0,
-        span: 0,
-        draws: 0,
-        presented: [],
-        initial: null,
-        recognition: null,
-        final: null,
-        freeze: null,
-        agreement: 0,
-        unmatched: [],
-      },
-    ]);
-    const unmatched = [...base, ...latency('0xa', 'TOUCH_MOVED', 12000, 25000)];
-    expectWindows(gestureWindows(unmatched, 1, [{ first: 12000, last: 25000 }]), [
+    const owners = new Map<number, number | null>();
+    const period = 10;
+    expectWindows(
+      gestureWindows(base, 1, { owners, period, effective: [{ first: 12000, last: 25000 }] }),
+      [
+        {
+          moves: 0,
+          ticks: 0,
+          rate: null,
+          maxGap: null,
+          span: 0,
+          draws: 0,
+          presented: [],
+          initial: null,
+          recognition: null,
+          final: null,
+          freeze: null,
+          agreement: 0,
+          unmatched: [],
+          tail: [],
+          coreAgreement: null,
+          coreUnmatched: [],
+        },
+      ],
+    );
+    const events = [...base, ...latency('0xa', 'TOUCH_MOVED', 12000, 25000)];
+    expectWindows(
+      gestureWindows(events, 1, { owners, period, effective: [{ first: 12000, last: 25000 }] }),
+      [
+        {
+          moves: 1,
+          ticks: 1,
+          rate: null,
+          maxGap: null,
+          span: 0,
+          draws: 0,
+          presented: [],
+          initial: null,
+          recognition: null,
+          final: null,
+          freeze: 18,
+          agreement: 0,
+          unmatched: [],
+          tail: [],
+          coreAgreement: null,
+          coreUnmatched: [],
+        },
+      ],
+    );
+    owners.set(1, 0);
+    expectWindows(gestureWindows(events, 1, { owners, period }), [
       {
         moves: 1,
-        span: 0,
-        draws: 0,
-        presented: [],
-        initial: null,
-        recognition: null,
-        final: null,
-        freeze: 18,
-        agreement: 0,
-        unmatched: [],
-      },
-    ]);
-    expectWindows(gestureWindows([...base, ...latency('0xa', 'TOUCH_MOVED', 12000, 20000)], 1), [
-      {
-        moves: 1,
+        ticks: 1,
+        rate: null,
+        maxGap: null,
         span: 0,
         draws: 1,
         presented: [20],
@@ -1271,58 +1466,167 @@ describe('g4c gesture windows', () => {
         recognition: null,
         final: null,
         freeze: 18,
-        agreement: 1,
-        unmatched: [],
+        agreement: 0,
+        unmatched: [1],
+        tail: [],
+        coreAgreement: 0,
+        coreUnmatched: [1],
       },
     ]);
   });
 
-  it('W3 tolerance is exactly 500us, inclusively; agreement and unmatched use only this leg moves', () => {
+  it('W3 tolerance is exactly 500us inclusive and raw agreement uses only the owning leg moves', () => {
     expect(TOLERANCE).toBe(500);
     for (const offset of [-501, -500, 500, 501]) {
       const draws = [makeDraw(1, 1, 15000, 20000), makeDraw(2, 1, 25000, 30000)];
+      const owners = new Map<number, number | null>([
+        [1, 0],
+        [2, 0],
+      ]);
       const events = [
         ...legMarks(0, 10000, 40000),
         ...draws.flatMap((draw) => drawEvents(draw)),
         ...latency('0xa', 'TOUCH_MOVED', 12000, 20000),
         ...latency('0xb', 'TOUCH_MOVED', 22000, 30000 + offset),
       ];
-      const result = gestureWindows(events, 1)[0];
+      const result = gestureWindows(events, 1, { owners, period: 10 })[0];
       expect(result?.agreement).toBe(Math.abs(offset) <= 500 ? 1 : 0.5);
       expect(result?.unmatched).toEqual(Math.abs(offset) <= 500 ? [] : [2]);
     }
-    const { events } = twoLegs();
+    const { events, owners, period } = twoLegs();
     const withEarlierLegMatch = [...events, ...latency('0xother', 'TOUCH_MOVED', 22000, 140000)];
-    expect(gestureWindows(withEarlierLegMatch, 2)[1]?.unmatched).toEqual([7]);
+    expect(gestureWindows(withEarlierLegMatch, 2, { owners, period })[1]?.unmatched).toEqual([7]);
   });
 
-  it('W3 overwrite leaves one presented frame, so its leg must still record a freeze', () => {
-    const draws = [makeDraw(1, 1, 15000, 20000), makeDraw(2, 2, 17000, 20001)];
+  it('W3 overwrite leaves one frame and freeze extends past the end mark to its owned presentation', () => {
+    const draws = [makeDraw(1, 1, 15000, 80000), makeDraw(2, 2, 17000, 80001)];
     const events = [
       ...legMarks(0, 10000, 40000),
       ...draws.flatMap((draw) => drawEvents(draw)),
-      ...latency('0xa', 'TOUCH_MOVED', 12000, 20000),
-      ...latency('0xb', 'TOUCH_MOVED', 14000, 20001),
+      ...latency('0xa', 'TOUCH_MOVED', 12000, 80000),
+      ...latency('0xb', 'TOUCH_MOVED', 14000, 80001),
     ];
-    const result = gestureWindows(events, 1)[0];
-    expect(result?.presented).toEqual([20.001]);
+    const result = gestureWindows(events, 1, {
+      owners: new Map([
+        [1, 0],
+        [2, 0],
+      ]),
+      period: 10,
+    })[0];
+    expect(result?.presented).toEqual([80.001]);
     expect(result?.draws).toBe(1);
-    expect(result?.freeze).toBe(28);
+    expect(result?.freeze).toBe(68.001);
     expect(result?.agreement).toBe(1);
   });
 
-  it('W3 missing begin/end marks refuse their exact leg names, including a later leg', () => {
-    const events = twoLegs().events;
+  it('W3 missing begin/end marks refuse exact leg names and zero legs produce no windows', () => {
+    const { events, owners, period } = twoLegs();
     for (const name of ['budget:leg:0', 'budget:legend:0', 'budget:leg:1', 'budget:legend:1']) {
       expectedError(
         () =>
           gestureWindows(
             events.filter((event) => event.name !== name),
             2,
+            { owners, period },
           ),
         `no ${name} mark`,
       );
     }
-    expect(gestureWindows(events, 0)).toEqual([]);
+    expect(gestureWindows(events, 0, { owners, period })).toEqual([]);
+  });
+
+  it('W4 pinch fingers share a tick: raw slices double, rate and gaps do not', () => {
+    const { events, owners, period } = twoLegs();
+    const pinch = [
+      ...events,
+      ...latency('0xfinger2a', 'TOUCH_MOVED', 12000, 20000),
+      ...latency('0xfinger2b', 'TOUCH_MOVED', 25000, 40000),
+    ];
+    const [pan] = gestureWindows(events, 2, { owners, period });
+    const [zoom] = gestureWindows(pinch, 2, { owners, period });
+    expect(pan?.moves).toBe(2);
+    expect(zoom?.moves).toBe(4);
+    expect(zoom).toMatchObject({ ticks: 2, span: 13, rate: 1000 / 13, maxGap: 13 });
+  });
+
+  it('W4 generated tick multiplicities leave rate and maximum gap independent of finger count', () => {
+    holds(
+      fc.property(
+        fc.array(fc.integer({ min: 1, max: 50000 }), { minLength: 1, maxLength: 12 }),
+        fc.integer({ min: 1, max: 4 }),
+        (gaps, fingers) => {
+          const begins = [10000];
+          for (const gap of gaps) begins.push((begins.at(-1) ?? 0) + gap);
+          const last = begins.at(-1) ?? 0;
+          const draw = makeDraw(1, 1, last + 1000, last + 5000);
+          const moves = begins.flatMap((begin) =>
+            Array.from({ length: fingers }, () => ({ begin, end: last + 5000 })),
+          );
+          const events = [
+            ...legMarks(0, 10000, last),
+            ...drawEvents(draw),
+            ...moves.flatMap((move, i) => latency(`0xm${i}`, 'TOUCH_MOVED', move.begin, move.end)),
+          ];
+          const result = gestureWindows(events, 1, { owners: new Map([[1, 0]]), period: 10 })[0];
+          expect(result?.moves).toBe(begins.length * fingers);
+          expect(result?.ticks).toBe(begins.length);
+          expect(result?.span).toBe((last - 10000) / 1000);
+          expect(result?.rate).toBeCloseTo((gaps.length * 1000000) / (last - 10000), 9);
+          expect(result?.maxGap).toBe(Math.max(...gaps) / 1000);
+        },
+      ),
+    );
+  });
+
+  it('W5 tail excludes exactly T but includes T plus 1us, using latest move END not begin', () => {
+    const owners = new Map<number, number | null>([[1, 0]]);
+    for (const extra of [0, 1]) {
+      const draw = makeDraw(1, 1, 25000, 40000 + extra);
+      const moves = [
+        { begin: 12000, end: 30000 },
+        { begin: 22000, end: 25000 },
+      ];
+      const events = [
+        ...legMarks(0, 10000, 30000),
+        ...drawEvents(draw),
+        ...moves.flatMap((move, i) => latency(`0xm${i}`, 'TOUCH_MOVED', move.begin, move.end)),
+      ];
+      const result = gestureWindows(events, 1, { owners, period: 10 })[0];
+      expect(result?.tail).toEqual(extra ? [1] : []);
+      expect(result?.agreement).toBe(0);
+      expect(result?.unmatched).toEqual([1]);
+      expect(result?.coreAgreement).toBe(extra ? null : 0);
+      expect(result?.coreUnmatched).toEqual(extra ? [] : [1]);
+    }
+  });
+
+  it('W5 core diagnostics omit only tail frames while raw agreement retains every owned frame', () => {
+    const draws = [
+      makeDraw(1, 1, 15000, 20000),
+      makeDraw(2, 1, 25000, 30000),
+      makeDraw(3, 1, 35000, 45000),
+    ];
+    const events = [
+      ...legMarks(0, 10000, 40000),
+      ...draws.flatMap((draw) => drawEvents(draw)),
+      ...latency('0xm', 'TOUCH_MOVED', 12000, 20000),
+    ];
+    const result = gestureWindows(events, 1, {
+      owners: new Map([
+        [1, 0],
+        [2, 0],
+        [3, 0],
+      ]),
+      period: 10,
+    })[0];
+    expect(result).toMatchObject({
+      draws: 3,
+      agreement: 1 / 3,
+      unmatched: [2, 3],
+      tail: [3],
+      coreAgreement: 0.5,
+      coreUnmatched: [2],
+      presented: [20, 30, 45],
+    });
   });
 });

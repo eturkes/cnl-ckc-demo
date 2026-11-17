@@ -43,8 +43,13 @@ export const mark = (seq: number, gen: number, ts: number): TraceEvent => ({
   ts,
   args: { data: { startTime: ts / 1000 - 123 } },
 });
-export const sync = (ts: number, pageMs: number, pid = RENDERER): TraceEvent => ({
-  name: 'budget:sync',
+export const clockAnchor = (
+  anchor: 'start' | 'end',
+  ts: number,
+  pageMs: number,
+  pid = RENDERER,
+): TraceEvent => ({
+  name: `budget:clock-map:${anchor}`,
   cat: 'blink.user_timing',
   ph: 'I',
   pid,
