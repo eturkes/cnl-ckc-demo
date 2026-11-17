@@ -3,7 +3,7 @@ import type { NetworkScene } from './asset.js';
 import { frameFocus } from './focus.js';
 import { ANCHORS, boxOf, frameFull } from './geometry.js';
 
-const FAULT: string = 'dpr';
+const FAULT: string = 'parallel';
 export const NETWORK_FONT = '600 13px "Atkinson Hyperlegible Next"';
 export type NetworkCanvasView =
   | { kind: 'full'; scene: NetworkScene }
