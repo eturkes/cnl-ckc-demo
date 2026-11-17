@@ -1,0 +1,28 @@
+/**
+ * @typedef {{name: string, ph: string, pid: number, tid: number, ts: number, cat?: string,
+ * dur?: number, id2?: {local: string}, args?: {data?: {startTime: number}, begin_frame_id?: number,
+ * frame_reporter?: {frame_sequence: number, state: string}, event_latency?: {event_type: string}}}} TraceEvent
+ * @typedef {{seq: number, gen: number, mark: number, beginFrame: number, presented: number | null}} Draw
+ */
+export class TraceError extends Error {
+  constructor(message = 'trace') {
+    super(message);
+    this.name = 'TraceError';
+  }
+}
+/** @param {TraceEvent[]} _events @returns {Draw[]} */
+export function presentedDraws(_events) {
+  return [];
+}
+/** @param {TraceEvent[]} _events */
+export function clockOffset(_events) {
+  return NaN;
+}
+/** @param {TraceEvent[]} _events @param {string} _type @returns {{begin: number, end: number}[]} */
+export function eventLatencies(_events, _type) {
+  return [];
+}
+/** @param {Draw[]} _draws @param {number} _gen @returns {Draw} */
+export function firstPresented(_draws, _gen) {
+  return { seq: -1, gen: -1, mark: -1, beginFrame: -1, presented: null };
+}
