@@ -1,0 +1,13 @@
+layout-check: 288x320@2: 37 shown sets; 1 focus views; early rejection
+layout-check: 343x440@3: 32 shown sets; 1 focus views; early rejection
+layout-check: 1152x660@1: 35 shown sets; 1 focus views; early rejection
+layout-check: wall=23.782s
+layout-check: R1: 288x320@2/Atkinson Hyperlegible Next: loaded FontFace=false shipped latin resource=false check=true
+layout-check: R1: 343x440@3/Atkinson Hyperlegible Next: loaded FontFace=false shipped latin resource=false check=true
+layout-check: R1: 1152x660@1/Atkinson Hyperlegible Next: loaded FontFace=false shipped latin resource=false check=true
+layout-check: R1: sentinel/Atkinson Hyperlegible Next: loaded FontFace=false shipped latin resource=false check=true
+layout-check: R2: 1152x660@1/sample/0.07147141143542585/MME-unit/label/0: ink {"left":308.75691666692694,"right":374.28963151067694,"top":581.035443022791,"bottom":596.7984430227909} outside {"left":308.90632487005195,"right":373.46932487005193,"top":580.642443022791,"bottom":599.642443022791}
+layout-check: R2: 1152x660@1/sample/0.09581885690952732/MME-unit/label/0: ink {"left":228.76581930631392,"right":294.2985341500639,"top":661.9906992241783,"bottom":677.7536992241783} outside {"left":228.91522750943892,"right":293.4782275094389,"top":661.5976992241783,"bottom":680.5976992241783}
+layout-check: R2: 1152x660@1/zoom-property/0/MME-unit/label/0: ink {"left":308.75691666692694,"right":374.28963151067694,"top":581.035443022791,"bottom":596.7984430227909} outside {"left":308.90632487005195,"right":373.46932487005193,"top":580.642443022791,"bottom":599.642443022791}
+layout-check: R2: 1152x660@1/zoom-property/1/MME-unit/label/0: ink {"left":308.75691666692694,"right":374.28963151067694,"top":581.035443022791,"bottom":596.7984430227909} outside {"left":308.90632487005195,"right":373.46932487005193,"top":580.642443022791,"bottom":599.642443022791}
+layout-check: FAIL 2 predicates
