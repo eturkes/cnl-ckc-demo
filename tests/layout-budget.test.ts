@@ -45,8 +45,11 @@ const samples = fc.array(
   fc.integer({ min: -20000, max: 20000 }).map((n) => n / 4),
   { minLength: 1, maxLength: 100 },
 );
-const probability = fc.integer({ min: 1, max: 100 }).map((n) => n / 100);
-const confidence = fc.constantFrom(0.5, 0.8, 0.9, 0.95, 0.99);
+const probability = fc.oneof(
+  fc.integer({ min: 1, max: 100 }).map((n) => n / 100),
+  fc.double({ min: 0.000001, max: 1, noNaN: true, noDefaultInfinity: true }),
+);
+const confidence = fc.constantFrom(0.01, 0.1, 0.25, 0.49, 0.5, 0.51, 0.8, 0.9, 0.95, 0.99);
 const invalidP = [0, -1, 1.0001, Infinity, -Infinity, NaN];
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const mean = (values: number[]) => sum(values) / values.length;
@@ -81,9 +84,12 @@ describe('g4c statistics', () => {
           maxLength: 80,
         }),
         probability,
-        (xs, p) => expect(quantile(xs, p)).toBe(nearestRank(xs, p)),
+        (xs, p) => {
+          expect(quantile(xs, p)).toBe(nearestRank(xs, p));
+        },
       ),
     );
+    expect(quantile([0], 0.01)).toBe(0);
   });
 
   it('S1 rank jumps exactly at multiples of 1/n; the input order stays unchanged', () => {
@@ -115,10 +121,11 @@ describe('g4c statistics', () => {
     );
   });
 
-  it('S2 n=60, p=.95 has upper=max, while n=59 is unbounded above', () => {
+  it('S2 n=60 and n=59, p=.95 have upper=max, while n=58 is unbounded above', () => {
     const sixty = Array.from({ length: 60 }, (_, i) => 60 - i);
     expect(upperBound(sixty, 0.95)).toBe(60);
-    expect(upperBound(sixty.slice(1), 0.95)).toBeNull();
+    expect(upperBound(sixty.slice(1), 0.95)).toBe(59);
+    expect(upperBound(sixty.slice(2), 0.95)).toBeNull();
     expect(lowerBound(sixty, 0.95)).toBe(exactBounds(sixty, 0.95).lower);
   });
 
@@ -376,6 +383,7 @@ describe('g4c statistics', () => {
       { seed: 11 },
     );
     expect(values).toHaveLength(10000);
+    expect(new Set(values)).toEqual(new Set([1, 5.5, 10]));
     expect(result).toEqual({
       lower: nearestRank(values, 0.025),
       upper: nearestRank(values, 0.975),
