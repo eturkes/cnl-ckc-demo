@@ -1,7 +1,7 @@
-layout-check: 288x320@2: 36 shown sets; 1 focus views; early rejection
-layout-check: 343x440@3: 31 shown sets; 1 focus views; early rejection
-layout-check: 1152x660@1: 34 shown sets; 1 focus views; early rejection
-layout-check: wall=40.672s
+layout-check: 288x320@2: 37 shown sets; 1 focus views; early rejection
+layout-check: 343x440@3: 32 shown sets; 1 focus views; early rejection
+layout-check: 1152x660@1: 35 shown sets; 1 focus views; early rejection
+layout-check: wall=26.531s
 layout-check: R2: 288x320@2/concept:acute-pain/acute-pain/block/0: baseline 66 expected 70
 layout-check: R2: 288x320@2/concept:acute-pain/acute-pain/block/0: ink {"left":126.68781280517578,"right":161.85118865966797,"top":53.796,"bottom":69.169} outside {"left":78.32149999999999,"right":209.6785,"top":57,"bottom":185.2}
 layout-check: R2: 288x320@2/concept:opioid-therapy/opioid-therapy/block/0: baseline 66 expected 70
