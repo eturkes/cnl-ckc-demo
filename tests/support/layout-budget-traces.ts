@@ -10,7 +10,15 @@ export interface TraceEvent {
   args?: {
     data?: { startTime: number };
     begin_frame_id?: number;
-    frame_reporter?: { frame_sequence: number; frame_source?: number; state: string };
+    frame_reporter?: {
+      frame_sequence: number;
+      frame_source?: number;
+      layer_tree_host_id?: number;
+      has_missing_content?: boolean;
+      checkerboarded_needs_raster?: boolean;
+      checkerboarded_needs_record?: boolean;
+      state: string;
+    };
     event_latency?: { event_type: string };
   };
 }
@@ -71,7 +79,14 @@ export const reporter = (
     tid: COMPOSITOR,
     ts: begin,
     id2: { local: id },
-    args: { frame_reporter: { frame_sequence: n, frame_source: frameSource, state } },
+    args: {
+      frame_reporter: {
+        frame_sequence: n,
+        frame_source: frameSource,
+        layer_tree_host_id: 1,
+        state,
+      },
+    },
   },
   {
     name: 'PipelineReporter',
@@ -98,19 +113,19 @@ export const latency = (
     args: i === 0 ? { event_latency: { event_type: type } } : {},
   }));
 
-// seq intentionally disagrees with event-array and timestamp order.
+// Numeric seq agrees with the page's mark order; input array order is tested separately.
 export const simpleTrace = (): { events: TraceEvent[]; expected: Draw[] } => ({
   events: [
-    mark(10, 2, 1150),
+    mark(2, 1, 1150),
     frame(67, 1000, 200),
     ...reporter('0x1', 67, 'STATE_PRESENTED_ALL', 900, 1700),
-    mark(2, 1, 2150),
+    mark(10, 2, 2150),
     frame(68, 2000, 200),
     ...reporter('0x1', 68, 'STATE_PRESENTED_ALL', 1800, 2800),
   ],
   expected: [
-    { seq: 2, gen: 1, mark: 2150, beginFrame: 68, presented: 2800 },
-    { seq: 10, gen: 2, mark: 1150, beginFrame: 67, presented: 1700 },
+    { seq: 2, gen: 1, mark: 1150, beginFrame: 67, presented: 1700 },
+    { seq: 10, gen: 2, mark: 2150, beginFrame: 68, presented: 2800 },
   ],
 });
 

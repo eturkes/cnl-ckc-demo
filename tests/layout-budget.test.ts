@@ -15,6 +15,7 @@ import {
   clockOffset,
   eventLatencies,
   firstPresented,
+  FRAME_TOLERANCE,
   presentedDraws,
   TraceError,
 } from '../tools/layout-budget/trace.mjs';
@@ -39,6 +40,9 @@ import {
   translate,
 } from './support/layout-budget-traces';
 import type { Draw, TraceEvent } from './support/layout-budget-traces';
+import { gestureWindows, TOLERANCE } from '../tools/layout-budget/windows.mjs';
+import { drawEvents, legMarks, makeDraw, windowOracle } from './support/layout-budget-windows';
+import type { Effective, GestureWindow, Reporter } from './support/layout-budget-windows';
 import { holds } from './support/property';
 
 const samples = fc.array(
@@ -526,16 +530,16 @@ describe('g4c trace endpoints', () => {
       frame(42, 100, 100),
       mark(2, 3, 350),
       frame(54, 300, 100),
-      ...reporter('0xaa', 42, 'STATE_PRESENTED_ALL', 90, 500),
-      ...reporter('0xaa', 54, 'STATE_PRESENTED_ALL', 290, 700),
+      ...reporter('0xaa', 42, 'STATE_PRESENTED_ALL', 90, 5000),
+      ...reporter('0xaa', 54, 'STATE_PRESENTED_ALL', 290, 7000),
       ...reporter('0xbb', 42, 'STATE_PRESENTED_PARTIAL', 90, 180),
       ...reporter('0xbb', 54, 'STATE_DROPPED', 290, 380),
     ];
     holds(
       fc.property(shuffle(events), (permuted) => {
         expect(presentedDraws(permuted)).toEqual([
-          { seq: 1, gen: 3, mark: 150, beginFrame: 42, presented: 500 },
-          { seq: 2, gen: 3, mark: 350, beginFrame: 54, presented: 700 },
+          { seq: 1, gen: 3, mark: 150, beginFrame: 42, presented: 5000 },
+          { seq: 2, gen: 3, mark: 350, beginFrame: 54, presented: 7000 },
         ]);
       }),
     );
@@ -792,5 +796,533 @@ describe('g4c trace endpoints', () => {
       max: 30,
       missed: 2 / 3,
     });
+  });
+});
+
+const expectWindows = (actual: GestureWindow[], expected: GestureWindow[]) => {
+  expect(actual).toHaveLength(expected.length);
+  actual.forEach((window, i) => {
+    const reference = expected[i];
+    if (!reference) throw new Error('window reference missing');
+    for (const field of ['moves', 'draws', 'presented', 'unmatched'] as const) {
+      expect(window[field]).toEqual(reference[field]);
+    }
+    for (const field of [
+      'span',
+      'initial',
+      'recognition',
+      'final',
+      'freeze',
+      'agreement',
+    ] as const) {
+      const value = reference[field];
+      if (value === null) expect(window[field]).toBeNull();
+      else expect(window[field]).toBeCloseTo(value, 9);
+    }
+  });
+};
+
+// Model timelines are authored independently of trace parsing and window extraction.
+const twoLegs = () => {
+  const draws = [
+    makeDraw(1, -1, 11000, 15000),
+    makeDraw(2, 0, 15000, 20000),
+    makeDraw(3, 1, 24000, 40000),
+    makeDraw(4, 1, 45000, 70000),
+    makeDraw(5, 1, 80000, 90000),
+    makeDraw(6, 1, 100000, 120000),
+    makeDraw(7, 1, 130000, 140000),
+  ];
+  const moves = [
+    { begin: 12000, end: 20000 },
+    { begin: 25000, end: 40000 },
+    { begin: 80000, end: 90000 },
+    { begin: 100000, end: 120000 },
+  ];
+  const events = [
+    ...legMarks(0, 10000, 30000),
+    ...legMarks(1, 80000, 100000),
+    ...draws.flatMap((draw) => drawEvents(draw)),
+    ...moves.flatMap((move, i) => latency(`0xm${i}`, 'TOUCH_MOVED', move.begin, move.end)),
+  ];
+  return { draws, moves, events };
+};
+
+describe('g4c amended presentation chains', () => {
+  it('T5 trial-wide source or layer-tree changes refuse, including absent versus present metadata', () => {
+    holds(
+      fc.property(fc.integer({ min: 2, max: 10000 }), (other) => {
+        const a = makeDraw(2, 1, 1000, 5000);
+        const b = makeDraw(10, 1, 2000, 8000);
+        for (const field of ['frame_source', 'layer_tree_host_id'] as const) {
+          const patch: Partial<Reporter> = { [field]: other };
+          const firstPatch: Partial<Reporter> = { [field]: 1 };
+          expectedError(
+            () => presentedDraws([...drawEvents(a, firstPatch), ...drawEvents(b, patch)]),
+            'draws join several frame sources or layer trees',
+          );
+          expectedError(
+            () => presentedDraws([...drawEvents(a, {}, [field]), ...drawEvents(b, patch)]),
+            'draws join several frame sources or layer trees',
+          );
+        }
+      }),
+    );
+  });
+
+  it('T5 all-absent metadata is one legal pair, and foreign-process chains cannot split it', () => {
+    const draws = [makeDraw(2, 1, 1000, 5000), makeDraw(10, 1, 2000, 8000)];
+    const events = draws.flatMap((draw) =>
+      drawEvents(draw, {}, ['frame_source', 'layer_tree_host_id']),
+    );
+    const noise = reporter(
+      '0xalien',
+      draws[0]?.beginFrame ?? 0,
+      'STATE_PRESENTED_ALL',
+      990,
+      6000,
+      OTHER_PROCESS,
+      22,
+    );
+    expect(presentedDraws([...noise, ...events])).toEqual(draws);
+  });
+
+  for (const flag of [
+    'has_missing_content',
+    'checkerboarded_needs_raster',
+    'checkerboarded_needs_record',
+  ] as const) {
+    it(`T5 presented ${flag} refuses by main-frame name; false remains usable`, () => {
+      holds(
+        fc.property(fc.nat({ max: 1000 }), (seq) => {
+          const draw = makeDraw(seq, 1, 1000, 5000);
+          expectedError(
+            () => presentedDraws(drawEvents(draw, { [flag]: true })),
+            `main frame ${draw.beginFrame} presented with missing content`,
+          );
+          expect(presentedDraws(drawEvents(draw, { [flag]: false }))).toEqual([draw]);
+        }),
+      );
+    });
+  }
+
+  it('T5 bad content on a partial sibling never invalidates a complete presented reporter', () => {
+    const draw = makeDraw(1, 1, 1000, 5000);
+    const partial = reporter(
+      '0xpartial',
+      draw.beginFrame,
+      'STATE_PRESENTED_PARTIAL',
+      990,
+      1100,
+    ).map((event) =>
+      event.args?.frame_reporter
+        ? {
+            ...event,
+            args: {
+              frame_reporter: {
+                ...event.args.frame_reporter,
+                has_missing_content: true,
+                checkerboarded_needs_raster: true,
+                checkerboarded_needs_record: true,
+              },
+            },
+          }
+        : event,
+    );
+    expect(presentedDraws([...drawEvents(draw), ...partial])).toEqual([draw]);
+  });
+
+  it('T5 presentation before its own mark refuses rather than yielding negative latency', () => {
+    holds(
+      fc.property(fc.integer({ min: 1, max: 9 }), (early) => {
+        expectedError(
+          () => presentedDraws(drawEvents(makeDraw(7, 1, 1000, 1000 - early))),
+          'draw 7 presented before its mark',
+        );
+      }),
+    );
+  });
+
+  it('T5 seq order must match mark order even when the event array is shuffled', () => {
+    const events = [
+      ...drawEvents(makeDraw(2, 1, 2000, 5000)),
+      ...drawEvents(makeDraw(10, 1, 1000, 8000)),
+    ];
+    holds(
+      fc.property(shuffle(events), (permuted) => {
+        expectedError(() => presentedDraws(permuted), 'draw 2 marked after draw 10');
+      }),
+    );
+  });
+
+  it('T5 remaining presentations cannot go backwards in draw order, across dropped draws too', () => {
+    const events = [
+      ...drawEvents(makeDraw(2, 1, 1000, 8000)),
+      ...drawEvents(makeDraw(5, 1, 1500, null)),
+      ...drawEvents(makeDraw(10, 1, 2000, 5000)),
+    ];
+    holds(
+      fc.property(shuffle(events), (permuted) => {
+        expectedError(() => presentedDraws(permuted), 'presentations out of order at draw 10');
+      }),
+    );
+  });
+
+  it('T6 FRAME_TOLERANCE is 500us and a 1us vsync split overwrites the earlier generation', () => {
+    expect(FRAME_TOLERANCE).toBe(500);
+    const draws = [makeDraw(2, 7, 1000, 5000), makeDraw(10, 8, 2000, 5001)];
+    const result = presentedDraws(draws.flatMap((draw) => drawEvents(draw)));
+    expect(result).toEqual([{ ...draws[0], presented: null }, draws[1]]);
+    expectedError(() => firstPresented(result, 7), 'generation 7 never presented');
+    expect(firstPresented(result, 8)).toEqual(draws[1]);
+  });
+
+  it('T6 same-vsync jitter through either inclusive 500us boundary keeps highest seq, not latest end', () => {
+    holds(
+      fc.property(fc.integer({ min: -500, max: 500 }), (jitter) => {
+        const draws = [makeDraw(2, 7, 1000, 5000), makeDraw(10, 8, 2000, 5000 + jitter)];
+        expect(presentedDraws(draws.flatMap((draw) => drawEvents(draw)))).toEqual([
+          { ...draws[0], presented: null },
+          draws[1],
+        ]);
+      }),
+    );
+    for (const jitter of [-500, 0, 500]) {
+      const draws = [makeDraw(2, 7, 1000, 5000), makeDraw(10, 8, 2000, 5000 + jitter)];
+      expect(presentedDraws(draws.flatMap((draw) => drawEvents(draw)))[0]?.presented).toBeNull();
+    }
+  });
+
+  it('T6 more than 500us separates frames; groups anchor at earliest time rather than chaining', () => {
+    const apart = [makeDraw(2, 1, 100, 1000), makeDraw(10, 2, 200, 1501)];
+    expect(presentedDraws(apart.flatMap((draw) => drawEvents(draw)))).toEqual(apart);
+    const chain = [
+      makeDraw(2, 1, 100, 1000),
+      makeDraw(10, 2, 200, 1400),
+      makeDraw(11, 3, 300, 1800),
+    ];
+    expect(presentedDraws(chain.flatMap((draw) => drawEvents(draw)))).toEqual([
+      { ...chain[0], presented: null },
+      chain[1],
+      chain[2],
+    ]);
+  });
+
+  it('T6 presentation-time grouping then highest-seq selection precedes the backwards check', () => {
+    const draws = [
+      makeDraw(2, 1, 100, 1400),
+      makeDraw(10, 2, 200, 1000),
+      makeDraw(11, 3, 300, 1800),
+    ];
+    holds(
+      fc.property(shuffle(draws.flatMap((draw) => drawEvents(draw))), (events) => {
+        expect(presentedDraws(events)).toEqual([
+          { ...draws[0], presented: null },
+          draws[1],
+          draws[2],
+        ]);
+      }),
+    );
+  });
+
+  it('T6 calibration generation -1 parses as a draw while dropped states stay null', () => {
+    const draws = [makeDraw(2, -1, 1000, 5000), makeDraw(10, 3, 2000, null)];
+    expect(presentedDraws(draws.flatMap((draw) => drawEvents(draw)))).toEqual(draws);
+  });
+});
+
+describe('g4c gesture windows', () => {
+  it('W1 leg grouping includes finishing old draws and late redraws, cuts at next begin, and never spans legs', () => {
+    const { events } = twoLegs();
+    const windows = gestureWindows(events, 2);
+    expectWindows(windows, [
+      {
+        moves: 2,
+        span: 13,
+        draws: 3,
+        presented: [20, 40, 70],
+        initial: 8,
+        recognition: null,
+        final: null,
+        freeze: null,
+        agreement: 2 / 3,
+        unmatched: [4],
+      },
+      {
+        moves: 2,
+        span: 20,
+        draws: 3,
+        presented: [90, 120, 140],
+        initial: 10,
+        recognition: null,
+        final: null,
+        freeze: null,
+        agreement: 2 / 3,
+        unmatched: [7],
+      },
+    ]);
+    expect(windows.flatMap((window) => cadence(window.presented, 10).intervals)).toEqual([
+      20, 30, 30, 20,
+    ]);
+  });
+
+  it('W1 input event permutations preserve both windows, including reused async ids and foreign noise', () => {
+    const { events, draws, moves } = twoLegs();
+    const noise = [
+      ...latency('0xm0', 'TOUCH_MOVED', 15000, 25000, OTHER_PROCESS),
+      ...latency('0xm0', 'TOUCH_RELEASED', 15000, 25000),
+    ];
+    holds(
+      fc.property(shuffle([...events, ...noise]), (permuted) => {
+        expectWindows(gestureWindows(permuted, 2), [
+          windowOracle(draws, moves, 10000, 30000, 80000),
+          windowOracle(draws, moves, 80000, 100000),
+        ]);
+      }),
+    );
+  });
+
+  it('W1 generated timelines differentially grade inclusive move matching, graph-only draws and window tails', () => {
+    holds(
+      fc.property(
+        fc.array(
+          fc.record({
+            jitter: fc.integer({ min: -600, max: 600 }),
+            gen: fc.constantFrom(-1, 0, 2),
+          }),
+          { minLength: 2, maxLength: 12 },
+        ),
+        (specs) => {
+          const begin = 1000000;
+          const draws = specs.map((spec, i) =>
+            makeDraw(i + 1, spec.gen, begin + 9000 + i * 10000, begin + 10000 + i * 10000),
+          );
+          const moves = specs.map((spec, i) => ({
+            begin: begin + 8000 + i * 10000,
+            end: begin + 10000 + i * 10000 + spec.jitter,
+          }));
+          const end = begin + specs.length * 10000;
+          draws.push(makeDraw(specs.length + 1, 1, end + 9000, end + 10000));
+          const events = [
+            ...legMarks(0, begin, end),
+            ...draws.flatMap((draw) => drawEvents(draw)),
+            ...moves.flatMap((move, i) => latency(`0xm${i}`, 'TOUCH_MOVED', move.begin, move.end)),
+          ];
+          expectWindows(gestureWindows(events.reverse(), 1), [
+            windowOracle(draws, moves, begin, end),
+          ]);
+        },
+      ),
+    );
+  });
+
+  it('W1 a draw marked exactly at the next begin is excluded even if its presentation matched the prior leg', () => {
+    const draws = [makeDraw(1, 1, 15000, 20000), makeDraw(2, 1, 40000, 50000)];
+    const events = [
+      ...legMarks(0, 10000, 30000),
+      ...legMarks(1, 40000, 60000),
+      ...draws.flatMap((draw) => drawEvents(draw)),
+      ...latency('0xa', 'TOUCH_MOVED', 12000, 20000),
+      ...latency('0xb', 'TOUCH_MOVED', 25000, 50000),
+      ...latency('0xc', 'TOUCH_MOVED', 45000, 50000),
+    ];
+    const result = gestureWindows(events, 2);
+    expect(result.map((window) => window.presented)).toEqual([[20], [50]]);
+    expect(result.map((window) => window.draws)).toEqual([1, 1]);
+  });
+
+  it('W1 unchanged redraws neither start nor extend a window, while null preserves all updates', () => {
+    const { events } = twoLegs();
+    const changed = new Set([3, 5, 6]);
+    const windows = gestureWindows(events, 2, [], changed);
+    expect(
+      windows.map(({ draws, presented, freeze, unmatched }) => ({
+        draws,
+        presented,
+        freeze,
+        unmatched,
+      })),
+    ).toEqual([
+      { draws: 1, presented: [40], freeze: 18, unmatched: [] },
+      { draws: 2, presented: [90, 120], freeze: null, unmatched: [] },
+    ]);
+    expect(gestureWindows(events, 2, [], null)).toEqual(gestureWindows(events, 2));
+    expect(
+      gestureWindows(events, 2, [], new Set()).map(({ presented, freeze }) => ({
+        presented,
+        freeze,
+      })),
+    ).toEqual([
+      { presented: [], freeze: 18 },
+      { presented: [], freeze: 20 },
+    ]);
+    expect(gestureWindows(events, 2, [], new Set([4]))[0]?.presented).toEqual([]);
+  });
+
+  it('W1 generated changed-seq sets agree with filtering the independent state-update timeline', () => {
+    const { events, draws, moves } = twoLegs();
+    holds(
+      fc.property(fc.subarray([1, 2, 3, 4, 5, 6, 7]), (seqs) => {
+        const changed = new Set(seqs);
+        expectWindows(gestureWindows(events, 2, [], changed), [
+          windowOracle(draws, moves, 10000, 30000, 80000, undefined, changed),
+          windowOracle(draws, moves, 80000, 100000, Infinity, undefined, changed),
+        ]);
+      }),
+    );
+  });
+
+  it('W2 stalls use effective input times, not generated-move times; missing effective data stays null', () => {
+    const { events } = twoLegs();
+    const effective: Effective[] = [
+      { first: 14000, last: 26000 },
+      { first: 80500, last: 100000 },
+    ];
+    const result = gestureWindows(events, 2, effective);
+    expect(
+      result.map(({ initial, recognition, final }) => ({ initial, recognition, final })),
+    ).toEqual([
+      { initial: 8, recognition: 6, final: 44 },
+      { initial: 10, recognition: 9.5, final: 40 },
+    ]);
+    expect(
+      gestureWindows(events, 2).map(({ recognition, final }) => ({ recognition, final })),
+    ).toEqual([
+      { recognition: null, final: null },
+      { recognition: null, final: null },
+    ]);
+    expect(
+      gestureWindows(events, 2, [{ first: null, last: 26000 }, { first: 80500 }]).map(
+        ({ recognition, final }) => ({ recognition, final }),
+      ),
+    ).toEqual([
+      { recognition: null, final: 44 },
+      { recognition: 9.5, final: null },
+    ]);
+  });
+
+  it('W2 clock translation preserves stalls while presentation times translate in ms', () => {
+    holds(
+      fc.property(fc.integer({ min: -5000, max: 5000000 }), (delta) => {
+        const { events, draws, moves } = twoLegs();
+        const effective = [
+          { first: 14000, last: 26000 },
+          { first: 80500, last: 100000 },
+        ];
+        const expected = [
+          windowOracle(draws, moves, 10000, 30000, 80000, effective[0]),
+          windowOracle(draws, moves, 80000, 100000, Infinity, effective[1]),
+        ].map((window) => ({
+          ...window,
+          presented: window.presented.map((time) => (time * 1000 + delta) / 1000),
+        }));
+        expectWindows(
+          gestureWindows(
+            translate(events, delta),
+            2,
+            effective.map(({ first, last }) => ({ first: first + delta, last: last + delta })),
+          ),
+          expected,
+        );
+      }),
+    );
+  });
+
+  it('W3 an empty/no-match/one-frame leg retains the declared freeze and never invents stalls', () => {
+    const draw = makeDraw(1, 1, 15000, 20000);
+    const base = [...legMarks(0, 10000, 30000), ...drawEvents(draw)];
+    const noMoves = gestureWindows(base, 1, [{ first: 12000, last: 25000 }]);
+    expectWindows(noMoves, [
+      {
+        moves: 0,
+        span: 0,
+        draws: 0,
+        presented: [],
+        initial: null,
+        recognition: null,
+        final: null,
+        freeze: null,
+        agreement: 0,
+        unmatched: [],
+      },
+    ]);
+    const unmatched = [...base, ...latency('0xa', 'TOUCH_MOVED', 12000, 25000)];
+    expectWindows(gestureWindows(unmatched, 1, [{ first: 12000, last: 25000 }]), [
+      {
+        moves: 1,
+        span: 0,
+        draws: 0,
+        presented: [],
+        initial: null,
+        recognition: null,
+        final: null,
+        freeze: 18,
+        agreement: 0,
+        unmatched: [],
+      },
+    ]);
+    expectWindows(gestureWindows([...base, ...latency('0xa', 'TOUCH_MOVED', 12000, 20000)], 1), [
+      {
+        moves: 1,
+        span: 0,
+        draws: 1,
+        presented: [20],
+        initial: 8,
+        recognition: null,
+        final: null,
+        freeze: 18,
+        agreement: 1,
+        unmatched: [],
+      },
+    ]);
+  });
+
+  it('W3 tolerance is exactly 500us, inclusively; agreement and unmatched use only this leg moves', () => {
+    expect(TOLERANCE).toBe(500);
+    for (const offset of [-501, -500, 500, 501]) {
+      const draws = [makeDraw(1, 1, 15000, 20000), makeDraw(2, 1, 25000, 30000)];
+      const events = [
+        ...legMarks(0, 10000, 40000),
+        ...draws.flatMap((draw) => drawEvents(draw)),
+        ...latency('0xa', 'TOUCH_MOVED', 12000, 20000),
+        ...latency('0xb', 'TOUCH_MOVED', 22000, 30000 + offset),
+      ];
+      const result = gestureWindows(events, 1)[0];
+      expect(result?.agreement).toBe(Math.abs(offset) <= 500 ? 1 : 0.5);
+      expect(result?.unmatched).toEqual(Math.abs(offset) <= 500 ? [] : [2]);
+    }
+    const { events } = twoLegs();
+    const withEarlierLegMatch = [...events, ...latency('0xother', 'TOUCH_MOVED', 22000, 140000)];
+    expect(gestureWindows(withEarlierLegMatch, 2)[1]?.unmatched).toEqual([7]);
+  });
+
+  it('W3 overwrite leaves one presented frame, so its leg must still record a freeze', () => {
+    const draws = [makeDraw(1, 1, 15000, 20000), makeDraw(2, 2, 17000, 20001)];
+    const events = [
+      ...legMarks(0, 10000, 40000),
+      ...draws.flatMap((draw) => drawEvents(draw)),
+      ...latency('0xa', 'TOUCH_MOVED', 12000, 20000),
+      ...latency('0xb', 'TOUCH_MOVED', 14000, 20001),
+    ];
+    const result = gestureWindows(events, 1)[0];
+    expect(result?.presented).toEqual([20.001]);
+    expect(result?.draws).toBe(1);
+    expect(result?.freeze).toBe(28);
+    expect(result?.agreement).toBe(1);
+  });
+
+  it('W3 missing begin/end marks refuse their exact leg names, including a later leg', () => {
+    const events = twoLegs().events;
+    for (const name of ['budget:leg:0', 'budget:legend:0', 'budget:leg:1', 'budget:legend:1']) {
+      expectedError(
+        () =>
+          gestureWindows(
+            events.filter((event) => event.name !== name),
+            2,
+          ),
+        `no ${name} mark`,
+      );
+    }
+    expect(gestureWindows(events, 0)).toEqual([]);
   });
 });
