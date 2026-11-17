@@ -1,7 +1,7 @@
 layout-check: 288x320@2: 37 shown sets; 1 focus views; early rejection
 layout-check: 343x440@3: 32 shown sets; 1 focus views; early rejection
 layout-check: 1152x660@1: 35 shown sets; 1 focus views; early rejection
-layout-check: wall=25.245s
+layout-check: wall=25.391s
 layout-check: R3: 288x320@2/concept:acute-pain/shown-set missing=known-risk extra=none
 layout-check: R3: 288x320@2/concept:opioid-therapy/shown-set missing=bowel-regimen extra=none
 layout-check: R3: 288x320@2/show/concept:acute-pain/shown-set missing=known-risk extra=none
