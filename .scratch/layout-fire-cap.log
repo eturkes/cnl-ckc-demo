@@ -1,7 +1,7 @@
 layout-check: 288x320@2: 37 shown sets; 1 focus views; early rejection
 layout-check: 343x440@3: 32 shown sets; 1 focus views; early rejection
 layout-check: 1152x660@1: 35 shown sets; 1 focus views; early rejection
-layout-check: wall=27.706s
+layout-check: wall=23.221s
 layout-check: R2: 288x320@2/concept:acute-pain/acute-pain/block/3: missing/duplicate/wrong line
 layout-check: R2: 288x320@2/concept:acute-pain/acute-pain/block/4: missing/duplicate/wrong line
 layout-check: R2: 288x320@2/concept:acute-pain/acute-pain/block/5: missing/duplicate/wrong line
