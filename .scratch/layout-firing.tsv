@@ -1,8 +1,2 @@
 fault	revision	rc	expected	evidence
-strict	74b651af0bbd79542c154ea7d6f772dc8a9e2aee	1	R3	layout-check: R3: 288x320@2/boundary/in/opioid-therapy/0.0490500637650829/shown-set missing=opioid-therapy extra=none
-focus-only	a75cf98cdd7e7fd04b76ac6fb11d4942ad364699	1	R3	layout-check: R3: 288x320@2/concept:acute-pain/shown-set missing=known-risk extra=none
-sizes	11687aeb497d81ad15290a2d925103a4acf276c3	1	R1	layout-check: R1: 288x320@2/sample/0.018614228930284842/text "acute pain": font 600 0.241985px "Atkinson Hyperlegible Next" rendering geometricPrecision expected 600 13px "Atkinson Hyperlegible Next" geometricPrecision
-gap	aebeda1c79bcb9fb33462ebd77e8e72abb157add	1	R2	layout-check: R2: 288x320@2/concept:acute-pain/acute-pain/block/0: baseline 66 expected 70
-cap	da2adf4c68c25177f435148e5aa3e8b289e05203	1	R2	layout-check: R2: 288x320@2/concept:acute-pain/acute-pain/block/3: missing/duplicate/wrong line
-invisible	260955fb018a600a58d83cec7a0b01c86c2d6489	1	R3PX	layout-check: R3PX: acute-pain@1 expected=true sentinel ink inside=0 outside=0 layers=1
-dpr	0f5358ee4aaa9e95c59750dce409cc7f3cedd238	3	R3	
+strict	b0de8bcc8b2ff131783c4cccbb24c3762bfc2f58	1	R3	layout-check: R3: 288x320@2/boundary/in/opioid-therapy/0.0490500637650829/shown-set missing=opioid-therapy extra=none
