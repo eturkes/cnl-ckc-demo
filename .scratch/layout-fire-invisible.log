@@ -1,7 +1,7 @@
 layout-check: 288x320@2: 37 shown sets; 1 focus views; early rejection
 layout-check: 343x440@3: 32 shown sets; 1 focus views; early rejection
 layout-check: 1152x660@1: 35 shown sets; 1 focus views; early rejection
-layout-check: wall=36.555s
+layout-check: wall=22.214s
 layout-check: R2: 288x320@2/sample/0.018614228930284842/acute-pain/label: text colour differs from token
 layout-check: R2: 288x320@2/sample/0.018614228930284842/subacute-pain/label: text colour differs from token
 layout-check: R2: 288x320@2/sample/0.018614228930284842/chronic-pain/label: text colour differs from token
