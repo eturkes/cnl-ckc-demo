@@ -1,0 +1,18 @@
+layout-check: 288x320@2: 37 shown sets; 1 focus views; early rejection
+layout-check: 343x440@3: 32 shown sets; 1 focus views; early rejection
+layout-check: 1152x660@1: 8241 shown sets; 2939 focus views; exhausted
+layout-check: wall=136.761s
+layout-check: R3: 288x320@2/sample/0.018614228930284842/DPR transform [1,0,0,1,0,0] expected 2
+layout-check: R3: 288x320@2/sample/0.018614228930284842/unidentified/ambiguous dot at {"x":26.477414012674004,"y":42.75665075628609}
+layout-check: R3: 288x320@2/sample/0.018614228930284842/unidentified/ambiguous dot at {"x":70.64888619309528,"y":42.75665075628609}
+layout-check: R3: 288x320@2/sample/0.02897907305099323/DPR transform [1,0,0,1,0,0] expected 2
+layout-check: R2: 288x320@2/sample/0.018614228930284842/unassigned text "acute pain" at {"x":26.477414012674004,"y":55.75665075628609}
+layout-check: R2: 288x320@2/sample/0.018614228930284842/unassigned text "subacute pain" at {"x":70.64888619309528,"y":55.75665075628609}
+layout-check: R2: 288x320@2/sample/0.02897907305099323/unassigned text "acute pain" at {"x":1.1293585279519789,"y":35.01867063957275}
+layout-check: R2: 288x320@2/sample/0.02897907305099323/unassigned text "subacute pain" at {"x":69.89655398259366,"y":35.01867063957275}
+layout-check: R6: 288x320@2/sample/0.018614228930284842/path source not a concept {"x":66.38138806853817,"y":46.40876247240798}
+layout-check: R6: 288x320@2/sample/0.02897907305099323/path source not a concept {"x":63.252811694922954,"y":27.70436477217762}
+layout-check: R6: 288x320@2/sample/0.04511530818923648/path source not a concept {"x":58.38216979961993,"y":-1.4150851582961383}
+layout-check: R6: 288x320@2/sample/0.07023658173704168/path source not a concept {"x":77.86194511177351,"y":98.68187719332704}
+layout-check: R5: 288x320@2/opioid-therapy: final reading missing/capped
+layout-check: FAIL 4 predicates
