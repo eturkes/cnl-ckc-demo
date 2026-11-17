@@ -1,0 +1,9 @@
+layout-check: 288x320@2: 37 shown sets; 1 focus views; early rejection
+layout-check: 343x440@3: 32 shown sets; 1 focus views; early rejection
+layout-check: 1152x660@1: 35 shown sets; 1 focus views; early rejection
+layout-check: wall=23.601s
+layout-check: R6: 288x320@2/sample/0.018614228930284842/specific-condition/nonopioid-pharmacologic-therapy: arrowhead missing
+layout-check: R6: 288x320@2/sample/0.018614228930284842/specific-condition/nonpharmacologic-therapy: arrowhead missing
+layout-check: R6: 288x320@2/sample/0.02897907305099323/specific-condition/nonopioid-pharmacologic-therapy: arrowhead missing
+layout-check: R6: 288x320@2/sample/0.02897907305099323/specific-condition/nonpharmacologic-therapy: arrowhead missing
+layout-check: FAIL 1 predicates
