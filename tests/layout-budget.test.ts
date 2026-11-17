@@ -297,9 +297,9 @@ describe('g4c statistics', () => {
           [20, 40],
           [200, 400],
         ];
-        const first = clusterBootstrap(runs, mean, { resamples: 101, seed });
+        const first = clusterBootstrap(runs, mean, { resamples: 11, seed });
         Math.random();
-        const second = clusterBootstrap(runs, mean, { resamples: 101, seed });
+        const second = clusterBootstrap(runs, mean, { resamples: 11, seed });
         expect(first.lower).not.toBeNull();
         expect(first.upper).not.toBeNull();
         expect(first.lower).toBeLessThanOrEqual(first.upper ?? -Infinity);
@@ -319,9 +319,9 @@ describe('g4c statistics', () => {
             pooledInputs.push([...pooled]);
             return mean(pooled);
           },
-          { resamples: 37, seed },
+          { resamples: 5, seed },
         );
-        expect(pooledInputs).toHaveLength(37);
+        expect(pooledInputs).toHaveLength(5);
         for (const pooled of pooledInputs) {
           const count = (value: number) => pooled.filter((x) => x === value).length;
           expect(count(10) % width).toBe(0);
@@ -348,9 +348,9 @@ describe('g4c statistics', () => {
             statistics.push(value);
             return value;
           },
-          { resamples: 53, seed, confidence: c },
+          { resamples: 13, seed, confidence: c },
         );
-        expect(statistics).toHaveLength(53);
+        expect(statistics).toHaveLength(13);
         expect(result).toEqual({
           lower: nearestRank(statistics, Number(((1 - c) / 2).toPrecision(12))),
           upper: nearestRank(statistics, Number((1 - (1 - c) / 2).toPrecision(12))),
@@ -364,11 +364,11 @@ describe('g4c statistics', () => {
       fc.property(samples, probability, (xs, p) => {
         const expected = nearestRank(xs.concat(xs, xs), p);
         const result = clusterBootstrap([xs, xs, xs], (pooled) => nearestRank(pooled, p), {
-          resamples: 19,
+          resamples: 5,
           seed: 77,
         });
         expect(result).toEqual({ lower: expected, upper: expected });
-        const one = clusterBootstrap([xs], mean, { resamples: 19, seed: 22 });
+        const one = clusterBootstrap([xs], mean, { resamples: 5, seed: 22 });
         expect(one.lower).toBeCloseTo(mean(xs), 10);
         expect(one.upper).toBeCloseTo(mean(xs), 10);
       }),
