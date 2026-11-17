@@ -541,16 +541,15 @@ describe('g4c trace endpoints', () => {
     );
   });
 
-  it('T1 containment is closed at both endpoints and several ALL reporters choose earliest ending', () => {
+  it('T1 containment is closed at both main-frame endpoints', () => {
     for (const ts of [100, 200]) {
       const events = [
         mark(1, 1, ts),
         frame(7, 100, 100),
         ...reporter('0x1', 7, 'STATE_PRESENTED_ALL', 90, 400),
-        ...reporter('0x2', 7, 'STATE_PRESENTED_ALL', 95, 300),
       ];
       expect(presentedDraws(events)).toEqual([
-        { seq: 1, gen: 1, mark: ts, beginFrame: 7, presented: 300 },
+        { seq: 1, gen: 1, mark: ts, beginFrame: 7, presented: 400 },
       ]);
     }
   });
@@ -634,6 +633,66 @@ describe('g4c trace endpoints', () => {
       ...reporter('0x1', 42, 'STATE_PRESENTED_ALL', 90, 500, OTHER_PROCESS),
     ];
     expectedError(() => presentedDraws(events), 'main frame 42 has no frame reporter');
+  });
+
+  it('T2 several ALL reporters for one frame refuse even when their end times agree', () => {
+    holds(
+      fc.property(fc.integer({ min: 2, max: 6 }), (count) => {
+        for (const tied of [false, true]) {
+          const events = [
+            mark(1, 1, 150),
+            frame(42, 100, 100),
+            ...Array.from({ length: count }, (_, i) =>
+              reporter(`0x${i}`, 42, 'STATE_PRESENTED_ALL', 90 + i, tied ? 500 : 500 + i * 10),
+            ).flat(),
+          ];
+          expectedError(
+            () => presentedDraws(events),
+            'main frame 42 has several presented reporters',
+          );
+        }
+      }),
+    );
+  });
+
+  it('T2 several frame sources refuse without mistaking same-source partial siblings for ambiguity', () => {
+    holds(
+      fc.property(
+        fc.uniqueArray(fc.nat({ max: 100000 }), { minLength: 2, maxLength: 5 }),
+        (sources) => {
+          const events = [
+            mark(1, 1, 150),
+            frame(42, 100, 100),
+            ...sources.flatMap((source, i) =>
+              reporter(
+                `0x${i}`,
+                42,
+                i === 0 ? 'STATE_PRESENTED_ALL' : 'STATE_PRESENTED_PARTIAL',
+                90 + i,
+                500 + i * 10,
+                undefined,
+                source,
+              ),
+            ),
+          ];
+          expectedError(
+            () => presentedDraws(events),
+            'main frame 42 reporters span several frame sources',
+          );
+          const sameSource = events.map((event) =>
+            event.args?.frame_reporter
+              ? {
+                  ...event,
+                  args: { frame_reporter: { ...event.args.frame_reporter, frame_source: 7 } },
+                }
+              : event,
+          );
+          expect(presentedDraws(sameSource)).toEqual([
+            { seq: 1, gen: 1, mark: 150, beginFrame: 42, presented: 500 },
+          ]);
+        },
+      ),
+    );
   });
 
   it('T3 clockOffset uses earliest sync startTime in ms to map the trace clock in microseconds', () => {

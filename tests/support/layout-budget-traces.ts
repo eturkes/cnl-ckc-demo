@@ -10,7 +10,7 @@ export interface TraceEvent {
   args?: {
     data?: { startTime: number };
     begin_frame_id?: number;
-    frame_reporter?: { frame_sequence: number; state: string };
+    frame_reporter?: { frame_sequence: number; frame_source?: number; state: string };
     event_latency?: { event_type: string };
   };
 }
@@ -61,6 +61,7 @@ export const reporter = (
   begin: number,
   end: number,
   pid = RENDERER,
+  frameSource = 4294967296,
 ): TraceEvent[] => [
   {
     name: 'PipelineReporter',
@@ -70,7 +71,7 @@ export const reporter = (
     tid: COMPOSITOR,
     ts: begin,
     id2: { local: id },
-    args: { frame_reporter: { frame_sequence: n, state } },
+    args: { frame_reporter: { frame_sequence: n, frame_source: frameSource, state } },
   },
   {
     name: 'PipelineReporter',
