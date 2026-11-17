@@ -1,0 +1,10 @@
+heavy: all 2 slots busy, waiting:
+slot 1: 1971353 since 08:52:50: nice -n 19 python3 -I .scratch/imp/d1e/make-inputs.py /home/eturkes/Projects/cnl-ckc /home/eturkes/Projects/cnl-ckc/.scratch/worktrees/rerun /home/eturkes/Projects/cnl-ckc/.scratch/worktrees/builder-27/.scratch/p2main/guidelines/schema.pl .scratch/imp/d1e/work/pkg/packages.tsv .scratch/imp/d1e/inputs
+slot 2: 1812529 since 08:07:22: env GATE_LEDGER=none ./gate
+layout-check: 288x320@2: 8311 shown sets; 2939 focus views; exhausted
+layout-check: 343x440@3: 5507 shown sets; 144 focus views; early rejection
+layout-check: 1152x660@1: 8241 shown sets; 2939 focus views; exhausted
+layout-check: wall=265.010s
+layout-check: R2: 343x440@3/concept:behavioral-therapy/unassigned text "function" at {"x":237.9535,"y":284.095}
+layout-check: R3: 343x440@3/concept:behavioral-therapy/shown-set missing=function extra=none
+layout-check: FAIL 2 predicates

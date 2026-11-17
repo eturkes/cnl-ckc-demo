@@ -4,7 +4,7 @@ ROOT=/home/eturkes/Projects/cnl-ckc-demo/.claude/worktrees/agent-abb05350c55c78c
 cd "$ROOT"
 REFERENCE=${1:?reference commit required}
 printf 'fault\trevision\trc\texpected\tevidence\n' > .scratch/layout-firing.tsv
-for fault in strict sizes gap cap invisible dpr parallel arrows always font; do
+for fault in strict focus-only sizes gap cap invisible dpr parallel arrows always hinted font; do
   git show "$REFERENCE:src/network/canvas.ts" > src/network/canvas.ts
   if [[ "$fault" == font ]]; then
     git add src/network/canvas.ts
@@ -30,8 +30,8 @@ s=s.replace(old,f"const FAULT: string = '{sys.argv[1]}';")
 open(p,'w').write(s)
 PY
     case "$fault" in
-      strict|dpr|always) expected=R3;;
-      sizes) expected=R1;;
+      strict|focus-only|dpr|always) expected=R3;;
+      sizes|hinted) expected=R1;;
       gap|cap) expected=R2;;
       invisible) expected=R3PX;;
       parallel|arrows) expected=R6;;
@@ -44,10 +44,10 @@ PY
   pnpm exec node tools/layout-check.mjs --shots ".scratch/layout-shots-$fault" > ".scratch/layout-fire-$fault.log" 2>&1
   rc=$?
   set -e
-  evidence=$(/usr/bin/grep -m1 "^layout-check: $expected:" ".scratch/layout-fire-$fault.log" || true)
+  evidence=$(/usr/bin/grep -a -m1 "^layout-check: $expected:" ".scratch/layout-fire-$fault.log" || true)
   printf '%s\t%s\t%s\t%s\t%s\n' "$fault" "$revision" "$rc" "$expected" "$evidence" >> .scratch/layout-firing.tsv
   printf 'FIRING %s rc=%s %s\n' "$fault" "$rc" "$evidence"
-  if [[ "$rc" != 1 || -z "$evidence" ]] || /usr/bin/grep -Eq "^layout-check: ((HARNESS|PAGE):|EXIT[: ])" ".scratch/layout-fire-$fault.log"; then
+  if [[ "$rc" != 1 || -z "$evidence" ]] || /usr/bin/grep -a -Eq "^layout-check: ((HARNESS|PAGE):|EXIT[: ])" ".scratch/layout-fire-$fault.log"; then
     printf 'Unexpected witness verdict. Stop without credit.\n' >&2
     exit 1
   fi
@@ -57,7 +57,7 @@ PY
     fast_rc=$?
     set -e
     printf 'FAIL-FAST strict rc=%s\n' "$fast_rc"
-    if [[ "$fast_rc" != 1 ]] || ! /usr/bin/grep -q '^layout-check: R3:' .scratch/layout-fast-red.log || /usr/bin/grep -Eq '^layout-check: ((HARNESS|PAGE):|EXIT[: ])' .scratch/layout-fast-red.log; then
+    if [[ "$fast_rc" != 1 ]] || ! /usr/bin/grep -a -q '^layout-check: R3:' .scratch/layout-fast-red.log || /usr/bin/grep -a -Eq '^layout-check: ((HARNESS|PAGE):|EXIT[: ])' .scratch/layout-fast-red.log; then
       printf 'Fail-fast red validation failed.\n' >&2; exit 1
     fi
     git add -f .scratch/layout-fast-red.log
@@ -65,7 +65,7 @@ PY
   python -I - <<'PY'
 p='.scratch/agents/tester-12.md';s=open(p).read();rows=open('.scratch/layout-firing.tsv').read().splitlines()[1:]
 line=next(x for x in s.splitlines() if x.startswith('| FIRE |'))
-new=f"| FIRE | pass: {len(rows)}/10 independent wrong-adapter/page checkpoints refused; remaining witnesses pending until their recorded run. No timeout credited. | .scratch/layout-firing.tsv: fault, tested revision, rc 1, named predicate + first offending id; commands pnpm exec node tools/layout-check.mjs --shots .scratch/layout-shots-<fault>. |"
+new=f"| FIRE | pass: {len(rows)}/12 independent wrong-adapter/page checkpoints refused; remaining witnesses pending until their recorded run. No timeout credited. | .scratch/layout-firing.tsv: fault, tested revision, rc 1, named predicate + first offending id; commands pnpm exec node tools/layout-check.mjs --shots .scratch/layout-shots-<fault>. |"
 s=s.replace(line,new);open(p,'w').write(s)
 PY
   git add -f .scratch/layout-firing.tsv ".scratch/layout-fire-$fault.log" .scratch/agents/tester-12.md

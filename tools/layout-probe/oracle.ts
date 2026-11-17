@@ -346,7 +346,7 @@ export const grade = (input: {
   const units = unitsOf(nodes, subject, blocks, camera);
   const indexed = new Map<string, Unit[]>();
   for (const unit of units) {
-    const k = `${unit.x.toFixed(3)}\0${unit.text}`;
+    const k = unit.text;
     const group = indexed.get(k) ?? [];
     group.push(unit);
     indexed.set(k, group);
@@ -369,7 +369,7 @@ export const grade = (input: {
       `text ${JSON.stringify(call.args[0])}: alignment/baseline/maxWidth differs`,
     );
     const p = transform(call.state, { x: Number(call.args[1]), y: Number(call.args[2]) }, dpr);
-    const candidates = (indexed.get(`${p.x.toFixed(3)}\0${String(call.args[0])}`) ?? [])
+    const candidates = (indexed.get(String(call.args[0])) ?? [])
       .filter((u) => near(u.x, p.x))
       .sort((a, b) => Math.abs(a.y - p.y) - Math.abs(b.y - p.y));
     const unit = candidates[0];

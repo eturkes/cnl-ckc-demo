@@ -1,0 +1,6 @@
+heavy: all 2 slots busy, waiting:
+slot 1: 1971353 since 08:52:50: nice -n 19 python3 -I .scratch/imp/d1e/make-inputs.py /home/eturkes/Projects/cnl-ckc /home/eturkes/Projects/cnl-ckc/.scratch/worktrees/rerun /home/eturkes/Projects/cnl-ckc/.scratch/worktrees/builder-27/.scratch/p2main/guidelines/schema.pl .scratch/imp/d1e/work/pkg/packages.tsv .scratch/imp/d1e/inputs
+slot 2: 1812529 since 08:07:22: env GATE_LEDGER=none ./gate
+$ svelte-check --tsconfig ./tsconfig.json --fail-on-warnings
+1794873614307 START "/home/eturkes/Projects/cnl-ckc-demo/.claude/worktrees/agent-abb05350c55c78cb3"
+1794873614312 COMPLETED 801 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS
