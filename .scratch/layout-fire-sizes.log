@@ -1,7 +1,7 @@
 layout-check: 288x320@2: 37 shown sets; 1 focus views; early rejection
 layout-check: 343x440@3: 32 shown sets; 1 focus views; early rejection
 layout-check: 1152x660@1: 35 shown sets; 1 focus views; early rejection
-layout-check: wall=25.044s
+layout-check: wall=24.897s
 layout-check: R1: 288x320@2/sample/0.018614228930284842/text "acute pain": font 600 0.241985px "Atkinson Hyperlegible Next" rendering geometricPrecision expected 600 13px "Atkinson Hyperlegible Next" geometricPrecision
 layout-check: R1: 288x320@2/sample/0.018614228930284842/text "subacute pain": font 600 0.241985px "Atkinson Hyperlegible Next" rendering geometricPrecision expected 600 13px "Atkinson Hyperlegible Next" geometricPrecision
 layout-check: R1: 288x320@2/sample/0.02897907305099323/text "acute pain": font 600 0.376728px "Atkinson Hyperlegible Next" rendering geometricPrecision expected 600 13px "Atkinson Hyperlegible Next" geometricPrecision
