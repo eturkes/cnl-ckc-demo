@@ -1,0 +1,9 @@
+layout-check: 288x320@2: 37 shown sets; 1 focus views; early rejection
+layout-check: 343x440@3: 32 shown sets; 1 focus views; early rejection
+layout-check: 1152x660@1: 35 shown sets; 1 focus views; early rejection
+layout-check: wall=23.339s
+layout-check: R6: 288x320@2/sample/0.018614228930284842/nonopioid-pharmacologic-therapy/specific-condition: unexpected midpoint offset 1.997226423395742e-15
+layout-check: R6: 288x320@2/sample/0.018614228930284842/nonopioid-pharmacologic-therapy/specific-condition: missing path must cross canvas in every legal placement
+layout-check: R6: 288x320@2/sample/0.018614228930284842/nonpharmacologic-therapy/specific-condition: unexpected midpoint offset 6.552638678340567e-15
+layout-check: R6: 288x320@2/sample/0.02897907305099323/nonopioid-pharmacologic-therapy/specific-condition: unexpected midpoint offset 0
+layout-check: FAIL 1 predicates
