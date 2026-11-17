@@ -1,0 +1,2 @@
+layout-check: EXIT whole-run timeout 15000 ms during control/hang
+layout-check: wall=15.047s

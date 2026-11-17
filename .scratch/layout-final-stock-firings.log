@@ -1,0 +1,71 @@
+[worktree-agent-abb05350c55c78cb3 b0de8bc] test(g4b strict witness): one Canvas contract defect planted → require R3 refusal
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FIRING strict rc=1 layout-check: R3: 288x320@2/boundary/in/opioid-therapy/0.0490500637650829/shown-set missing=opioid-therapy extra=none
+FAIL-FAST strict rc=1
+[worktree-agent-abb05350c55c78cb3 50e7256] test(g4b strict firing): planted renderer defect → R3 rejects it
+ 4 files changed, 9 insertions(+), 15 deletions(-)
+[worktree-agent-abb05350c55c78cb3 7f4a3a6] test(g4b focus-only witness): one Canvas contract defect planted → require R3 refusal
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FIRING focus-only rc=1 layout-check: R3: 288x320@2/concept:acute-pain/shown-set missing=known-risk extra=none
+[worktree-agent-abb05350c55c78cb3 f056717] test(g4b focus-only firing): planted renderer defect → R3 rejects it
+ 3 files changed, 3 insertions(+), 2 deletions(-)
+[worktree-agent-abb05350c55c78cb3 edae214] test(g4b sizes witness): one Canvas contract defect planted → require R1 refusal
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FIRING sizes rc=1 layout-check: R1: 288x320@2/sample/0.018614228930284842/text "acute pain": font 600 0.241985px "Atkinson Hyperlegible Next" rendering geometricPrecision expected 600 13px "Atkinson Hyperlegible Next" geometricPrecision
+[worktree-agent-abb05350c55c78cb3 980674b] test(g4b sizes firing): planted renderer defect → R1 rejects it
+ 3 files changed, 3 insertions(+), 2 deletions(-)
+[worktree-agent-abb05350c55c78cb3 c32b009] test(g4b gap witness): one Canvas contract defect planted → require R2 refusal
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FIRING gap rc=1 layout-check: R2: 288x320@2/concept:acute-pain/acute-pain/block/0: baseline 66 expected 70
+[worktree-agent-abb05350c55c78cb3 4c6b28d] test(g4b gap firing): planted renderer defect → R2 rejects it
+ 3 files changed, 3 insertions(+), 2 deletions(-)
+[worktree-agent-abb05350c55c78cb3 3245797] test(g4b cap witness): one Canvas contract defect planted → require R2 refusal
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FIRING cap rc=1 layout-check: R2: 288x320@2/concept:acute-pain/acute-pain/block/3: missing/duplicate/wrong line
+[worktree-agent-abb05350c55c78cb3 9230312] test(g4b cap firing): planted renderer defect → R2 rejects it
+ 3 files changed, 3 insertions(+), 2 deletions(-)
+[worktree-agent-abb05350c55c78cb3 5d4d55e] test(g4b invisible witness): one Canvas contract defect planted → require R3PX refusal
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FIRING invisible rc=1 layout-check: R3PX: acute-pain@1 expected=true sentinel ink inside=0 outside=0 layers=1
+[worktree-agent-abb05350c55c78cb3 595266a] test(g4b invisible firing): planted renderer defect → R3PX rejects it
+ 3 files changed, 3 insertions(+), 2 deletions(-)
+[worktree-agent-abb05350c55c78cb3 11470d4] test(g4b dpr witness): one Canvas contract defect planted → require R3 refusal
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FIRING dpr rc=1 layout-check: R3: 288x320@2/sample/0.018614228930284842/DPR transform [1,0,0,1,0,0] expected 2
+[worktree-agent-abb05350c55c78cb3 83ccb79] test(g4b dpr firing): planted renderer defect → R3 rejects it
+ 3 files changed, 20 insertions(+), 8 deletions(-)
+[worktree-agent-abb05350c55c78cb3 8406e14] test(g4b parallel witness): one Canvas contract defect planted → require R6 refusal
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FIRING parallel rc=1 layout-check: R6: 288x320@2/sample/0.018614228930284842/nonopioid-pharmacologic-therapy/specific-condition: unexpected midpoint offset 1.997226423395742e-15
+[worktree-agent-abb05350c55c78cb3 151c02a] test(g4b parallel firing): planted renderer defect → R6 rejects it
+ 3 files changed, 11 insertions(+), 1 deletion(-)
+ create mode 100644 .scratch/layout-fire-parallel.log
+[worktree-agent-abb05350c55c78cb3 d1a0802] test(g4b arrows witness): one Canvas contract defect planted → require R6 refusal
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FIRING arrows rc=1 layout-check: R6: 288x320@2/sample/0.018614228930284842/specific-condition/nonopioid-pharmacologic-therapy: arrowhead missing
+[worktree-agent-abb05350c55c78cb3 5cfee05] test(g4b arrows firing): planted renderer defect → R6 rejects it
+ 3 files changed, 11 insertions(+), 1 deletion(-)
+ create mode 100644 .scratch/layout-fire-arrows.log
+[worktree-agent-abb05350c55c78cb3 94223e9] test(g4b always witness): one Canvas contract defect planted → require R3 refusal
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FIRING always rc=1 layout-check: R3: 288x320@2/sample/0.018614228930284842/shown-set missing=none extra=opioid-therapy
+[worktree-agent-abb05350c55c78cb3 cc443d8] test(g4b always firing): planted renderer defect → R3 rejects it
+ 3 files changed, 15 insertions(+), 1 deletion(-)
+ create mode 100644 .scratch/layout-fire-always.log
+[worktree-agent-abb05350c55c78cb3 c820ff9] test(g4b hinted witness): one Canvas contract defect planted → require R1 refusal
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+FIRING hinted rc=1 layout-check: R1: 288x320@2/sample/0.018614228930284842/text "acute pain": font 600 13px "Atkinson Hyperlegible Next" rendering auto expected 600 13px "Atkinson Hyperlegible Next" geometricPrecision
+[worktree-agent-abb05350c55c78cb3 6549b6f] test(g4b hinted firing): planted renderer defect → R1 rejects it
+ 3 files changed, 15 insertions(+), 1 deletion(-)
+ create mode 100644 .scratch/layout-fire-hinted.log
+[worktree-agent-abb05350c55c78cb3 a726af1] test(g4b reference): prior firing defect cleared → restore independent Canvas reference
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+[worktree-agent-abb05350c55c78cb3 6cff17d] test(g4b font witness): shipped font faces absent → require R1 refusal
+ 1 file changed, 25 deletions(-)
+FIRING font rc=1 layout-check: R1: 288x320@2/Atkinson Hyperlegible Next: loaded FontFace=false shipped latin resource=false check=true
+[worktree-agent-abb05350c55c78cb3 924651f] test(g4b font firing): planted renderer defect → R1 rejects it
+ 3 files changed, 15 insertions(+), 1 deletion(-)
+ create mode 100644 .scratch/layout-fire-font.log
+[worktree-agent-abb05350c55c78cb3 0613635] test(g4b font restore): missing-face witness recorded → restore shipped app.css byte-for-byte
+ 1 file changed, 25 insertions(+)
+All firing checkpoints complete; reference adapter + app.css restored.

@@ -1,0 +1,3 @@
+$ svelte-check --tsconfig ./tsconfig.json --fail-on-warnings
+1794877723997 START "/home/eturkes/Projects/cnl-ckc-demo/.claude/worktrees/agent-abb05350c55c78cb3"
+1794877724002 COMPLETED 802 FILES 0 ERRORS 0 WARNINGS 0 FILES_WITH_PROBLEMS

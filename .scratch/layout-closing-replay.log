@@ -1,0 +1,4 @@
+final stock default rc=0
+final stock fail-fast rc=0
+final mode-count equality rc=0
+final twelve default firings rc=0

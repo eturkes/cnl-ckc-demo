@@ -1,0 +1,2 @@
+pinned Chromium headless shell 1243 missing in /home/eturkes/Projects/cnl-ckc-demo/.claude/worktrees/agent-abb05350c55c78cb3/.scratch/missing-browser/node_modules/.cache/ms-playwright/chromium_headless_shell-1243. Install from the project root:
+PLAYWRIGHT_BROWSERS_PATH=node_modules/.cache/ms-playwright pnpm exec playwright install chromium-headless-shell
