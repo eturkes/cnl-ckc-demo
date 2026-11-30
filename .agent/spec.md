@@ -554,7 +554,16 @@ variant alike.
   sizes read back, a pixel sample, the tallest subject block panned to its last reading; blind
   lane from a `tester`; before g5.
 - [ ] RESUME: finish line in force = the IMPLEMENT body's `Met when`, body verbatim in
-  `.scratch/body.md`. g4c in flight, UNCOMMITTED in the working tree, snapshot `wip/g4c-harness`
+  `.scratch/body.md`. The project moved to a third machine (i7-6820HQ, openSUSE; host, path,
+  toolchain, display, load + first timings → its gitignored `CLAUDE.local.md`), with every ref,
+  `.scratch/` and the gate ledger; the i7-8650U copy = a stale duplicate. BLOCKER for g4c's runs
+  there: its one display is a VNC desktop where headed Chromium rasters on SwiftShader, so
+  `pnpm layout:budget` reads every batch `inconclusive: gpu`, and a resident CPU-bound process holds
+  about one of eight threads, so host admission (≥ 90 % idle) fails while it runs; no
+  `--calibrate` reference exists there. User ruling: decide at resume ⇒ `AskUserQuestion` before
+  the first timing run, the pilot included — prepare that machine (an X session on its own Intel
+  panel + that process paused per batch) | measure on the i7-8650U machine | another design.
+  g4c in flight, UNCOMMITTED in the working tree, snapshot `wip/g4c-harness`
   (one commit on this pause commit): the harness `pnpm layout:budget` (`tools/layout-budget.mjs`,
   `tools/layout-budget/`, `package.json`), its blind suite (`tests/layout-budget.test.ts`,
   `tests/support/layout-budget-*.ts`, `tests/fixtures/layout-budget/`; tester-14 `44fe119`, 87/87
