@@ -284,7 +284,6 @@ export const mountNetworkCanvas = (
     ctx.fillStyle = base['--graph-edge'];
     ctx.lineWidth = lineWidth;
     const heads: number[] = [];
-    ctx.beginPath();
     for (const li of lines) {
       const line = m.lines[li] as ModelLine;
       const ax = sx(line.source);
@@ -309,9 +308,11 @@ export const mountNetworkCanvas = (
       const tl = bent === 0 ? 0 : Math.hypot(ex - cx, ey - cy);
       const ux = tl > 0 ? (ex - cx) / tl : (bx - ax) / length;
       const uy = tl > 0 ? (ey - cy) / tl : (by - ay) / length;
+      ctx.beginPath();
       ctx.moveTo(ax, ay);
       if (bent === 0) ctx.lineTo(ex, ey);
       else ctx.quadraticCurveTo(cx, cy, ex, ey);
+      ctx.stroke();
       heads.push(
         ex,
         ey,
@@ -321,30 +322,27 @@ export const mountNetworkCanvas = (
         ey - uy * ARROW_LENGTH - ux * ARROW_HALF_WIDTH,
       );
     }
-    ctx.stroke();
-    // `fill` closes each triangle; an explicit closePath measured ~14 ms a frame.
-    ctx.beginPath();
     for (let k = 0; k < heads.length; k += 6) {
+      ctx.beginPath();
       ctx.moveTo(heads[k] as number, heads[k + 1] as number);
       ctx.lineTo(heads[k + 2] as number, heads[k + 3] as number);
       ctx.lineTo(heads[k + 4] as number, heads[k + 5] as number);
+      ctx.fill();
     }
-    ctx.fill();
 
     // Dots: one filled path per colour.
     for (const [fill, members] of m.fills) {
       ctx.fillStyle = fill;
-      ctx.beginPath();
       for (const i of members) {
         if (!drawn.has(i)) continue;
         const px = sx(i);
         const py = sy(i);
         const r = m.radius[i] as number;
         if (!near(px, py, r)) continue;
-        ctx.moveTo(px + r, py);
+        ctx.beginPath();
         ctx.arc(px, py, r, 0, 2 * Math.PI);
+        ctx.fill();
       }
-      ctx.fill();
     }
 
     // Labels below their dots; each halo is stroked before its text, covering the lines beneath.
