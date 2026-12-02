@@ -8,10 +8,11 @@ import { basename, dirname, join } from 'node:path';
 
 import { requireFiring } from '../control.mjs';
 import { sha256, verifyBag } from './bag.mjs';
+import { cacheMisses } from './build-cache.mjs';
 import { catalogJson, catalogRecords } from './catalog.mjs';
 import { deriveCorpusIndex } from './corpus.mjs';
 import { deriveSemanticGraph, GRAPH_SCHEMA_VERSION } from './graph.mjs';
-import { buildLayout, networkInput } from './layout.mjs';
+import { LAYOUT_PATH, buildLayout, closureOf, networkInput } from './layout.mjs';
 import { networkAsset } from './network.mjs';
 import { deriveProvenance, PROVENANCE_SCHEMA_VERSION } from './provenance.mjs';
 import { buildImage, buildQlf, swiplWasmVersion, verifyImage, verifyQlf } from './produce.mjs';
@@ -45,6 +46,29 @@ const readVerifiedBag = (perturb = (sidecar) => sidecar) => {
   if (digest !== sidecar) throw new Error(`bag digest ${digest} does not match sidecar ${sidecar}`);
   return { bag, digest, ...verifyBag(bytes) };
 };
+
+/** The layout closure the asset on disk was built from (its envelope), else null. */
+const recordedClosure = () => {
+  try {
+    const body = /** @type {unknown} */ (JSON.parse(readFileSync(join(GENERATED_DIR, LAYOUT_PATH), 'utf8')));
+    const envelope = body !== null && typeof body === 'object' && 'envelope' in body ? body.envelope : null;
+    const digest = envelope !== null && typeof envelope === 'object' && 'digest' in envelope ? envelope.digest : null;
+    return typeof digest === 'string' ? digest : null;
+  } catch {
+    return null;
+  }
+};
+
+/** @param {KbManifest} manifest @returns {import('./build-cache.mjs').BuildKey} the key the build on disk records */
+const keyOf = (manifest) => ({
+  manifestVersion: manifest.manifestVersion,
+  input: manifest.input.sha256,
+  source: manifest.source.sha256,
+  swiplWasm: manifest.toolchain.swiplWasm,
+  catalog: manifest.catalog.sha256,
+  graphSchema: manifest.graph.schemaVersion,
+  layoutClosure: recordedClosure(),
+});
 
 /**
  * @param {KbManifest} manifest
@@ -106,21 +130,42 @@ const main = async () => {
   const corpus = deriveCorpusIndex(provenance.chunks);
   const network = networkAsset(files, inputDigest);
 
+  /** @type {import('./build-cache.mjs').BuildKey} */
+  const current = {
+    manifestVersion: MANIFEST_VERSION,
+    input: inputDigest,
+    source: digest,
+    swiplWasm,
+    catalog: sha256(catalogBytes),
+    graphSchema: GRAPH_SCHEMA_VERSION,
+    // The layout is a function of more than the bag (lockfile, layout code, font, runtime), so a
+    // cache keyed on the bag alone kept a stale layout across a lockfile-only change (kbc).
+    layoutClosure: closureOf(networkInput(network.bytes)).digest,
+  };
+  const recorded = current.layoutClosure ?? '';
+  const cacheControl = requireFiring(
+    'kb:build',
+    { mutation: 'the recorded layout closure one digit off', expect: ['layout closure'] },
+    () =>
+      cacheMisses(
+        { ...current, layoutClosure: `${recorded.slice(0, -1)}${recorded.endsWith('0') ? '1' : '0'}` },
+        current,
+        true,
+      ),
+  );
   const cached = loadManifest();
-  if (
-    !force &&
-    cached &&
-    cached.manifestVersion === MANIFEST_VERSION &&
-    cached.input.sha256 === inputDigest &&
-    cached.source.sha256 === digest &&
-    cached.toolchain.swiplWasm === swiplWasm &&
-    cached.catalog.sha256 === sha256(catalogBytes) &&
-    cached.graph.schemaVersion === GRAPH_SCHEMA_VERSION &&
-    assetsIntact(cached)
-  ) {
+  const misses = force
+    ? ['--force']
+    : cached === undefined
+      ? ['no manifest on disk']
+      : cached.manifestVersion !== MANIFEST_VERSION
+        ? [`manifest version ${cached.manifestVersion} → ${MANIFEST_VERSION}`]
+        : cacheMisses(keyOf(cached), current, assetsIntact(cached));
+  if (misses.length === 0) {
     process.stdout.write(
       `kb:build cached — ${names.length} files of release ${record.tag}, input ` +
-        `${inputDigest.slice(0, 12)}, control: ${control}; ${recordControl}\n`,
+        `${inputDigest.slice(0, 12)}, layout closure ${recorded.slice(0, 12)}, ` +
+        `control: ${control}; ${recordControl}; ${cacheControl}\n`,
     );
     return;
   }
@@ -218,7 +263,8 @@ const main = async () => {
       `provenance ${provenance.stats.documents} documents/${provenance.stats.clauses} clauses, ` +
       `graph ${graph.model.stats.nodes} nodes/${graph.model.stats.edges} edges, ` +
       `schema ${contract.schemaVersion}, ${contract.documents} documents, ` +
-      `control: ${control}; ${recordControl}, release ${record.tag}\n`,
+      `control: ${control}; ${recordControl}; ${cacheControl}, release ${record.tag}, ` +
+      `rebuilt for: ${misses.join('; ')}\n`,
   );
 };
 

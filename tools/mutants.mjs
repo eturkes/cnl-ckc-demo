@@ -2498,4 +2498,18 @@ export const MUTANTS = [
       name: 'W5 tail excludes exactly T but includes T plus 1us, using latest move END not begin',
     },
   },
+  {
+    label: 'inv kb-build-cache: the cache rule ignores the layout closure',
+    edits: [
+      {
+        path: 'tools/kb/build-cache.mjs',
+        old: "  ['graphSchema', 'graph schema'],\n  ['layoutClosure', 'layout closure'],",
+        new: "  ['graphSchema', 'graph schema'],",
+      },
+    ],
+    check: {
+      test: 'tests/kb-build-cache.test.ts',
+      name: 'C4 a layout closure moved by a lockfile-only change misses by name',
+    },
+  },
 ];

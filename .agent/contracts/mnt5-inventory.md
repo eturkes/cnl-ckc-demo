@@ -147,6 +147,7 @@ record is `.claude/rules/firing.md`.
 | `tests/i18n.dom.test.ts` | off | Japanese switch leaves document language English | mutate | `inv i18n.dom: document language stays English` |
 | `tests/inventory.test.ts` | off | the inventory drops a suite row | mutate | `inv inventory: the inventory drops the validate-report suite's row` |
 | `tests/kb-bag.test.ts` | off | truncated gzip escapes as an untyped zlib failure | mutate | `U08 gzip failure escapes untyped` |
+| `tests/kb-build-cache.test.ts` | off | the cache rule ignores the layout closure | mutate | `inv kb-build-cache: the cache rule ignores the layout closure` |
 | `tests/kb-derived-assets.test.ts` | off | coverage parser refuses the upstream inexpressible uncovered class | commit | `9cf5680 > tools/kb/provenance.mjs && pnpm exec vitest run tests/kb-derived-assets.test.ts -t 'admits` |
 | `tests/kb-live.test.ts` | answer | live image verifier reports one extra document | mutate | `inv kb-live: reported document count off by one` |
 | `tests/kb-produce.test.ts` | off | image build accepts fewer documents than payload declares | mutate | `U11 document count floored at >= 1` |

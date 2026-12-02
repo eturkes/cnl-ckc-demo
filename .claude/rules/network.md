@@ -16,8 +16,8 @@ paths:
   frames (`tools/kb/frames.mjs`) and the declared word tables (`tools/kb/network-tables.mjs`).
   Contract, fields and predicates N1–N12 and F1–F24 = `.agent/contracts/g2.md`; the inherited
   range low and earlier-sentence referents = `.agent/contracts/g2r.md`. `kb:asset-check`
-  re-derives it from the bag; a producer or table edit needs `node tools/kb/build.mjs --force`,
-  because the build cache keys on inputs alone.
+  re-derives it from the bag; a producer or table edit that moves the asset moves the layout's
+  input closure, which the build cache keys on, so a plain `pnpm kb:build` rebuilds.
 - **A clause names its `% S` block** (README-dist `Proof traces`, user ruling): a head may cite an
   EARLIER sentence's product referent of its document, which `tools/kb/provenance.mjs`
   `parseClauseSites` admits after checking every head id. The frames read it as
@@ -44,7 +44,7 @@ paths:
   refuses the build by name on an uncoded concept, a stale entry or an undeclared class. A concept
   a new bag adds enters the codebook and its record `.agent/contracts/g3-coding.tsv` coded under
   g3's rubric by two independent `classifier`s and adjudicated; K4 holds the codebook equal to the
-  record. A codebook edit, like a producer or table edit, needs `node tools/kb/build.mjs --force`.
+  record. A codebook edit, like a producer or table edit, re-keys the build cache through the asset it moves.
 - **Layout and labels compute at build time** (`tools/kb/layout.mjs`, contract `.agent/contracts/g4.md`):
   `kb/generated/graph/clinical-network-layout.json` holds seeded fcose positions, HarfBuzz label
   boxes over the shipped font, reveal zooms and every concept and rule focus view, graded G1–G5 and
@@ -53,7 +53,7 @@ paths:
   (`allowImportingTsExtensions`). The maximum zoom is 1: every label reveals by then. The layout
   runs in a bounded child, cached under
   `node_modules/.cache/cnl-ckc-demo/layout/` by its input closure; a layout, geometry, focus or font
-  edit needs `node tools/kb/build.mjs --force` like any producer edit.
+  edit moves that closure, which the build cache also keys on.
 - **The network draws with its own Canvas 2D renderer** (`src/network/canvas.ts`, `Decisions`,
   contract `g4.md` `## Canvas adapter`): every frame is drawn from the model in screen px, so sizes
   stay fixed at any zoom with no per-zoom restyle. Cytoscape stays the layout engine alone
