@@ -39,6 +39,22 @@ export type SupersededOutcome =
 export type SupersessionsOutcome =
   { kind: 'supersessions'; goal: string; records: SupersessionRecord[] } | Failure;
 
+/** One record read for the settled answer (`.agent/contracts/n3.md` F1): loading shows nothing. */
+export type RecordRead<T> =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'ready'; readonly goal: string; readonly value: T }
+  | { readonly kind: 'unavailable' };
+
+/** The settled answer's scope exclusions and superseded statements, read under its run context. */
+export type RecordsState =
+  | { readonly kind: 'idle' }
+  | {
+      readonly kind: 'active';
+      readonly id: QuestionId;
+      readonly scope: RecordRead<readonly ScopeCondition[]>;
+      readonly superseded: RecordRead<readonly SupersededStatement[]>;
+    };
+
 export const SCOPE_GOAL = 'clinical_scope(Conditions)';
 export const SUPERSESSIONS_GOAL = 'clinical_supersessions(Records)';
 /** `id` is a catalog id the caller already admitted; quoting keeps it one atom. */

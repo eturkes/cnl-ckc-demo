@@ -217,6 +217,8 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   (`tests/questions-catalog-version.test.ts`), an approved edit that the catalog's v4 bump forces.
 - **The controller API pin admits `marks`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an
   approved edit: the facts rows' state is the one member ann-u1 declares.
+- **The controller API pin admits `records`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an
+  approved edit (n3): the settled answer's scope and superseded reads are the one member n3 declares.
 - **The missing-annotations notice says the annotations could not be shown** — never that the
   knowledge base returned none — and that no statement shows annotations from the documents
   concerned, because `missing` also counts marks that returned unusable, and a statement shared

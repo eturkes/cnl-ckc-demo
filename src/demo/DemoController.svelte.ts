@@ -24,8 +24,12 @@ import type { ProvenanceState } from '../provenance/model.js';
 import { QUESTION_CATALOG, type QuestionId } from '../questions/catalog.js';
 import type { MarksState } from '../questions/marks.js';
 import type {
+  RecordRead,
+  RecordsState,
+  ScopeCondition,
   ScopeOutcome,
   SupersededOutcome,
+  SupersededStatement,
   SupersessionsOutcome,
 } from '../questions/records.js';
 import { serializeAnswer } from '../questions/serialize.js';
@@ -158,6 +162,15 @@ const cancelledResult = (id: QuestionId): AnswerResult => ({
   solutions: [],
 });
 
+/** A settled result that answered from the KB: its records show; a boot or transport error does not. */
+const RECORD_KINDS: ReadonlySet<AnswerResult['kind']> = new Set([
+  'answer',
+  'limit',
+  'cancelled',
+  'failure',
+]);
+const UNAVAILABLE = { kind: 'unavailable' } as const;
+
 export class DemoController {
   // Raw, not deep: every transition assigns a whole new union member and nothing
   // mutates one in place, so deep proxying would only wrap engine-owned results.
@@ -171,6 +184,8 @@ export class DemoController {
   provenance = $state.raw<ProvenanceState>({ kind: 'idle' });
   /** The settled answer's knowledge-base marks (`.agent/contracts/ann-u1.md`). */
   marks = $state.raw<MarksState>({ kind: 'idle' });
+  /** The settled answer's scope exclusions + superseded statements (`.agent/contracts/n3.md`). */
+  records = $state.raw<RecordsState>({ kind: 'idle' });
   /**
    * What the booted engine reported, kept past `idle`.
    *
@@ -192,6 +207,8 @@ export class DemoController {
   #proofToken = 0;
   #marksController: AbortController | undefined;
   #marksToken = 0;
+  #recordsController: AbortController | undefined;
+  #recordsToken = 0;
   /** The run context the live or last-settled run was admitted with; its marks and proofs share it. */
   #runContext: RunContext = UNDATED;
   #disposed = false;
@@ -265,6 +282,7 @@ export class DemoController {
     this.#active?.controller.abort();
     this.#proofController?.abort();
     this.#marksController?.abort();
+    this.#recordsController?.abort();
     this.#active = undefined;
     this.#engine.dispose();
   }
@@ -327,6 +345,10 @@ export class DemoController {
     this.#marksController = undefined;
     this.#marksToken += 1;
     this.marks = { kind: 'idle' };
+    this.#recordsController?.abort();
+    this.#recordsController = undefined;
+    this.#recordsToken += 1;
+    this.records = { kind: 'idle' };
     this.solutionIndex = -1;
     // One run, one date: the page date as the run is admitted governs its answer, marks and proofs.
     const context: RunContext = Object.freeze({ evaluationDate: this.evaluationDate });
@@ -360,11 +382,12 @@ export class DemoController {
       this.state = { kind: 'settled', id, result };
       this.solutionIndex = solutionsOf(result).length > 0 ? 0 : -1;
       const first = solutionsOf(result)[0];
-      if (first === undefined) return;
-      // Marks enter the engine queue ahead of the trace: every `solve` clears the session's
-      // proof cache, so marks queued behind the trace would evict the proof it just cached.
-      void this.#mark(id, context);
-      void this.#trace(id, 0, first, context);
+      // Queue positions are reserved here, in order — marks, scope, superseded, trace: every
+      // `solve` clears the session's proof cache, so a read queued behind the trace would evict
+      // the proof it just cached.
+      if (first !== undefined) void this.#mark(id, context);
+      if (RECORD_KINDS.has(result.kind)) this.#records(id, context);
+      if (first !== undefined) void this.#trace(id, 0, first, context);
     };
     // A rejected `ask()` is an outcome, not an escape. Rethrowing it left `running`
     // set while `run()`'s only caller discards the promise, so the view stayed busy
@@ -380,6 +403,70 @@ export class DemoController {
 
     this.#active = { id, controller, done };
     return done;
+  }
+
+  /** Both record reads, enqueued now in order; each writes only while this read is live (n3 Q1, F1). */
+  #records(id: QuestionId, context: RunContext): void {
+    this.#recordsController?.abort();
+    const controller = new AbortController();
+    this.#recordsController = controller;
+    const token = ++this.#recordsToken;
+    this.records = {
+      kind: 'active',
+      id,
+      scope: { kind: 'loading' },
+      superseded: { kind: 'loading' },
+    };
+    const live = (): boolean =>
+      !this.#disposed && !controller.signal.aborted && token === this.#recordsToken;
+    const write = (patch: {
+      scope?: RecordRead<readonly ScopeCondition[]>;
+      superseded?: RecordRead<readonly SupersededStatement[]>;
+    }): void => {
+      const { records } = this;
+      if (live() && records.kind === 'active') this.records = { ...records, ...patch };
+    };
+    const scope = this.#engine.scope?.bind(this.#engine);
+    if (scope === undefined) write({ scope: UNAVAILABLE });
+    else
+      void this.#exclusive(() =>
+        live() ? scope(DEMO_BUDGET, context, controller.signal) : Promise.resolve(undefined),
+      ).then(
+        (outcome) => {
+          if (outcome === undefined) return;
+          // The bag states 8 conditions: an empty list is a read that went wrong, never "none".
+          write({
+            scope:
+              outcome.kind === 'scope' && outcome.conditions.length > 0
+                ? { kind: 'ready', goal: outcome.goal, value: outcome.conditions }
+                : UNAVAILABLE,
+          });
+        },
+        () => {
+          write({ scope: UNAVAILABLE });
+        },
+      );
+    const superseded = this.#engine.superseded?.bind(this.#engine);
+    if (superseded === undefined) write({ superseded: UNAVAILABLE });
+    else
+      void this.#exclusive(() =>
+        live()
+          ? superseded(id, DEMO_BUDGET, context, controller.signal)
+          : Promise.resolve(undefined),
+      ).then(
+        (outcome) => {
+          if (outcome === undefined) return;
+          write({
+            superseded:
+              outcome.kind === 'superseded'
+                ? { kind: 'ready', goal: outcome.goal, value: outcome.statements }
+                : UNAVAILABLE,
+          });
+        },
+        () => {
+          write({ superseded: UNAVAILABLE });
+        },
+      );
   }
 
   async #mark(id: QuestionId, context: RunContext): Promise<void> {

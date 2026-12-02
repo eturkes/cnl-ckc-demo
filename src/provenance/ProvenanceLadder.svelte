@@ -8,6 +8,7 @@
     proofClauses,
     proofNegations,
     proofComparisons,
+    proofContext,
     type EvidenceDocument,
     type GraphFocus,
     type ProvenanceState,
@@ -41,6 +42,9 @@
   );
   const negations = $derived(
     provenanceState.kind === 'ready' ? proofNegations(provenanceState.steps) : [],
+  );
+  const context = $derived(
+    provenanceState.kind === 'ready' ? proofContext(provenanceState.steps) : null,
   );
   const comparisons = $derived(
     provenanceState.kind === 'ready' ? proofComparisons(provenanceState.steps) : [],
@@ -205,6 +209,11 @@
                 {/each}
               </ul>
             </details>
+          {/if}
+          {#if context !== null}
+            <p class="proof-context" data-proof-context={context}>
+              <code>{context}</code> <span>{t.LABELS.proofContext}</span>
+            </p>
           {/if}
         </li>
 

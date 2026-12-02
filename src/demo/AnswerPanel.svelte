@@ -4,6 +4,9 @@
   import ProvenanceLadder from '../provenance/ProvenanceLadder.svelte';
   import type { GraphFocus, ProvenanceState } from '../provenance/model.js';
   import { marksView, type MarksState } from '../questions/marks.js';
+  import { conditionSpan } from '../questions/scope.js';
+
+  import type { RecordsState } from '../questions/records.js';
 
   import { synthesizeAnswer, type AnswerRow } from './describe.js';
 
@@ -24,6 +27,10 @@
     solutions?: readonly PlSolution[];
     /** The knowledge base's marks on this answer (`DemoController.marks`). */
     marks?: MarksState;
+    /** The answer's scope exclusions + superseded statements (`DemoController.records`). */
+    records?: RecordsState;
+    /** The date the shown answer was evaluated for (`DemoController.runDate`); null = none. */
+    runDate?: string | null;
   }
 
   let {
@@ -38,6 +45,8 @@
     onGraphFocus = () => undefined,
     solutions = [],
     marks = { kind: 'idle' },
+    records = { kind: 'idle' },
+    runDate = null,
   }: Props = $props();
 
   const uid = $props.id();
@@ -86,6 +95,30 @@
       status,
     };
   });
+
+  const scope = $derived(records.kind === 'active' ? records.scope : { kind: 'loading' as const });
+  const conditions = $derived(
+    scope.kind === 'ready'
+      ? scope.value.map((condition) => ({ ...condition, span: conditionSpan(condition.text) }))
+      : [],
+  );
+  const scopeLine = $derived(
+    t.TEXT.scopeLine(
+      conditions.slice(0, 2).map(({ span }) => span),
+      Math.max(0, conditions.length - 2),
+    ),
+  );
+  /** Statements grouped by the engine's own `derived` flag: derived first, then struck. */
+  const supersededGroups = $derived.by(() => {
+    if (records.kind !== 'active' || records.superseded.kind !== 'ready') return [];
+    const statements = records.superseded.value;
+    return [true, false]
+      .map((derived) => ({ derived, statements: statements.filter((s) => s.derived === derived) }))
+      .filter((group) => group.statements.length > 0);
+  });
+  const supersededUnavailable = $derived(
+    records.kind === 'active' && records.superseded.kind === 'unavailable',
+  );
 
   const inspect = (source: number): void => {
     if (explanation !== undefined) explanation.open = true;
@@ -197,6 +230,73 @@
                     <p class="mark-goals-status">{goal.status}</p>
                   {/if}
                 </details>
+              {/if}
+
+              <p class="answer-date" data-answer-date={runDate ?? ''}>
+                {t.TEXT.answerDate(runDate)}
+              </p>
+
+              {#if scope.kind === 'ready'}
+                <div class="scope" data-scope-exclusions>
+                  <details>
+                    <summary>{scopeLine}</summary>
+                    <p class="scope-note">{t.TEXT.scopeNote()}</p>
+                    <ul class="scope-conditions">
+                      {#each conditions as condition (condition.id)}
+                        <li>
+                          {#if condition.span !== null}
+                            <span class="condition">{condition.span}</span>
+                          {:else}
+                            <q class="condition">{condition.text}</q>
+                          {/if}
+                          <span class="condition-sources"
+                            >{t.TEXT.scopeSources(condition.sources)}</span
+                          >
+                        </li>
+                      {/each}
+                    </ul>
+                  </details>
+                </div>
+              {:else if scope.kind === 'unavailable'}
+                <p class="records-unavailable">{t.TEXT.scopeUnavailable()}</p>
+              {/if}
+
+              {#each supersededGroups as group (group.derived)}
+                <section
+                  class="superseded"
+                  data-superseded-group
+                  data-derived={String(group.derived)}
+                  aria-label={t.TEXT.supersededHeading(group.derived)}
+                >
+                  <h3>{t.TEXT.supersededHeading(group.derived)}</h3>
+                  <p class="superseded-note">{t.TEXT.supersededNote(group.derived)}</p>
+                  <ul class="superseded-statements">
+                    {#each group.statements as statement (`${statement.document}:${String(statement.sentence)}`)}
+                      <li>
+                        {#if group.derived}
+                          <span class="statement">{statement.text}</span>
+                        {:else}
+                          <s class="statement">{statement.text}</s>
+                        {/if}
+                        <dl class="facts">
+                          <div>
+                            <dt>{t.LABELS.superseded}</dt>
+                            <dd>
+                              <span class="superseded-date" data-superseded-date
+                                >{statement.date}</span
+                              ><a href={statement.url} target="_blank" rel="noreferrer"
+                                >{statement.citation}</a
+                              >
+                            </dd>
+                          </div>
+                        </dl>
+                      </li>
+                    {/each}
+                  </ul>
+                </section>
+              {/each}
+              {#if supersededUnavailable}
+                <p class="records-unavailable">{t.TEXT.supersededUnavailable()}</p>
               {/if}
             {/if}
 
@@ -414,6 +514,46 @@
     overflow-wrap: anywhere;
   }
 
+  .answer-date {
+    margin: 0.75rem 0 0;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+
+  .scope,
+  .superseded {
+    max-width: 52rem;
+    margin: 0.75rem 0 0;
+  }
+
+  .scope summary {
+    cursor: pointer;
+  }
+
+  .scope-conditions,
+  .superseded-statements {
+    margin: 0.5rem 0 0;
+    padding-inline-start: 1.1rem;
+  }
+
+  .condition-sources,
+  .scope-note,
+  .superseded-note {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+
+  .superseded h3 {
+    margin: 0;
+    font-size: 0.95rem;
+  }
+
+  /* The facts row's separator: punctuation, not copy, so it stays out of the catalog. */
+  .superseded-date::after {
+    content: ' · ';
+  }
+
+  .records-unavailable,
   .marks-missing {
     max-width: 52rem;
     margin: 0.75rem 0 0;

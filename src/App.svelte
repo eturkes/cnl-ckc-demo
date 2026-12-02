@@ -22,6 +22,7 @@
   import { QUESTION_CATALOG, type QuestionId } from './questions/catalog.js';
   import QuestionCombobox from './questions/QuestionCombobox.svelte';
   import { questionFromUrl, urlForQuestion } from './questions/link.js';
+  import { isDay } from './engine/context.js';
 
   interface Props {
     /** Injected by tests; the shipped app lets `App` build and own the default. */
@@ -78,6 +79,22 @@
   // types a `.svelte` import as `any`, so a member access on a narrowed value
   // inside markup reads as unsafe.
   const t = $derived(messages.current);
+  /** A partial or impossible date leaves the page date as it was (`.agent/contracts/n3.md` D1). */
+  let dateInvalid = $state(false);
+  const onDate = (input: HTMLInputElement): void => {
+    const { value } = input;
+    // A half-typed date reads as '' with badInput set: invalid, never an explicit clear.
+    if (value === '' && !input.validity.badInput) {
+      demo.evaluationDate = null;
+      dateInvalid = false;
+    } else if (isDay(value)) {
+      demo.evaluationDate = value;
+      dateInvalid = false;
+    } else dateInvalid = true;
+  };
+  const dateChanged = $derived(
+    demo.state.kind === 'settled' && demo.evaluationDate !== demo.runDate,
+  );
   const viewState = $derived(demo.state);
   const description = $derived(describeState(viewState));
   const solutions = $derived<readonly PlSolution[]>(
@@ -207,6 +224,32 @@
             void demo.retry();
           }}
         />
+
+        <div class="evaluation-date">
+          <label for="evaluation-date">{t.LABELS.evaluationDate}</label>
+          <input
+            id="evaluation-date"
+            type="date"
+            data-action="evaluation-date"
+            value={demo.evaluationDate ?? ''}
+            aria-describedby="evaluation-date-hint evaluation-date-error evaluation-date-status"
+            aria-invalid={dateInvalid}
+            oninput={(event) => {
+              onDate(event.currentTarget);
+            }}
+            onchange={(event) => {
+              onDate(event.currentTarget);
+            }}
+          />
+          <p id="evaluation-date-hint" class="date-hint">{t.TEXT.evaluationDateHint()}</p>
+          <!-- Described by the field, never live regions: the page keeps one status and one alert. -->
+          <p id="evaluation-date-error" class="date-alert">
+            {dateInvalid ? t.TEXT.evaluationDateInvalid() : ''}
+          </p>
+          <p id="evaluation-date-status" class="date-status">
+            {dateChanged ? t.TEXT.dateChanged(demo.runDate) : ''}
+          </p>
+        </div>
       </div>
 
       <!-- Always mounted: `aria-busy` has to be readable while the run is live, and a
@@ -222,6 +265,8 @@
           provenance={demo.provenance}
           {solutions}
           marks={demo.marks}
+          records={demo.records}
+          runDate={demo.runDate}
           onSelect={(index: number) => {
             demo.selectSolution(index);
           }}
@@ -271,6 +316,34 @@
 </div>
 
 <style>
+  .evaluation-date {
+    display: grid;
+    gap: 0.25rem;
+    margin-block-start: 0.75rem;
+  }
+
+  .evaluation-date input {
+    justify-self: start;
+  }
+
+  .date-hint,
+  .date-status {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+
+  .date-alert {
+    margin: 0;
+    color: var(--warn);
+    font-size: 0.8rem;
+  }
+
+  .date-alert:empty,
+  .date-status:empty {
+    display: none;
+  }
+
   .site-shell {
     min-height: 100vh;
   }

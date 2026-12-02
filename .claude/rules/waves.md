@@ -84,7 +84,7 @@ repo's deltas.
   `worktree-agent-a5f74faef169cbdab` `055f118` (g4 blind suite, `.agent/contracts/g4.md`),
   `worktree-agent-abb05350c55c78cb3` `ae88430` (g4b blind lane `pnpm layout:check`, same contract),
   `wip/g4c-probe` `f11b897` (g4c investigation probes, `g4.md` `### Results`), `wip/kbc-red` `574c46a`
-  (kbc's red witness, cited by `00a7f8e`),
+  (kbc's red witness, cited by `00a7f8e`), `wip/n3-red` `42095fe` (n3's red witness, `.agent/contracts/n3.md`),
   `worktree-agent-a26314cd562a23f56` (g4c blind suite `tests/layout-budget.test.ts`, test checkpoint
   `9024400`, same contract), `wt/tester-14` `0cae1a9` (its round-3 rewrite for the ownership windows
   and clock map, tests `44fe119`, stubs `3b55f04`, same contract).

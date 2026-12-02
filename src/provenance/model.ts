@@ -266,6 +266,12 @@ export const proofNegations = (steps: readonly ProofStep[]): string[] => [
   ...new Set(flattenProof(steps).flatMap((step) => (step.kind === 'negation' ? [step.goal] : []))),
 ];
 
+/** The run-context record a dated proof opens with (`evaluation_date(YYYYMMDD)`), else null. */
+export const proofContext = (steps: readonly ProofStep[]): string | null => {
+  for (const step of steps) if (step.kind === 'context') return step.goal;
+  return null;
+};
+
 /** The distinct comparisons the derivation evaluated, in first-appearance order. */
 export const proofComparisons = (steps: readonly ProofStep[]): string[] => [
   ...new Set(

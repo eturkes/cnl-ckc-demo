@@ -34,6 +34,7 @@ const DECLARED_MEMBERS = [
   'evaluationDate',
   'marks',
   'provenance',
+  'records',
   'retry',
   'run',
   'runDate',

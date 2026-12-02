@@ -20,7 +20,7 @@ export class RunContextError extends Error {
 const ISO_DAY = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/u;
 
 /** Whether `text` names a real Gregorian day, year 0001–9999. */
-const isDay = (text: string): boolean => {
+export const isDay = (text: string): boolean => {
   const at = ISO_DAY.exec(text);
   if (at === null) return false;
   const [year, month, day] = [Number(at[1]), Number(at[2]), Number(at[3])];

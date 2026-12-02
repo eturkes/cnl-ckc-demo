@@ -1,0 +1,207 @@
+// Public App over the declared DemoEngine fake; record inputs derive from verified bag bytes.
+import { readFileSync, readdirSync } from 'node:fs';
+import { basename, join } from 'node:path';
+
+import { flushSync, mount, unmount } from 'svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import App from '../src/App.svelte';
+import { ChatController } from '../src/chat/ChatController.svelte.js';
+import type { ChatClient, TurnEnd } from '../src/chat/client.js';
+import type { ChatEvent } from '../src/chat/events.js';
+import { DemoController } from '../src/demo/DemoController.svelte.js';
+import { locale } from '../src/i18n/locale.svelte.js';
+import { QUESTION_IDS, type QuestionId } from '../src/questions/catalog.js';
+
+import { ROOT, supersessionRecords } from './acceptance-gi-bag.js';
+import { AcceptanceEngine } from './acceptance-gi-fake.js';
+
+const scrollDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+const generated = join(ROOT, 'kb/generated');
+const assetPaths = readdirSync(generated, { recursive: true }).map(String);
+const payloadFetch = (input: RequestInfo | URL): Promise<Response> => {
+  const href = input instanceof Request ? input.url : String(input);
+  const name = basename(new URL(href, 'http://localhost').pathname);
+  const relative = assetPaths.find((path) => basename(path) === name);
+  if (relative === undefined)
+    return Promise.resolve(new Response(`unserved acceptance asset: ${name}`, { status: 404 }));
+  const bytes = readFileSync(join(generated, relative));
+  if (name.includes('corpus-index')) {
+    const index = JSON.parse(bytes.toString('utf8')) as {
+      schemaVersion: number;
+      documents: { id: string }[];
+    };
+    // A6 concerns one document's marks; list enumeration belongs to characterization.
+    const document = index.documents.find(({ id }) => id === 'cdc2022-opioid-rec12-imp08');
+    if (document === undefined)
+      throw new Error('superseded corpus document missing from fixture index');
+    return Promise.resolve(
+      new Response(JSON.stringify({ ...index, documents: [document] }), { status: 200 }),
+    );
+  }
+  return Promise.resolve(new Response(new Uint8Array(bytes), { status: 200 }));
+};
+const text = (node: Node | null): string => node?.textContent?.replace(/\s+/gu, ' ').trim() ?? '';
+let root: HTMLElement;
+let app: ReturnType<typeof mount>;
+let demo: DemoController;
+let engine: AcceptanceEngine;
+let chat: ChatController;
+interface ScriptedTurn {
+  events: readonly ChatEvent[];
+}
+let replay: ScriptedTurn[];
+class ScriptedChat implements ChatClient {
+  async turn(
+    _message: string,
+    _conversation: string | undefined,
+    onEvent: (event: ChatEvent) => void | Promise<void>,
+    signal: AbortSignal,
+  ): Promise<TurnEnd> {
+    const turn = replay.shift();
+    if (turn === undefined) throw new Error('acceptance replay exhausted');
+    for (const event of turn.events) {
+      if (signal.aborted) throw new DOMException('aborted', 'AbortError');
+      await onEvent(event);
+    }
+    return 'done';
+  }
+  result(): Promise<boolean> {
+    return Promise.resolve(true);
+  }
+}
+const one = <T extends Element = HTMLElement>(selector: string, within: ParentNode = root): T => {
+  const nodes = within.querySelectorAll<T>(selector);
+  expect(nodes.length, selector).toBe(1);
+  return nodes[0]!;
+};
+const setDate = (value: string): void => {
+  const input = one<HTMLInputElement>('[data-action="evaluation-date"]');
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  flushSync();
+};
+const run = async (id: QuestionId): Promise<void> => {
+  demo.select(id);
+  await demo.run();
+  flushSync();
+  await vi.waitFor(() => expect(demo.state.kind).toBe('settled'));
+};
+const struck = (group: Element): string =>
+  [...group.querySelectorAll('*')]
+    .filter(
+      (node) =>
+        node.matches('s,del') ||
+        /line-through/u.test(
+          `${getComputedStyle(node).textDecoration} ${getComputedStyle(node).textDecorationLine}`,
+        ),
+    )
+    .map(text)
+    .join(' ');
+const assertRecords = (group: Element, derived: boolean): void => {
+  expect(group.getAttribute('data-derived')).toBe(String(derived));
+  expect(group.querySelectorAll('[data-superseded-date]')).toHaveLength(supersessionRecords.length);
+  const reading = text(group);
+  for (const record of supersessionRecords) {
+    expect(reading).toContain(record.text);
+    expect(reading).toContain(record.citation);
+    expect(reading).toContain(record.date);
+    expect(group.querySelector(`a[href="${record.url}"]`)).not.toBeNull();
+    if (derived) expect(struck(group)).not.toContain(record.text);
+    else expect(struck(group)).toContain(record.text);
+  }
+  expect(reading).toMatch(/controlled.language/iu);
+  expect(reading).toMatch(derived ? /derived.*evaluation/iu : /no longer apply/iu);
+};
+
+beforeEach(async () => {
+  locale.set('en');
+  replay = [];
+  vi.stubGlobal('fetch', payloadFetch);
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    },
+  );
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: () => undefined,
+  });
+  root = document.createElement('div');
+  document.body.append(root);
+  engine = new AcceptanceEngine();
+  demo = new DemoController(engine);
+  chat = new ChatController({ host: demo, client: new ScriptedChat() });
+  app = mount(App, { target: root, props: { controller: demo, chat } });
+  flushSync();
+  await vi.waitFor(() => expect(demo.state.kind).toBe('idle'), { timeout: 20_000 });
+}, 30_000);
+afterEach(async () => {
+  if (app !== undefined) await unmount(app);
+  chat?.dispose();
+  demo?.dispose();
+  root?.remove();
+  if (scrollDescriptor === undefined)
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+  else Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', scrollDescriptor);
+  vi.unstubAllGlobals();
+  locale.set('en');
+  localStorage.clear();
+});
+
+describe('gi acceptance A4 — answer scope and retained evaluation context', () => {
+  it.each(QUESTION_IDS)(
+    'A4.1 shows the exclusion line on answer %s without asserting the converse',
+    async (id) => {
+      await run(id);
+      await vi.waitFor(() => expect(root.querySelector('[data-scope-exclusions]')).not.toBeNull());
+      const scope = one('[data-scope-exclusions]');
+      expect(text(scope)).toMatch(/(?:recommendations?|guideline).*do(?:es)? not apply/iu);
+      expect(text(scope)).not.toMatch(
+        /(?:otherwise|all other|everyone else|in every other case).*appl/iu,
+      );
+      const expansion = one<HTMLDetailsElement>('details', scope);
+      expect(expansion.querySelector('summary')).not.toBeNull();
+      expansion.open = true;
+      flushSync();
+      expect(text(expansion)).not.toBe('');
+      expect(one('[data-answer-date]').getAttribute('data-answer-date')).toBe('');
+      expect(engine.scopeDates).toContain(null);
+    },
+  );
+
+  it('A4.2 shows the three family statements struck by default with every source, date and controlled-language label', async () => {
+    await run('opioid-use-disorder-treatment');
+    await vi.waitFor(() => assertRecords(one('[data-superseded-group]'), false));
+  });
+
+  it('A4.3 derives the same three before the boundary, retains their facts lines, and keeps the answer own date when the page date changes', async () => {
+    setDate('2022-12-28');
+    await run('opioid-use-disorder-treatment');
+    await vi.waitFor(() => assertRecords(one('[data-superseded-group]'), true));
+    const answer = one('[data-answer-date]');
+    expect(answer.getAttribute('data-answer-date')).toBe('2022-12-28');
+    const reading = text(answer);
+    setDate('2022-12-30');
+    expect(answer.getAttribute('data-answer-date')).toBe('2022-12-28');
+    expect(text(answer)).toBe(reading);
+    await vi.waitFor(() => assertRecords(one('[data-superseded-group]'), true));
+    await run('opioid-use-disorder-treatment');
+    await vi.waitFor(() => assertRecords(one('[data-superseded-group]'), false));
+    expect(one('[data-answer-date]').getAttribute('data-answer-date')).toBe('2022-12-30');
+  });
+
+  it.each(['2022-12-29', '2022-12-30'])(
+    'A4.4 keeps the superseded statements struck on/after %s',
+    async (value) => {
+      setDate(value);
+      await run('opioid-use-disorder-treatment');
+      await vi.waitFor(() => assertRecords(one('[data-superseded-group]'), false));
+      expect(one('[data-answer-date]').getAttribute('data-answer-date')).toBe(value);
+    },
+  );
+});

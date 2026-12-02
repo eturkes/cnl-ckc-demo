@@ -145,6 +145,23 @@ once-per-document-run grade included, and the script maps it to label/value pair
 - Labels translate; values stay English in both locales, like the statements they annotate.
 - While a run is busy there is no row, notice or disclosure: the marks goal runs after settle.
 
+## Answer records
+
+- `DemoController.records` holds the settled answer's scope exclusions and superseded statements,
+  read live under the run's own context (`.agent/contracts/n3.md`). At settle the controller reserves,
+  in order, marks → scope → superseded → trace on the one queue, because every `solve` clears the
+  proof cache. An answer, limit, cancelled or failure result reads them; an error or rejection does
+  not.
+- **A read that went wrong never reads as "none"**: a failure, stop, decode failure, missing engine
+  method or a successful EMPTY scope list shows that read's own notice; loading shows nothing; the
+  other read, the answer and the trace stand.
+- A condition shows as the antecedent of "If X then it is false that a recommendation applies to the
+  patient." (`src/questions/scope.ts`), else as its whole sentence quoted on its own — never spliced
+  into the "do not apply" line. Superseded statements group by the engine's `derived` flag, which the
+  panel never recomputes.
+- The date control: an empty value is a clear; a half-typed or impossible day (`badInput`, or a
+  non-day in a text fallback) keeps the page date and says so.
+
 ## Page viewer
 
 - The ladder's guideline page is drawn by PDF.js (`src/provenance/pdf-viewer.ts`), never a

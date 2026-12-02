@@ -202,6 +202,9 @@ export const LABELS = {
   marksPreferred: 'Preferred',
   marksTime: 'Time',
   marksGoals: 'Prolog goal behind these annotations',
+  evaluationDate: 'Evaluation date',
+  superseded: 'Superseded',
+  proofContext: 'run context: the evaluation date this run supplied, not a premise',
 
   evidenceEyebrow: 'Evidence',
   evidenceHeading: 'Proof to source',
@@ -343,6 +346,40 @@ export const TEXT = {
     `Inspect source ${String(index)}${document === undefined ? '' : `, ${document}`}`,
   sourceOrdinal: (index: number) => `Source ${String(index)}`,
   sourceCount: (n: number) => plural(n, 'source'),
+  evaluationDateHint: () =>
+    'One date for every new run on this page. Leave it empty for no evaluation date.',
+  evaluationDateInvalid: () =>
+    'Enter a full date, or clear the field for no evaluation date. The previous date stays in use.',
+  dateChanged: (date: string | null) =>
+    `The answer shown was evaluated ${date === null ? 'with no evaluation date' : `for ${date}`}. Run it again to use the new date.`,
+  answerDate: (date: string | null) =>
+    date === null ? 'Evaluated with no evaluation date.' : `Evaluated for ${date}.`,
+  scopeLine: (items: readonly (string | null)[], more: number) => {
+    const parts = items.map((span) =>
+      span === null ? 'under a condition the guideline states' : `if ${span}`,
+    );
+    if (more > 0)
+      parts.push(
+        `under ${String(more)} more ${more === 1 ? 'condition' : 'conditions'} the guideline states`,
+      );
+    return `These recommendations do not apply ${parts.join(', or ')}.`;
+  },
+  scopeNote: () =>
+    "Each condition below is quoted from the knowledge base's controlled-language sentence that states it, followed by every source sentence that states it.",
+  scopeSources: (refs: readonly { document: string; sentence: number }[]) =>
+    `Stated in ${refs.map(({ document, sentence }) => `${document}, sentence ${String(sentence)}`).join('; ')}.`,
+  scopeUnavailable: () =>
+    'The scope exclusions for this answer could not be read from the knowledge base.',
+  supersededHeading: (derived: boolean) =>
+    derived
+      ? 'Statements derived for this evaluation date'
+      : 'No longer applying: superseded statements',
+  supersededNote: (derived: boolean) =>
+    derived
+      ? "Each statement below is quoted as the knowledge base's controlled-language sentence. They derive under their own premises because this run's evaluation date precedes their supersession; they are historical records, not further answers to the question."
+      : "Each statement below is quoted as the knowledge base's controlled-language sentence. Each was superseded on the date shown, and none derives for this run.",
+  supersededUnavailable: () =>
+    'The superseded statements for this answer could not be read from the knowledge base.',
   marksMissing: (missing: number, total: number) =>
     `Annotations from ${String(missing)} of ${plural(total, 'source document')} could not be ` +
     `shown. No statement shows annotations from ${missing === 1 ? 'that document' : 'those documents'}.`,

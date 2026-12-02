@@ -185,6 +185,9 @@ export const LABELS = {
   marksPreferred: '優先',
   marksTime: '時期',
   marksGoals: 'これらの注記の根拠となるPrologゴール',
+  evaluationDate: '評価日',
+  superseded: '置き換え',
+  proofContext: '実行コンテキスト: この実行が与えた評価日 (前提ではない)',
   selectedEvidence: '選択された根拠',
 
   evidenceEyebrow: '根拠',
@@ -315,6 +318,34 @@ export const TEXT = {
     `出典${String(index)}を調べる${document === undefined ? '' : `、${document}`}`,
   sourceOrdinal: (index: number) => `出典${String(index)}`,
   sourceCount: (n: number) => `出典${String(n)}件`,
+  evaluationDateHint: () =>
+    'このページの新しい実行すべてに、1つの日付を使います。評価日を使わない場合は欄を空にしてください。',
+  evaluationDateInvalid: () =>
+    '日付をすべて入力するか、評価日を使わない場合は欄を空にしてください。前の日付がそのまま使われます。',
+  dateChanged: (date: string | null) =>
+    `表示中の回答は${date === null ? '評価日なし' : `評価日 ${date}`}で評価しました。新しい日付を使うには、もう一度実行してください。`,
+  answerDate: (date: string | null) =>
+    date === null ? '評価日なしで評価しました。' : `評価日 ${date} で評価しました。`,
+  scopeLine: (items: readonly (string | null)[], more: number) => {
+    const parts = items.map((span) =>
+      span === null ? 'ガイドラインが定める条件' : `「${span}」場合`,
+    );
+    if (more > 0) parts.push(`ほか${String(more)}件の条件`);
+    return `これらの推奨は、${parts.join('、または')}には適用されません。`;
+  },
+  scopeNote: () =>
+    '以下の各条件は、それを定める知識ベースの制御自然言語の文から引用しています。続けて、その条件を定めるすべての文を示します。',
+  scopeSources: (refs: readonly { document: string; sentence: number }[]) =>
+    `出典: ${refs.map(({ document, sentence }) => `${document} 第${String(sentence)}文`).join('、')}`,
+  scopeUnavailable: () => 'この回答について、知識ベースから適用除外の条件を読み取れませんでした。',
+  supersededHeading: (derived: boolean) =>
+    derived ? 'この評価日で導出された記述' : '適用されなくなった記述: 置き換えられた記述',
+  supersededNote: (derived: boolean) =>
+    derived
+      ? '以下の各記述は、知識ベースの制御自然言語の文をそのまま引用しています。この実行の評価日が置き換えの日より前なので、各記述はそれぞれの前提のもとで導出されます。これらは過去の記録であり、この質問への追加の回答ではありません。'
+      : '以下の各記述は、知識ベースの制御自然言語の文をそのまま引用しています。各記述は表示された日付で置き換えられ、この実行では導出されません。',
+  supersededUnavailable: () =>
+    'この回答について、知識ベースから置き換えられた記述を読み取れませんでした。',
   marksMissing: (missing: number, total: number) =>
     `出典文書${String(total)}件のうち${String(missing)}件の注記を表示できませんでした。` +
     `${missing === 1 ? 'その文書' : 'それらの文書'}の注記は、どの記述にも表示していません。`,
