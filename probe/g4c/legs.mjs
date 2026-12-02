@@ -13,6 +13,7 @@ export const legs = (events) => {
   const marks = ev.filter((e) => e.name === 'g-start' || e.name === 'g-end').sort((a, b) => a.ts - b.ts);
   const spans = []; for (let i = 0; i + 1 < marks.length; i++) if (marks[i].name === 'g-start' && marks[i + 1].name === 'g-end') spans.push([marks[i].ts, marks[i + 1].ts]);
   const X = ev.filter((e) => e.ph === 'X' && e.dur && th(e) === 'CrGpuMain' && (e.name === 'RasterDecoderImpl::DoRasterCHROMIUM' || e.name === 'NativeViewGLSurfaceEGL:RealSwapBuffers'));
+  const RAF = ev.filter((e) => e.ph === 'X' && e.dur && th(e) === 'CrRendererMain' && e.name === 'FireAnimationFrame');
   return spans.map(([s, t], i) => {
     const m = moves.filter((x) => x >= s && x <= t); const first = m[0], last = m.at(-1);
     if (first === undefined) return { leg: i, moves: 0 };
@@ -21,7 +22,7 @@ export const legs = (events) => {
     const after = pres.filter((p) => p > last && p <= t); const finalStall = after.length ? (after.at(-1) - last) / 1000 : null;
     const sum = (name) => X.filter((e) => e.name === name && e.ts >= first && e.ts <= last).reduce((a, e) => a + e.dur, 0) / 1000;
     const n = Math.max(1, inWin.length);
-    return { leg: i, frames: inWin.length, p95: +(iv[Math.floor(0.95 * (iv.length - 1))] ?? NaN).toFixed(1), max: +(iv.at(-1) ?? NaN).toFixed(1), missed: +(100 * iv.filter((d) => d > 25).length / Math.max(1, iv.length)).toFixed(0), finalStall: finalStall === null ? null : +finalStall.toFixed(0), rasterPerFrame: +(sum('RasterDecoderImpl::DoRasterCHROMIUM') / n).toFixed(1), swapPerFrame: +(sum('NativeViewGLSurfaceEGL:RealSwapBuffers') / n).toFixed(1) };
+    return { leg: i, frames: inWin.length, p95: +(iv[Math.floor(0.95 * (iv.length - 1))] ?? NaN).toFixed(1), max: +(iv.at(-1) ?? NaN).toFixed(1), missed: +(100 * iv.filter((d) => d > 25).length / Math.max(1, iv.length)).toFixed(0), finalStall: finalStall === null ? null : +finalStall.toFixed(0), rasterPerFrame: +(sum('RasterDecoderImpl::DoRasterCHROMIUM') / n).toFixed(1), swapPerFrame: +(sum('NativeViewGLSurfaceEGL:RealSwapBuffers') / n).toFixed(1), rafPerFrame: +(RAF.filter((e) => e.ts >= first && e.ts <= last).reduce((a, e) => a + e.dur, 0) / 1000 / n).toFixed(1) };
   });
 };
 if (process.argv[1]?.endsWith('legs.mjs') && process.argv[2]) { const raw = JSON.parse(readFileSync(process.argv[2], 'utf8')); for (const r of legs(Array.isArray(raw) ? raw : raw.traceEvents)) console.log(JSON.stringify(r)); }
