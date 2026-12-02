@@ -598,8 +598,11 @@ variant alike.
   presented composite, validated by delaying each layer, else `inconclusive: endpoint`; Q2–Q6 amend
   (an instrument unit first; neutral primitive + final-pixel checks in motion; C1 n = 1 never drops an
   arm; a predeclared C2 tie rule; a direction case: depression ↔ depression treatment 3/1, the two
-  26-line fans being one-way). Next: rule those rows → fix the check in `g4.md`; spikes (one builder teammate
-  each, worktree); ≥ 3 consultants + the advisor on the ruling → `Decisions`; g4d's unit; g4c's
+  26-line fans being one-way). Rows ruled, all adopted (`g4.md` `### Results` g4d spike check). Next: g4i — its contract (the
+  endpoint witness + delay/omit controls, C0 cameras, oracle, tie rule) → a `consultant` → the
+  instrument in `tools/layout-budget*` with firing controls → `pnpm ci:gate g4i`; then spikes (one
+  builder teammate each, worktree, an own WebGL2 layer; sigma.js only through custom layers); ≥ 3
+  consultants + the advisor on the ruling → `Decisions`; g4d's unit; g4c's
   admitted pilot (after S7's recalibration protocol) + campaign on the new renderer. n3 landed
   `984a7bb` (CI ). Then n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
   `playwright`'s pinned headless shell, `pnpm layout:budget` its full Chromium headed on the X11
