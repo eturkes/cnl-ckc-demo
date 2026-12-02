@@ -587,9 +587,11 @@ variant alike.
   whole). Done since: the admitted pilot read `stop: investigate`; the investigation (contract `g4.md`
   `### Results`, probes `wip/g4c-probe` `f11b897`, spikes `wip/g4c-spike` `c9de4af` per-element +
   `1b30161` segmented curves) put the fork to the user → WebGL geometry (Decisions). Next: g4d's
-  orientation — researchers dispatched per candidate (`.scratch/agents/roster.md`), then the spike
-  check + scientist, spikes, consultants, advisor; then g4d's unit; then g4c's admitted pilot (after
-  S7's recalibration protocol) + campaign on the new renderer. Then n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
+  orientation — in flight: `researcher-7` (own WebGL2 layer), `researcher-8` (sigma.js), `scientist-4`
+  (the spike check, draft `.scratch/g4c/g4d-check-draft.md`); markers + reports in
+  `.scratch/agents/roster.md`. Then spikes (one builder teammate each), consultants, advisor; then
+  g4d's unit; then g4c's admitted pilot (after S7's recalibration protocol) + campaign on the new
+  renderer. n3 runs beside the orientation wait (independent of the renderer). Then n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
   `playwright`'s pinned headless shell, `pnpm layout:budget` its full Chromium headed on the X11
   display, never chromiumfish (`.claude/rules/toolchain.md`). No teammate runs. Owed: the user's
   approval of the g7 old-check → new-check mapping. Branches: `wt/tester-7` `cd5e569` (acceptance
