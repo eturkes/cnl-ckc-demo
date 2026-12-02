@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Network budget page</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+      }
+      /* The shell's own text stays in a system face, so the network's face (the app's UI face)
+         loads cold on activation: B1 is the upper bound for an app that loaded it with its UI. */
+      html body {
+        font-family: system-ui, sans-serif;
+      }
+      #open {
+        font:
+          16px system-ui,
+          sans-serif;
+        margin: 8px 16px;
+        padding: 10px 16px;
+      }
+      #canvas {
+        position: relative;
+        margin: 0 16px;
+        background: var(--surface-sunken);
+      }
+    </style>
+  </head>
+  <body>
+    <button id="open" type="button">Open network</button>
+    <div id="canvas"></div>
+    <script type="module" src="./page.ts"></script>
+  </body>
+</html>

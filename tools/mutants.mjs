@@ -2442,4 +2442,60 @@ export const MUTANTS = [
     ],
     check: { test: 'tests/characterization-surfaces.dom.test.ts', name: 'C6' },
   },
+  {
+    label: 'inv layout-budget: a draw presents at its first reporter, whatever its state',
+    edits: [
+      {
+        path: 'tools/layout-budget/trace.mjs',
+        old: "    const shown = own.filter((r) => r.state === 'STATE_PRESENTED_ALL');",
+        new: '    const shown = own.slice(0, 1);',
+      },
+    ],
+    check: {
+      test: 'tests/layout-budget.test.ts',
+      name: 'T1 real delayed-draw fixture links to later ALL, not earlier partial/dropped siblings',
+    },
+  },
+  {
+    label: 'inv layout-budget: an interval under half a period holds no frame',
+    edits: [
+      {
+        path: 'tools/layout-budget/stats.mjs',
+        old: '    const n = Math.max(1, Math.round(delta / period));',
+        new: '    const n = Math.round(delta / period);',
+      },
+    ],
+    check: {
+      test: 'tests/layout-budget.test.ts',
+      name: 'S4 each sub-half-period interval still holds a frame, and an empty interval list misses none',
+    },
+  },
+  {
+    label: 'inv layout-budget: a gesture window takes draws another leg owns',
+    edits: [
+      {
+        path: 'tools/layout-budget/windows.mjs',
+        old: '      (d) => d.presented !== null && d.gen >= 0 && owners.get(d.seq) === i,',
+        new: '      (d) => d.presented !== null && d.gen >= 0 && owners.has(d.seq),',
+      },
+    ],
+    check: {
+      test: 'tests/layout-budget.test.ts',
+      name: 'W1 null, absent and other-leg owners never enter a leg, even when their frames match its moves',
+    },
+  },
+  {
+    label: 'inv layout-budget: a leg tail starts at the match tolerance, not one period',
+    edits: [
+      {
+        path: 'tools/layout-budget/windows.mjs',
+        old: '      /** @type {number} */ (d.presented) > latest + period * 1000;',
+        new: '      /** @type {number} */ (d.presented) > latest + TOLERANCE;',
+      },
+    ],
+    check: {
+      test: 'tests/layout-budget.test.ts',
+      name: 'W5 tail excludes exactly T but includes T plus 1us, using latest move END not begin',
+    },
+  },
 ];

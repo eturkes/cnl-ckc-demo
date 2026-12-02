@@ -35,6 +35,11 @@ paths:
   canvases need the real ratio. The shell installs project-local, its revision pinned by
   `playwright`: `PLAYWRIGHT_BROWSERS_PATH=node_modules/.cache/ms-playwright pnpm exec playwright
   install chromium-headless-shell`; the lane refuses by name when it is missing.
+- **`pnpm layout:budget` runs `playwright`'s pinned FULL Chromium, headed on the X11 display**:
+  budgets need presented frames on the Intel GPU, which a headless shell and chromiumfish's
+  SwiftShader never give. It installs beside the shell: `PLAYWRIGHT_BROWSERS_PATH=node_modules/.cache/ms-playwright
+  pnpm exec playwright install chromium`; the lane refuses by name when it is missing, and reads a
+  batch whose `SystemInfo.getInfo` names no Intel hardware GL `inconclusive: gpu`.
 
 ## Package manager
 

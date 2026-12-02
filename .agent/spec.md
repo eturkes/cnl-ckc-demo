@@ -565,49 +565,50 @@ variant alike.
   fresh-context roles = MAIN's own pass), display, load, timings, recipes. Ready there: `pnpm gate`
   + every release lane green but `graph:check` (C6, host-bound: queue row); a local full gate can
   still flake there on cases near vitest's 5 s default (queue row `The live-engine suites time out
-  inside the load envelope`) ⇒ `pnpm ci:gate` decides a unit. BLOCKER for g4c's runs
-  there: its one display is a VNC desktop where headed Chromium rasters on SwiftShader, so
-  `pnpm layout:budget` reads every batch `inconclusive: gpu`, and a resident CPU-bound process holds
-  about one of eight threads, so host admission (≥ 90 % idle) fails while it runs; no
-  `--calibrate` reference exists there; that desktop is also the user's tracked one, where a headed
-  run needs the user's go (user-level law). User ruling: decide at resume ⇒ `AskUserQuestion` before
-  the first timing run, the pilot included — prepare that machine (an X session on its own Intel
-  panel + that process paused per batch) | measure on the i7-8650U machine | another design.
-  g4c in flight on holding branch `wip/g4c-harness` (one commit on `a49f96b`; set aside from the
-  working tree at the template refresh, so it lands MERGED onto the refresh, never exact-tree —
-  `git merge wip/g4c-harness` restores it): the harness `pnpm layout:budget` (`tools/layout-budget.mjs`,
-  `tools/layout-budget/`, `package.json`), its blind suite (`tests/layout-budget.test.ts`,
-  `tests/support/layout-budget-*.ts`, `tests/fixtures/layout-budget/`; tester-14 `44fe119`, 87/87
-  green on MAIN, 22/87 red on the pre-r5 modules), 4 `inv layout-budget` mutants in
-  `tools/mutants.mjs` (4/4 killed), the contract `.agent/contracts/g4.md` `## Budgets (g4c)`
-  amended to scientist-2 r5 E1–E5 + E5a–d plus this session's two harness findings (the clock
-  control plants its 1 ms error in the map; the pilot's binding witness rides a zoom run), rows in
-  `.claude/rules/{firing,gate,toolchain,waves}.md`, `.agent/contracts/mnt5-inventory.md`,
-  `.agent/deferred.md`, `docs/claims.md` (R110 + R137 unadjudicated: `claims:check` red until
-  filled). Validated unadmitted: `dev/all6` fired every budget control with its witness. Next: the
-  pilot run `.scratch/g4c/pilot-retry.sh` on a quiet host, judged by `.scratch/g4c/r5-plan.md`
-  `## RESUME`; then claims R110 + R137 from it, the suites rerun (last green before this session's
-  driver edits), commit `.scratch/g4c/commit-msg.txt`, `pnpm ci:gate g4c-harness`. Then the
-  admitted pilot (one pair read p95 33 ms / 13.8 % missed near the full view: the stop rule will say
-  investigate), the campaign per budget × viewport, results → the contract + a `scientist`
-  appraisal (on that machine MAIN's own pass, the independent one owed to a `claude` session), tick g4c; then n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
+  inside the load envelope`) ⇒ `pnpm ci:gate` decides a unit. g4c's runs there (user ruling at
+  this resume): a private X server on the laptop's own Intel panel (`:7`; real vblank, 60.020 Hz
+  measured) with the host's resident CPU-bound services frozen per run (safety thaw timer) —
+  wrapper `.scratch/g4c/quiet-run.sh <cmd>`, recipe in
+  `CLAUDE.local.md`; the VNC desktop rasters on SwiftShader and stays out.
+  g4c: the harness lands in `budget(g4c harness)` (squash of holding branch `wip/g4c-harness`
+  `5c7529b` onto the refresh; its full gate = `pnpm ci:gate g4c-harness`): `pnpm layout:budget`
+  (`tools/layout-budget.mjs`, `tools/layout-budget/`), its blind suite (`tests/layout-budget.test.ts`
+  + support + fixture; tester-14 `44fe119`), 4 `inv layout-budget` mutants, the contract
+  `.agent/contracts/g4.md` `## Budgets (g4c)`. Validated unadmitted: `dev/all6` (every budget
+  control with its witness) and `dev/pilot16-1` on this machine (pilot controls fired, pair 1
+  whole). Next: the admitted pilot — `.scratch/g4c/quiet-run.sh pnpm exec node tools/layout-budget.mjs
+  --pilot --keep-traces --out .scratch/g4c/pilot-2` (development reads p95 33 ms, 15.6 % missed, a
+  165 ms freeze near the full view: the stop rule will likely say investigate ⇒ a discriminating
+  experiment on where those frames go, from the kept traces, before any campaign); then the
+  campaign per budget × viewport, each its own quiet run; results → the contract + a `scientist`
+  appraisal (plain `claude` launch: a GPT teammate; `fable` launch: MAIN's own pass, the
+  independent one owed); tick g4c; then kbc, n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
   `playwright`'s pinned headless shell, `pnpm layout:budget` its full Chromium headed on the X11
   display, never chromiumfish (`.claude/rules/toolchain.md`). No teammate runs. Owed: the user's
   approval of the g7 old-check → new-check mapping. Branches: `wt/tester-7` `cd5e569` (acceptance
   o2, worktree kept), `wt/tester-8`, `wt/builder-40`, `wt/builder-41` (evidence worktrees, clean);
   evidence `worktree-agent-abb05350c55c78cb3` `ae88430` (g4b lane),
   `worktree-agent-a26314cd562a23f56` `9024400` and `wt/tester-14` `0cae1a9` (g4c blind suite,
-  its tests rerun green on MAIN) join the d1 push with the user's go.
+  its tests rerun green on MAIN), `wip/g4c-harness` `5c7529b` + `wip/g4b-cytoscape-arm` `9819f7c`
+  (landed in the g4c harness commit) join the d1 push with the user's go.
 - [ ] g4c `kernel` phone interaction budgets B1–B4 (`pnpm layout:budget`, scientist-2's protocols in
   `.scratch/agents/scientist-2.md` + r3 M5/M6, harness + B4 appraised before the runs): cold open,
   pan/zoom, selection-to-paint and a trace's focus layout timed on the full asset at 4× CPU in a
   pinned Chromium with VERIFIED Intel hardware raster (`tools/browser.mjs`'s chromiumfish forces
   `--use-angle=swiftshader`: chrome://gpu names SwiftShader, so its frames raster on the CPU),
   presented-frame endpoints; first the paired,
-  feature-matched replay of the Canvas renderer against the Cytoscape adapter it replaced (holding
-  branch `wip/g4b-cytoscape-arm` `9819f7c`, `tools/layout-budget/cytoscape-arm.ts`; lands merged onto
-  the template refresh, never exact-tree); batches run
+  feature-matched replay of the Canvas renderer against the Cytoscape adapter it replaced (the
+  adapter's bytes from `wip/g4b-cytoscape-arm` `9819f7c`, formatted into
+  `tools/layout-budget/cytoscape-arm.ts`); batches run
   only on BM host admission, else `inconclusive`; a miss reopens the renderer; before g5.
+- [ ] kbc gate defect: `kb:build` reports `cached` over a stale layout — its cache predicate
+  (`tools/kb/build.mjs` `cached &&` chain) compares the bag input, source, swipl-wasm, catalog and
+  graph schema, never the layout's input closure, which hashes `pnpm-lock.yaml` among its parts
+  (`tools/kb/layout.mjs` `['lockfile', …]`); after the lockfile-only `8ac4314` this tree kept the
+  pre-audit layout (on disk `lockfile` `ae2898db…`, derived `2de58076…`), so `kb:asset-check` and
+  `tests/network-layout.test.ts` G1 read red until `kb:build --force`. Accept: a plain `kb:build`
+  after a closure-only change re-derives the layout, seen red first on a planted closure part; the
+  asset checks stay as they are.
 - [ ] n3 answer panel: page-wide date control; the exclusion line on every answer; the
   superseded group struck, or unstruck under its own heading when the date precedes it; the
   `Superseded <date> · <citation>` facts line; every new string in `en.ts` + `ja.ts`.

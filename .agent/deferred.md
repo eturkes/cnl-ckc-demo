@@ -96,7 +96,12 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   load ~10 beside other projects' Verus and Python gates timed out 4 cases — `clinical-answer-live`
   A2/A3, `marks-live` M5 + M9, `network-fields` F10 — and the three files alone passed 51/52 at
   load 5–9, F10 timing out again; F10 alone took 3476 ms (it derives the network twice), a
-  producer g4b leaves unchanged.
+  producer g4b leaves unchanged. Witness: `pnpm gate:fast` on the g4c harness tree at 1-min load
+  10–16 beside nedo-spyre's Python jobs went red in 10 files (`census` failing to collect,
+  `when-to-use-opioids/cdc2022-opioid-rec02: limit`; `engine-readonly-session` G4 hitting `limit`
+  after 7100 ms with its later G4/G5 cases failing in 1–35 ms on that session; the live
+  `clinical-*` files); `census` alone failed the same way at load 10–12 (`…rec01: limit`), and
+  `engine-readonly-session` alone passed 279/279 at load 14 — no file the harness touches.
   Witness: on the i7-6820HQ machine, three `binding:check` runs beside a resident CPU-bound
   process and other sessions' compiles and Prolog runs timed out 2–3 cases each at 1-min load
   12–18 — `network-fields` F10 in all three (7094 / 7983 / 7087 ms), `clinical-answer-live` A2/A3
@@ -113,7 +118,9 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   1 s of the default at the default worker count — `clinical-inference` P1 (4820 ms) and P6,
   `kb-derived-assets` "keeps event and operator context nodes" (4733–4917 ms), `network-codebook`
   K2, `clinical-records` T6 and T7 — and a worker cap only moves which case sits nearest the limit
-  (4: `marks-live` M2 4610 ms; 2: `clinical-inference` P8 4778 ms).
+  (4: `marks-live` M2 4610 ms; 2: `clinical-inference` P8 4778 ms). Witness: `pnpm gate:fast` on
+  the g4c harness commit's tree there, its steps all at once, timed out `legacy-export-lane` D3/D4
+  alone (2191/2192); the file alone passed 11/11, D3/D4 in 1777 ms.
 - **`ci:gate` reads a job's verdict before GitHub records it** — `tools/ci-gate.mjs` read run
   41864143546 (`8b1c6ad`) as `completed`/`success` while the `engine:check` job record still carried
   no conclusion, counted the empty value as red and exited 1 on a run whose 20 jobs are all

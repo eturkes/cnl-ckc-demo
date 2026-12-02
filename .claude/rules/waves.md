@@ -82,14 +82,18 @@ repo's deltas.
   `c985287` (g2 blind suite, `.agent/contracts/g2.md`), `wt/tester-10` `5047771` (g2r blind suite,
   `.agent/contracts/g2r.md`),
   `worktree-agent-a5f74faef169cbdab` `055f118` (g4 blind suite, `.agent/contracts/g4.md`),
-  `worktree-agent-abb05350c55c78cb3` `ae88430` (g4b blind lane `pnpm layout:check`, same contract).
+  `worktree-agent-abb05350c55c78cb3` `ae88430` (g4b blind lane `pnpm layout:check`, same contract),
+  `worktree-agent-a26314cd562a23f56` (g4c blind suite `tests/layout-budget.test.ts`, test checkpoint
+  `9024400`, same contract), `wt/tester-14` `0cae1a9` (its round-3 rewrite for the ownership windows
+  and clock map, tests `44fe119`, stubs `3b55f04`, same contract).
 - MAIN's units landed from branches, each cited by its landing commit: `wip/n1-palette`
   `c774baf`, `wip/n2-replay` `60a74c4`, `wip/n3-mutate-timeout` `2235854`, `wip/n4-artifacts`
   `49b1143`, `wip/n5-inventory` `ee0f5b2`, `wip/n9-comparison` `3cf1d13`, `wip/n11-copy-sweep`
   `ca26be9`, `wip/n12-frontmatter` `b52e01f`, `wip/n13-decoder` `eca6aca`,
   `wip/n17-index-control` `f312d8a` (revised on landing), `wip/n18-bounded-settle` `0d3ab54`,
   `wip/n19-review-page` `c1738c5`, `wip/n20-queued-cancel` `adaee3b`, `wip/n33-upstream-ui`
-  `5a3e015`, `wip/n35-error-steps` `9936ffa`; the branches they re-applied stay too (`wip/m8-mutate-timeout`, `wip/m13-copy-sweep`,
+  `5a3e015`, `wip/n35-error-steps` `9936ffa`, `wip/g4c-harness` `5c7529b` (+ the Cytoscape arm's bytes
+  `wip/g4b-cytoscape-arm` `9819f7c`); the branches they re-applied stay too (`wip/m8-mutate-timeout`, `wip/m13-copy-sweep`,
   `wip/m14-frontmatter`, `wip/m15-artifacts`, `wip/f4-inventory`).
 - Research probe branches held as evidence, worktrees removed: `wt/res-m1-1` `36cc56f`
   (swipl-wasm load/worker/terms/trace/perf/test/errors/deploy), `wt/res-m1-2` `5863141`

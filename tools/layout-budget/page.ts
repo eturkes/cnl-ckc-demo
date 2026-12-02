@@ -1,0 +1,535 @@
+// The budget shell (`.agent/contracts/g4.md` `## Budgets (g4c)` E4): one button, nothing of the
+// network requested before its tap. On activation it imports the renderer arm, fetches the two
+// assets, starts the network face and shows the full view. `window.budget` is the harness's handle;
+// the harness calls it outside every timed window.
+import '../../src/app.css';
+
+import type { NetworkScene } from '../../src/network/asset.ts';
+import type { NetworkCamera, NetworkCanvasView } from '../../src/network/canvas.ts';
+import type { FocusSet } from '../../src/network/focus.ts';
+
+type Adapter = {
+  show(view: NetworkCanvasView): void;
+  destroy(): void;
+  camera?: () => NetworkCamera;
+  zoomTo?: (zoom: number, at?: { readonly x: number; readonly y: number }) => void;
+};
+type SceneModule = typeof import('./scene.ts');
+type FocusModule = typeof import('../../src/network/focus.ts');
+type Line = NetworkScene['network']['lines'][number];
+/** A trace set as the harness derives it from the assets (B4): ids + the lines among them. */
+type TraceSet = {
+  readonly key: string;
+  readonly ids: readonly string[];
+  readonly lines: readonly {
+    readonly id: string;
+    readonly source: string;
+    readonly target: string;
+  }[];
+};
+/** The Cytoscape arm's core, read through the registry Cytoscape keeps on its container. */
+type CyCore = {
+  zoom(): number;
+  zoom(options: { level: number; renderedPosition: { x: number; y: number } }): void;
+  pan(): { x: number; y: number };
+  minZoom(): number;
+  maxZoom(): number;
+  nodes(selector: string): { length: number };
+  edges(selector: string): { length: number };
+};
+
+declare global {
+  interface Window {
+    /** The view generation last shown to the adapter: P1 stamps it on each draw mark. */
+    __budgetGen: number;
+    /**
+     * P1 spins this many ms in the next graph draw a leg owns, then clears it (B2's first-update
+     * control): never an identical redraw, such as Cytoscape's at touch-down.
+     */
+    __budgetDrawBusyOnce: number;
+    /** Called by P1 at each graph draw, with that draw's `seq`: whether the open leg owns it. */
+    __budgetOnDraw?: (seq: number) => boolean;
+    budget: typeof api;
+  }
+}
+
+const params = new URLSearchParams(location.search);
+const arm = params.get('arm') === 'cytoscape' ? 'cytoscape' : 'canvas';
+const host = document.getElementById('canvas') as HTMLDivElement;
+const button = document.getElementById('open') as HTMLButtonElement;
+host.style.width = `${params.get('w') ?? '343'}px`;
+host.style.height = `${params.get('h') ?? '440'}px`;
+window.__budgetGen = 0;
+window.__budgetDrawBusyOnce = 0;
+
+/** Controls (BM5): each plants one slowdown or one missing frame; all zero in a real run. */
+const control = {
+  selectBusy: 0,
+  earlyPaint: 0,
+  layoutHold: 0,
+  firstLate: 0,
+  finalLate: 0,
+  phantom: 0,
+};
+const spin = (ms: number) => {
+  const until = performance.now() + ms;
+  while (performance.now() < until);
+};
+
+let hidden = document.visibilityState !== 'visible';
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') hidden = true;
+});
+
+const timings: Record<string, number | string>[] = [];
+new PerformanceObserver((list) => {
+  // `interactionId` ships in Chrome; TypeScript's DOM library does not declare it yet.
+  for (const e of list.getEntries() as (PerformanceEventTiming & { interactionId?: number })[])
+    timings.push({
+      name: e.name,
+      startTime: e.startTime,
+      processingStart: e.processingStart,
+      processingEnd: e.processingEnd,
+      duration: e.duration,
+      interactionId: e.interactionId ?? 0,
+    });
+}).observe({ type: 'event', durationThreshold: 16 } as PerformanceObserverInit);
+
+const starts = { click: NaN, buttonUp: NaN, pointerups: [] as number[] };
+button.addEventListener('pointerup', (e) => (starts.buttonUp = e.timeStamp));
+host.addEventListener('pointerup', (e) => starts.pointerups.push(e.timeStamp), { capture: true });
+
+let scene: NetworkScene | null = null;
+let adapter: Adapter | null = null;
+let geometry: SceneModule | null = null;
+let focus: FocusModule | null = null;
+let sets: Map<string, FocusSet<Line>> | null = null;
+let current: NetworkCanvasView | null = null;
+let selection: { id: string; gen: number } | null = null;
+
+const cy = (): CyCore | null =>
+  (host as unknown as { _cyreg?: { cy?: CyCore } })._cyreg?.cy ?? null;
+
+/** The camera of either arm: MAIN's renderer reports it; the Cytoscape core is read directly. */
+const camera = (): NetworkCamera | null => {
+  if (adapter?.camera !== undefined) return adapter.camera();
+  const core = cy();
+  return core === null
+    ? null
+    : { zoom: core.zoom(), pan: core.pan(), minZoom: core.minZoom(), maxZoom: core.maxZoom() };
+};
+
+const show = (view: NetworkCanvasView): number => {
+  window.__budgetGen += 1;
+  current = view;
+  (adapter as Adapter).show(view);
+  return window.__budgetGen;
+};
+
+const full = (): number => show({ kind: 'full', scene: scene as NetworkScene });
+
+const focusSetsOf = async (): Promise<Map<string, FocusSet<Line>>> => {
+  focus ??= await import('../../src/network/focus.ts');
+  sets ??= new Map(focus.focusSets((scene as NetworkScene).network).map((s) => [s.key, s]));
+  return sets;
+};
+
+const concept = async (id: string): Promise<number> => {
+  const set = (await focusSetsOf()).get(`concept:${id}`);
+  const nodes = (scene as NetworkScene).layout.focus[`concept:${id}`];
+  if (set === undefined || nodes === undefined) throw new Error(`no focus view for ${id}`);
+  return show({
+    kind: 'focus',
+    scene: scene as NetworkScene,
+    subject: id,
+    nodes,
+    lines: set.lines.map((l) => l.id),
+  });
+};
+
+const onSelect = (id: string) => {
+  if (control.selectBusy > 0) spin(control.selectBusy);
+  if (control.phantom > 0) {
+    // Control: a requested generation the adapter is never shown, while an offscreen canvas
+    // clears. Draw marks carry the generation last SHOWN, so an adapter redrawing its old view
+    // (Cytoscape's touch-end redraw) never satisfies it (scientist-2 r5 E5b).
+    selection = { id, gen: window.__budgetGen + 1 };
+    const offscreen = document.createElement('canvas');
+    requestAnimationFrame(() => offscreen.getContext('2d')?.clearRect(0, 0, 1, 1));
+    return;
+  }
+  if (control.earlyPaint > 0) {
+    // Control: an immediate paint that is not the final focus, the focus shown later.
+    selection = { id, gen: full() + 1 };
+    setTimeout(() => void concept(id), control.earlyPaint);
+    return;
+  }
+  void concept(id).then((gen) => (selection = { id, gen }));
+};
+
+/**
+ * Per gesture leg: the first and last input event that changed the camera (page ms; the dispatched
+ * event's `timeStamp`, both arms; the first one's earliest coalesced event apart) and the zoom each
+ * state-changing graph draw showed. The first is recognition (a one-finger pan moves nothing until
+ * 6 px), the last is the final effective update (scientist-2 r4 D5); the zooms check the leg's
+ * monotonicity and clamps. An identical redraw shows no zoom of the leg's own: Cytoscape clears a
+ * layer at touch-down, redrawing the fit — the minimum zoom — before the pinch moves it.
+ */
+const legs: {
+  first: number | null;
+  firstCoalesced: number | null;
+  last: number | null;
+  zooms: number[];
+}[] = [];
+let leg: number | null = null;
+/** The zoom when the current leg began. */
+let legStart: number | null = null;
+const cameraKey = () => {
+  const c = camera();
+  return c === null ? '' : `${String(c.zoom)},${String(c.pan.x)},${String(c.pan.y)}`;
+};
+/**
+ * Camera revisions (scientist-2 r5 E4): each camera change, the leg whose input (or control) made
+ * it, and that input's `timeStamp`. A graph draw shows the latest revision, so its leg owns the
+ * draw — whenever it presents, however long its frame.
+ */
+const revisions: { key: string; leg: number | null; input: number | null }[] = [];
+/** Camera changes during a leg that no input observer saw: the ownership record has a hole. */
+const unobserved: { leg: number; seq: number }[] = [];
+/** Per graph draw that showed a new state: its `seq`, the leg owning the revision it showed, that revision. */
+const owners: [number, number | null, number][] = [];
+/** The revision the last graph draw showed. */
+let drawnRevision = -1;
+const revise = (owner: number | null, input: number | null): boolean => {
+  const key = cameraKey();
+  if (key === (revisions.at(-1)?.key ?? '')) return false;
+  revisions.push({ key, leg: owner, input });
+  return true;
+};
+const onInput = (e: Event) => {
+  if (leg === null || !revise(leg, e.timeStamp)) return;
+  const record = legs[leg];
+  if (record === undefined) return;
+  if (record.first === null) {
+    record.first = e.timeStamp;
+    record.firstCoalesced =
+      e instanceof PointerEvent
+        ? (e.getCoalescedEvents()[0]?.timeStamp ?? e.timeStamp)
+        : e.timeStamp;
+  }
+  record.last = e.timeStamp;
+};
+/** The late-final control's leg: one update per leg, at its first release. */
+let lateLeg: number | null = null;
+/** Camera updates scheduled but not yet made: a leg is not drained while one is pending. */
+let pending = 0;
+/** The late-final control's updates: owner, zoom before and after, the revision it made. */
+const lateUpdates: {
+  leg: number;
+  from: number | null;
+  to: number | null;
+  revision: number | null;
+  scheduled: number;
+  mutated: number;
+}[] = [];
+window.addEventListener('pointerup', () => {
+  if (control.finalLate <= 0 || leg === null || lateLeg === leg) return;
+  lateLeg = leg;
+  // Control: one more graph draw, late, after the gesture's last move (MAIN's renderer).
+  // A real final camera update, 200 ms late, in the leg's own zoom direction (the leg stays
+  // monotonic): an identical redraw would show nothing new.
+  const start = legStart;
+  const owner = leg;
+  pending += 1;
+  const scheduled = performance.now();
+  setTimeout(() => {
+    spin(control.finalLate);
+    const from = camera();
+    if (from !== null && start !== null) {
+      const level = from.zoom * (from.zoom >= start ? 1.001 : 0.999);
+      // MAIN's renderer through its API; the Cytoscape core through its registry, about the
+      // canvas centre as `zoomTo` zooms (scientist-2 r5 E5b: the bridge is witnessed, never presumed).
+      if (adapter?.zoomTo !== undefined) adapter.zoomTo(level);
+      else
+        cy()?.zoom({
+          level,
+          renderedPosition: { x: host.clientWidth / 2, y: host.clientHeight / 2 },
+        });
+    }
+    // The update belongs to the leg that scheduled it, whichever leg is open now.
+    const changed = revise(owner, null);
+    lateUpdates.push({
+      leg: owner,
+      from: from?.zoom ?? null,
+      to: camera()?.zoom ?? null,
+      revision: changed ? revisions.length - 1 : null,
+      scheduled,
+      mutated: performance.now(),
+    });
+    pending -= 1;
+  }, 0);
+});
+/** The state (view generation + camera) the last graph draw showed. */
+let drawnState: string | null = null;
+/**
+ * Input observers, window bubble phase, registered at the first graph draw: listeners on one target
+ * run in registration order, and Cytoscape adds its window `touchmove` handler (which moves the
+ * camera) only when it builds its core, after the face loads — so an observer registered earlier
+ * reads the camera one event late and misses each leg's final change. By the first graph draw
+ * either arm holds its handlers; MAIN's renderer moves the camera on its canvas, before bubbling.
+ */
+let observing = false;
+const observeInput = () => {
+  if (observing) return;
+  observing = true;
+  for (const type of [
+    'pointerdown',
+    'pointermove',
+    'pointerup',
+    'touchstart',
+    'touchmove',
+    'touchend',
+  ])
+    window.addEventListener(type, onInput);
+};
+window.__budgetOnDraw = (seq: number) => {
+  observeInput();
+  if (revise(leg, null) && leg !== null) unobserved.push({ leg, seq });
+  drawnRevision = revisions.length - 1;
+  const state = `${String(window.__budgetGen)}|${cameraKey()}`;
+  const changed = drawnState !== state;
+  drawnState = state;
+  const owner = revisions.at(-1)?.leg ?? null;
+  if (changed) owners.push([seq, owner, drawnRevision]);
+  if (leg === null || !changed) return false;
+  const c = camera();
+  if (c !== null) legs[leg]?.zooms.push(c.zoom);
+  return owner === leg;
+};
+
+let opened: Promise<number> | null = null;
+const open = async (): Promise<number> => {
+  const [armModule, sceneModule] = await Promise.all([
+    arm === 'canvas' ? import('./arm-canvas.ts') : import('./arm-cytoscape.ts'),
+    import('./scene.ts'),
+  ]);
+  // The face starts beside the asset fetch; the adapter draws nothing before it loads.
+  void document.fonts.load(armModule.NETWORK_FONT);
+  geometry = sceneModule;
+  scene = await sceneModule.loadScene();
+  adapter = armModule.mount(host, onSelect);
+  return full();
+};
+
+button.addEventListener(
+  'click',
+  (e) => {
+    starts.click = e.timeStamp;
+    opened = open();
+  },
+  { once: true },
+);
+
+const canvasSize = () => ({ width: host.clientWidth, height: host.clientHeight });
+const element = () => host.querySelector('canvas');
+
+const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a));
+const sameFrame = (c: NetworkCamera, f: { zoom: number; pan: { x: number; y: number } }) =>
+  near(c.zoom, f.zoom) && near(c.pan.x, f.pan.x) && near(c.pan.y, f.pan.y);
+
+const api = {
+  arm,
+  /** Resolves with the full view's generation once the adapter holds it. */
+  opened: async () => (opened === null ? Promise.reject(new Error('not opened')) : opened),
+  info: () => {
+    const canvas = element();
+    const s = scene as NetworkScene;
+    return {
+      arm,
+      dpr: devicePixelRatio,
+      innerWidth,
+      viewportScale: visualViewport?.scale ?? null,
+      hidden,
+      css: canvasSize(),
+      backing: canvas === null ? null : { width: canvas.width, height: canvas.height },
+      counts: {
+        concepts: s.network.concepts.length,
+        lines: s.network.lines.length,
+        loops: s.network.loops.length,
+      },
+      gen: window.__budgetGen,
+      drawn: canvas?.dataset['drawnGeneration'] ?? null,
+    };
+  },
+  camera,
+  /**
+   * What each arm draws now (pilot parity): concepts and lines in the view and labels shown. MAIN's
+   * renderer draws its view's members and the reveal rule's labels; the Cytoscape core is read.
+   */
+  workload: () => {
+    const core = cy();
+    if (core !== null)
+      return {
+        concepts: core.nodes('.concept:visible').length,
+        lines: core.edges(':visible').length,
+        labels: core.nodes('.concept.shown:visible').length,
+        block: core.nodes('.block:visible').length,
+      };
+    const s = scene as NetworkScene;
+    const c = camera();
+    if (current === null || c === null) return null;
+    if (current.kind === 'focus') {
+      const subject = current.subject;
+      return {
+        concepts: current.nodes.length,
+        lines: current.lines.length,
+        labels: current.nodes.length,
+        block: subject !== null && s.layout.blocks.some((b) => b.id === subject) ? 1 : 0,
+      };
+    }
+    return {
+      concepts: s.layout.nodes.length,
+      lines: s.network.lines.length,
+      labels: s.layout.nodes.filter((n) => n.reveal <= c.zoom).length,
+      block: 0,
+    };
+  },
+  /** A concept's client point at the full view's fit frame (both arms frame it alike). */
+  fitPoint: (id: string) => {
+    const s = scene as NetworkScene;
+    const frame = (geometry as SceneModule).frameFull(s.layout, canvasSize());
+    const node = s.layout.nodes.find((n) => n.id === id);
+    if (node === undefined) throw new Error(`unknown concept ${id}`);
+    const rect = host.getBoundingClientRect();
+    return {
+      x: rect.left + node.x * frame.zoom + frame.pan.x,
+      y: rect.top + node.y * frame.zoom + frame.pan.y,
+    };
+  },
+  /** The canvas centre in client px: pinches and pans run about it. */
+  centre: () => {
+    const rect = host.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  },
+  showFull: () => full(),
+  showConcept: (id: string) => concept(id),
+  selection: () => selection,
+  clearSelection: () => {
+    selection = null;
+  },
+  /** Opens gesture leg `i` (its trace mark first) and arms the first-update control. */
+  beginLeg: (i: number) => {
+    performance.mark(`budget:leg:${String(i)}`);
+    // A camera change since the last revision that no observer saw is a hole, never a baseline.
+    if (revise(leg, null) && leg !== null) unobserved.push({ leg, seq: -1 });
+    legs[i] = { first: null, firstCoalesced: null, last: null, zooms: [] };
+    leg = i;
+    legStart = camera()?.zoom ?? null;
+    if (control.firstLate > 0) window.__budgetDrawBusyOnce = control.firstLate;
+    return camera();
+  },
+  endLeg: (i: number) => {
+    performance.mark(`budget:legend:${String(i)}`);
+    return camera();
+  },
+  /** Whether a graph draw has shown leg `i`'s last camera revision (or the leg made none). */
+  legDrained: (i: number) => {
+    if (pending > 0) return false;
+    let last = -1;
+    revisions.forEach((r, k) => {
+      if (r.leg === i) last = k;
+    });
+    return drawnRevision >= last;
+  },
+  /**
+   * Ownership record: per state-changing draw its seq, owning leg and revision; unobserved
+   * changes; the revision count; the late-final control's updates.
+   */
+  ownership: () => ({
+    owners: [...owners],
+    unobserved: [...unobserved],
+    revisions: revisions.length,
+    late: [...lateUpdates],
+  }),
+  /** Closes the gesture: the late-final control's draw belongs to its last leg until here. */
+  closeLegs: () => {
+    leg = null;
+    return legs.map((l) => ({ ...l, zooms: [...l.zooms] }));
+  },
+  /**
+   * B4: the proof-settled stand-in. The set's layout runs in the page — on first use the focus
+   * module, with Cytoscape and fcose, imports inside the timed window — then shows it.
+   */
+  traceSettled: async (set: TraceSet) => {
+    performance.mark('budget:start');
+    focus ??= await import('../../src/network/focus.ts');
+    const s = scene as NetworkScene;
+    const sizes = new Map(s.layout.nodes.map((n) => [n.id, { W: n.W, H: n.H }]));
+    const view = focus.layoutFocus({ subject: null, ids: set.ids, lines: set.lines }, sizes, null);
+    if (control.layoutHold > 0) spin(control.layoutHold);
+    return show({
+      kind: 'focus',
+      scene: s,
+      subject: null,
+      nodes: view.nodes.map((n) => [n.id, n.x, n.y] as const),
+      lines: set.lines.map((l) => l.id),
+    });
+  },
+  /** Whether the focus module (Cytoscape + fcose) has loaded: B4 cold trials require it not. */
+  focusLoaded: () => focus !== null,
+  /** After a trial: the canvas drew `gen` and the camera sits at that view's own frame. */
+  drawnAt: (gen: number) => {
+    const s = scene as NetworkScene;
+    const canvas = element();
+    const c = adapter?.camera?.();
+    if (canvas === null || c === undefined || current === null) return null;
+    let frame;
+    if (current.kind === 'full')
+      frame = (geometry as SceneModule).frameFull(s.layout, canvasSize());
+    else {
+      const subject = current.subject;
+      const sizes = new Map(s.layout.nodes.map((n) => [n.id, { W: n.W, H: n.H }]));
+      const block =
+        subject === null ? null : (s.layout.blocks.find((b) => b.id === subject) ?? null);
+      frame = (geometry as SceneModule).frameFocus(
+        { subject, nodes: current.nodes.map(([id, x, y]) => ({ id, x, y })) },
+        sizes,
+        block,
+        canvasSize(),
+      );
+    }
+    return {
+      drawn: canvas.dataset['drawnGeneration'] === String(gen),
+      framed: sameFrame(c, frame),
+    };
+  },
+  /** A 4 px canvas redrawn every frame for `ms`: the display period `T`, read off its presentations. */
+  idle: (ms: number) =>
+    new Promise<void>((resolve) => {
+      let tick = document.getElementById('tick') as HTMLCanvasElement | null;
+      if (tick === null) {
+        tick = document.createElement('canvas');
+        tick.id = 'tick';
+        tick.width = tick.height = 4;
+        tick.style.cssText = 'position:fixed;top:0;right:0;width:4px;height:4px';
+        document.body.append(tick);
+      }
+      const ctx = tick.getContext('2d') as CanvasRenderingContext2D;
+      const until = performance.now() + ms;
+      let k = 0;
+      const step = () => {
+        ctx.fillStyle = k++ % 2 === 0 ? '#000' : '#fff';
+        ctx.fillRect(0, 0, 4, 4);
+        if (performance.now() < until) requestAnimationFrame(step);
+        else resolve();
+      };
+      requestAnimationFrame(step);
+    }),
+  control: (next: Partial<typeof control>) => Object.assign(control, next),
+  controls: () => ({ ...control }),
+  starts: () => ({ ...starts, pointerups: [...starts.pointerups] }),
+  timings: () => timings.splice(0),
+  resources: () =>
+    performance.getEntriesByType('resource').map((r) => ({ name: r.name, startTime: r.startTime })),
+};
+window.budget = api;
