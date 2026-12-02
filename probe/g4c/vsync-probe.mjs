@@ -1,0 +1,20 @@
+// Probe: mean presented-frame interval (PipelineReporter STATE_PRESENTED_ALL ends) over ~300 draws.
+import { chromium } from 'playwright';
+const headless = process.argv[2] === 'headless';
+const browser = await chromium.launch({ headless, channel: headless ? 'chromium' : undefined, args: headless ? ['--use-angle=gl-egl', '--use-gl=angle', '--ignore-gpu-blocklist'] : ['--window-position=40,40'] });
+const cdp = await browser.newBrowserCDPSession();
+const info = await cdp.send('SystemInfo.getInfo');
+const page = await browser.newPage();
+await page.setContent('<canvas id=c width=300 height=300></canvas>');
+await page.waitForTimeout(500);
+await browser.startTracing(page, { categories: ['benchmark'] });
+await page.evaluate(() => new Promise((res) => { const c = document.getElementById('c').getContext('2d'); let n = 0; const f = () => { c.fillStyle = n % 2 ? '#123' : '#abc'; c.fillRect(0, 0, 300, 300); if (++n < 300) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); }));
+await page.waitForTimeout(300);
+const ev = JSON.parse((await browser.stopTracing()).toString()).traceEvents.filter((e) => e.name === 'PipelineReporter');
+const state = new Map(); for (const e of ev) if (e.ph === 'b' && e.args?.frame_reporter) state.set(e.id2?.local ?? e.id, e.args.frame_reporter.state);
+const ends = ev.filter((e) => e.ph === 'e' && state.get(e.id2?.local ?? e.id) === 'STATE_PRESENTED_ALL').map((e) => e.ts).sort((a, b) => a - b);
+const d = ends.slice(1).map((v, i) => v - ends[i]).filter((x) => x > 8000 && x < 25000);
+const mean = d.reduce((a, v) => a + v, 0) / d.length; const sorted = [...d].sort((a, b) => a - b);
+const sd = Math.sqrt(d.reduce((a, v) => a + (v - mean) ** 2, 0) / d.length);
+console.log(JSON.stringify({ headless, gl: info.gpu.auxAttributes?.glRenderer, presented: ends.length, intervals: d.length, meanUs: +mean.toFixed(1), medianUs: sorted[d.length >> 1], sdUs: +sd.toFixed(1), impliedHz: +(1e6 / mean).toFixed(3) }));
+await browser.close();
