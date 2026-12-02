@@ -509,7 +509,8 @@ variant alike.
   7 268V, 110 s on the i7-8650U), each from a 1-min load below 2. The 492-document bag counts one:
   141.9 s on the i7-8650U from a load near 1.3 (T11 86.9 s, P4 50.9 s).
 - [ ] o2 acceptance suite `wt/tester-7` `cd5e569` (`Intent` + `Decisions` + `gi-interfaces.md`, 75
-  cases, each seen red; red commands + counts in the `cd5e569` commit body): each unit merges the cases it turns green;
+  cases, each seen red; red commands + counts in the `cd5e569` commit body): each unit merges the cases it turns green
+  (merged onto the template refresh, never exact-tree);
   unmerged after g4b: 21 (A4–A6, A8, A9.2); A8's canvas mock returns `show` + `destroy` alone, so a g5
   page calling g4b's `zoomTo` or `camera` needs it widened — a grader change in its own unit. Orientation evidence (spikes, MeSH sample, g2 review, loop count,
   pre-mortem) → `.agent/contracts/gi-orientation.md`; characterization `wt/tester-8` merged `35bbb06`.
@@ -572,8 +573,9 @@ variant alike.
   run needs the user's go (user-level law). User ruling: decide at resume ⇒ `AskUserQuestion` before
   the first timing run, the pilot included — prepare that machine (an X session on its own Intel
   panel + that process paused per batch) | measure on the i7-8650U machine | another design.
-  g4c in flight, UNCOMMITTED in the working tree, snapshot `wip/g4c-harness`
-  (one commit on this pause commit): the harness `pnpm layout:budget` (`tools/layout-budget.mjs`,
+  g4c in flight on holding branch `wip/g4c-harness` (one commit on `a49f96b`; set aside from the
+  working tree at the template refresh, so it lands MERGED onto the refresh, never exact-tree —
+  `git merge wip/g4c-harness` restores it): the harness `pnpm layout:budget` (`tools/layout-budget.mjs`,
   `tools/layout-budget/`, `package.json`), its blind suite (`tests/layout-budget.test.ts`,
   `tests/support/layout-budget-*.ts`, `tests/fixtures/layout-budget/`; tester-14 `44fe119`, 87/87
   green on MAIN, 22/87 red on the pre-r5 modules), 4 `inv layout-budget` mutants in
@@ -603,7 +605,8 @@ variant alike.
   `--use-angle=swiftshader`: chrome://gpu names SwiftShader, so its frames raster on the CPU),
   presented-frame endpoints; first the paired,
   feature-matched replay of the Canvas renderer against the Cytoscape adapter it replaced (holding
-  branch `wip/g4b-cytoscape-arm` `9819f7c`, `tools/layout-budget/cytoscape-arm.ts`); batches run
+  branch `wip/g4b-cytoscape-arm` `9819f7c`, `tools/layout-budget/cytoscape-arm.ts`; lands merged onto
+  the template refresh, never exact-tree); batches run
   only on BM host admission, else `inconclusive`; a miss reopens the renderer; before g5.
 - [ ] n3 answer panel: page-wide date control; the exclusion line on every answer; the
   superseded group struck, or unstruck under its own heading when the date precedes it; the
