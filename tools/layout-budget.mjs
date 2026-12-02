@@ -1,0 +1,2628 @@
+#!/usr/bin/env node
+// `pnpm layout:budget`: the clinical network's phone interaction budgets B1–B4 on a verified Intel
+// GPU, every endpoint a presented frame read off a Chrome trace (`.agent/contracts/g4.md`
+// `## Budgets (g4c)`). Exit 0 = every claim run passes; 1 = a claim fails; 2 = no fail, an
+// inconclusive; 3 = harness failure, a control that did not fire, or the whole-run timeout.
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import {
+  createReadStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { extname, join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { build } from 'vite';
+
+import {
+  admission,
+  awaitAdmission,
+  contention,
+  telemetry,
+  writeReference,
+} from './layout-budget/host.mjs';
+import {
+  clusterBootstrap,
+  combine,
+  missedFraction,
+  quantile,
+  quantileClaim,
+} from './layout-budget/stats.mjs';
+import {
+  CLOCK_MAP,
+  clockMap,
+  eventLatencies,
+  firstPresented,
+  presentedDraws,
+  TraceError,
+} from './layout-budget/trace.mjs';
+import { gestureWindows } from './layout-budget/windows.mjs';
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const require = createRequire(import.meta.url);
+const CACHE = join(ROOT, 'node_modules/.cache/ms-playwright');
+const INSTALL =
+  'PLAYWRIGHT_BROWSERS_PATH=node_modules/.cache/ms-playwright pnpm exec playwright install chromium';
+const DIST = join(ROOT, 'node_modules/.cache/cnl-ckc-demo/layout-budget/dist');
+/**
+ * sha256 of Prettier's format of `wip/g4b-cytoscape-arm` `9819f7c`'s adapter (sha256 4773f9e8…):
+ * formatting alone, its `./` imports resolved through one-line shims beside it.
+ */
+const ARM_DIGEST = '0c4718d843ac8fbea4f68e4976971321d95990becdd595a390413ad3cbbc817f';
+const WHOLE_RUN = 8 * 3600_000;
+const TRIAL_TIMEOUT = 60_000;
+/** A leg's last camera revision must draw within this (ms): arm B frames last 0.3–2.2 s. */
+const DRAIN_TIMEOUT = 20_000;
+const CPU_RATE = 4;
+const CATEGORIES = ['benchmark', 'blink.user_timing'];
+const PERIOD = { nominal: 1000 / 60, tolerance: 0.5 };
+const VIEWPORTS = /** @type {const} */ ({
+  320: { viewport: { width: 320, height: 568 }, dpr: 2, canvas: { w: 288, h: 320 } },
+  375: { viewport: { width: 375, height: 812 }, dpr: 3, canvas: { w: 343, h: 440 } },
+});
+const PLAN = {
+  B1: 60,
+  B2: 30,
+  B3: 60,
+  B4: 60,
+  warmB1: 3,
+  controls: 10,
+  pilotPairs: 6,
+  overheadPairs: 10,
+};
+const TARGETS = ['acute-pain', 'chronic-pain', 'opioid-therapy'];
+const LATIN = [
+  [0, 1, 2],
+  [1, 2, 0],
+  [2, 0, 1],
+];
+const SEED = 20261117;
+const PAN_SPEED = 40;
+
+/**
+ * @typedef {keyof typeof VIEWPORTS} Viewport
+ * @typedef {import('playwright').Browser} Browser
+ * @typedef {import('playwright').Page} Page
+ * @typedef {import('playwright').CDPSession} CDPSession
+ * @typedef {import('./layout-budget/trace.mjs').TraceEvent} TraceEvent
+ * @typedef {import('./layout-budget/stats.mjs').Verdict} Verdict
+ * @typedef {ReturnType<typeof gestureWindows>[number]} GestureWindow
+ * @typedef {{ x: number, y: number }} Point
+ * @typedef {{ kind: 'pan', params: { x: number, y: number, xDistance: number, yDistance: number } }
+ *   | { kind: 'pinch', scale: number, centre: Point, speed: number }} Leg
+ * @typedef {{ moves: number, ticks: number, span: number, rate: number | null,
+ *   maxGap: number | null }} Locked
+ * @typedef {{ out: number, in: number, speed: number, cOut: number, cIn: number, fit: number,
+ *   max: number, lock: { pan: Locked, pinchOut: Locked, pinchIn: Locked } }} Schedule
+ * @typedef {{ refused: string, detail?: unknown }} Refused
+ * @typedef {{ leg: number, from: number | null, to: number | null, revision: number | null,
+ *   scheduled: number, mutated: number, seq: number | null, presented: number | null,
+ *   inWindow: boolean }} LateUpdate
+ * @typedef {{ late: LateUpdate[], applied: [number, number, boolean][],
+ *   owners: [number, number | null, number][] }} Witness
+ * @typedef {{ windows: GestureWindow[], drawMs: number[], levels: (number | null)[],
+ *   witness: Witness }} GestureRun
+ * @typedef {{ key: string, ids: string[], lines: { id: string, source: string, target: string }[],
+ *   digest?: string }} TraceSet
+ * @typedef {Record<string, number | Refused>} FocusResults
+ * @typedef {{ zoom: number, pan: Point, minZoom: number, maxZoom: number }} Camera
+ * @typedef {Awaited<ReturnType<typeof admission>>} Admission
+ * @typedef {{ label: string, viewport: Viewport, count: number, status: string,
+ *   before: Admission | null, after: Admission | null, gpu: Record<string, unknown> | null,
+ *   period: number | null, contention: ReturnType<ReturnType<typeof contention>> | null,
+ *   units: unknown[] }} BatchRecord
+ * @typedef {{ verdict: Verdict | 'pilot', summary: string, control?: boolean,
+ *   [key: string]: unknown }} ClaimInput
+ * @typedef {ClaimInput & { name: string, computed: Verdict | 'pilot' }} Claim
+ */
+
+/** A trial the contract refuses (trace, clock, input, content, miss): recorded, never a sample. */
+class Refusal extends Error {
+  /** @override */
+  name = 'Refusal';
+  /** The record the refused unit had gathered, kept beside its cause. @type {unknown} */
+  detail = undefined;
+}
+/** @param {Refusal} cause @returns {Refused} */
+const refusal = (cause) =>
+  cause.detail === undefined
+    ? { refused: cause.message }
+    : { refused: cause.message, detail: cause.detail };
+/** @param {unknown} value @returns {value is Refused} */
+const isRefused = (value) => typeof value === 'object' && value !== null && 'refused' in value;
+const sleep = (/** @type {number} */ ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const log = (/** @type {string} */ line) => {
+  console.log(`layout-budget: ${line}`);
+};
+
+// ---------------------------------------------------------------- arguments
+
+const argv = process.argv.slice(2);
+/** @param {string} name */
+const flag = (name) => argv.includes(name);
+/** @param {string} name */
+const value = (name) => {
+  const i = argv.indexOf(name);
+  return i < 0 ? undefined : argv[i + 1];
+};
+/** @param {string} name */
+const list = (name) =>
+  argv.flatMap((a, i) => (argv[i - 1] === name ? a.split(',') : [])).filter((s) => s !== '');
+const budgets = list('--budget').length > 0 ? list('--budget') : ['B1', 'B2', 'B3', 'B4'];
+const viewports = /** @type {Viewport[]} */ (
+  (list('--viewport').length > 0 ? list('--viewport') : ['320', '375']).map(Number)
+);
+const waitMinutes = Number(value('--wait') ?? 60);
+/** A development run: a smaller n, never a certification. */
+const develop = value('--n') !== undefined;
+const n = (/** @type {number} */ planned) => (develop ? Number(value('--n')) : planned);
+const noAdmission = flag('--no-admission');
+const keepTraces = flag('--keep-traces');
+const out =
+  value('--out') ??
+  join(ROOT, '.scratch/g4c/budget', new Date().toISOString().replace(/[:.]/gu, '-'));
+
+/** @param {string} message @returns {never} */
+const fatal = (message) => {
+  console.error(`layout-budget: EXIT ${message}`);
+  process.exit(3);
+};
+for (const b of budgets) if (!['B1', 'B2', 'B3', 'B4'].includes(b)) fatal(`unknown budget ${b}`);
+for (const v of viewports) if (!(v in VIEWPORTS)) fatal(`unknown viewport ${String(v)}`);
+
+// ---------------------------------------------------------------- environment
+
+/** @param {string} path @returns {unknown} */
+const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
+
+/** The pinned full Chromium, project-local (E1). */
+const chromiumPath = () => {
+  const pkg = require.resolve('playwright/package.json').replace(/package\.json$/u, '');
+  const core = require
+    .resolve('playwright-core/package.json', { paths: [pkg] })
+    .replace(/package\.json$/u, '');
+  const descriptor =
+    /** @type {{ browsers: { name: string, revision: string, browserVersion: string }[] }} */ (
+      readJson(join(core, 'browsers.json'))
+    ).browsers.find((b) => b.name === 'chromium');
+  if (descriptor === undefined) return fatal('playwright declares no chromium revision');
+  const path = join(CACHE, `chromium-${descriptor.revision}`, 'chrome-linux64', 'chrome');
+  if (!existsSync(path))
+    fatal(
+      `pinned Chromium ${descriptor.revision} missing at ${path}. Install from the project root:\n${INSTALL}`,
+    );
+  if (!realpathSync(path).startsWith(realpathSync(CACHE) + sep))
+    fatal(`Chromium is not project-local: ${path}`);
+  return { path, revision: descriptor.revision, version: descriptor.browserVersion };
+};
+
+/** The user session's X11 display (E1). */
+const displayEnv = () => {
+  /** @type {Record<string, string>} */
+  const session = Object.fromEntries(
+    execFileSync('systemctl', ['--user', 'show-environment'], { encoding: 'utf8' })
+      .split('\n')
+      .map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]),
+  );
+  const display = session['DISPLAY'] ?? process.env['DISPLAY'];
+  const xauthority = session['XAUTHORITY'] ?? process.env['XAUTHORITY'];
+  if (display === undefined || xauthority === undefined)
+    return fatal('no X11 display in the user session');
+  return { ...process.env, DISPLAY: display, XAUTHORITY: xauthority };
+};
+
+/** E2 over `SystemInfo.getInfo`: hardware compositing, raster and 2D canvas on the Intel GPU. */
+const gpuOf = async (/** @type {Browser} */ browser) => {
+  const cdp = await browser.newBrowserCDPSession();
+  const { gpu } = await cdp.send('SystemInfo.getInfo');
+  await cdp.detach();
+  const status = /** @type {Record<string, string>} */ (gpu.featureStatus ?? {});
+  const aux = /** @type {Record<string, unknown>} */ (gpu.auxAttributes ?? {});
+  const device = gpu.devices[0];
+  const text = (/** @type {unknown} */ v) => (typeof v === 'string' ? v : '');
+  const renderer = text(aux['glRenderer']);
+  const implementation = text(aux['glImplementationParts']);
+  const record = {
+    gpu_compositing: status['gpu_compositing'],
+    rasterization: status['rasterization'],
+    canvas2d: status['2d_canvas'],
+    vendorId: device?.vendorId,
+    deviceId: device?.deviceId,
+    driver: `${String(device?.driverVendor)} ${String(device?.driverVersion)}`,
+    glRenderer: renderer,
+    glImplementation: implementation,
+    displayType: aux['displayType'],
+    skia: aux['skiaBackendType'],
+  };
+  const problems = [
+    ...['gpu_compositing', 'rasterization', '2d_canvas']
+      .filter((k) => status[k] !== 'enabled')
+      .map((k) => `${k} ${String(status[k])}`),
+    ...(device?.vendorId === 0x8086 ? [] : [`vendor ${String(device?.vendorId)}`]),
+    ...(/Intel/u.test(renderer) && !/SwiftShader|llvmpipe/iu.test(renderer)
+      ? []
+      : [`renderer ${renderer}`]),
+    // SwiftShader can report accelerated paths `enabled` (researcher-6 T5): the GL implementation decides.
+    ...(/swiftshader|software/iu.test(implementation) ? ['software GL'] : []),
+  ];
+  return { record, problem: problems.length === 0 ? null : problems.join('; ') };
+};
+
+// ---------------------------------------------------------------- build + serve
+
+/** @param {string} directory @returns {string[]} */
+const files = (directory) =>
+  readdirSync(directory, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? files(join(directory, e.name)) : [join(directory, e.name)],
+  );
+/** @param {string[]} paths */
+const digest = (paths) => {
+  const hash = createHash('sha256');
+  for (const p of [...paths].sort())
+    hash.update(relative(ROOT, p)).update('\0').update(readFileSync(p));
+  return hash.digest('hex');
+};
+
+/** @type {Record<string, string>} */
+const MIME = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.json': 'application/json',
+  '.woff2': 'font/woff2',
+};
+/** Requests whose path matches `delay.pattern` wait `delay.ms` first (B1's control). */
+const delay = { pattern: /** @type {RegExp | null} */ (null), ms: 0 };
+/** @returns {Promise<{ server: import('node:http').Server, origin: string }>} */
+const serve = () =>
+  new Promise((resolve) => {
+    const server = createServer((req, res) => {
+      const path = join(DIST, decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/'));
+      if (!path.startsWith(DIST) || !existsSync(path)) {
+        res.writeHead(404).end();
+        return;
+      }
+      const send = () => {
+        res.writeHead(200, {
+          'content-type': MIME[extname(path)] ?? 'application/octet-stream',
+          'cache-control': 'no-store',
+        });
+        createReadStream(path).pipe(res);
+      };
+      if (delay.pattern?.test(path) === true) setTimeout(send, delay.ms);
+      else send();
+    });
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      const port = typeof address === 'object' && address !== null ? address.port : 0;
+      resolve({ server, origin: `http://127.0.0.1:${String(port)}` });
+    });
+  });
+
+// ---------------------------------------------------------------- page + trace
+
+/** P1: wrap rAF + the two clearing calls; a callback that issued one is a graph draw. */
+const P1 = () => {
+  let seq = 0;
+  /** What the callback drew on: the graph, the period tick, or nothing counted. */
+  let drew = /** @type {'graph' | 'tick' | null} */ (null);
+  const w =
+    /** @type {Window & { __budgetDrawMs: number[], __budgetDrawBusy: number, __budgetBusyApplied: [number, number, boolean][] }} */ (
+      /** @type {unknown} */ (window)
+    );
+  w.__budgetDrawMs = [];
+  w.__budgetDrawBusy = 0;
+  w.__budgetBusyApplied = [];
+  // Each canvas's role, found once (scientist-2 r4 D2: no DOM search per frame). Only a canvas in
+  // the graph host is the graph; the period tick is calibration and stamps generation -1, so it
+  // can never satisfy a budget's endpoint; any other canvas (offscreen, texture) counts as nothing.
+  /** @type {WeakMap<object, 'graph' | 'tick' | null>} */
+  const roles = new WeakMap();
+  /** @param {unknown} canvas */
+  const roleOf = (canvas) => {
+    if (!(canvas instanceof HTMLCanvasElement) || !canvas.isConnected) return null;
+    let role = roles.get(canvas);
+    if (role === undefined) {
+      role = canvas.closest('#canvas') !== null ? 'graph' : canvas.id === 'tick' ? 'tick' : null;
+      roles.set(canvas, role);
+    }
+    return role;
+  };
+  const proto = /** @type {Record<string, (...args: unknown[]) => unknown>} */ (
+    /** @type {unknown} */ (CanvasRenderingContext2D.prototype)
+  );
+  for (const name of ['fillRect', 'clearRect']) {
+    const original = /** @type {(...args: unknown[]) => unknown} */ (proto[name]);
+    proto[name] = function (/** @type {unknown[]} */ ...args) {
+      const role = roleOf(/** @type {{ canvas?: unknown }} */ (this).canvas);
+      if (role === 'graph' || (role === 'tick' && drew === null)) drew = role;
+      return original.apply(this, args);
+    };
+  }
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (callback) =>
+    raf((time) => {
+      drew = null;
+      const begun = performance.now();
+      callback(time);
+      if (drew === null) return;
+      const graph = drew === 'graph';
+      const at = ++seq;
+      // The page records the draw first: the once-only span lands on the first draw the open leg
+      // OWNS, never on an identical redraw before recognition (scientist-2 r5 E5b).
+      const owned = graph && w.__budgetOnDraw?.(at) === true;
+      const once = owned ? w.__budgetDrawBusyOnce : 0;
+      if (once > 0) w.__budgetDrawBusyOnce = 0;
+      const busy = w.__budgetDrawBusy + once;
+      if (busy > 0) {
+        const from = performance.now();
+        const until = from + busy;
+        while (performance.now() < until);
+        // The binding witness: which draw took which span, and how long it really spun.
+        w.__budgetBusyApplied.push([at, performance.now() - from, once > 0]);
+      }
+      if (graph) w.__budgetDrawMs.push(performance.now() - begun);
+      performance.mark(`budget:draw:${String(at)}:${String(graph ? w.__budgetGen : -1)}`);
+    });
+};
+
+/**
+ * @param {Browser} browser
+ * @param {Viewport} vp
+ * @param {{ arm?: string, cold?: boolean }} [options]
+ */
+const newPage = async (browser, vp, { arm = 'canvas', cold = false } = {}) => {
+  const v = VIEWPORTS[vp];
+  const context = await browser.newContext({
+    viewport: v.viewport,
+    deviceScaleFactor: v.dpr,
+    isMobile: true,
+    hasTouch: true,
+    serviceWorkers: 'block',
+  });
+  await context.addInitScript(P1);
+  const page = await context.newPage();
+  page.setDefaultTimeout(TRIAL_TIMEOUT);
+  const cdp = await context.newCDPSession(page);
+  if (cold) {
+    await cdp.send('Network.enable');
+    await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+  }
+  await page.goto(
+    `${origin}/index.html?arm=${arm}&w=${String(v.canvas.w)}&h=${String(v.canvas.h)}`,
+  );
+  // A hidden page is throttled whatever the switches say (researcher-6 T8).
+  if ((await page.evaluate(() => document.visibilityState)) !== 'visible')
+    throw new Refusal('input: page not visible');
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_RATE });
+  return { context, page, cdp };
+};
+
+/**
+ * A clock-map anchor (P3, scientist-2 r5 E5): one page time read, the mark then stamped with it
+ * explicitly, so its trace time is that same instant whatever runs between the two. The clock
+ * control plants a pause between them (`delay` ms), which must not move the map.
+ *
+ * @param {Page} page
+ * @param {string} name
+ * @param {number} [delay]
+ */
+const clockMark = (page, name, delay = 0) =>
+  page.evaluate(([n, d]) => {
+    const t = performance.now();
+    const until = t + d;
+    while (performance.now() < until);
+    performance.mark(n, { startTime: t });
+  }, /** @type {[string, number]} */ ([name, delay]));
+
+/**
+ * A traced trial (P3, P4): the two clock-map anchors open and close it, and a capture that lost
+ * data refuses rather than reading as frames never presented.
+ *
+ * @param {CDPSession} cdp
+ * @param {Page} page
+ * @param {() => Promise<void>} run
+ * @param {number} [delay] the clock control's pause inside the closing anchor (ms)
+ * @returns {Promise<TraceEvent[]>}
+ */
+const traced = async (cdp, page, run, delay = 0) => {
+  /** @type {TraceEvent[]} */
+  const events = [];
+  /** @param {{ value: object[] }} e */
+  const onData = (e) => {
+    for (const event of e.value) events.push(/** @type {TraceEvent} */ (event));
+  };
+  cdp.on('Tracing.dataCollected', onData);
+  /** @type {Promise<{ dataLossOccurred: boolean }>} */
+  const complete = new Promise((resolve) => cdp.once('Tracing.tracingComplete', resolve));
+  await cdp.send('Tracing.start', {
+    traceConfig: { includedCategories: CATEGORIES, recordMode: 'recordAsMuchAsPossible' },
+    transferMode: 'ReportEvents',
+  });
+  try {
+    await clockMark(page, CLOCK_MAP[0]);
+    await run();
+    await clockMark(page, CLOCK_MAP[1], delay);
+  } finally {
+    await cdp.send('Tracing.end');
+    await complete;
+    cdp.off('Tracing.dataCollected', onData);
+  }
+  if ((await complete).dataLossOccurred) throw new Refusal('trace: the capture lost data');
+  return events;
+};
+
+/**
+ * P3 (scientist-2 r5 E5): the page → trace offset from the two clock-map anchors alone, their
+ * offsets within 0.5 ms. Every other `budget:` mark is a default mark whose page and trace times
+ * are read apart: its residual against the map is recorded, a positive one (a pause between the
+ * reads) never refusing; one more than 0.5 ms negative has no such reading and refuses.
+ *
+ * @param {TraceEvent[]} events
+ * @returns {{ offset: number, spread: number, residuals: { min: number, max: number, worst: string } }}
+ */
+const mapClock = (events) => {
+  const { offset, spread } = refusing(() => clockMap(events));
+  if (spread > 500)
+    throw new Refusal(`clock: map anchors disagree by ${(spread / 1000).toFixed(3)} ms`);
+  let min = 0;
+  let max = 0;
+  let worst = '';
+  for (const e of events) {
+    const start = e.args?.data?.startTime;
+    if (!e.name.startsWith('budget:') || typeof start !== 'number') continue;
+    const residual = e.ts - start * 1000 - offset;
+    if (residual < min) min = residual;
+    if (residual > max) {
+      max = residual;
+      worst = e.name;
+    }
+    if (residual < -500)
+      throw new Refusal(`clock: ${e.name} lies ${(-residual / 1000).toFixed(3)} ms before the map`);
+  }
+  return { offset, spread, residuals: { min: min / 1000, max: max / 1000, worst } };
+};
+
+/** A tap: touchStart, held 50 ms, touchEnd (trusted pointerdown, pointerup, click). */
+const tap = async (/** @type {CDPSession} */ cdp, /** @type {Point} */ at) => {
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: at.x, y: at.y }],
+  });
+  await sleep(50);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+};
+
+/**
+ * Waits until a graph draw of view generation `gen` has run; a generation never drawn refuses its
+ * trial (`content:`), the content control's expected outcome.
+ *
+ * @param {Page} page
+ * @param {number} gen
+ * @param {number} [timeout]
+ */
+const drawn = async (page, gen, timeout = TRIAL_TIMEOUT) => {
+  try {
+    await page.waitForFunction(
+      (g) =>
+        performance
+          .getEntriesByType('mark')
+          .some((m) => m.name.startsWith('budget:draw:') && m.name.endsWith(`:${String(g)}`)),
+      gen,
+      { timeout },
+    );
+  } catch (cause) {
+    if (cause instanceof Error && cause.name === 'TimeoutError')
+      throw new Refusal(`content: generation ${String(gen)} never drawn`);
+    throw cause;
+  }
+};
+
+/** The shell's button, as a tap point. @param {Page} page */
+const buttonPoint = async (page) => {
+  const box = await page.locator('#open').boundingBox();
+  if (box === null) throw new Error('no open button');
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+/** E3: the emulated phone as the page sees it. @param {Page} page @param {Viewport} vp */
+const viewportCheck = async (page, vp) => {
+  const v = VIEWPORTS[vp];
+  const info = await page.evaluate(() => window.budget.info());
+  const backing = info.backing;
+  const ok =
+    // Headed Chromium reports DPR 3 as 3.0000001192092896, a float32 rounding.
+    Math.abs(info.dpr - v.dpr) <= 1e-6 &&
+    info.innerWidth === v.viewport.width &&
+    info.viewportScale === 1 &&
+    info.css.width === v.canvas.w &&
+    info.css.height === v.canvas.h &&
+    (backing === null ||
+      (backing.width === Math.round(v.canvas.w * v.dpr) &&
+        backing.height === Math.round(v.canvas.h * v.dpr)));
+  if (!ok)
+    throw new Refusal(
+      `input: the page does not read the ${String(vp)} profile (${JSON.stringify(info)})`,
+    );
+};
+
+/** E3: a page hidden at any point of its trial refuses it. @param {Page} page */
+const visibleThroughout = async (page) => {
+  if ((await page.evaluate(() => window.budget.info())).hidden)
+    throw new Refusal('input: the page was hidden during the trial');
+};
+
+const opened = async (
+  /** @type {Page} */ page,
+  /** @type {CDPSession} */ cdp,
+  /** @type {Viewport} */ vp,
+) => {
+  await tap(cdp, await buttonPoint(page));
+  const gen = await page.evaluate(() => window.budget.opened());
+  await drawn(page, gen);
+  await viewportCheck(page, vp);
+  // Every control reads off as a page opens (BM5); a control run sets its own only after this.
+  const on = await page.evaluate(() => ({
+    ...window.budget.controls(),
+    drawBusy: /** @type {Window & { __budgetDrawBusy: number }} */ (/** @type {unknown} */ (window))
+      .__budgetDrawBusy,
+    drawBusyOnce: window.__budgetDrawBusyOnce,
+  }));
+  if (Object.values(on).some((v) => v !== 0))
+    throw new Refusal(`content: a control is on as the page opens (${JSON.stringify(on)})`);
+  return gen;
+};
+
+/** P3: the mapped release lies within 0.5 ms of a TOUCH_RELEASED EventLatency begin. */
+const clockCheck = (
+  /** @type {TraceEvent[]} */ events,
+  /** @type {number} */ offset,
+  /** @type {number} */ release,
+) => {
+  const mapped = offset + release * 1000;
+  const nearest = Math.min(
+    ...eventLatencies(events, 'TOUCH_RELEASED').map((e) => Math.abs(e.begin - mapped)),
+  );
+  if (!(nearest <= 500))
+    throw new Refusal(`clock: release ${(nearest / 1000).toFixed(3)} ms off its EventLatency`);
+};
+
+/**
+ * B2's independent clock check (P3, scientist-2 r5 E5): each leg's first and last effective input
+ * (µs, mapped) lies within 0.5 ms of a generated touch slice's begin — a move, or a press or
+ * release where that input changed the camera.
+ *
+ * @param {TraceEvent[]} events
+ * @param {{ first: number | null, last: number | null }[]} effective
+ */
+const inputClockCheck = (events, effective) => {
+  const begins = ['TOUCH_MOVED', 'TOUCH_PRESSED', 'TOUCH_RELEASED'].flatMap((type) =>
+    eventLatencies(events, type).map((e) => e.begin),
+  );
+  for (const [i, leg] of effective.entries())
+    for (const t of [leg.first, leg.last]) {
+      if (t === null) continue;
+      const nearest = Math.min(...begins.map((b) => Math.abs(b - t)));
+      if (!(nearest <= 500))
+        throw new Refusal(
+          `clock: leg ${String(i)} input ${(nearest / 1000).toFixed(3)} ms off its EventLatency`,
+        );
+    }
+};
+
+/** A trace refusal becomes a trial refusal. @template T @param {() => T} fn @returns {T} */
+const refusing = (fn) => {
+  try {
+    return fn();
+  } catch (cause) {
+    if (cause instanceof TraceError) throw new Refusal(`trace: ${cause.message}`);
+    throw cause;
+  }
+};
+
+// ---------------------------------------------------------------- trials
+
+/** Asset counts read from disk: what the page's scene must hold (B1). */
+const counts = () => {
+  const network = /** @type {{ concepts: unknown[], lines: unknown[], loops: unknown[] }} */ (
+    readJson(join(ROOT, 'kb/generated/graph/clinical-network.json'))
+  );
+  return {
+    concepts: network.concepts.length,
+    lines: network.lines.length,
+    loops: network.loops.length,
+  };
+};
+
+/** B1: one cold activation in a fresh context. @param {Browser} browser @param {Viewport} vp */
+const b1Trial = async (browser, vp) => {
+  const { context, page, cdp } = await newPage(browser, vp, { cold: true });
+  try {
+    let gen = 0;
+    const at = await buttonPoint(page);
+    const events = await traced(cdp, page, async () => {
+      await sleep(100);
+      await tap(cdp, at);
+      gen = await page.evaluate(() => window.budget.opened());
+      await drawn(page, gen);
+      await sleep(500);
+    });
+    await viewportCheck(page, vp);
+    await visibleThroughout(page);
+    const starts = await page.evaluate(() => window.budget.starts());
+    const early = (await page.evaluate(() => window.budget.resources())).filter(
+      (r) =>
+        r.startTime < starts.click &&
+        /clinical-network|arm-|scene-|focus-|geometry-|\.woff2/u.test(r.name),
+    );
+    if (early.length > 0)
+      throw new Refusal(
+        `content: requested before activation: ${early.map((r) => r.name).join(', ')}`,
+      );
+    const info = await page.evaluate(() => window.budget.info());
+    const expected = counts();
+    if (JSON.stringify(info.counts) !== JSON.stringify(expected))
+      throw new Refusal(
+        `content: scene ${JSON.stringify(info.counts)} ≠ assets ${JSON.stringify(expected)}`,
+      );
+    const check = await page.evaluate((g) => window.budget.drawnAt(g), gen);
+    if (check === null || !check.drawn || !check.framed)
+      throw new Refusal(`content: full view not drawn at its fit (${JSON.stringify(check)})`);
+    const { offset } = mapClock(events);
+    return refusing(() => {
+      clockCheck(events, offset, starts.buttonUp);
+      const end = firstPresented(presentedDraws(events), gen).presented;
+      return (end - (offset + starts.click * 1000)) / 1000;
+    });
+  } finally {
+    await context.close();
+  }
+};
+
+/**
+ * Pan legs (Input): ±80 px through the centre at 40 px/s, then back.
+ *
+ * @param {Point} c
+ * @param {boolean} vertical
+ * @returns {Leg[]}
+ */
+const panLegs = (c, vertical) =>
+  [1, -1].map((sign) => ({
+    kind: 'pan',
+    params: vertical
+      ? { x: c.x, y: c.y + 80 * sign, xDistance: 0, yDistance: 160 * sign }
+      : { x: c.x + 80 * sign, y: c.y, xDistance: 160 * sign, yDistance: 0 },
+  }));
+/**
+ * Pinch legs (Input): 6 out, 6 in, one gesture each.
+ *
+ * @param {Point} c
+ * @param {Schedule} schedule
+ * @returns {Leg[]}
+ */
+const pinchLegs = (c, schedule) =>
+  [
+    ...Array.from({ length: 6 }, () => schedule.out),
+    ...Array.from({ length: 6 }, () => schedule.in),
+  ].map((scale) => ({ kind: 'pinch', scale, centre: c, speed: schedule.speed }));
+
+/** @param {CDPSession} cdp @param {Leg} leg */
+const runLeg = async (cdp, leg) => {
+  if (leg.kind === 'pan')
+    await cdp.send('Input.synthesizeScrollGesture', {
+      ...leg.params,
+      gestureSourceType: 'touch',
+      speed: PAN_SPEED,
+      preventFling: true,
+    });
+  else
+    await cdp.send('Input.synthesizePinchGesture', {
+      x: leg.centre.x,
+      y: leg.centre.y,
+      scaleFactor: leg.scale,
+      relativeSpeed: leg.speed,
+      gestureSourceType: 'touch',
+    });
+};
+
+/** Zooms closer than this relative step are one zoom (float noise across camera reads). */
+const ZOOM_STEP = 1e-9;
+
+/**
+ * A leg's zoom transitions (scientist-2 r5 E2): the steps between the zooms its state-changing
+ * draws showed, from its start to its end. An unchanged zoom is no transition — an identical or
+ * pan-only redraw at the starting bound consumes no range. A pinch leg needs at least one
+ * transition, every one in its own direction and ending strictly inside both limits; a pan leg
+ * none.
+ *
+ * @param {number} i
+ * @param {string} scenario
+ * @param {Camera} before
+ * @param {Camera} after
+ * @param {number[]} zooms
+ */
+const zoomTransitions = (i, scenario, before, after, zooms) => {
+  const seen = [before.zoom, ...zooms, after.zoom];
+  const steps = seen.flatMap((to, k) => {
+    const from = seen[k - 1];
+    return from === undefined || Math.abs(to - from) <= ZOOM_STEP * from ? [] : [{ from, to }];
+  });
+  if (scenario !== 'zoom') {
+    if (steps.length > 0) throw new Refusal(`input: leg ${String(i)} zoom changed in a pan`);
+    return;
+  }
+  if (steps.length === 0) throw new Refusal(`input: leg ${String(i)} no zoom response`);
+  const outward = i < 6;
+  if (steps.some(({ from, to }) => (outward ? to < from : to > from)))
+    throw new Refusal(`input: leg ${String(i)} zoom not monotonic`);
+  const clamped = steps.find(({ to }) => to >= after.maxZoom || to <= after.minZoom);
+  if (clamped !== undefined)
+    throw new Refusal(
+      `input: leg ${String(i)} touched a zoom clamp (zoom ${String(clamped.to)}, limits ` +
+        `${String(after.minZoom)}–${String(after.maxZoom)})`,
+    );
+};
+
+/** A camera's zoom as a share of its log zoom range. @param {Camera} c */
+const level = (c) => Math.log(c.zoom / c.minZoom) / Math.log(c.maxZoom / c.minZoom);
+
+/**
+ * One B2 run (also the pilot's zoom legs).
+ *
+ * @param {Browser} browser
+ * @param {Viewport} vp
+ * @param {string} scenario
+ * @param {Schedule} schedule
+ * @param {{ arm?: string, busy?: number, control?: Record<string, number>, period?: number }} [options]
+ * @returns {Promise<GestureRun>}
+ */
+const b2Run = async (
+  browser,
+  vp,
+  scenario,
+  schedule,
+  { arm = 'canvas', busy = 0, control = {}, period = PERIOD.nominal } = {},
+) => {
+  const { context, page, cdp } = await newPage(browser, vp, { arm });
+  try {
+    await opened(page, cdp, vp);
+    const reshow = () =>
+      page.evaluate(
+        (s) =>
+          s === 'focus' ? window.budget.showConcept('opioid-therapy') : window.budget.showFull(),
+        scenario,
+      );
+    await drawn(page, await reshow());
+    const centre = await page.evaluate(() => window.budget.centre());
+    const legs =
+      scenario === 'zoom' ? pinchLegs(centre, schedule) : panLegs(centre, scenario === 'focus');
+    for (let copy = 0; copy < 2; copy++) {
+      for (const leg of legs) await runLeg(cdp, leg);
+      await drawn(page, await reshow());
+    }
+    if (busy > 0)
+      await page.evaluate((ms) => {
+        /** @type {Window & { __budgetDrawBusy: number }} */ (
+          /** @type {unknown} */ (window)
+        ).__budgetDrawBusy = ms;
+      }, busy);
+    await page.evaluate((c) => window.budget.control(c), control);
+    /** @type {{ before: Camera | null, after: Camera | null }[]} */
+    const cameras = [];
+    const events = await traced(cdp, page, async () => {
+      await sleep(100);
+      for (const [i, leg] of legs.entries()) {
+        const before = await page.evaluate((k) => window.budget.beginLeg(k), i);
+        await runLeg(cdp, leg);
+        const after = await page.evaluate((k) => window.budget.endLeg(k), i);
+        cameras.push({ before, after });
+        // Drain (scientist-2 r5 E4): the leg's last camera revision is drawn before the next leg
+        // begins, so a slow frame never carries one leg's final update into the next.
+        await page
+          .waitForFunction((k) => window.budget.legDrained(k), i, {
+            timeout: DRAIN_TIMEOUT,
+            polling: 50,
+          })
+          .catch(() => {
+            throw new Refusal(`input: leg ${String(i)} final update never drawn`);
+          });
+        await sleep(6 * PERIOD.nominal);
+      }
+      await sleep(500);
+    });
+    const records = await page.evaluate(() => window.budget.closeLegs());
+    const ownership = await page.evaluate(() => window.budget.ownership());
+    await visibleThroughout(page);
+    if (keepTraces) {
+      const stamp = String(Date.now());
+      writeFileSync(join(out, `trace-${scenario}-${arm}-${stamp}.json`), JSON.stringify(events));
+      writeFileSync(
+        join(out, `ownership-${scenario}-${arm}-${stamp}.json`),
+        JSON.stringify({ ...ownership, records, cameras }),
+      );
+    }
+    const drawMs = await page.evaluate(() =>
+      /** @type {Window & { __budgetDrawMs: number[] }} */ (
+        /** @type {unknown} */ (window)
+      ).__budgetDrawMs.splice(0),
+    );
+    const applied = await page.evaluate(() =>
+      /** @type {Window & { __budgetBusyApplied: [number, number, boolean][] }} */ (
+        /** @type {unknown} */ (window)
+      ).__budgetBusyApplied.splice(0),
+    );
+    // Every refusal from here keeps the run's page record (scientist-2 r5 E4).
+    const detail = { cameras, records, ownership };
+    try {
+      for (const { leg, seq } of ownership.unobserved)
+        throw new Refusal(
+          `input: leg ${String(leg)} camera changed with no observed input (draw ${String(seq)})`,
+        );
+      for (const [i, { before, after }] of cameras.entries()) {
+        if (before === null || after === null) throw new Refusal('input: no camera to read');
+        if (JSON.stringify(before) === JSON.stringify(after))
+          throw new Refusal('input: no camera change');
+        zoomTransitions(i, scenario, before, after, records[i]?.zooms ?? []);
+      }
+      // The zoom legs cover the calibrated unclamped range: past 70 % of the log range out, under
+      // 30 % back.
+      const peak = cameras[5]?.after;
+      const end = cameras[11]?.after;
+      if (scenario === 'zoom' && peak && end && (level(peak) < 0.7 || level(end) > 0.3))
+        throw new Refusal(
+          `input: zoom range not reached (out ${level(peak).toFixed(2)}, in ${level(end).toFixed(2)} of the log range)`,
+        );
+      const clock = mapClock(events);
+      const effective = records.map((r) => ({
+        first: r.first === null ? null : clock.offset + r.first * 1000,
+        last: r.last === null ? null : clock.offset + r.last * 1000,
+      }));
+      // The map's independent check (E5): each leg's first and last effective input, mapped, lies
+      // within 0.5 ms of a generated touch slice's begin.
+      refusing(() => inputClockCheck(events, effective));
+      const windows = refusing(() =>
+        gestureWindows(events, legs.length, {
+          owners: new Map(ownership.owners.map(([seq, owner]) => [seq, owner])),
+          period,
+          effective,
+        }),
+      );
+      // Control witnesses (scientist-2 r5 E5b): each planted late update with the presentation of
+      // the first state-changing draw showing its revision, and whether its leg's window holds it.
+      const presentedOf = new Map(
+        refusing(() => presentedDraws(events)).map((d) => [d.seq, d.presented]),
+      );
+      const late = ownership.late.map((u) => {
+        const shown =
+          u.revision === null
+            ? undefined
+            : ownership.owners.find(([, , rev]) => rev >= /** @type {number} */ (u.revision));
+        const at = shown === undefined ? null : (presentedOf.get(shown[0]) ?? null);
+        return {
+          ...u,
+          seq: shown?.[0] ?? null,
+          presented: at === null ? null : at / 1000,
+          inWindow: at !== null && (windows[u.leg]?.presented ?? []).includes(at / 1000),
+        };
+      });
+      return {
+        windows,
+        drawMs,
+        levels: cameras.map(({ after }) => (after === null ? null : level(after))),
+        witness: { late, applied, owners: ownership.owners },
+      };
+    } catch (cause) {
+      if (cause instanceof Refusal) cause.detail ??= detail;
+      throw cause;
+    }
+  } finally {
+    await context.close();
+  }
+};
+
+/**
+ * The late-final control's effect witness (scientist-2 r5 E5b): exactly one planted update per leg,
+ * a real camera change with a revision of its own, presented, and inside its leg's window — a B2
+ * fail alone earns no credit when the baseline may already fail.
+ *
+ * @param {GestureRun} run
+ * @returns {string[]} faults
+ */
+const lateFaults = (run) => {
+  const legs = run.windows.length;
+  /** @type {string[]} */
+  const faults = [];
+  for (let i = 0; i < legs; i++) {
+    const mine = run.witness.late.filter((u) => u.leg === i);
+    const u = mine[0];
+    if (mine.length !== 1 || u === undefined) {
+      faults.push(`leg ${String(i)}: ${String(mine.length)} late updates`);
+      continue;
+    }
+    if (u.from === null || u.to === null || Math.abs(u.to - u.from) <= ZOOM_STEP * u.from)
+      faults.push(`leg ${String(i)}: the late update moved no camera`);
+    else if (u.revision === null) faults.push(`leg ${String(i)}: the late update made no revision`);
+    else if (u.presented === null) faults.push(`leg ${String(i)}: the late update never presented`);
+    else if (!u.inWindow) faults.push(`leg ${String(i)}: the late update lies outside its window`);
+  }
+  return faults;
+};
+
+/**
+ * The P1 binding witness (scientist-2 r5 E5b): the once-only span landed on each leg's first owned
+ * draw and spun its length; a repeated span landed on every owned draw.
+ *
+ * @param {GestureRun} run
+ * @param {{ once?: number, every?: number }} spans ms
+ * @returns {string[]} faults
+ */
+const bindingFaults = (run, { once = 0, every = 0 }) => {
+  /** @type {string[]} */
+  const faults = [];
+  const applied = new Map(run.witness.applied.map(([seq, ms, first]) => [seq, { ms, first }]));
+  for (let i = 0; i < run.windows.length; i++) {
+    const owned = run.witness.owners.filter(([, leg]) => leg === i).map(([seq]) => seq);
+    const first = owned[0];
+    if (first === undefined) {
+      faults.push(`leg ${String(i)}: no owned draw`);
+      continue;
+    }
+    if (once > 0) {
+      const onces = run.witness.applied.filter(([seq, , o]) => o && owned.includes(seq));
+      const got = applied.get(first);
+      if (onces.length !== 1 || got?.first !== true || got.ms < once + every - 1)
+        faults.push(
+          `leg ${String(i)}: the once span hit ${JSON.stringify(onces)}, not owned draw ${String(first)}`,
+        );
+    }
+    if (every > 0) {
+      const missed = owned.filter((seq) => (applied.get(seq)?.ms ?? 0) < every - 1);
+      if (missed.length > 0)
+        faults.push(`leg ${String(i)}: ${String(missed.length)} owned draws without the span`);
+    }
+  }
+  return faults;
+};
+
+/**
+ * A B2 control's witnesses over its valid runs: each must show the planted span or update where
+ * the control says; a run without them fired nothing (exit 3).
+ *
+ * @param {string} name
+ * @param {{ value: GestureRun | Refused }[]} units
+ * @param {(run: GestureRun) => string[]} faultsOf
+ */
+const witnessed = (name, units, faultsOf) => {
+  const faults = units.flatMap((u, k) =>
+    isRefused(u.value) ? [] : faultsOf(u.value).map((f) => `run ${String(k)} ${f}`),
+  );
+  if (faults.length === 0) return;
+  controlFailed = true;
+  log(`CONTROL DID NOT FIRE: ${name} — witness: ${faults.slice(0, 3).join('; ')}`);
+};
+
+/**
+ * The generator delivered the intended input (scientist-2 r5 E3): at least two distinct ticks, at
+ * ≥ 90 % of its nominal rate (two moves per display period) and no gap over two periods. Applied to
+ * the calibration lock and to every measured leg alike; a fault is the input's, never the renderer's.
+ *
+ * @param {{ ticks: number, rate: number | null, maxGap: number | null }} w
+ * @param {number} period
+ * @returns {string | null}
+ */
+const generatorFault = (w, period) => {
+  const nominal = 2000 / period;
+  if (w.ticks < 2 || w.rate === null || w.maxGap === null)
+    return `${String(w.ticks)} generated ticks`;
+  if (w.rate < 0.9 * nominal)
+    return `generated ${w.rate.toFixed(1)} ticks/s < ${(0.9 * nominal).toFixed(1)}`;
+  if (w.maxGap > 2 * period)
+    return `a ${w.maxGap.toFixed(1)} ms generator gap > ${(2 * period).toFixed(1)}`;
+  return null;
+};
+
+/**
+ * Grades one run's windows (input, B2) → its intervals and its stalls (recognition and final
+ * latency per leg), every leg kept apart and pooled per run (D5). `EventLatency` agreement is a
+ * recorded diagnostic, never a refusal (scientist-2 r5 E4).
+ *
+ * @param {GestureRun} run
+ * @param {Locked[]} expected each window's locked generator record (calibration)
+ * @param {number} period
+ * @returns {{ intervals: number[], stalls: number[], initial: number[] }}
+ */
+const intervalsOf = (run, expected, period) => {
+  if (run.windows.length !== expected.length)
+    throw new Refusal(
+      `input: ${String(run.windows.length)} gesture windows for ${String(expected.length)}`,
+    );
+  /** @type {number[]} */
+  const intervals = [];
+  /** @type {number[]} */
+  const stalls = [];
+  /** @type {number[]} */
+  const initial = [];
+  for (const [i, w] of run.windows.entries()) {
+    const want = /** @type {Locked} */ (expected[i]);
+    const fault = generatorFault(w, period);
+    if (fault !== null) throw new Refusal(`input: leg ${String(i)} ${fault}`);
+    if (w.moves < 0.9 * want.moves)
+      throw new Refusal(`input: ${String(w.moves)} generated moves for ${String(want.moves)}`);
+    if (w.span < 0.9 * want.span)
+      throw new Refusal(
+        `input: leg ${String(i)} generated over ${w.span.toFixed(0)} ms for ${want.span.toFixed(0)}`,
+      );
+    if (w.freeze !== null) {
+      intervals.push(w.freeze);
+      continue;
+    }
+    if (w.recognition === null || w.final === null)
+      throw new Refusal(`input: leg ${String(i)} recorded no effective input`);
+    stalls.push(w.recognition, w.final);
+    if (w.initial !== null) initial.push(w.initial);
+    // `presented` holds distinct presentation times, ascending (one frame per time).
+    for (let k = 1; k < w.presented.length; k++)
+      intervals.push(
+        /** @type {number} */ (w.presented[k]) - /** @type {number} */ (w.presented[k - 1]),
+      );
+  }
+  return { intervals, stalls, initial };
+};
+
+/** Each window's locked generator record. @param {string} scenario @param {Schedule} s */
+const expectedInput = (scenario, s) =>
+  scenario === 'zoom'
+    ? [
+        ...Array.from({ length: 6 }, () => s.lock.pinchOut),
+        ...Array.from({ length: 6 }, () => s.lock.pinchIn),
+      ]
+    : [s.lock.pan, s.lock.pan];
+
+/**
+ * One warm instance measuring selections (B3) in a Latin-square order.
+ *
+ * @param {Browser} browser
+ * @param {Viewport} vp
+ * @param {number} row
+ * @param {{ control?: Record<string, number>, timeout?: number }} [options]
+ * @returns {Promise<FocusResults>}
+ */
+const selectionInstance = async (browser, vp, row, { control = {}, timeout } = {}) => {
+  const { context, page, cdp } = await newPage(browser, vp);
+  try {
+    await opened(page, cdp, vp);
+    /** @type {Point[]} */
+    const points = [];
+    for (const id of TARGETS)
+      points.push(await page.evaluate((i) => window.budget.fitPoint(i), id));
+    /** @param {number} i @returns {Promise<number>} */
+    const select = async (i) => {
+      await page.evaluate(() => {
+        window.budget.clearSelection();
+      });
+      await tap(cdp, /** @type {Point} */ (points[i]));
+      await page.waitForFunction(() => window.budget.selection() !== null);
+      const selection = await page.evaluate(() => window.budget.selection());
+      if (selection === null || selection.id !== TARGETS[i])
+        throw new Refusal(`miss: tap selected ${String(selection?.id)} for ${String(TARGETS[i])}`);
+      return selection.gen;
+    };
+    const reset = async () => drawn(page, await page.evaluate(() => window.budget.showFull()));
+    for (let w = 0; w < 3; w++) {
+      await drawn(page, await select(w % 3));
+      await reset();
+    }
+    await page.evaluate((c) => window.budget.control(c), control);
+    /** @type {FocusResults} */
+    const results = {};
+    for (const i of /** @type {number[]} */ (LATIN[row % 3])) {
+      const item = /** @type {string} */ (TARGETS[i]);
+      let gen = 0;
+      try {
+        const events = await traced(cdp, page, async () => {
+          await sleep(100);
+          gen = await select(i);
+          await drawn(page, gen, timeout);
+          await sleep(500);
+        });
+        await visibleThroughout(page);
+        const { offset } = mapClock(events);
+        const release =
+          (await page.evaluate(() => window.budget.starts())).pointerups.at(-1) ?? NaN;
+        results[item] = refusing(() => {
+          const end = firstPresented(presentedDraws(events), gen).presented;
+          clockCheck(events, offset, release);
+          return (end - (offset + release * 1000)) / 1000;
+        });
+        const check = await page.evaluate((g) => window.budget.drawnAt(g), gen);
+        if (check === null || !check.drawn || !check.framed)
+          throw new Refusal(`content: ${item} not drawn at its frame (${JSON.stringify(check)})`);
+      } catch (cause) {
+        if (!(cause instanceof Refusal)) throw cause;
+        results[item] = refusal(cause);
+      }
+      await page.evaluate(() => window.budget.control({ phantom: 0 }));
+      await reset();
+      await page.evaluate((c) => window.budget.control(c), control);
+    }
+    return results;
+  } finally {
+    await context.close();
+  }
+};
+
+/**
+ * B4's stand-in trace sets, derived in Node from the assets (contract B4): the largest
+ * recommendation document's rule-view union, the largest recommendation family's union, chronic
+ * pain's and opioid therapy's views — each with its ids, its directed lines and a digest.
+ *
+ * @returns {Promise<TraceSet[]>}
+ */
+const traceSets = async () => {
+  const { focusSets } = await import('../src/network/focus.ts');
+  const network = /** @type {import('../src/network/asset.ts').NetworkAsset} */ (
+    readJson(join(ROOT, 'kb/generated/graph/clinical-network.json'))
+  );
+  const sets = focusSets(network);
+  /**
+   * @param {(doc: string) => string | null} group
+   * @param {string} prefix
+   * @param {boolean} recommendationOnly a single recommendation document's union counts rule sets
+   *   with a recommendation line; a family's takes every document of it, implementation notes and
+   *   supporting text included (rec02's family: 103 concepts)
+   */
+  const largestUnion = (group, prefix, recommendationOnly) => {
+    /** @type {Map<string, { ids: Set<string>, lines: Map<string, { id: string, source: string, target: string }> }>} */
+    const unions = new Map();
+    for (const set of sets) {
+      if (!set.key.startsWith('rule:')) continue;
+      if (recommendationOnly && !set.lines.some((l) => l.kind === 'recommendation')) continue;
+      const name = group(set.key.split(':')[1] ?? '');
+      if (name === null) continue;
+      const union = unions.get(name) ?? { ids: new Set(), lines: new Map() };
+      for (const id of set.ids) union.ids.add(id);
+      for (const l of set.lines)
+        union.lines.set(l.id, { id: l.id, source: l.source, target: l.target });
+      unions.set(name, union);
+    }
+    const [name, union] =
+      /** @type {[string, { ids: Set<string>, lines: Map<string, { id: string, source: string, target: string }> }]} */ (
+        [...unions].sort((a, b) => b[1].ids.size - a[1].ids.size || (a[0] < b[0] ? -1 : 1))[0]
+      );
+    return {
+      key: `${prefix}:${name}`,
+      ids: [...union.ids].sort(),
+      lines: [...union.lines.values()],
+    };
+  };
+  /** @param {string} id */
+  const ofConcept = (id) => {
+    const set = sets.find((s) => s.key === `concept:${id}`);
+    if (set === undefined) throw new Error(`no focus set for ${id}`);
+    return {
+      key: set.key,
+      ids: [...set.ids],
+      lines: set.lines.map((l) => ({ id: l.id, source: l.source, target: l.target })),
+    };
+  };
+  return [
+    largestUnion((doc) => doc, 'rule-union', true),
+    ofConcept('chronic-pain'),
+    ofConcept('opioid-therapy'),
+    largestUnion((doc) => /^(.*-rec\d+)/u.exec(doc)?.[1] ?? null, 'family-union', false),
+  ].map((s) => ({ ...s, digest: createHash('sha256').update(JSON.stringify(s)).digest('hex') }));
+};
+
+/**
+ * B4, one trace layout: traced from the page's `budget:start` mark (no page clock) to the first
+ * presented draw of its generation.
+ *
+ * @param {Page} page
+ * @param {CDPSession} cdp
+ * @param {TraceSet} set
+ * @param {number} [timeout]
+ */
+const traceLayout = async (page, cdp, set, timeout) => {
+  let gen = 0;
+  const events = await traced(cdp, page, async () => {
+    await sleep(100);
+    gen = await page.evaluate((s) => window.budget.traceSettled(s), set);
+    await drawn(page, gen, timeout);
+    await sleep(500);
+  });
+  await visibleThroughout(page);
+  mapClock(events);
+  const latency = refusing(() => {
+    const end = firstPresented(presentedDraws(events), gen).presented;
+    const start = events.find((e) => e.name === 'budget:start');
+    if (start === undefined) throw new TraceError('no start mark');
+    return (end - start.ts) / 1000;
+  });
+  const check = await page.evaluate((g) => window.budget.drawnAt(g), gen);
+  if (check === null || !check.drawn || !check.framed)
+    throw new Refusal(`content: ${set.key} not drawn at its frame (${JSON.stringify(check)})`);
+  return latency;
+};
+
+/**
+ * B4 cold: one fresh context, the graph, font and renderer warm, the focus module (Cytoscape +
+ * fcose) not yet imported — the measured call imports it.
+ *
+ * @param {Browser} browser
+ * @param {Viewport} vp
+ * @param {TraceSet} set
+ * @param {Record<string, number>} [control]
+ */
+const coldTrace = async (browser, vp, set, control = {}) => {
+  const { context, page, cdp } = await newPage(browser, vp);
+  try {
+    await opened(page, cdp, vp);
+    if (await page.evaluate(() => window.budget.focusLoaded()))
+      throw new Refusal('content: the focus module loaded before the cold trace');
+    await page.evaluate((c) => window.budget.control(c), control);
+    return await traceLayout(page, cdp, set);
+  } finally {
+    await context.close();
+  }
+};
+
+/**
+ * B4 warm: one instance, 3 excluded trace layouts, then each set once in a rotated order. The page
+ * keeps no layout result between calls, so every measured call lays its set out afresh.
+ *
+ * @param {Browser} browser
+ * @param {Viewport} vp
+ * @param {TraceSet[]} sets
+ * @param {number} row
+ * @param {Record<string, number>} [control]
+ * @returns {Promise<FocusResults>}
+ */
+const warmTraces = async (browser, vp, sets, row, control = {}) => {
+  const { context, page, cdp } = await newPage(browser, vp);
+  try {
+    await opened(page, cdp, vp);
+    const reset = async () => drawn(page, await page.evaluate(() => window.budget.showFull()));
+    for (let w = 0; w < 3; w++) {
+      await drawn(
+        page,
+        await page.evaluate(
+          (s) => window.budget.traceSettled(s),
+          /** @type {TraceSet} */ (sets[w % sets.length]),
+        ),
+      );
+      await reset();
+    }
+    await page.evaluate((c) => window.budget.control(c), control);
+    /** @type {FocusResults} */
+    const results = {};
+    for (let k = 0; k < sets.length; k++) {
+      const set = /** @type {TraceSet} */ (sets[(row + k) % sets.length]);
+      try {
+        results[set.key] = await traceLayout(page, cdp, set);
+      } catch (cause) {
+        if (!(cause instanceof Refusal)) throw cause;
+        results[set.key] = refusal(cause);
+      }
+      await reset();
+    }
+    return results;
+  } finally {
+    await context.close();
+  }
+};
+
+/**
+ * The pilot's selection (scientist-2 r3 M6, r4 D10), the same untimed setup in both arms: at the
+ * fit, opioid therapy's dot lies 2–4 px from three others and the Cytoscape adapter takes the
+ * topmost node, so the page pinches out 6 times about the dot's point (a pinch keeps the model
+ * point under its fingers) and taps it once unmeasured; then the full view is re-shown and drawn,
+ * the same 6 pinches repeated and settled, and only then the traced tap — never a tap on an
+ * already-focused view. Its starting camera is that pre-zoomed one, never B3's full fit.
+ *
+ * @param {Browser} browser
+ * @param {Viewport} vp
+ * @param {string} arm
+ * @param {Schedule} schedule
+ * @param {{ control?: Record<string, number>, timeout?: number }} [options]
+ */
+const pilotSelection = async (browser, vp, arm, schedule, { control = {}, timeout } = {}) => {
+  const target = 'opioid-therapy';
+  const { context, page, cdp } = await newPage(browser, vp, { arm });
+  try {
+    await opened(page, cdp, vp);
+    const fullWorkload = await page.evaluate(() => window.budget.workload());
+    const at = await page.evaluate((i) => window.budget.fitPoint(i), target);
+    const zoomIn = async () => {
+      for (let k = 0; k < 6; k++)
+        await runLeg(cdp, {
+          kind: 'pinch',
+          scale: schedule.out,
+          centre: at,
+          speed: schedule.speed,
+        });
+      // Settled: the last pinch's frames drain before the tap (a 1.1 s Cytoscape draw included).
+      await sleep(1500);
+    };
+    const select = async () => {
+      await page.evaluate(() => {
+        window.budget.clearSelection();
+      });
+      await tap(cdp, at);
+      await page.waitForFunction(() => window.budget.selection() !== null);
+      const selection = await page.evaluate(() => window.budget.selection());
+      if (selection === null || selection.id !== target)
+        throw new Refusal(`miss: tap selected ${String(selection?.id)} for ${target}`);
+      return selection.gen;
+    };
+    await zoomIn();
+    await drawn(page, await select());
+    await drawn(page, await page.evaluate(() => window.budget.showFull()));
+    await zoomIn();
+    const startCamera = await page.evaluate(() => window.budget.camera());
+    await page.evaluate((c) => window.budget.control(c), control);
+    let gen = 0;
+    const events = await traced(cdp, page, async () => {
+      await sleep(100);
+      gen = await select();
+      await drawn(page, gen, timeout);
+      await sleep(500);
+    });
+    await visibleThroughout(page);
+    const { offset } = mapClock(events);
+    const focusWorkload = await page.evaluate(() => window.budget.workload());
+    const release = (await page.evaluate(() => window.budget.starts())).pointerups.at(-1) ?? NaN;
+    const latency = refusing(() => {
+      clockCheck(events, offset, release);
+      return (
+        (firstPresented(presentedDraws(events), gen).presented - (offset + release * 1000)) / 1000
+      );
+    });
+    return { latency, startCamera, fullWorkload, focusWorkload };
+  } finally {
+    await context.close();
+  }
+};
+
+/**
+ * BM6: tracing's own cost. Alternating pairs of the opioid-therapy selection at the fit, traced and
+ * untraced, timed in the page alone (`pointerup` → the focus generation's draw mark), then the same
+ * for one pan leg's draw cadence.
+ *
+ * @param {Browser} browser
+ * @param {Viewport} vp
+ * @param {number} pairs
+ */
+const overheadPairs = async (browser, vp, pairs) => {
+  const target = 'opioid-therapy';
+  const { context, page, cdp } = await newPage(browser, vp);
+  try {
+    await opened(page, cdp, vp);
+    const at = await page.evaluate((i) => window.budget.fitPoint(i), target);
+    const select = async () => {
+      await page.evaluate(() => {
+        window.budget.clearSelection();
+      });
+      await tap(cdp, at);
+      await page.waitForFunction(() => window.budget.selection() !== null);
+      const selection = await page.evaluate(() => window.budget.selection());
+      if (selection === null || selection.id !== target)
+        throw new Refusal(`miss: tap selected ${String(selection?.id)} for ${target}`);
+      await drawn(page, selection.gen);
+      return page.evaluate((g) => {
+        const mark = performance
+          .getEntriesByType('mark')
+          .find((m) => m.name.startsWith('budget:draw:') && m.name.endsWith(`:${String(g)}`));
+        const release = window.budget.starts().pointerups.at(-1) ?? NaN;
+        return (mark?.startTime ?? NaN) - release;
+      }, selection.gen);
+    };
+    const reset = async () => drawn(page, await page.evaluate(() => window.budget.showFull()));
+    const centre = await page.evaluate(() => window.budget.centre());
+    const [pan] = panLegs(centre, false);
+    /** One pan leg's median draw-mark interval (page ms). */
+    const cadence = async () => {
+      const from = await page.evaluate(() => performance.now());
+      await runLeg(cdp, /** @type {Leg} */ (pan));
+      return page.evaluate((t) => {
+        const marks = performance
+          .getEntriesByType('mark')
+          .filter(
+            (m) => m.name.startsWith('budget:draw:') && !m.name.endsWith(':-1') && m.startTime >= t,
+          )
+          .map((m) => m.startTime);
+        const gaps = marks
+          .slice(1)
+          .map((m, i) => m - /** @type {number} */ (marks[i]))
+          .sort((a, b) => a - b);
+        return gaps[Math.floor(gaps.length / 2)] ?? NaN;
+      }, from);
+    };
+    for (let w = 0; w < 3; w++) {
+      await select();
+      await reset();
+    }
+    /** @type {{ selection: { traced: number[], untraced: number[] }, cadence: { traced: number[], untraced: number[] } }} */
+    const result = {
+      selection: { traced: [], untraced: [] },
+      cadence: { traced: [], untraced: [] },
+    };
+    for (const [kind, measure, count] of /** @type {const} */ ([
+      ['selection', select, pairs],
+      ['cadence', cadence, Math.ceil(pairs / 2)],
+    ]))
+      for (let i = 0; i < count; i++)
+        for (const withTrace of i % 2 === 0 ? [true, false] : [false, true]) {
+          let proxy = NaN;
+          if (withTrace)
+            await traced(cdp, page, async () => {
+              proxy = await measure();
+              await sleep(300);
+            });
+          else proxy = await measure();
+          result[kind][withTrace ? 'traced' : 'untraced'].push(proxy);
+          await reset();
+        }
+    return result;
+  } finally {
+    await context.close();
+  }
+};
+
+// ---------------------------------------------------------------- batches + admission
+
+const deadline = () => Date.now() + waitMinutes * 60_000;
+/** @type {BatchRecord[]} */
+const batches = [];
+
+/**
+ * Display period T from an idle 4 px draw loop's presentations (E3).
+ *
+ * @param {Browser} browser
+ * @param {Viewport} vp
+ */
+const periodOf = async (browser, vp) => {
+  const { context, page, cdp } = await newPage(browser, vp);
+  try {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    const events = await traced(cdp, page, async () => {
+      await page.evaluate(() => window.budget.idle(1000));
+      await sleep(300);
+    });
+    const presented = presentedDraws(events).flatMap((d) =>
+      d.presented === null ? [] : [d.presented / 1000],
+    );
+    const intervals = presented.slice(1).map((t, i) => t - /** @type {number} */ (presented[i]));
+    return quantile(intervals, 0.5);
+  } finally {
+    await context.close();
+  }
+};
+
+const launch = async () => {
+  const { chromium } = await import('playwright');
+  return chromium.launch({
+    headless: false,
+    executablePath: chrome.path,
+    env: display,
+    args: ['--window-position=40,40'],
+  });
+};
+
+/**
+ * @template T
+ * @param {Promise<T>} promise
+ * @param {number} ms
+ * @param {string} what
+ * @returns {Promise<T>}
+ */
+const withTimeout = (promise, ms, what) =>
+  Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(`timeout: ${what}`)), ms)),
+  ]);
+
+/**
+ * A batch: admission before (the harness idle), one browser, `count` units with foreign load
+ * sampled throughout, the GPU and admission after.
+ *
+ * @template T
+ * @param {string} label
+ * @param {Viewport} vp
+ * @param {number} count
+ * @param {(browser: Browser, period: number, i: number) => Promise<T>} unit
+ * @returns {Promise<BatchRecord & { units: (T | Refused)[] }>}
+ */
+const batch = async (label, vp, count, unit) => {
+  /** @type {BatchRecord & { units: (T | Refused)[] }} */
+  const record = {
+    label,
+    viewport: vp,
+    count,
+    status: 'ok',
+    before: null,
+    after: null,
+    gpu: null,
+    period: null,
+    contention: null,
+    units: [],
+  };
+  batches.push(record);
+  if (noAdmission) record.status = 'inconclusive: host (admission skipped)';
+  else {
+    record.before = await awaitAdmission(deadline(), log);
+    if (!record.before.admitted) {
+      record.status = `inconclusive: host (${String(record.before.reason)})`;
+      log(`${label}: ${record.status}`);
+      return record;
+    }
+  }
+  const stop = contention();
+  const browser = await launch();
+  try {
+    const gpu = await gpuOf(browser);
+    record.gpu = gpu.record;
+    if (gpu.problem !== null) {
+      record.status = `inconclusive: gpu (${gpu.problem})`;
+      return record;
+    }
+    const period = await periodOf(browser, vp);
+    if (Math.abs(period - PERIOD.nominal) > PERIOD.tolerance) {
+      record.status = `inconclusive: refresh (${period.toFixed(2)} ms)`;
+      return record;
+    }
+    record.period = period;
+    for (let i = 0; i < count; i++) {
+      try {
+        record.units.push(
+          await withTimeout(
+            unit(browser, period, i),
+            TRIAL_TIMEOUT * 10,
+            `${label} unit ${String(i)}`,
+          ),
+        );
+      } catch (cause) {
+        if (!(cause instanceof Refusal)) throw cause;
+        record.units.push(refusal(cause));
+        log(`${label}: refused — ${cause.message}`);
+      }
+    }
+    // The GPU must still be the Intel hardware path when the batch ends (scientist-2 r4 D1).
+    const still = await gpuOf(browser);
+    if (still.problem !== null) record.status = `inconclusive: gpu after (${still.problem})`;
+  } finally {
+    await browser.close();
+    record.contention = stop();
+  }
+  if (!noAdmission && record.status === 'ok') {
+    record.after = await admission();
+    // The reason stays with the batch: foreign load and a throttled CPU read apart (D1).
+    if (!record.after.admitted)
+      record.status = `inconclusive: host after (${String(record.after.reason)}; throttle count ${String(record.after.telemetry.throttleCount)})`;
+  }
+  log(
+    `${label}: ${record.status}, ${String(record.units.length)} units, T ${String(record.period?.toFixed(3))} ms`,
+  );
+  return record;
+};
+
+/**
+ * Runs `total` units in batches of ≤ 10; returns the units of admitted batches with their batch.
+ *
+ * @template T
+ * @param {string} label
+ * @param {Viewport} vp
+ * @param {number} total
+ * @param {(browser: Browser, period: number, i: number) => Promise<T>} unit
+ * @returns {Promise<{ value: T | Refused, period: number, batch: string }[]>}
+ */
+const batched = async (label, vp, total, unit) => {
+  /** @type {{ value: T | Refused, period: number, batch: string }[]} */
+  const kept = [];
+  for (let done = 0; done < total; done += 10) {
+    const name = `${label} ${String(done + 1)}–${String(Math.min(total, done + 10))}`;
+    const b = await batch(name, vp, Math.min(10, total - done), (browser, period, i) =>
+      unit(browser, period, done + i),
+    );
+    // An unadmitted development batch keeps its units; every claim it feeds reads inconclusive.
+    const usable = b.status === 'ok' || (noAdmission && b.status.startsWith('inconclusive: host'));
+    if (usable && b.period !== null)
+      for (const u of b.units) kept.push({ value: u, period: b.period, batch: name });
+  }
+  return kept;
+};
+
+// ---------------------------------------------------------------- claims
+
+/** @type {Claim[]} */
+const claims = [];
+/** @param {string} name @param {ClaimInput} claim */
+const recordClaim = (name, claim) => {
+  // `computed` = the grader's verdict; `verdict` = what the run may claim (unadmitted → inconclusive).
+  const verdict = noAdmission && claim.verdict !== 'pilot' ? 'inconclusive' : claim.verdict;
+  claims.push({ ...claim, name, computed: claim.verdict, verdict });
+  log(
+    `${name}: ${verdict}${verdict === claim.verdict ? '' : ` (computed ${claim.verdict}, host unadmitted)`} — ${claim.summary}`,
+  );
+};
+
+/**
+ * Fixed n (D8): a claim short of its planned valid samples cannot pass; it may still fail.
+ *
+ * @param {number} got
+ * @param {number} planned
+ * @param {Verdict} verdict
+ * @returns {Verdict}
+ */
+const nVerdict = (got, planned, verdict) =>
+  verdict === 'pass' && got < planned ? 'inconclusive' : verdict;
+
+/** @param {number | null} x */
+const ms = (x) => (x === null ? '∞' : x.toFixed(1));
+
+/**
+ * A latency claim: p95 (and p50 for B3), one-sided 95 % bounds per clause.
+ *
+ * @param {string} name
+ * @param {number[]} sample
+ * @param {number} planned
+ * @param {{ p95: number, p50?: number }} limits
+ * @param {Record<string, unknown>} [extra]
+ */
+const latencyClaim = (name, sample, planned, limits, extra = {}) => {
+  if (sample.length === 0) {
+    recordClaim(name, {
+      verdict: 'inconclusive',
+      summary: 'no valid sample',
+      n: 0,
+      planned,
+      ...extra,
+    });
+    return;
+  }
+  const p95 = quantileClaim(sample, 0.95, limits.p95);
+  const p50 = limits.p50 === undefined ? null : quantileClaim(sample, 0.5, limits.p50);
+  const verdict = nVerdict(
+    sample.length,
+    planned,
+    combine([p95.verdict, ...(p50 === null ? [] : [p50.verdict])]),
+  );
+  recordClaim(name, {
+    verdict,
+    n: sample.length,
+    planned,
+    p95,
+    p50,
+    max: Math.max(...sample),
+    sample,
+    summary:
+      `n ${String(sample.length)}/${String(planned)}, p95 ${p95.estimate.toFixed(1)} ms [${ms(p95.lower)}, ${ms(p95.upper)}] ≤ ${String(limits.p95)}` +
+      (p50 === null
+        ? ''
+        : `, p50 ${p50.estimate.toFixed(1)} ms [${ms(p50.lower)}, ${ms(p50.upper)}] ≤ ${String(limits.p50)}`),
+    ...extra,
+  });
+};
+
+/**
+ * B2's claim: cluster-bootstrap p95 + missed fraction over runs, and the freeze clause over every
+ * interval, recognition and final latency (D5).
+ *
+ * @param {string} name
+ * @param {{ intervals: number[], stalls: number[], initial: number[] }[]} runs
+ * @param {number} period
+ * @param {number} planned
+ * @param {Record<string, unknown>} [extra]
+ */
+const cadenceClaim = (name, runs, period, planned, extra = {}) => {
+  const valid = runs.filter((r) => r.intervals.length > 0);
+  if (valid.length === 0) {
+    recordClaim(name, {
+      verdict: 'inconclusive',
+      summary: 'no valid run',
+      n: 0,
+      planned,
+      ...extra,
+    });
+    return;
+  }
+  const clusters = valid.map((r) => r.intervals);
+  const pooled = clusters.flat();
+  const stalls = valid.flatMap((r) => r.stalls);
+  const p95 = clusterBootstrap(clusters, (all) => quantile(all, 0.95), { seed: SEED });
+  const missed = clusterBootstrap(clusters, (all) => missedFraction(all, period), {
+    seed: SEED + 1,
+  });
+  const worst = Math.max(...pooled, ...stalls);
+  /** @param {{ lower: number, upper: number }} ci @param {number} limit @returns {Verdict} */
+  const v = (ci, limit) =>
+    ci.upper <= limit ? 'pass' : ci.lower > limit ? 'fail' : 'inconclusive';
+  const verdict = nVerdict(
+    valid.length,
+    planned,
+    combine([v(p95, 20), v(missed, 0.05), worst > 50 ? 'fail' : 'pass']),
+  );
+  /** @param {number[]} xs */
+  const spread = (xs) =>
+    xs.length === 0
+      ? null
+      : { p50: quantile(xs, 0.5), p95: quantile(xs, 0.95), max: Math.max(...xs) };
+  recordClaim(name, {
+    verdict,
+    n: valid.length,
+    planned,
+    p95: { estimate: quantile(pooled, 0.95), ...p95 },
+    missed: { estimate: missedFraction(pooled, period), ...missed },
+    worst,
+    stalls: spread(stalls),
+    initial: spread(valid.flatMap((r) => r.initial)),
+    perRun: valid.map((r) => ({
+      p50: quantile(r.intervals, 0.5),
+      p95: quantile(r.intervals, 0.95),
+      max: Math.max(...r.intervals),
+      missed: missedFraction(r.intervals, period),
+      stallMax: r.stalls.length === 0 ? null : Math.max(...r.stalls),
+    })),
+    summary:
+      `runs ${String(valid.length)}/${String(planned)}, p95 ${quantile(pooled, 0.95).toFixed(2)} ms [${p95.lower.toFixed(2)}, ${p95.upper.toFixed(2)}] ≤ 20, ` +
+      `missed ${(100 * missedFraction(pooled, period)).toFixed(1)} % [${(100 * missed.lower).toFixed(1)}, ${(100 * missed.upper).toFixed(1)}] ≤ 5, ` +
+      `worst interval or stall ${worst.toFixed(1)} ms ≤ 50`,
+    ...extra,
+  });
+};
+
+/** @param {{ value: unknown }[]} units */
+const numbers = (units) => units.flatMap((u) => (typeof u.value === 'number' ? [u.value] : []));
+/** @param {{ value: FocusResults | Refused }[]} units @param {string} item */
+const byItem = (units, item) =>
+  units.flatMap((u) => {
+    if (isRefused(u.value)) return [];
+    const v = u.value[item];
+    return typeof v === 'number' ? [v] : [];
+  });
+/** @param {{ value: unknown }[]} units */
+const refusedOf = (units) =>
+  units.flatMap((u) => {
+    if (isRefused(u.value)) return [u.value.refused];
+    if (typeof u.value === 'object' && u.value !== null)
+      return Object.values(u.value).flatMap((v) => (isRefused(v) ? [v.refused] : []));
+    return [];
+  });
+/**
+ * Every run graded (a refused leg refuses its run, never dropped alone).
+ *
+ * @param {{ value: GestureRun | Refused, period: number }[]} units
+ * @param {Locked[]} expected
+ */
+const runsOf = (units, expected) =>
+  units.map((u) => {
+    if (isRefused(u.value)) return { intervals: [], stalls: [], initial: [] };
+    try {
+      return intervalsOf(u.value, expected, u.period);
+    } catch (cause) {
+      if (!(cause instanceof Refusal)) throw cause;
+      log(`run refused — ${cause.message}`);
+      return { intervals: [], stalls: [], initial: [] };
+    }
+  });
+
+// ---------------------------------------------------------------- campaign
+
+/**
+ * The pinch schedule: requested scale → achieved zoom ratio, read off `camera()` (Input), and the
+ * generator lock of one traced pan leg and one pinch each way.
+ *
+ * @param {Viewport} vp
+ * @returns {Promise<Schedule | null>} null when the lock fails the generator floor
+ */
+const lockSchedule = async (vp) => {
+  const browser = await launch();
+  try {
+    const { context, page, cdp } = await newPage(browser, vp);
+    await opened(page, cdp, vp);
+    const centre = await page.evaluate(() => window.budget.centre());
+    const speed = 200;
+    const camera = async () => {
+      const c = await page.evaluate(() => window.budget.camera());
+      if (c === null) throw new Error('the pinch schedule needs a camera');
+      return c;
+    };
+    /** @param {number} scale */
+    const ratio = async (scale) => {
+      const a = await camera();
+      await runLeg(cdp, { kind: 'pinch', scale, centre, speed });
+      await sleep(200);
+      return (await camera()).zoom / a.zoom;
+    };
+    const cOut = Math.log(await ratio(2)) / Math.log(2);
+    const cIn = Math.log(await ratio(0.5)) / Math.log(0.5);
+    const { minZoom, maxZoom } = await camera();
+    const range = Math.log(maxZoom / minZoom);
+    // Out: 6 pinches to 0.85 of the log range from fit; in: 6 back to 1.1 × fit.
+    const out = Math.exp((0.85 * range) / 6 / cOut);
+    const inward = Math.exp(-(0.85 * range - Math.log(1.1)) / 6 / cIn);
+    await drawn(page, await page.evaluate(() => window.budget.showFull()));
+    /** @type {Leg[]} */
+    const probes = [
+      ...panLegs(centre, false).slice(0, 1),
+      { kind: 'pinch', scale: out, centre, speed },
+      { kind: 'pinch', scale: inward, centre, speed },
+    ];
+    const events = await traced(cdp, page, async () => {
+      for (const [i, leg] of probes.entries()) {
+        await page.evaluate((k) => window.budget.beginLeg(k), i);
+        await runLeg(cdp, leg);
+        await page.evaluate((k) => window.budget.endLeg(k), i);
+        await sleep(100);
+      }
+    });
+    await page.evaluate(() => window.budget.closeLegs());
+    const period = await periodOf(browser, vp);
+    const windows = refusing(() =>
+      gestureWindows(events, probes.length, { owners: new Map(), period }),
+    );
+    await context.close();
+    /** @type {Locked[]} */
+    const [pan, pinchOut, pinchIn] = windows.map(({ moves, ticks, span, rate, maxGap }) => ({
+      moves,
+      ticks,
+      span,
+      rate,
+      maxGap,
+    }));
+    if (pan === undefined || pinchOut === undefined || pinchIn === undefined)
+      throw new Error('the pinch schedule traced fewer than three legs');
+    // The lock itself must describe the intended input (scientist-2 r5 E3): a starved generator
+    // would lower every later leg's bar with it.
+    for (const [kind, w] of Object.entries({ pan, pinchOut, pinchIn })) {
+      const fault = generatorFault(w, period);
+      if (fault !== null) {
+        log(`pinch schedule ${vp}: the ${kind} lock is refused — ${fault}`);
+        return null;
+      }
+    }
+    return {
+      out,
+      in: inward,
+      speed,
+      cOut,
+      cIn,
+      fit: minZoom,
+      max: maxZoom,
+      lock: { pan, pinchOut, pinchIn },
+    };
+  } finally {
+    await browser.close();
+  }
+};
+
+/**
+ * The pinch schedule and generator lock, on a host admitted before and after it like every timed
+ * batch (E5, scientist-2 r5 E3); else null, and that viewport's B2 claims read `inconclusive`.
+ *
+ * @param {Viewport} vp
+ * @returns {Promise<Schedule | null>}
+ */
+const pinchSchedule = async (vp) => {
+  if (noAdmission) return lockSchedule(vp);
+  const check = await awaitAdmission(deadline(), log);
+  if (!check.admitted) return null;
+  const schedule = await lockSchedule(vp);
+  if (schedule === null) return null;
+  const after = await admission();
+  if (after.admitted) return schedule;
+  refusedLocks[vp] = { schedule, after: after.reason };
+  log(
+    `pinch schedule ${String(vp)}: host after the lock — ${String(after.reason)}; lock ${JSON.stringify(schedule.lock)}`,
+  );
+  return null;
+};
+
+const armCheck = () => {
+  const sha = createHash('sha256')
+    .update(readFileSync(join(ROOT, 'tools/layout-budget/cytoscape-arm.ts')))
+    .digest('hex');
+  if (sha !== ARM_DIGEST)
+    fatal(
+      `tools/layout-budget/cytoscape-arm.ts is not the preserved adapter (sha256 ${sha}, expected ${ARM_DIGEST})`,
+    );
+};
+
+// ---------------------------------------------------------------- main
+
+if (flag('--calibrate')) {
+  const result = await writeReference();
+  if (!result.ok || result.record === undefined)
+    fatal(`calibration refused: ${String(result.reason)}`);
+  log(
+    `host reference ${result.record.median.toFixed(1)} ms (${result.record.runs.map((r) => r.toFixed(1)).join(', ')})`,
+  );
+  process.exit(0);
+}
+
+const watchdog = setTimeout(() => fatal(`whole-run timeout ${String(WHOLE_RUN)} ms`), WHOLE_RUN);
+const chrome = chromiumPath();
+const display = displayEnv();
+armCheck();
+log(`building the budget page → ${relative(ROOT, DIST)}`);
+await build({
+  configFile: join(ROOT, 'tools/layout-budget/vite.config.mjs'),
+  build: { outDir: DIST },
+});
+const { server, origin } = await serve();
+mkdirSync(out, { recursive: true });
+const lock = {
+  chromium: chrome,
+  node: process.version,
+  playwright: /** @type {{ version: string }} */ (
+    readJson(require.resolve('playwright/package.json'))
+  ).version,
+  head: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim(),
+  dirty:
+    execFileSync('git', ['status', '--porcelain'], { cwd: ROOT, encoding: 'utf8' }).trim() !== '',
+  digests: {
+    build: digest(files(DIST)),
+    assets: digest(
+      ['clinical-network.json', 'clinical-network-layout.json'].map((f) =>
+        join(ROOT, 'kb/generated/graph', f),
+      ),
+    ),
+    harness: digest([
+      join(ROOT, 'tools/layout-budget.mjs'),
+      ...files(join(ROOT, 'tools/layout-budget')),
+    ]),
+    renderer: digest(files(join(ROOT, 'src/network'))),
+  },
+  cpuRate: CPU_RATE,
+  categories: CATEGORIES,
+  develop,
+  admission: noAdmission ? 'skipped' : 'E5',
+  argv,
+  host: telemetry(),
+};
+log(`run → ${relative(ROOT, out)}${develop ? ' (development n — never a certification)' : ''}`);
+
+/** @type {Partial<Record<Viewport, Schedule>>} */
+const schedules = {};
+/** A lock the host refused after it ran: recorded, never used (scientist-2 r5 E5a). @type {Partial<Record<Viewport, { schedule: Schedule, after: string | null }>>} */
+const refusedLocks = {};
+/** @type {TraceSet[]} */
+const sets = budgets.includes('B4') ? await traceSets() : [];
+/** BM6's result, once measured. @type {(Record<string, unknown> & { exceeded: boolean }) | null} */
+let overhead = null;
+/** Read through a call: the campaign's closures assign it, which top-level narrowing cannot see. */
+const overheadExceeded = () => overhead?.exceeded === true;
+/** The pilot's stop rule, once evaluated. @type {Record<string, unknown> | null} */
+let stopRule = null;
+let controlFailed = false;
+/** A control must read fail by its budget's name (BM5). @param {string} name */
+const expectFail = (name) => {
+  const claim = claims.find((c) => c.name === name);
+  if (claim?.computed !== 'fail') {
+    controlFailed = true;
+    log(`CONTROL DID NOT FIRE: ${name} read ${String(claim?.computed)}`);
+  }
+};
+/**
+ * A content control must refuse every measured trial by its missing frame; one whose batch never
+ * ran admitted kept no trial and reads inconclusive.
+ *
+ * @param {string} name
+ * @param {{ value: unknown }[]} units
+ * @param {number} expected
+ */
+const expectRefused = (name, units, expected) => {
+  const reasons = refusedOf(units);
+  const fired = reasons.length === expected && reasons.every((r) => r.startsWith('content:'));
+  recordClaim(name, {
+    verdict: fired ? 'fail' : units.length === 0 ? 'inconclusive' : 'pass',
+    control: true,
+    reasons,
+    summary: `${String(reasons.filter((r) => r.startsWith('content:')).length)}/${String(expected)} refused for missing content`,
+  });
+  if (!fired) {
+    controlFailed = true;
+    log(`CONTROL DID NOT FIRE: ${name}`);
+  }
+};
+/**
+ * The clock map's control (P3, scientist-2 r5 E5), on one opened page: a 5 ms pause between the
+ * closing anchor's page read and its mark must leave the map whole and a tap's release on its
+ * `TOUCH_RELEASED` begin; that same trace read through a map 1 ms wrong either way must be refused
+ * `clock:`. The error is planted in the map, never in an anchor: Chrome stamps an explicit-startTime
+ * mark at `timeOrigin + startTime`, so a shifted anchor moves its trace time with it and leaves its
+ * offset — and the map — exact.
+ *
+ * @param {Browser} browser
+ * @param {Viewport} vp
+ * @param {string} label
+ */
+const clockControl = async (browser, vp, label) => {
+  const { context, page, cdp } = await newPage(browser, vp);
+  /** @type {string[]} */
+  const faults = [];
+  try {
+    await opened(page, cdp, vp);
+    // A tap on the canvas centre: a release the map must place on its EventLatency begin.
+    const at = await page.evaluate(() => window.budget.centre());
+    const events = await traced(
+      cdp,
+      page,
+      async () => {
+        await tap(cdp, at);
+        await sleep(200);
+      },
+      5,
+    );
+    const release = (await page.evaluate(() => window.budget.starts())).pointerups.at(-1) ?? NaN;
+    // 0 = the map as read (the 5 ms paused anchor); ±1000 µs = the planted mapping error.
+    for (const shift of [0, 1000, -1000]) {
+      let refused = null;
+      try {
+        const { offset } = mapClock(events);
+        refusing(() => clockCheck(events, offset + shift, release));
+      } catch (cause) {
+        if (!(cause instanceof Refusal)) throw cause;
+        refused = cause.message;
+      }
+      const as = shift === 0 ? 'paused anchor' : `map ${shift > 0 ? '+' : '−'}1 ms`;
+      if (shift !== 0 && !refused?.startsWith('clock:'))
+        faults.push(`${as} read ${String(refused)}`);
+      if (shift === 0 && refused !== null) faults.push(`${as} refused: ${refused}`);
+    }
+  } finally {
+    await context.close();
+  }
+  recordClaim(`control clock ${label}`, {
+    verdict: faults.length === 0 ? 'fail' : 'pass',
+    control: true,
+    summary:
+      faults.length === 0 ? 'a paused anchor held, a map 1 ms wrong refused' : faults.join('; '),
+  });
+  if (faults.length > 0) {
+    controlFailed = true;
+    log(`CONTROL DID NOT FIRE: control clock ${label} — ${faults.join('; ')}`);
+  } else log(`control clock ${label}: a paused anchor held, a map 1 ms wrong refused`);
+};
+
+/** Runs the clock control in its own batch; a control that never ran did not fire. @param {Viewport} vp @param {string} label */
+const clockControlled = async (vp, label) => {
+  await batch(`control clock ${label}`, vp, 1, (browser) => clockControl(browser, vp, label));
+  if (!claims.some((c) => c.name === `control clock ${label}`)) {
+    controlFailed = true;
+    log(`CONTROL DID NOT FIRE: control clock ${label} never ran`);
+  }
+};
+
+const writeRecord = () => {
+  writeFileSync(
+    join(out, 'run.json'),
+    `${JSON.stringify({ lock, schedules, refusedLocks, sets, overhead, stopRule, batches, claims }, null, 1)}\n`,
+  );
+};
+
+/**
+ * The pilot's scheduling-path preflight (scientist-2 r5 E5b), per arm in its own batch: a clean
+ * zoom run valid end to end; the late-final control's update made once per leg, presented and
+ * inside its window, the run computing a stall over 50 ms; the P1 binding witness — the once-only
+ * span on each leg's first owned draw, a repeated span on every owned draw; three selections whose
+ * requested generation is never shown, each refused `content: generation <g> never drawn`. Any
+ * failed witness: the controls did not fire (exit 3) and the pairs never run.
+ *
+ * @param {Viewport} vp
+ * @param {string} arm
+ * @param {Schedule} schedule
+ */
+const pathPreflight = async (vp, arm, schedule) => {
+  /** @type {string[]} */
+  const faults = [];
+  const check = await batch(`pilot controls ${arm}`, vp, 1, async (browser, period) => {
+    const zoom = (/** @type {Record<string, number>} */ control) =>
+      b2Run(browser, vp, 'zoom', schedule, { arm, period, control });
+    const clean = await zoom({});
+    try {
+      intervalsOf(clean, expectedInput('zoom', schedule), period);
+    } catch (cause) {
+      if (!(cause instanceof Refusal)) throw cause;
+      faults.push(`clean run refused: ${cause.message}`);
+    }
+    const late = await zoom({ finalLate: 200 });
+    faults.push(...lateFaults(late).map((f) => `late final ${f}`));
+    try {
+      const graded = intervalsOf(late, expectedInput('zoom', schedule), period);
+      if (!(Math.max(-Infinity, ...graded.intervals, ...graded.stalls) > 50))
+        faults.push('late final: no interval or stall over 50 ms');
+    } catch (cause) {
+      if (!(cause instanceof Refusal)) throw cause;
+      faults.push(`late final refused: ${cause.message}`);
+    }
+    // The binding witness rides the pilot's own gesture: a Cytoscape pan from the centre starts on
+    // a concept, which it never pans, and its release selects it (pilot15 leg 0: the old view, then
+    // the focus at zoom 1).
+    const bound = await b2Run(browser, vp, 'zoom', schedule, {
+      arm,
+      period,
+      busy: 40,
+      control: { firstLate: 200 },
+    });
+    faults.push(...bindingFaults(bound, { once: 200, every: 40 }).map((f) => `binding ${f}`));
+    for (let k = 0; k < 3; k++) {
+      try {
+        await pilotSelection(browser, vp, arm, schedule, {
+          control: { phantom: 1 },
+          timeout: 5000,
+        });
+        faults.push(`missing frame ${String(k)}: a latency, not a refusal`);
+      } catch (cause) {
+        if (!(cause instanceof Refusal)) throw cause;
+        if (!/^content: generation \d+ never drawn$/u.test(cause.message))
+          faults.push(`missing frame ${String(k)}: ${cause.message}`);
+      }
+    }
+  });
+  if (check.units.length === 0) faults.push(`never ran (${check.status})`);
+  for (const unit of check.units) if (isRefused(unit)) faults.push(`refused: ${unit.refused}`);
+  recordClaim(`control pilot paths ${arm}`, {
+    verdict: faults.length === 0 ? 'fail' : 'pass',
+    control: true,
+    summary:
+      faults.length === 0
+        ? 'clean run valid; late update once per leg, in its window; spans bound; 3/3 missing frames refused'
+        : faults.join('; '),
+  });
+  if (faults.length > 0) {
+    controlFailed = true;
+    log(`CONTROL DID NOT FIRE: control pilot paths ${arm} — ${faults.slice(0, 4).join('; ')}`);
+  }
+};
+
+/** The paired pilot (scientist-2 r3 M6, r4 D10): MAIN's renderer against the Cytoscape adapter. */
+const pilot = async () => {
+  const vp = /** @type {Viewport} */ (375);
+  const schedule = await pinchSchedule(vp);
+  if (schedule === null) {
+    stopRule = {
+      decision:
+        'stop: inconclusive: calibration (never admitted, or its lock failed the generator floor)',
+      reasons: [],
+      pairs: [],
+    };
+    log(`pilot: ${String(stopRule['decision'])}`);
+    return;
+  }
+  schedules[vp] = schedule;
+  log(`pinch schedule 375: out ×${schedule.out.toFixed(3)}, in ×${schedule.in.toFixed(3)}`);
+  await clockControlled(vp, '375');
+  if (controlFailed) return;
+  for (const arm of ['canvas', 'cytoscape']) await pathPreflight(vp, arm, schedule);
+  if (controlFailed) return;
+  // Preflight, one untimed instance per arm: the opioid-therapy tap must select it, and both arms
+  // must draw the same full view and the same focus (concepts, lines, the subject's block).
+  /** @type {Record<string, { fullWorkload: unknown, focusWorkload: unknown }>} */
+  const parity = {};
+  for (const arm of ['canvas', 'cytoscape']) {
+    const check = await batch(`pilot preflight ${arm}`, vp, 1, (browser) =>
+      pilotSelection(browser, vp, arm, schedule),
+    );
+    const unit = check.units[0];
+    if (check.period === null) continue;
+    if (unit === undefined || isRefused(unit))
+      fatal(
+        `pilot: the opioid-therapy tap does not select it in the ${arm} arm (${JSON.stringify(unit)})`,
+      );
+    parity[arm] = { fullWorkload: unit.fullWorkload, focusWorkload: unit.focusWorkload };
+  }
+  /** @param {unknown} w */
+  const shape = (w) => {
+    const x = /** @type {{ concepts?: number, lines?: number, block?: number } | null} */ (w);
+    return JSON.stringify([x?.concepts, x?.lines, x?.block]);
+  };
+  const a = parity['canvas'];
+  const b = parity['cytoscape'];
+  if (
+    a &&
+    b &&
+    (shape(a.fullWorkload) !== shape(b.fullWorkload) ||
+      shape(a.focusWorkload) !== shape(b.focusWorkload))
+  )
+    fatal(`pilot: the arms draw different content (${JSON.stringify(parity)})`);
+  /** @typedef {{ intervals: number[], stalls: number[], initial: number[] }} Graded */
+  /** @type {Record<string, { zoom: GestureRun | Refused, selection: number | Refused, period: number, pair: number, graded: Graded }[]>} */
+  const arms = { canvas: [], cytoscape: [] };
+  /** @type {{ pair: number, status: string, matched: boolean | null, whole: boolean, refusals: string[] }[]} */
+  const pairs = [];
+  for (let pair = 0; pair < n(PLAN.pilotPairs); pair++) {
+    const order = pair % 2 === 0 ? ['canvas', 'cytoscape'] : ['cytoscape', 'canvas'];
+    const b2 = await batch(
+      `pilot pair ${String(pair + 1)} ${order.join('→')}`,
+      vp,
+      2,
+      async (browser, period, i) => {
+        const arm = /** @type {string} */ (order[i]);
+        /** @type {GestureRun | Refused} */
+        let zoom;
+        try {
+          zoom = await b2Run(browser, vp, 'zoom', schedule, { arm, period });
+        } catch (cause) {
+          if (!(cause instanceof Refusal)) throw cause;
+          zoom = refusal(cause);
+        }
+        /** @type {number | Refused} */
+        let selection;
+        try {
+          selection = (await pilotSelection(browser, vp, arm, schedule)).latency;
+        } catch (cause) {
+          if (!(cause instanceof Refusal)) throw cause;
+          selection = refusal(cause);
+        }
+        return { arm, zoom, selection, period };
+      },
+    );
+    const units =
+      /** @type {{ arm: string, zoom: GestureRun | Refused, selection: number | Refused, period: number }[]} */ (
+        b2.units.filter((u) => !isRefused(u))
+      );
+    // Every validity check first, the window grader's included; then a pair counts only whole
+    // (D10, scientist-2 r5 E4): admitted, both arms valid, and their camera trajectories matched —
+    // each leg's end level within 0.1 of the log range.
+    const graded = units.map((u) => {
+      if (isRefused(u.zoom)) return { arm: u.arm, refused: u.zoom.refused };
+      try {
+        return {
+          arm: u.arm,
+          ...intervalsOf(u.zoom, expectedInput('zoom', schedule), u.period),
+        };
+      } catch (cause) {
+        if (!(cause instanceof Refusal)) throw cause;
+        return { arm: u.arm, refused: cause.message };
+      }
+    });
+    const refusals = [
+      ...graded.flatMap((g) => ('refused' in g ? [`${g.arm} zoom: ${String(g.refused)}`] : [])),
+      ...units.flatMap((u) =>
+        isRefused(u.selection) ? [`${u.arm} selection: ${u.selection.refused}`] : [],
+      ),
+    ];
+    const valid =
+      (b2.status === 'ok' || noAdmission) && units.length === 2 && refusals.length === 0;
+    /** @type {boolean | null} */
+    let matched = null;
+    if (valid) {
+      const [x, y] = units.map((u) => /** @type {GestureRun} */ (u.zoom).levels ?? []);
+      matched =
+        (x ?? []).length > 0 &&
+        (x ?? []).every(
+          (l, k) =>
+            l !== null && y?.[k] != null && Math.abs(l - /** @type {number} */ (y[k])) <= 0.1,
+        );
+    }
+    const whole = valid && matched === true;
+    if (whole)
+      for (const [k, u] of units.entries())
+        arms[u.arm]?.push({ ...u, pair, graded: /** @type {Graded} */ (graded[k]) });
+    pairs.push({ pair, status: b2.status, matched, whole, refusals });
+  }
+  for (const [arm, runs] of Object.entries(arms)) {
+    const period = runs[0]?.period ?? PERIOD.nominal;
+    const graded = runs.map((r) => r.graded);
+    const clusters = graded.filter((g) => g.intervals.length > 0).map((g) => g.intervals);
+    const intervals = clusters.flat();
+    const stalls = graded.flatMap((g) => g.stalls);
+    const selections = runs.flatMap((r) => (typeof r.selection === 'number' ? [r.selection] : []));
+    const drawMs = runs.flatMap((r) => (isRefused(r.zoom) ? [] : r.zoom.drawMs));
+    /** @param {number[]} xs */
+    const spread = (xs) =>
+      xs.length === 0
+        ? null
+        : { p50: quantile(xs, 0.5), p95: quantile(xs, 0.95), max: Math.max(...xs) };
+    const iv = spread(intervals);
+    const ci =
+      clusters.length === 0
+        ? null
+        : {
+            p95: clusterBootstrap(clusters, (all) => quantile(all, 0.95), { seed: SEED }),
+            missed: clusterBootstrap(clusters, (all) => missedFraction(all, period), {
+              seed: SEED + 1,
+            }),
+          };
+    const selectionBounds =
+      selections.length === 0
+        ? null
+        : { p95: quantileClaim(selections, 0.95, 200), p50: quantileClaim(selections, 0.5, 100) };
+    recordClaim(`pilot ${arm}`, {
+      verdict: 'pilot',
+      runs: runs.length,
+      intervals: iv === null ? null : { ...iv, missed: missedFraction(intervals, period), ci },
+      stalls: spread(stalls),
+      selection: selections,
+      selectionBounds,
+      drawMs: spread(drawMs),
+      summary:
+        `${String(runs.length)} runs in whole pairs; zoom intervals ` +
+        (iv === null
+          ? '-'
+          : `p50 ${iv.p50.toFixed(1)} / p95 ${iv.p95.toFixed(1)} / max ${iv.max.toFixed(1)} ms, missed ${(100 * missedFraction(intervals, period)).toFixed(1)} %`) +
+        `; stalls max ${stalls.length === 0 ? '-' : Math.max(...stalls).toFixed(1)} ms; selection ${selections.length === 0 ? '-' : selections.map((s) => s.toFixed(0)).join(', ')} ms; draw p95 ${drawMs.length === 0 ? '-' : quantile(drawMs, 0.95).toFixed(1)} ms`,
+    });
+    if (arm === 'canvas') {
+      // The stop rule, fixed before the pilot ran (D10): investigate rather than start the
+      // campaign if MAIN's renderer shows a confirmed freeze, or a lower confidence limit past a
+      // B2 or B3 target; otherwise the campaign runs whatever the point estimates say.
+      const worst = Math.max(-Infinity, ...intervals, ...stalls);
+      const reasons = [
+        ...(worst > 50 ? [`a ${worst.toFixed(1)} ms freeze`] : []),
+        ...(ci !== null && ci.p95.lower > 20
+          ? [`B2 p95 lower limit ${ci.p95.lower.toFixed(1)} ms > 20`]
+          : []),
+        ...(ci !== null && ci.missed.lower > 0.05
+          ? [`B2 missed lower limit ${(100 * ci.missed.lower).toFixed(1)} % > 5`]
+          : []),
+        ...(selectionBounds?.p95.lower != null && selectionBounds.p95.lower > 200
+          ? [`B3 p95 lower limit > 200`]
+          : []),
+        ...(selectionBounds?.p50.lower != null && selectionBounds.p50.lower > 100
+          ? [`B3 p50 lower limit > 100`]
+          : []),
+      ];
+      // A pilot short of its planned whole pairs decides nothing: it stops for that reason.
+      const whole = pairs.filter((p) => p.whole).length;
+      if (whole < n(PLAN.pilotPairs))
+        reasons.push(`${String(whole)} of ${String(n(PLAN.pilotPairs))} whole pairs`);
+      stopRule = {
+        decision: reasons.length === 0 ? 'proceed' : 'stop: investigate',
+        reasons,
+        pairs,
+      };
+      log(
+        `pilot stop rule: ${String(stopRule['decision'])}${reasons.length === 0 ? '' : ` — ${reasons.join('; ')}`}`,
+      );
+    }
+  }
+};
+
+/** The budgets of one viewport: controls first, then the real runs. @param {Viewport} vp */
+const campaign = async (vp) => {
+  const label = String(vp);
+  /** @returns {Schedule} */
+  const scheduleOf = () => {
+    const s = schedules[vp];
+    if (s === undefined) throw new Error(`no pinch schedule for ${label}`);
+    return s;
+  };
+  let runB2 = budgets.includes('B2');
+  if (runB2) {
+    const s = await pinchSchedule(vp);
+    if (s === null) {
+      for (const scenario of ['pan', 'zoom', 'focus'])
+        recordClaim(`B2 ${scenario} ${label}`, {
+          verdict: 'inconclusive',
+          summary:
+            'the pinch and move calibration was never admitted, or its lock failed the generator floor',
+        });
+      runB2 = false;
+    } else schedules[vp] = s;
+  }
+  if (schedules[vp] !== undefined) {
+    const s = schedules[vp];
+    log(
+      `pinch schedule ${label}: out ×${s.out.toFixed(3)}, in ×${s.in.toFixed(3)}, lock ${JSON.stringify(s.lock)}`,
+    );
+  }
+  // Controls (BM5): each must read fail by its budget's name before any real run; the clock map's
+  // first, since every budget reads through it.
+  const controls = n(PLAN.controls);
+  await clockControlled(vp, label);
+  if (budgets.includes('B1')) {
+    delay.pattern = /clinical-network-[^/]*\.json$/u;
+    delay.ms = 1500;
+    const units = await batched(`control B1 ${label}`, vp, controls, (browser) =>
+      b1Trial(browser, vp),
+    );
+    delay.pattern = null;
+    latencyClaim(`control B1 ${label}`, numbers(units), controls, { p95: 1000 }, { control: true });
+    expectFail(`control B1 ${label}`);
+  }
+  if (runB2)
+    // The late final update is a real zoom change in the leg's own direction, so it runs on the
+    // zoom legs: a pan leg must hold its zoom.
+    for (const [
+      mode,
+      options,
+      scenario,
+      faultsOf,
+    ] of /** @type {[string, { busy?: number, control?: Record<string, number> }, string, (run: GestureRun) => string[]][]} */ ([
+      ['busy draw', { busy: 40 }, 'pan', (run) => bindingFaults(run, { every: 40 })],
+      [
+        'late first update',
+        { control: { firstLate: 200 } },
+        'pan',
+        (run) => bindingFaults(run, { once: 200 }),
+      ],
+      ['late final update', { control: { finalLate: 200 } }, 'zoom', lateFaults],
+    ])) {
+      const units = await batched(`control B2 ${mode} ${label}`, vp, controls, (browser, period) =>
+        b2Run(browser, vp, scenario, scheduleOf(), { ...options, period }),
+      );
+      cadenceClaim(
+        `control B2 ${mode} ${label}`,
+        runsOf(units, expectedInput(scenario, scheduleOf())),
+        PERIOD.nominal,
+        controls,
+        { control: true },
+      );
+      expectFail(`control B2 ${mode} ${label}`);
+      witnessed(`control B2 ${mode} ${label}`, units, faultsOf);
+    }
+  if (budgets.includes('B3')) {
+    for (const [mode, control] of /** @type {[string, Record<string, number>][]} */ ([
+      ['busy', { selectBusy: 300 }],
+      ['early paint', { earlyPaint: 300 }],
+    ])) {
+      const units = await batched(`control B3 ${mode} ${label}`, vp, controls, (browser, _p, i) =>
+        selectionInstance(browser, vp, i, { control }),
+      );
+      latencyClaim(
+        `control B3 ${mode} ${label}`,
+        byItem(units, 'opioid-therapy'),
+        controls,
+        { p95: 200, p50: 100 },
+        { control: true },
+      );
+      expectFail(`control B3 ${mode} ${label}`);
+    }
+    // The content control: a generation never drawn while an offscreen canvas clears.
+    const units = await batched(
+      `control B3 missing frame ${label}`,
+      vp,
+      Math.min(controls, 3),
+      (browser, _p, i) =>
+        selectionInstance(browser, vp, i, { control: { phantom: 1 }, timeout: 5000 }),
+    );
+    expectRefused(`control B3 missing frame ${label}`, units, 3 * Math.min(controls, 3));
+  }
+  if (budgets.includes('B4')) {
+    // The smallest set held 1,500 ms must already fail.
+    const smallest = /** @type {TraceSet} */ (sets[0]);
+    const units = await batched(`control B4 ${label}`, vp, controls, (browser) =>
+      coldTrace(browser, vp, smallest, { layoutHold: 1500 }),
+    );
+    latencyClaim(
+      `control B4 ${label}`,
+      numbers(units),
+      controls,
+      { p95: 1000 },
+      { control: true, set: smallest.key },
+    );
+    expectFail(`control B4 ${label}`);
+  }
+  if (controlFailed || flag('--controls-only')) return;
+  if (budgets.includes('B3') && vp === 375) {
+    const b = await batch(`overhead ${label}`, vp, 1, (browser) =>
+      overheadPairs(browser, vp, n(PLAN.overheadPairs)),
+    );
+    const unit = b.units[0];
+    if (b.status === 'ok' && unit !== undefined && !isRefused(unit)) {
+      /** @param {{ traced: number[], untraced: number[] }} p */
+      const paired = (p) => p.traced.map((t, i) => t - /** @type {number} */ (p.untraced[i]));
+      const diffs = paired(unit.selection);
+      const untraced = quantile(unit.selection.untraced, 0.5);
+      const median = quantile(diffs, 0.5);
+      const exceeded = median > Math.max(2, 0.05 * untraced);
+      overhead = {
+        exceeded,
+        selection: {
+          ...unit.selection,
+          differences: diffs,
+          median,
+          iqr: [quantile(diffs, 0.25), quantile(diffs, 0.75)],
+        },
+        cadence: { ...unit.cadence, differences: paired(unit.cadence) },
+      };
+      log(
+        `overhead: selection median paired difference ${median.toFixed(2)} ms against ${untraced.toFixed(1)} ms untraced${exceeded ? ' — every decisive claim reads inconclusive: overhead' : ''}`,
+      );
+    } else log(`overhead: ${b.status} — not measured`);
+  }
+  if (budgets.includes('B1')) {
+    await batched(`warm-up B1 ${label}`, vp, PLAN.warmB1, (browser) => b1Trial(browser, vp));
+    const units = await batched(`B1 ${label}`, vp, n(PLAN.B1), (browser) => b1Trial(browser, vp));
+    latencyClaim(
+      `B1 ${label}`,
+      numbers(units),
+      n(PLAN.B1),
+      { p95: 1000 },
+      { refused: refusedOf(units) },
+    );
+  }
+  if (runB2)
+    for (const scenario of ['pan', 'zoom', 'focus']) {
+      const units = await batched(`B2 ${scenario} ${label}`, vp, n(PLAN.B2), (browser, period) =>
+        b2Run(browser, vp, scenario, scheduleOf(), { period }),
+      );
+      cadenceClaim(
+        `B2 ${scenario} ${label}`,
+        runsOf(units, expectedInput(scenario, scheduleOf())),
+        PERIOD.nominal,
+        n(PLAN.B2),
+        { refused: refusedOf(units) },
+      );
+    }
+  if (budgets.includes('B3')) {
+    const units = await batched(`B3 ${label}`, vp, n(PLAN.B3), (browser, _p, i) =>
+      selectionInstance(browser, vp, i),
+    );
+    for (const target of TARGETS)
+      latencyClaim(
+        `B3 ${target} ${label}`,
+        byItem(units, target),
+        n(PLAN.B3),
+        { p95: 200, p50: 100 },
+        { refused: refusedOf(units) },
+      );
+  }
+  if (budgets.includes('B4')) {
+    for (const set of sets) {
+      const units = await batched(`B4 cold ${set.key} ${label}`, vp, n(PLAN.B4), (browser) =>
+        coldTrace(browser, vp, set),
+      );
+      latencyClaim(
+        `B4 cold ${set.key} ${label}`,
+        numbers(units),
+        n(PLAN.B4),
+        { p95: 1000 },
+        { refused: refusedOf(units), size: set.ids.length, digest: set.digest },
+      );
+    }
+    const units = await batched(`B4 warm ${label}`, vp, n(PLAN.B4), (browser, _p, i) =>
+      warmTraces(browser, vp, sets, i),
+    );
+    for (const set of sets)
+      latencyClaim(
+        `B4 warm ${set.key} ${label}`,
+        byItem(units, set.key),
+        n(PLAN.B4),
+        { p95: 1000 },
+        { refused: refusedOf(units), size: set.ids.length, digest: set.digest },
+      );
+  }
+};
+
+try {
+  if (flag('--pilot')) await pilot();
+  else for (const vp of viewports) if (!controlFailed) await campaign(vp);
+} catch (cause) {
+  writeRecord();
+  server.close();
+  fatal(
+    `harness failure: ${cause instanceof Error ? (cause.stack ?? cause.message) : String(cause)}`,
+  );
+}
+
+// BM6: tracing that costs too much leaves every decisive claim inconclusive, never a product fail.
+if (overheadExceeded())
+  for (const c of claims)
+    if (c.control !== true && c.verdict !== 'pilot') c.verdict = 'inconclusive';
+writeRecord();
+server.close();
+clearTimeout(watchdog);
+const real = claims.filter((c) => c.control !== true && c.verdict !== 'pilot');
+const exit = controlFailed
+  ? 3
+  : real.some((c) => c.verdict === 'fail')
+    ? 1
+    : real.some((c) => c.verdict !== 'pass')
+      ? 2
+      : 0;
+const tally = ['pass', 'fail', 'inconclusive']
+  .map((v) => `${String(real.filter((c) => c.verdict === v).length)} ${v}`)
+  .join(', ');
+log(
+  `${String(real.length)} claims: ${tally}; controls ${controlFailed ? 'DID NOT ALL FIRE' : 'fired'}${overheadExceeded() ? '; inconclusive: overhead (BM6)' : ''}; record ${relative(ROOT, join(out, 'run.json'))}`,
+);
+process.exit(exit);

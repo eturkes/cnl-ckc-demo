@@ -61,6 +61,7 @@ record is `.claude/rules/firing.md`.
 | `visual-qa` | a box planted wider than the viewport | text | `.claude/rules/gate.md Control: a box planted wider than the viewport must read as overflow at each width` |
 | `graph:check` | one edge drawn dashed; `SEPARATION_PX` set to 0 | text | `.claude/rules/firing.md one edge's `line-style` set to `dashed` in the mounted graph` |
 | `layout:check` | a strict reveal comparison, and ten more renderer or page defects | mutate | `inv layout:check: a label shows only past its reveal zoom` |
+| `layout:budget` | each budget's control: a delayed asset, a busy draw, a busy or early-painting selection, a held layout | text | `.claude/rules/firing.md each budget's control before its real runs` |
 | `mutate` | a mutant its check did not bind | commit | `0273a6a E03 came back GREEN` |
 | `stryker` | — | none | `reports every mutant left alive; the credit it grants is recorded per unit, never graded` |
 | `chat:live` | the bridge relaying a fake whose answer cites a query it never ran | text | `.claude/rules/firing.md `CHAT_LIVE_CONTROL=no-kb pnpm chat:live` runs Vite and the bridge in process and calls no model` |
@@ -168,6 +169,7 @@ record is `.claude/rules/firing.md`.
 | `tests/mutant-anchors.test.ts` | off | exported-query mutant names an anchor absent from its producer | mutate | `inv mutant-anchors: exported-query mutant retains a stale anchor` |
 | `tests/network-codebook.test.ts` | off | an uncoded concept passing classify; the asset dropping every class; a codebook entry departing from its coding record | mutate | `inv network-codebook: an uncoded concept passes classify` |
 | `tests/network-fields.test.ts` | off | default-operator mutants of the producer the projection suite leaves alive | text | `.agent/contracts/mnt5-stryker.md killed by F1–F24 alone` |
+| `tests/layout-budget.test.ts` | off | a draw presenting at its first reporter whatever its state; an interval under half a period holding no frame; a gesture window running on into the next leg | mutate | `inv layout-budget: a draw presents at its first reporter, whatever its state` |
 | `tests/network-layout.test.ts` | off | a cache hit with its anchors off one row; a child holding a timer after its layout; a focus edge pointing up; a separation zoom without the pair gap | mutate | `inv network-layout: a cache hit with its anchors off one row passes` |
 | `tests/network-projection.test.ts` | off | a negated or negation-as-failure condition starting a line | mutate | `inv network-projection: a negated or negation-as-failure condition starts a line` |
 | `tests/page-viewer.dom.test.ts` | off | failed page draw leaves retry button disabled | mutate | `C3 a failed page draw keeps Load page viewer disabled` |

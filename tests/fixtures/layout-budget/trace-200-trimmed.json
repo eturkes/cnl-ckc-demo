@@ -1,0 +1,6215 @@
+[
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "X",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518216320,
+    "dur": 582,
+    "args": { "begin_frame_id": 39 }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "X",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518266023,
+    "dur": 202762,
+    "args": { "begin_frame_id": 42 }
+  },
+  {
+    "name": "budget:draw:2:0",
+    "cat": "blink.user_timing",
+    "ph": "I",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518467298,
+    "args": { "data": { "startTime": 892.5 } }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "X",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518469038,
+    "dur": 202766,
+    "args": { "begin_frame_id": 54 }
+  },
+  {
+    "name": "budget:draw:3:0",
+    "cat": "blink.user_timing",
+    "ph": "I",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518670567,
+    "args": { "data": { "startTime": 1095.799999952316 } }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "X",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518672962,
+    "dur": 202807,
+    "args": { "begin_frame_id": 66 }
+  },
+  {
+    "name": "budget:draw:4:0",
+    "cat": "blink.user_timing",
+    "ph": "I",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518873932,
+    "args": { "data": { "startTime": 1299.100000143051 } }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "X",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518875873,
+    "dur": 203545,
+    "args": { "begin_frame_id": 78 }
+  },
+  {
+    "name": "budget:draw:5:0",
+    "cat": "blink.user_timing",
+    "ph": "I",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088519077889,
+    "args": { "data": { "startTime": 1503.100000143051 } }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "X",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088519080440,
+    "dur": 204092,
+    "args": { "begin_frame_id": 90 }
+  },
+  {
+    "name": "budget:draw:6:0",
+    "cat": "blink.user_timing",
+    "ph": "I",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088519282849,
+    "args": { "data": { "startTime": 1708 } }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "X",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088519284624,
+    "dur": 203686,
+    "args": { "begin_frame_id": 103 }
+  },
+  {
+    "name": "budget:draw:7:0",
+    "cat": "blink.user_timing",
+    "ph": "I",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088519486371,
+    "args": { "data": { "startTime": 1911.600000143051 } }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "X",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088519489969,
+    "dur": 202357,
+    "args": { "begin_frame_id": 115 }
+  },
+  {
+    "name": "budget:draw:8:0",
+    "cat": "blink.user_timing",
+    "ph": "I",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088519690532,
+    "args": { "data": { "startTime": 2115.700000047684 } }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "X",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088520171261,
+    "dur": 1577,
+    "args": { "begin_frame_id": 156 }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "X",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088520332713,
+    "dur": 868,
+    "args": { "begin_frame_id": 166 }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "s",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518216320,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "f",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518216831,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "s",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518266023,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "f",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518468242,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "s",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518469038,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "f",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518671661,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "s",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518672962,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "f",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518875254,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "s",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518875873,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "f",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088519079235,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "s",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088519080440,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "f",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088519283804,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "s",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088519284624,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "f",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088519487898,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "s",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088519489969,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "f",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088519691532,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "s",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088520171261,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "f",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088520172798,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "s",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088520332713,
+    "args": {}
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "cat": "cc,benchmark",
+    "ph": "f",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088520332821,
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197103,
+    "tid": 3197103,
+    "ts": 1088517740882,
+    "id2": { "local": "0x1" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 10,
+        "state": "STATE_NO_UPDATE_DESIRED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197103,
+    "tid": 3197103,
+    "ts": 1088517757711,
+    "id2": { "local": "0x1" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088517898639,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 20,
+        "state": "STATE_NO_UPDATE_DESIRED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088517916461,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518181960,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 37,
+        "state": "STATE_NO_UPDATE_DESIRED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518196110,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518198626,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 38,
+        "state": "STATE_NO_UPDATE_DESIRED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518199384,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518215292,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 39,
+        "state": "STATE_PRESENTED_ALL",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518231958,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 40,
+        "state": "STATE_NO_UPDATE_DESIRED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518231978,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518232399,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197103,
+    "tid": 3197103,
+    "ts": 1088518248644,
+    "id2": { "local": "0x1" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 41,
+        "state": "STATE_PRESENTED_ALL",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518248644,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 41,
+        "state": "STATE_NO_UPDATE_DESIRED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518249235,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518257730,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_PRESSED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088518261149,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197103,
+    "tid": 3197103,
+    "ts": 1088518265306,
+    "id2": { "local": "0x1" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518265310,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 42,
+        "state": "STATE_PRESENTED_ALL",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518265310,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 42,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518265438,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518273889,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518281186,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518281976,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 43,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518282229,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518282386,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518290676,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518290854,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518298078,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518298638,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 44,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518299040,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518299180,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518307401,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518307568,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518314752,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518315304,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 45,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518315768,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518315901,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518324153,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518324326,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518331551,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518331970,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 46,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518332573,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518332712,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518340934,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518341108,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518348304,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518348636,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 47,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518349320,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518349473,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518357689,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518357833,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518365067,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518365302,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 48,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518366075,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518366244,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518374448,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518374601,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518381782,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518381968,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 49,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518382862,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518382978,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518391206,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518391372,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518398573,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518398634,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 50,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518398723,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518398858,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518408042,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518408187,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518414388,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518415300,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 51,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518415407,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518415537,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518423755,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518423875,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518431097,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518431966,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 52,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518432471,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518432581,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518440829,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518440974,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518448137,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518448632,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 53,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518449160,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518449276,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518457572,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518457738,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518464931,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518465298,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 54,
+        "state": "STATE_PRESENTED_ALL",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518465298,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 54,
+        "state": "STATE_PRESENTED_PARTIAL",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518465954,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518466108,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518474659,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518481964,
+    "id2": { "local": "0x40" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 55,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518481981,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518481981,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518481981,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518482886,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518483037,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518491270,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518491442,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518498630,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 56,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518498655,
+    "id2": { "local": "0x40" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518498819,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518498956,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518507185,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518507383,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518515296,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 57,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518515636,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518515729,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518515813,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518524048,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518524198,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518531962,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 58,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518532332,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518532379,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518532512,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518540736,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518540922,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518548628,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 59,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518549092,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518549127,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518549295,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518557490,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518557857,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518565294,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 60,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518566061,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518566124,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518566295,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518574525,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518574867,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518581960,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 61,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518582064,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518582189,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518582238,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518590474,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518590762,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518598626,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 62,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518598949,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518598970,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518599117,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518607275,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518607442,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518615292,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 63,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518615855,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518615871,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518616150,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518624445,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518624622,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518631958,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 64,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518632317,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518632322,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518632481,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518640694,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518640850,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518648624,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 65,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518648995,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518649051,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518649237,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518657450,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518657646,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518665290,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 66,
+        "state": "STATE_PRESENTED_ALL",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518665290,
+    "id2": { "local": "0x40" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 66,
+        "state": "STATE_PRESENTED_PARTIAL",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518665798,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518665865,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518666068,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518674044,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518681956,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 67,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518681975,
+    "id2": { "local": "0x40" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518681975,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518681975,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518682352,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518682541,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518690464,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518690609,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518698622,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 68,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518698827,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518698833,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518698970,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518707147,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518707284,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518715288,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 69,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518715499,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518715551,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518715656,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518723855,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518724015,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518731954,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 70,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518732168,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518732245,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518732388,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518740596,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518740739,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518748620,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 71,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518748906,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518748929,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518749040,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518757191,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518757345,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518765286,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 72,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518765495,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518765558,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518765677,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518773903,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518774025,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518781952,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 73,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518782158,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518782259,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518782428,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518790694,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518790815,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518798618,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 74,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518798942,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518799011,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518799192,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518807466,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518807611,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518815284,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 75,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518815774,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518816265,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518816405,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518824623,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518824774,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518831950,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 76,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518832961,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518832962,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518833151,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518841358,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518841495,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518848616,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 77,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518848744,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518848884,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518848944,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518859116,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518859293,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518865282,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 78,
+        "state": "STATE_PRESENTED_ALL",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518865282,
+    "id2": { "local": "0x40" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 78,
+        "state": "STATE_PRESENTED_PARTIAL",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518865468,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518865536,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518865662,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518873909,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518874081,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518881948,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 79,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518881978,
+    "id2": { "local": "0x40" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518881978,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518881978,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518882621,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518890991,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518891158,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518898614,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 80,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518899133,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518899335,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518899391,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518907610,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518907785,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518915280,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 81,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518915645,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518915703,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518915785,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518923977,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518924140,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518931946,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 82,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518932290,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518932339,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518932553,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518940811,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518940982,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518948612,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 83,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518949085,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518949164,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518949301,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518957553,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518957721,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518965278,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 84,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518965898,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518965934,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518966088,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518974336,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518974484,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518981944,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 85,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518982174,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518982195,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518982300,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518990589,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518990793,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518998610,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 86,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518998979,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518999033,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088518999140,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519007373,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519007584,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519015276,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 87,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519015827,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519015836,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519015990,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519024186,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519024358,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519031942,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 88,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519032199,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519032202,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519032341,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519040584,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519040731,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519048608,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 89,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519048867,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519048942,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519049152,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519057376,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519057478,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519065274,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 90,
+        "state": "STATE_PRESENTED_ALL",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519065274,
+    "id2": { "local": "0x40" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 90,
+        "state": "STATE_PRESENTED_PARTIAL",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519065613,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519065730,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519065847,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519074016,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519074177,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519081940,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 91,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519082756,
+    "id2": { "local": "0x3c" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519091117,
+    "id2": { "local": "0x45" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519091280,
+    "id2": { "local": "0x45" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519098606,
+    "id2": { "local": "0x46" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 92,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519098645,
+    "id2": { "local": "0x40" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519098645,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519098645,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519099193,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519099375,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519099456,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519107687,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519107840,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519115272,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 93,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519115691,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519115733,
+    "id2": { "local": "0x46" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519115902,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519124050,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519124220,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519131938,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 94,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519132362,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519132450,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519132593,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519140784,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519140942,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519148604,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 95,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519149065,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519149148,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519149298,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519157506,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519157650,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519165270,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 96,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519165776,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519165848,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519165970,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519174167,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519174336,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519181936,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 97,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519182478,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519182559,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519182701,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519190944,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519191089,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519198602,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 98,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519199223,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519199321,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519199450,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519207736,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519207867,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519215268,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 99,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519215523,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519215545,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519215640,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519223903,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519224030,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519231934,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 100,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519232156,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519232238,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519232379,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519240537,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519240705,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519248600,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 101,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519248865,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519248915,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519249085,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519257268,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519257395,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519265266,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 102,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519265594,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519265615,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519265720,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519273923,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519274069,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519281932,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 103,
+        "state": "STATE_PRESENTED_ALL",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519281932,
+    "id2": { "local": "0x40" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 103,
+        "state": "STATE_PRESENTED_PARTIAL",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519282194,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519282274,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519282437,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519291168,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519298598,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 104,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519298647,
+    "id2": { "local": "0x40" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519298647,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519298647,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519298671,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519298813,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519307363,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519307494,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519315264,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 105,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519315688,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519315722,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519315841,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519324053,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519324221,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519331930,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 106,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519332436,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519332510,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519332582,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519340782,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519340949,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519348596,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 107,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519348835,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519348865,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519348970,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519351480,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_MOVED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519357327,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519365262,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 108,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519365470,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519381928,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 109,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519382836,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519398594,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 110,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519399036,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519415260,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 111,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519416200,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519431926,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 112,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519432431,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519448592,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 113,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519449612,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088519451480,
+    "id2": { "local": "0x3b" },
+    "args": { "event_latency": { "event_type": "TOUCH_RELEASED" } }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519465258,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 114,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519465870,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519481924,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 115,
+        "state": "STATE_PRESENTED_ALL",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519481924,
+    "id2": { "local": "0x40" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 115,
+        "state": "STATE_PRESENTED_PARTIAL",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519482072,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088519489193,
+    "id2": { "local": "0x3b" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519498590,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 116,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519498650,
+    "id2": { "local": "0x40" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519498650,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519498650,
+    "id2": { "local": "0x3c" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519515256,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 117,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519515586,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519531922,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 118,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519533109,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519548588,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 119,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519549271,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519565254,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 120,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519565555,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519581920,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 121,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519582695,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519598586,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 122,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519598931,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519615252,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 123,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519616129,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519631918,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 124,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519632344,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519648584,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 125,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519649530,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519665250,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 126,
+        "state": "STATE_DROPPED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519665753,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519681916,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 127,
+        "state": "STATE_PRESENTED_ALL",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519683026,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519698582,
+    "id2": { "local": "0x3d" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 128,
+        "state": "STATE_NO_UPDATE_DESIRED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519698651,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519698651,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519698651,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088519715764,
+    "id2": { "local": "0x3d" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088520165230,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 156,
+        "state": "STATE_NO_UPDATE_DESIRED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088520181896,
+    "id2": { "local": "0x25" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 157,
+        "state": "STATE_NO_UPDATE_DESIRED",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088520199616,
+    "id2": { "local": "0x25" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088520199616,
+    "id2": { "local": "0x4" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088520265580,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_PRESSED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088520272750,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088520315580,
+    "id2": { "local": "0x29" },
+    "args": { "event_latency": { "event_type": "TOUCH_RELEASED" } }
+  },
+  {
+    "name": "EventLatency",
+    "cat": "cc,benchmark,input,input.scrolling",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197203,
+    "ts": 1088520316951,
+    "id2": { "local": "0x29" },
+    "args": {}
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "b",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088520331890,
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 166,
+        "state": "STATE_PRESENTED_ALL",
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "PipelineReporter",
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "ph": "e",
+    "pid": 3197203,
+    "tid": 3197215,
+    "ts": 1088520348658,
+    "id2": { "local": "0x4" },
+    "args": {}
+  }
+]

@@ -46,6 +46,7 @@
     "kb:reproduce": "node tools/kb/reproduce.mjs",
     "kb:fetch": "node tools/kb/release.mjs",
     "layout:check": "node tools/layout-check.mjs",
+    "layout:budget": "node tools/layout-budget.mjs",
     "lint": "eslint . --max-warnings=0",
     "mutate": "node tools/mutate.mjs",
     "stryker": "stryker run tools/mutation/stryker.config.mjs && node tools/mutation/survivors.mjs",

@@ -96,7 +96,12 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   load ~10 beside other projects' Verus and Python gates timed out 4 cases — `clinical-answer-live`
   A2/A3, `marks-live` M5 + M9, `network-fields` F10 — and the three files alone passed 51/52 at
   load 5–9, F10 timing out again; F10 alone took 3476 ms (it derives the network twice), a
-  producer g4b leaves unchanged.
+  producer g4b leaves unchanged. Witness: `pnpm gate:fast` on the g4c harness tree at 1-min load
+  10–16 beside nedo-spyre's Python jobs went red in 10 files (`census` failing to collect,
+  `when-to-use-opioids/cdc2022-opioid-rec02: limit`; `engine-readonly-session` G4 hitting `limit`
+  after 7100 ms with its later G4/G5 cases failing in 1–35 ms on that session; the live
+  `clinical-*` files); `census` alone failed the same way at load 10–12 (`…rec01: limit`), and
+  `engine-readonly-session` alone passed 279/279 at load 14 — no file the harness touches.
   Witness: on the i7-6820HQ machine, three `binding:check` runs beside a resident CPU-bound
   process and other sessions' compiles and Prolog runs timed out 2–3 cases each at 1-min load
   12–18 — `network-fields` F10 in all three (7094 / 7983 / 7087 ms), `clinical-answer-live` A2/A3
