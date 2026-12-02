@@ -589,11 +589,19 @@ variant alike.
   whole). Done since: the admitted pilot read `stop: investigate`; the investigation (contract `g4.md`
   `### Results`, probes `wip/g4c-probe` `f11b897`, spikes `wip/g4c-spike` `c9de4af` per-element +
   `1b30161` segmented curves) put the fork to the user → WebGL geometry (Decisions). Next: g4d's
-  orientation — in flight: `researcher-7` (own WebGL2 layer), `researcher-8` (sigma.js), `scientist-4`
-  (the spike check, draft `.scratch/g4c/g4d-check-draft.md`); markers + reports in
-  `.scratch/agents/roster.md`. Then spikes (one builder teammate each), consultants, advisor; then
-  g4d's unit; then g4c's admitted pilot (after S7's recalibration protocol) + campaign on the new
-  renderer. n3 runs beside the orientation wait (independent of the renderer). Then n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
+  orientation — done: `researcher-7` (own WebGL2 layer: instanced screen-space quads, curves
+  tessellated in the vertex shader, analytic coverage, CPU picking kept) and `researcher-8` (sigma
+  4.0.6 fits only through custom layer programs; direct WebGL = the parity baseline), reports
+  `.scratch/agents/researcher-{7,8}.md`; `scientist-4` done (`.scratch/agents/scientist-4.md`): Q1 unsound — the P1 draw mark +
+  PresentedAll cannot tell stale geometry behind fresh labels (probe
+  `.scratch/agents/scientist-4/endpoint-probe.mjs`) ⇒ a per-layer content-version witness in one
+  presented composite, validated by delaying each layer, else `inconclusive: endpoint`; Q2–Q6 amend
+  (an instrument unit first; neutral primitive + final-pixel checks in motion; C1 n = 1 never drops an
+  arm; a predeclared C2 tie rule; a direction case: depression ↔ depression treatment 3/1, the two
+  26-line fans being one-way). Next: rule those rows → fix the check in `g4.md`; spikes (one builder teammate
+  each, worktree); ≥ 3 consultants + the advisor on the ruling → `Decisions`; g4d's unit; g4c's
+  admitted pilot (after S7's recalibration protocol) + campaign on the new renderer. n3 landed
+  `984a7bb` (CI ). Then n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
   `playwright`'s pinned headless shell, `pnpm layout:budget` its full Chromium headed on the X11
   display, never chromiumfish (`.claude/rules/toolchain.md`). No teammate runs. Owed: the user's
   approval of the g7 old-check → new-check mapping. Branches: `wt/tester-7` `cd5e569` (acceptance
@@ -627,7 +635,7 @@ variant alike.
   check-graded spike per finalist (builder teammates), ≥ 3 `consultant`s + the advisor on the
   ruling → `Decisions`; then the unit: contract `g4.md` `## Canvas adapter` amended, a blind
   rendered lane, geometry in WebGL, labels in Canvas 2D; before g4c's campaign.
-- [ ] n3 answer panel: page-wide date control; the exclusion line on every answer; the
+- [x] 984a7bb n3 answer panel: page-wide date control; the exclusion line on every answer; the
   superseded group struck, or unstruck under its own heading when the date precedes it; the
   `Superseded <date> · <citation>` facts line; every new string in `en.ts` + `ja.ts`.
   - n30 request (user, verbatim; its graph half lands in g2): **Scope exclusions and superseded statements do not surface** — the
