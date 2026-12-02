@@ -47,6 +47,8 @@ describe('runtime clinical answers', () => {
     );
   });
 
+  // Twelve live derivations under a user-approved 30 s timeout: a slower host's CPU, not load,
+  // carried them past vitest's 5000 ms default.
   it('A2/A3 every derived answer and source id is term-identical to u1 oracle', () => {
     // `==` inside Prolog, not a rendered-string compare: the grading must not depend on how
     // either side writes a term.
@@ -73,7 +75,7 @@ describe('runtime clinical answers', () => {
       }
     }
     expect(graded).toBe(12);
-  });
+  }, 30_000);
 
   it('A4 the payload carries no clinical_advice fact, only the derivation rules', () => {
     // u4 split the rule: `/3` projects `/4`, and `/4` binds the proof the ladder shows. Two

@@ -332,6 +332,8 @@ describe('clinical network fields', () => {
     });
   });
 
+  // Two network derivations under a user-approved 30 s timeout: a slower host's CPU, not load,
+  // carried them past vitest's 5000 ms default.
   it('F10 networkAsset writes the projection under its digest envelope', () => {
     const input = 'f'.repeat(64);
     const read = (name: string): Buffer => readFileSync(join(root, 'tools', 'kb', name));
@@ -362,7 +364,7 @@ describe('clinical network fields', () => {
       lines: model.lines.length,
       loops: model.loops.length,
     });
-  });
+  }, 30_000);
 
   it('F11 a document kind follows its section heading alone', () => {
     const sections = {

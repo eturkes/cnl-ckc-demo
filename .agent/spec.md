@@ -252,11 +252,15 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   spell a compound fails closed. Approved edit (n13): `tests/engine-u2-port.test.ts` builds
   `nativeCompound` values shaped like swipl-wasm's own, and P3.10 builds its value before spying;
   every assertion stays.
-- **The answer-map case carries a 30 s timeout** (`tests/graph-live.test.ts`), an approved edit:
-  the second machine's i7-8650U runs the suite 3.3× slower than the Core Ultra 7 268V, and the
-  case timed out at 5480 / 5962 ms against vitest's 5000 ms default from a 1-min load below 2 —
-  CPU speed, not load, so the load-envelope ruling stands (`.claude/rules/gate.md`). Host-bound
-  figures read per host: n16's re-open bound is 45 s on the first machine, 110 s on the second.
+- **Three cases carry a 30 s timeout**, each an approved edit on a red measured from a quiet host
+  against vitest's 5000 ms default — CPU speed, not load, so the load-envelope ruling stands
+  (`.claude/rules/gate.md`); every assertion stays. The answer-map case
+  (`tests/graph-live.test.ts`): 5480 / 5962 ms from a 1-min load below 2 on the second machine's
+  i7-8650U, which runs the suite 3.3× slower than the Core Ultra 7 268V. `tests/network-fields.test.ts`
+  F10 and `tests/clinical-answer-live.test.ts` A2/A3: 9066–10268 ms and 5184–7898 ms inside the
+  full suite on the third machine's i7-6820HQ, from a 1-min load of 2.3–2.4 that one resident
+  CPU-bound thread holds there; alone they take 3.5 s and 2.7 s. Host-bound figures read per host:
+  n16's re-open bound is 45 s on the first machine, 110 s on the second.
 - **The queued-cancel case queues its cancel as step 2 begins** (`tests/solution-streaming.test.ts`),
   an approved edit: its cancel rode a 5 ms timer armed after answer 1, and a stall of 4 ms or more
   before the session's own yield let it land before step 2 on a sound tree. Every assertion stays.
