@@ -576,15 +576,17 @@ variant alike.
   + support + fixture; tester-14 `44fe119`), 4 `inv layout-budget` mutants, the contract
   `.agent/contracts/g4.md` `## Budgets (g4c)`. Validated unadmitted: `dev/all6` (every budget
   control with its witness) and `dev/pilot16-1` on this machine (pilot controls fired, pair 1
-  whole). Done since: the admitted pilot read `stop: investigate` and the
-  investigation located the cost — the GPU process replaying the full view's vector display list,
-  ~40–47 ms a frame (contract `g4.md` `### Results`; probes on `wip/g4c-probe` `4467b92`).
-  In flight: `scientist-3` (astra) appraising S1–S9 → `.scratch/agents/scientist-3.md`, marker
-  `scientist-3-DONE-1`. Next: rule its rows; spike the surviving fix in a scratch worktree (a
-  gesture-time geometry cache with live labels, its settle predicate fixed first in its own unit),
-  screened by the probe; a fresh `--calibrate` on a settled host (the first reference ran 6 % slow);
-  rerun the pilot (6 whole pairs) → campaign or a renderer reopen; results → the contract; tick
-  g4c. kbc runs beside the wait. Then n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
+  whole). Done since: the admitted pilot read `stop: investigate`; the cost = CPU
+  work in the GPU process replaying the full view's vector paths, tracking each path's bounds
+  (contract `g4.md` `### Results`; probes `wip/g4c-probe` `f11b897`); scientist-3 ruled (cache out);
+  spike per-element paths `wip/g4c-spike` `c9de4af` (worktree `.scratch/worktrees/g4c-spike`): zoom
+  near budget, pan still missing (one dev run). Next, in order: the B2 baseline of the current build
+  beside the spike (running: `.scratch/g4c/b2-ab.log`); the pan camera's replay per frame in the
+  probe; exact variants on the spike (off-screen line culling, straight lines as the residue
+  check); `pnpm layout:check` on the spike (eligibility); then, if it still misses, put the fork to
+  the user with the numbers — a WebGL geometry + Canvas labels spike (its own unit + rendered
+  oracle), a lighter full view, or deferring B2; an admitted repilot after S7's recalibration
+  protocol; tick g4c. Then n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
   `playwright`'s pinned headless shell, `pnpm layout:budget` its full Chromium headed on the X11
   display, never chromiumfish (`.claude/rules/toolchain.md`). No teammate runs. Owed: the user's
   approval of the g7 old-check → new-check mapping. Branches: `wt/tester-7` `cd5e569` (acceptance
@@ -603,7 +605,7 @@ variant alike.
   adapter's bytes from `wip/g4b-cytoscape-arm` `9819f7c`, formatted into
   `tools/layout-budget/cytoscape-arm.ts`); batches run
   only on BM host admission, else `inconclusive`; a miss reopens the renderer; before g5.
-- [ ] kbc gate defect: `kb:build` reports `cached` over a stale layout — its cache predicate
+- [x] 00a7f8e kbc gate defect: `kb:build` reports `cached` over a stale layout — its cache predicate
   (`tools/kb/build.mjs` `cached &&` chain) compares the bag input, source, swipl-wasm, catalog and
   graph schema, never the layout's input closure, which hashes `pnpm-lock.yaml` among its parts
   (`tools/kb/layout.mjs` `['lockfile', …]`); after the lockfile-only `8ac4314` this tree kept the
