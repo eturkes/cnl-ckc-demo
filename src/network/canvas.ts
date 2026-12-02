@@ -283,6 +283,7 @@ export const mountNetworkCanvas = (
     ctx.strokeStyle = base['--graph-edge'];
     ctx.fillStyle = base['--graph-edge'];
     ctx.lineWidth = lineWidth;
+    ctx.lineCap = 'butt';
     const heads: number[] = [];
     for (const li of lines) {
       const line = m.lines[li] as ModelLine;
@@ -308,11 +309,30 @@ export const mountNetworkCanvas = (
       const tl = bent === 0 ? 0 : Math.hypot(ex - cx, ey - cy);
       const ux = tl > 0 ? (ex - cx) / tl : (bx - ax) / length;
       const uy = tl > 0 ? (ey - cy) / tl : (by - ay) / length;
-      ctx.beginPath();
-      ctx.moveTo(ax, ay);
-      if (bent === 0) ctx.lineTo(ex, ey);
-      else ctx.quadraticCurveTo(cx, cy, ex, ey);
-      ctx.stroke();
+      if (bent === 0) {
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+      } else {
+        // A curve = straight single-segment strokes, each Skia's cheap line op; n keeps every chord
+        // within 0.5 px of the quadratic (error = bulge / n², bulge = |bent| × PARALLEL_STEP).
+        const n = Math.ceil(Math.sqrt((Math.abs(bent) * PARALLEL_STEP) / 0.5));
+        let px = ax;
+        let py = ay;
+        for (let s = 1; s <= n; s++) {
+          const t = s / n;
+          const u = 1 - t;
+          const qx = u * u * ax + 2 * u * t * cx + t * t * ex;
+          const qy = u * u * ay + 2 * u * t * cy + t * t * ey;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(qx, qy);
+          ctx.stroke();
+          px = qx;
+          py = qy;
+        }
+      }
       heads.push(
         ex,
         ey,
