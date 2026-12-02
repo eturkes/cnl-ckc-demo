@@ -628,6 +628,10 @@ variant alike.
   `tests/network-layout.test.ts` G1 read red until `kb:build --force`. Accept: a plain `kb:build`
   after a closure-only change re-derives the layout, seen red first on a planted closure part; the
   asset checks stay as they are.
+- [ ] g4i `kernel` budget instrument for a two-layer renderer (g4.md `### Results` g4d spike check,
+  scientist-4 Q1–Q6): a per-layer content witness in one presented composite with delay/omit controls,
+  the C0 fidelity cameras, a GL-primitive + pixel oracle, the C2 tie rule; a grader change in its own
+  unit, before any g4d spike grades.
 - [ ] g4d `kernel` WebGL geometry layer (user ruling): orientation first — a `researcher` per candidate
   (an own WebGL2 layer, sigma.js), the budget check for spikes (each spike implements the adapter
   `src/network/canvas.ts` exports, timed through the harness's canvas arm) with a `scientist` on the
