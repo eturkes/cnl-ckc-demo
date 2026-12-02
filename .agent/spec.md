@@ -558,13 +558,18 @@ variant alike.
   sizes read back, a pixel sample, the tallest subject block panned to its last reading; blind
   lane from a `tester`; before g5.
 - [ ] RESUME: finish line in force = the IMPLEMENT body's `Met when`, body verbatim in
-  `.scratch/body.md`. The project moved to a third machine (i7-6820HQ, openSUSE; host, path,
-  toolchain, display, load + first timings → its gitignored `CLAUDE.local.md`), with every ref,
-  `.scratch/` and the gate ledger; the i7-8650U copy = a stale duplicate. BLOCKER for g4c's runs
+  `.scratch/body.md`. The project runs on a third machine (i7-6820HQ, openSUSE), with every ref,
+  `.scratch/` and the gate ledger; the i7-8650U copy = a stale duplicate. Its gitignored
+  `CLAUDE.local.md` = the first read there: toolchain, agent setup (one Haiku teammate lane, the
+  fresh-context roles = MAIN's own pass), display, load, timings, recipes. Ready there: `pnpm gate`
+  + every release lane green but `graph:check` (C6, host-bound: queue row); a local full gate can
+  still flake there on cases near vitest's 5 s default (queue row `The live-engine suites time out
+  inside the load envelope`) ⇒ `pnpm ci:gate` decides a unit. BLOCKER for g4c's runs
   there: its one display is a VNC desktop where headed Chromium rasters on SwiftShader, so
   `pnpm layout:budget` reads every batch `inconclusive: gpu`, and a resident CPU-bound process holds
   about one of eight threads, so host admission (≥ 90 % idle) fails while it runs; no
-  `--calibrate` reference exists there. User ruling: decide at resume ⇒ `AskUserQuestion` before
+  `--calibrate` reference exists there; that desktop is also the user's tracked one, where a headed
+  run needs the user's go (user-level law). User ruling: decide at resume ⇒ `AskUserQuestion` before
   the first timing run, the pilot included — prepare that machine (an X session on its own Intel
   panel + that process paused per batch) | measure on the i7-8650U machine | another design.
   g4c in flight, UNCOMMITTED in the working tree, snapshot `wip/g4c-harness`
@@ -582,8 +587,8 @@ variant alike.
   `## RESUME`; then claims R110 + R137 from it, the suites rerun (last green before this session's
   driver edits), commit `.scratch/g4c/commit-msg.txt`, `pnpm ci:gate g4c-harness`. Then the
   admitted pilot (one pair read p95 33 ms / 13.8 % missed near the full view: the stop rule will say
-  investigate), the campaign per budget × viewport, results → the contract + an astra scientist's
-  appraisal, tick g4c; then n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
+  investigate), the campaign per budget × viewport, results → the contract + a `scientist`
+  appraisal (on that machine MAIN's own pass, the independent one owed to a `claude` session), tick g4c; then n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
   `playwright`'s pinned headless shell, `pnpm layout:budget` its full Chromium headed on the X11
   display, never chromiumfish (`.claude/rules/toolchain.md`). No teammate runs. Owed: the user's
   approval of the g7 old-check → new-check mapping. Branches: `wt/tester-7` `cd5e569` (acceptance
