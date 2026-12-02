@@ -399,6 +399,13 @@ consultants' tables → `.agent/contracts/gi-orientation.md`.
   earlier one), as README-dist `Proof traces` reads it — an approved T9 declared edit of the frozen
   `tools/kb/provenance.mjs`. Accepted cost: a clause filed under a later block whose ids all name
   earlier sentences is no longer caught.
+- **The network's geometry draws with WebGL; labels stay Canvas 2D** (user, g4c fork): the admitted
+  pilot read `investigate`, and the cost sat in the GPU process replaying the full view's vector
+  paths (`.agent/contracts/g4.md` `### Results`). Per-element paths (same picture) left the
+  full-network pan at 33 % missed; curves as straight pieces showed corners on wide fans; straight
+  lines drop the fans. Lines, arrowheads and dots move to a WebGL layer at screen-fixed sizes; the
+  Canvas 2D label layer, the layout asset and the reveal rule stay. It reopens MAIN's renderer ruling
+  below under the IMPLEMENT orientation steps (unit g4d).
 
 **MAIN (IMPLEMENT orientation)**, the readings three independent navigators share, and the
 consultant-amended method:
@@ -421,7 +428,8 @@ consultant-amended method:
   over the compiled clauses), never from text patterns; projection contract
   `.agent/contracts/g2.md`.
 - **Layout and label sizes compute at build time with Cytoscape's fcose; the network draws with
-  its own Canvas 2D renderer** (spike `wt/builder-41`; renderer g4b): a seeded fcose layout exits
+  its own renderer** — Canvas 2D at g4b (spike `wt/builder-41`), its geometry moving to WebGL by user
+  ruling (above, unit g4d): a seeded fcose layout exits
   cleanly once `cy.destroy()` stops its animation timer and writes byte-identical output twice;
   HarfBuzz boxes over the decompressed shipped font hold every drawn label; screen-fixed labels
   with a per-label reveal zoom show no ordinary overlap; focus views are laid out on their own
@@ -576,17 +584,12 @@ variant alike.
   + support + fixture; tester-14 `44fe119`), 4 `inv layout-budget` mutants, the contract
   `.agent/contracts/g4.md` `## Budgets (g4c)`. Validated unadmitted: `dev/all6` (every budget
   control with its witness) and `dev/pilot16-1` on this machine (pilot controls fired, pair 1
-  whole). Done since: the admitted pilot read `stop: investigate`; the cost = CPU
-  work in the GPU process replaying the full view's vector paths, tracking each path's bounds
-  (contract `g4.md` `### Results`; probes `wip/g4c-probe` `f11b897`); scientist-3 ruled (cache out);
-  spike per-element paths `wip/g4c-spike` `c9de4af` (worktree `.scratch/worktrees/g4c-spike`): zoom
-  near budget, pan still missing (one dev run). Next, in order: the B2 baseline of the current build
-  beside the spike (running: `.scratch/g4c/b2-ab.log`); the pan camera's replay per frame in the
-  probe; exact variants on the spike (off-screen line culling, straight lines as the residue
-  check); `pnpm layout:check` on the spike (eligibility); then, if it still misses, put the fork to
-  the user with the numbers — a WebGL geometry + Canvas labels spike (its own unit + rendered
-  oracle), a lighter full view, or deferring B2; an admitted repilot after S7's recalibration
-  protocol; tick g4c. Then n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
+  whole). Done since: the admitted pilot read `stop: investigate`; the investigation (contract `g4.md`
+  `### Results`, probes `wip/g4c-probe` `f11b897`, spikes `wip/g4c-spike` `c9de4af` per-element +
+  `1b30161` segmented curves) put the fork to the user → WebGL geometry (Decisions). Next: g4d's
+  orientation — researchers dispatched per candidate (`.scratch/agents/roster.md`), then the spike
+  check + scientist, spikes, consultants, advisor; then g4d's unit; then g4c's admitted pilot (after
+  S7's recalibration protocol) + campaign on the new renderer. Then n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
   `playwright`'s pinned headless shell, `pnpm layout:budget` its full Chromium headed on the X11
   display, never chromiumfish (`.claude/rules/toolchain.md`). No teammate runs. Owed: the user's
   approval of the g7 old-check → new-check mapping. Branches: `wt/tester-7` `cd5e569` (acceptance
@@ -613,6 +616,13 @@ variant alike.
   `tests/network-layout.test.ts` G1 read red until `kb:build --force`. Accept: a plain `kb:build`
   after a closure-only change re-derives the layout, seen red first on a planted closure part; the
   asset checks stay as they are.
+- [ ] g4d `kernel` WebGL geometry layer (user ruling): orientation first — a `researcher` per candidate
+  (an own WebGL2 layer, sigma.js), the budget check for spikes (each spike implements the adapter
+  `src/network/canvas.ts` exports, timed through the harness's canvas arm) with a `scientist` on the
+  two-canvas presented endpoint and on what replaces `layout:check`'s Canvas 2D call observation, a
+  check-graded spike per finalist (builder teammates), ≥ 3 `consultant`s + the advisor on the
+  ruling → `Decisions`; then the unit: contract `g4.md` `## Canvas adapter` amended, a blind
+  rendered lane, geometry in WebGL, labels in Canvas 2D; before g4c's campaign.
 - [ ] n3 answer panel: page-wide date control; the exclusion line on every answer; the
   superseded group struck, or unstruck under its own heading when the date precedes it; the
   `Superseded <date> · <citation>` facts line; every new string in `en.ts` + `ja.ts`.
