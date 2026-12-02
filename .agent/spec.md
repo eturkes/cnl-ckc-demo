@@ -408,6 +408,10 @@ consultants' tables → `.agent/contracts/gi-orientation.md`.
   lines drop the fans. Lines, arrowheads and dots move to a WebGL layer at screen-fixed sizes; the
   Canvas 2D label layer, the layout asset and the reveal rule stay. It reopens MAIN's renderer ruling
   below under the IMPLEMENT orientation steps (unit g4d).
+- **Labels stay a separate Canvas 2D layer above the WebGL geometry** (user, g4i: "the more correct
+  and visually appealing option, even at the cost of more work now"): every label drawn exactly as
+  today; g4i's instrument proves that both layers of one camera revision show in one presented frame,
+  rather than folding labels into the WebGL frame as sprites (a sub-pixel shift per label).
 
 **MAIN (IMPLEMENT orientation)**, the readings three independent navigators share, and the
 consultant-amended method:
