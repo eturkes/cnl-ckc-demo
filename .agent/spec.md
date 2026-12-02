@@ -576,13 +576,15 @@ variant alike.
   + support + fixture; tester-14 `44fe119`), 4 `inv layout-budget` mutants, the contract
   `.agent/contracts/g4.md` `## Budgets (g4c)`. Validated unadmitted: `dev/all6` (every budget
   control with its witness) and `dev/pilot16-1` on this machine (pilot controls fired, pair 1
-  whole). Next: the admitted pilot — `.scratch/g4c/quiet-run.sh pnpm exec node tools/layout-budget.mjs
-  --pilot --keep-traces --out .scratch/g4c/pilot-2` (development reads p95 33 ms, 15.6 % missed, a
-  165 ms freeze near the full view: the stop rule will likely say investigate ⇒ a discriminating
-  experiment on where those frames go, from the kept traces, before any campaign); then the
-  campaign per budget × viewport, each its own quiet run; results → the contract + a `scientist`
-  appraisal (plain `claude` launch: a GPT teammate; `fable` launch: MAIN's own pass, the
-  independent one owed); tick g4c; then kbc, n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
+  whole). Done since: the admitted pilot read `stop: investigate` and the
+  investigation located the cost — the GPU process replaying the full view's vector display list,
+  ~40–47 ms a frame (contract `g4.md` `### Results`; probes on `wip/g4c-probe` `4467b92`).
+  In flight: `scientist-3` (astra) appraising S1–S9 → `.scratch/agents/scientist-3.md`, marker
+  `scientist-3-DONE-1`. Next: rule its rows; spike the surviving fix in a scratch worktree (a
+  gesture-time geometry cache with live labels, its settle predicate fixed first in its own unit),
+  screened by the probe; a fresh `--calibrate` on a settled host (the first reference ran 6 % slow);
+  rerun the pilot (6 whole pairs) → campaign or a renderer reopen; results → the contract; tick
+  g4c. kbc runs beside the wait. Then n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
   `playwright`'s pinned headless shell, `pnpm layout:budget` its full Chromium headed on the X11
   display, never chromiumfish (`.claude/rules/toolchain.md`). No teammate runs. Owed: the user's
   approval of the g7 old-check → new-check mapping. Branches: `wt/tester-7` `cd5e569` (acceptance
