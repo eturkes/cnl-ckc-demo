@@ -608,10 +608,13 @@ variant alike.
   presented composite, validated by delaying each layer, else `inconclusive: endpoint`; Q2–Q6 amend
   (an instrument unit first; neutral primitive + final-pixel checks in motion; C1 n = 1 never drops an
   arm; a predeclared C2 tie rule; a direction case: depression ↔ depression treatment 3/1, the two
-  26-line fans being one-way). Rows ruled, all adopted (`g4.md` `### Results` g4d spike check). Next: g4i — contract drafted (`.agent/contracts/g4i.md`; design notes
-  `.scratch/g4c/g4i-design-notes.md`), in flight: `scientist-5` (astra) appraising G1–G4 →
-  `.scratch/agents/scientist-5.md`, marker `scientist-5-DONE-1`; then rule its rows → the
-  instrument in `tools/layout-budget*` with firing controls → `pnpm ci:gate g4i`; then spikes (one
+  26-line fans being one-way). Rows ruled, all adopted (`g4.md` `### Results` g4d spike check). Next: g4i — contract `.agent/contracts/g4i.md` ruled (scientist-5 G1–G7 in
+  `.scratch/agents/scientist-5.md`; user: production = most performant path, co-presentation
+  declared): build P1 counting a draw only when both layers drew in one callback (each layer's
+  revision logged), the per-run premise read-back (no desynchronized, no offscreen transfer,
+  preserveDrawingBuffer false, label canvas above), W3 controls (split callback, each layer omitted,
+  desynchronized, offscreen, z-order), screencast = C0 diagnostics, the declared assumption printed
+  on every verdict → the instrument in `tools/layout-budget*` with firing controls → `pnpm ci:gate g4i`; then spikes (one
   builder teammate each, worktree, an own WebGL2 layer; sigma.js only through custom layers); ≥ 3
   consultants + the advisor on the ruling → `Decisions`; g4d's unit; g4c's
   admitted pilot (after S7's recalibration protocol) + campaign on the new renderer. n3 landed
