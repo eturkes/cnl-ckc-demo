@@ -585,8 +585,10 @@ variant alike.
   <cmd>` (private X server `:7` on the Intel panel, resident CPU-bound services frozen per run; it
   refuses while the NVIDIA driver is loaded). Done this resume: kbc `00a7f8e`, n3 `984a7bb` (its
   missing firing rows + moved mutant anchor fixed `3c39f11`, ci:gate green), g4i (`.agent/contracts/g4i.md`).
-  Next = g4d's orientation: (1) the spike check, fixed + appraised by a `scientist` before any spike
-  grades — each spike = one more `pnpm layout:budget` arm implementing `src/network/canvas.ts`'s
+  Next = g4d's orientation: (1) the spike check — RULED (`.agent/contracts/g4d.md` K1–K5 from scientist-6,
+  `g4d-appraisal.md`); next its harness: arm registry refusing unknown names, per-arm B1/B3/B4 routes,
+  the GL-observation + pixel grader with every K3 control, the C2 block runner + K5 statistics, its
+  Intel panel qualification — before any spike grades. Draft it held: each spike = one more `pnpm layout:budget` arm implementing `src/network/canvas.ts`'s
   adapter (the layer gate + premises apply); scientist-4's C0 cameras (`g4.md` `### Results` g4d spike
   check) moving + settled, a GL-primitive + final-pixel oracle against the Canvas 2D reference on the
   same backend; a missing feature = `ineligible: <feature>`; the C2 tie rule declared (draft: C0 +

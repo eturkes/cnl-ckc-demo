@@ -7,30 +7,48 @@ spike check); instrument = g4i (`.agent/contracts/g4i.md`). Candidates: an own W
 (`.scratch/agents/researcher-7.md`), sigma.js 4.0.6 through custom layer programs (`researcher-8.md`),
 a one-surface variant with labels as one WebGL texture (the most-performant question).
 
-## The spike check (fixed now; a scientist appraises it before the first spike grades)
+## The spike check — ruled
 
-- **K1 seam.** Each spike = one module exporting `mount(host, onSelect)` + `NETWORK_FONT`, the adapter
-  `src/network/canvas.ts` exports (`show`, `zoomTo`, `camera`, `destroy`), plus `primitives()`: its
-  drawn geometry in device px for the current camera — dots `{id, x, y, r}`, lines `{id, from, to,
-  control?}`, arrows `{id, tip, left, right}`. Registered as `?arm=<spike>` in `tools/layout-budget/page.ts`;
-  g4i's layer gate + premises apply unchanged.
-- **K2 eligibility** (Q5). The contracted scene = the full asset and its focus views; the features =
-  `g4.md` `## Canvas adapter` R1–R6 (screen-fixed dot radius + stroke, parallel fans at
-  `PARALLEL_STEP`, quadratic curves, arrowheads `ARROW_LENGTH` × `ARROW_HALF_WIDTH` on the end tangent
-  at the target rim, the reveal rule, focus views, tap picking). A missing feature → `ineligible:
-  <feature>` before any timing.
-- **K3 fidelity C0** (Q2/Q3), on the panel display's Intel GPU, moving + settled: cameras = full fit,
-  fit × 1.25 and × 1.6 (centred and off-centre), zoom 1, the acute-pain focus, the opioid-therapy focus
-  + its block, the widest one-way fan, the mixed-direction fan (depression ↔ depression treatment, 3 / 1),
-  each on 288 × 320 @ 2, 343 × 440 @ 3 and 1152 × 660 @ 1, light + dark. Oracle: (a) `primitives()`
-  against the geometry derived from the layout asset + camera alone, ≤ 0.5 device px per point;
-  (b) final composited pixels against the Canvas 2D renderer at the same camera and backend — the
-  label layer byte-equal outside geometry; geometry pixels within a tolerance the scientist sets
-  before the first spike runs. Any miss → `C0 fail: <camera>`, the spike ineligible.
-- **K4 timing.** g4c's B1–B4 protocols (`g4.md` `## Budgets (g4c)`) per eligible spike, through the
-  harness; the decisive comparison = the paired pilot against the Canvas 2D arm under its stop rule.
-  C1 (Q4): an n = 1 development run is a diagnostic and never drops an arm.
-- **K5 tie rule C2** (declared now): a spike qualifies by C0 + every budget it is eligible for; among
-  qualifiers, the lower B2 missed-fraction upper bound wins; overlapping intervals = a tie, broken
-  in this order — no new runtime dependency over one (own WebGL2 before sigma.js), two canvases over the
-  one-surface sheet (labels drawn exactly as today), then fewer lines of renderer code.
+scientist-6's six amendments, all adopted (MAIN; record `.agent/contracts/g4d-appraisal.md`, probes
+`wip/g4d-appraisal` `f33c6a0`). Fixed before any spike grades; the full text of each rule = its row there.
+
+- **K1 seam** (Q1, Q6). An arm is registered by name; an unregistered name refuses — today
+  `tools/layout-budget/page.ts` falls back to Canvas 2D, fixed first. Each run names + hashes the arm's
+  loaded chunks, asset, font, driver/backend and topology. `primitives()` = optional diagnostics, never
+  evidence of a draw.
+- **K2 eligibility** (Q6), conjunctive: full, concept, rule and subject-null trace views; 1.5 CSS px
+  strokes, R6 rim + tangent, 7 × 6 CSS px heads, DPR backing, clipping, label font/wrap/halo/order,
+  pan/pinch/wheel about the input with clamps, resize/refit, dot-then-label picking, disposal; geometry on
+  a live hardware WebGL2 default framebuffer. Two-surface = a visible GL canvas + a transparent 2D sibling
+  above it (W4 + the declared assumption); one-surface = the GL canvas alone, the same full-resolution 2D
+  label sheet uploaded 1:1 and composited each frame. Each arm proves its identity on every budget route
+  before timing. Missing = `ineligible: <feature>`; unreadable = inconclusive.
+- **K3 fidelity C0** (Q1–Q3). A harness-owned expectation from the pinned scene + commanded camera; the
+  observed GL submissions (attribute/index/instance ranges, uniforms, viewport, final resolve) or
+  isolated primitives through the production path; and the final composite: sRGB8 device-pixel capture,
+  same backend. Outside a 1-device-px band around ideal boundaries ≤ 1/255 per channel at every pixel;
+  per-stroke slab width ≤ 0.35 and centre ≤ 0.45 device px, caps ≤ 0.45; heads/dots mass ≤ max(1 px²,
+  10 %), centroid ≤ 0.45. Labels: the transparent sheet + its 2D calls equal to the reference sheet
+  exactly; the composite against a native overlay of that sheet on the same candidate geometry. Raw bytes
+  against the old opaque single canvas = a separate compatibility measurement (a transparent sibling
+  over the same background differs ±1 code in 61–119 px per cell, headless). Cameras + gesture states =
+  Q3. Controls, each failing its named predicate on the actual path: 1-device-px normal/tangential
+  shifts, ±1 width, a missing head/stroke, +2-code colour, wrong fan/tangent, a stale camera, stale or
+  misordered labels, one coincident instance removed, a head omitted on the GPU while reported, a draw
+  into an uncomposited framebuffer. Headless qualification: 216/216 clean, 684/684 faults refused; the
+  Intel panel qualification is mandatory before spikes grade.
+- **K4 timing** (Q4). Selection ≠ certification. C2 compares every C0-eligible GL arm directly on one
+  primary — 375 × 812 @ 3, B2(a) full-fit pan, missed slots / total slots — in 30 complete balanced blocks
+  (three arms: five rounds of all six orders; two: fifteen rounds of both), order shuffled with a
+  published seed, one warmed fresh context + one full run per arm per block, the same commanded
+  displacement, after S7's calibration, no interim cuts; < 30 valid blocks = no speed conclusion. Then
+  g4c's six-pair pilot stays new renderer vs the frozen Cytoscape adapter (a safety screen) and the
+  unchanged B1–B4 campaign on both profiles qualifies the provisional arm. B1/B3/B4 get real per-arm
+  routes first (today they default to Canvas).
+- **K5 tie rule** (Q5). Arms A = own GL / two layers, B = sigma.js / two layers, C = A's geometry + label
+  painter with the sheet composited in GL. Per paired difference (percentage points): 10,000 paired
+  block-bootstrap draws, seed 20261117, whole blocks within arm-order strata, tails .025/m. I dominates J
+  iff the whole interval for I−J lies below −1.00 pp. Only arms passing every required budget qualify; a
+  unique winner dominates every other qualifier, else the undominated set reads "no demonstrated speed
+  winner" → two visible layers first (A before B); C over a viable two-layer arm only on demonstrated C2
+  superiority (user ruling). Missing comparisons or failed controls = unresolved, never a tie.
