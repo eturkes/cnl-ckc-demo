@@ -61,6 +61,7 @@ const LOADERS = {
   canvas: () => import('./arm-canvas.ts'),
   cytoscape: () => import('./arm-cytoscape.ts'),
   fixture2: () => import('./arm-fixture2.ts'),
+  faults: () => import('./arm-faults.ts'),
 } satisfies Record<Arm, unknown>;
 const host = document.getElementById('canvas') as HTMLDivElement;
 const button = document.getElementById('open') as HTMLButtonElement;
@@ -343,6 +344,53 @@ const sameFrame = (c: NetworkCamera, f: { zoom: number; pan: { x: number; y: num
 
 const api = {
   arm,
+  /** g4d K3: show a synthetic scene through the adapter (untimed); resolves with its generation. */
+  showScene: (s: NetworkScene): number => {
+    scene = s;
+    return full();
+  },
+  /** g4d K3: the host's client box, so a capture clips exactly the canvases. */
+  hostBox: () => {
+    const r = host.getBoundingClientRect();
+    return { x: r.x, y: r.y, width: r.width, height: r.height };
+  },
+  /** g4d K3: decode a PNG capture into raw RGBA (lossless) in the page; no Node decoder needed. */
+  decode: async (base64: string) => {
+    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const ctx = canvas.getContext('2d', {
+      willReadFrequently: true,
+    }) as OffscreenCanvasRenderingContext2D;
+    ctx.drawImage(bitmap, 0, 0);
+    const data = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
+    return { width: bitmap.width, height: bitmap.height, rgba: Array.from(data) };
+  },
+  /** g4d K3's capture check: the sole 2D graph canvas's whole backing as base64 RGBA, else null. */
+  backing: () => {
+    const canvases = host.querySelectorAll('canvas');
+    const only = canvases.length === 1 ? canvases[0] : undefined;
+    const ctx = only?.getContext('2d') ?? null;
+    if (only === undefined || ctx === null) return null;
+    const bytes = ctx.getImageData(0, 0, only.width, only.height).data;
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 0x8000)
+      text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(text);
+  },
+  /** g4d K3: a CSS custom property's resolved colour as [r, g, b] (token values are the gold). */
+  token: (name: string) => {
+    const probe = document.createElement('div');
+    probe.style.color = `var(${name})`;
+    host.append(probe);
+    const rgb =
+      getComputedStyle(probe)
+        .color.match(/[\d.]+/gu)
+        ?.slice(0, 3)
+        .map(Number) ?? [];
+    probe.remove();
+    return rgb;
+  },
   /** Resolves with the full view's generation once the adapter holds it. */
   opened: async () => (opened === null ? Promise.reject(new Error('not opened')) : opened),
   info: () => {

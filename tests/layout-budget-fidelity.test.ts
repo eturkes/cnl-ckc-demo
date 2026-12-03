@@ -1,0 +1,343 @@
+// g4d K3 C0's pure grader (`.agent/contracts/g4d.md` K3, `g4d-appraisal.md` Q2 + K3b): the PNG reader, R6's
+// expectation, and the band / slab / mass predicates over images this suite rasterizes on its own grid.
+import { deflateSync } from 'node:zlib';
+
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+
+import {
+  BOUNDS,
+  alphaOf,
+  bandCheck,
+  expectLine,
+  massFaults,
+  massOf,
+  sdf,
+  slabs,
+  strokeFaults,
+} from '../tools/layout-budget/fidelity.mjs';
+import { decodePng } from '../tools/layout-budget/png.mjs';
+import { holds } from './support/property';
+
+type Point = { x: number; y: number };
+type Prim = Parameters<typeof sdf>[0];
+
+const FG = [40, 90, 160];
+const BG = [240, 236, 228];
+const DOT = [200, 60, 50];
+
+/** A PNG writer apart from the reader: per-row filters, then zlib (RFC 2083 §6). */
+const encodePng = (
+  width: number,
+  height: number,
+  channels: 3 | 4,
+  px: Uint8Array,
+  filters: number[],
+) => {
+  const stride = width * channels;
+  const raw = Buffer.alloc(height * (stride + 1));
+  for (let y = 0; y < height; y++) {
+    const f = filters[y % filters.length] ?? 0;
+    raw[y * (stride + 1)] = f;
+    for (let i = 0; i < stride; i++) {
+      const x = px[y * stride + i] ?? 0;
+      const a = i >= channels ? (px[y * stride + i - channels] ?? 0) : 0;
+      const b = y > 0 ? (px[(y - 1) * stride + i] ?? 0) : 0;
+      const c = y > 0 && i >= channels ? (px[(y - 1) * stride + i - channels] ?? 0) : 0;
+      const p = a + b - c;
+      const [pa, pb, pc] = [Math.abs(p - a), Math.abs(p - b), Math.abs(p - c)];
+      const paeth = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      const predicted = [0, a, b, (a + b) >> 1, paeth][f] ?? 0;
+      raw[y * (stride + 1) + 1 + i] = (x - predicted) & 0xff;
+    }
+  }
+  const chunk = (type: string, body: Buffer) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(body.length);
+    head.write(type, 4, 'latin1');
+    return Buffer.concat([head, body, Buffer.alloc(4)]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = channels === 4 ? 6 : 2;
+  return new Uint8Array(
+    Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      chunk('IHDR', ihdr),
+      chunk('IDAT', deflateSync(raw)),
+      chunk('IEND', Buffer.alloc(0)),
+    ]),
+  );
+};
+
+/** An image whose pixel colours mix fg over bg by `cover(px, py)`, rounded to codes. */
+const paint = (
+  width: number,
+  height: number,
+  layers: { colour: number[]; cover: (px: number, py: number) => number }[],
+) => {
+  const rgba = new Uint8Array(width * height * 4);
+  for (let py = 0; py < height; py++)
+    for (let px = 0; px < width; px++) {
+      let rgb = [...BG];
+      for (const { colour, cover } of layers) {
+        const a = cover(px, py);
+        rgb = rgb.map((v, k) => v + ((colour[k] ?? 0) - v) * a);
+      }
+      const i = 4 * (py * width + px);
+      rgb.forEach((v, k) => (rgba[i + k] = Math.round(v)));
+      rgba[i + 3] = 255;
+    }
+  return { width, height, rgba };
+};
+
+/** Coverage on a 16 × 16 grid — finer than, and offset from, the grader's 8 × 8. */
+const fine = (inside: (x: number, y: number) => boolean) => (px: number, py: number) => {
+  let n = 0;
+  for (let i = 0; i < 16; i++)
+    for (let j = 0; j < 16; j++) if (inside(px + (i + 0.5) / 16, py + (j + 0.5) / 16)) n += 1;
+  return n / 256;
+};
+/** A horizontal butt stroke's exact box-filter coverage: overlap of the pixel with [y0 − h, y0 + h]. */
+const hStroke = (x0: number, x1: number, y0: number, h: number) => (px: number, py: number) =>
+  Math.max(0, Math.min(px + 1, x1) - Math.max(px, x0)) *
+  Math.max(0, Math.min(py + 1, y0 + h) - Math.max(py, y0 - h));
+
+describe('g4d K3 PNG reader', () => {
+  it('F1 decodes every filter type, RGB and RGBA, to the bytes encoded', () => {
+    holds(
+      fc.property(
+        fc.integer({ min: 1, max: 9 }),
+        fc.integer({ min: 1, max: 7 }),
+        fc.constantFrom<3 | 4>(3, 4),
+        fc.array(fc.integer({ min: 0, max: 4 }), { minLength: 1, maxLength: 7 }),
+        fc.infiniteStream(fc.nat(255)),
+        (width, height, channels, filters, bytes) => {
+          const px = Uint8Array.from(bytes.take(width * height * channels));
+          const image = decodePng(encodePng(width, height, channels, px, filters));
+          expect([image.width, image.height]).toEqual([width, height]);
+          for (let p = 0; p < width * height; p++)
+            for (let k = 0; k < 4; k++)
+              expect(image.rgba[4 * p + k]).toBe(k < channels ? px[channels * p + k] : 255);
+        },
+      ),
+    );
+  });
+
+  it('F2 refuses a non-PNG, an unsupported depth and a truncated chunk by name', () => {
+    expect(() => decodePng(new Uint8Array(16))).toThrow('png: no PNG signature');
+    const png = encodePng(2, 2, 3, new Uint8Array(12), [0]);
+    const deep = png.slice();
+    deep[24] = 16; // IHDR bit depth
+    expect(() => decodePng(deep)).toThrow('png: depth 16, colour type 2, interlace 0 unsupported');
+    expect(() => decodePng(png.slice(0, 40))).toThrow('png: truncated before IEND');
+    expect(() => decodePng(png.slice(0, 44))).toThrow('png: truncated IDAT chunk');
+  });
+});
+
+describe("g4d K3 R6's expectation", () => {
+  const point = fc.record({
+    x: fc.double({ min: -400, max: 400, noNaN: true }),
+    y: fc.double({ min: -400, max: 400, noNaN: true }),
+  });
+  it('F3 a line ends R + 1 off its target along the chord, under a 7 × 6 head along its last tangent', () => {
+    holds(
+      fc.property(
+        point,
+        point,
+        fc.constantFrom(5, 9),
+        fc.constantFrom(-1.5, -0.5, 0, 0.5, 1.5, 12.5),
+        fc.constantFrom(1, -1),
+        fc.constantFrom(1, 2, 3),
+        (a, b, radius, bend, side, dpr) => {
+          const length = Math.hypot(b.x - a.x, b.y - a.y);
+          fc.pre(length > radius + 20);
+          const line = expectLine({ a, b, radius, bend, side, dpr, lineWidth: 1.5 });
+          const e = {
+            x: b.x - ((b.x - a.x) / length) * (radius + 1),
+            y: b.y - ((b.y - a.y) / length) * (radius + 1),
+          };
+          expect(line.tip.x).toBeCloseTo(e.x * dpr, 9);
+          expect(line.tip.y).toBeCloseTo(e.y * dpr, 9);
+          if (line.head.kind !== 'polygon') throw new Error('head is no polygon');
+          const [tip, l, r] = line.head.p as [Point, Point, Point];
+          expect(Math.hypot(l.x - r.x, l.y - r.y)).toBeCloseTo(6 * dpr, 9);
+          const base = { x: (l.x + r.x) / 2, y: (l.y + r.y) / 2 };
+          expect(Math.hypot(tip.x - base.x, tip.y - base.y)).toBeCloseTo(7 * dpr, 9);
+          // The head points along the stroke's own last tangent.
+          const s = line.stroke;
+          const last = s.kind === 'curve' ? s.c : s.kind === 'stroke' ? s.a : null;
+          if (last === null) throw new Error('stroke is neither straight nor curved');
+          const t = { x: tip.x - last.x, y: tip.y - last.y };
+          const cross = (t.x * (tip.y - base.y) - t.y * (tip.x - base.x)) / Math.hypot(t.x, t.y);
+          expect(Math.abs(cross)).toBeLessThan(1e-6 * dpr * 7 + 1e-9);
+          expect(s.kind).toBe(bend === 0 ? 'stroke' : 'curve');
+          if (s.kind === 'curve') {
+            // R6: the curve's middle sits |bend| × 10 off the chord's middle, across it.
+            const mid = {
+              x: 0.25 * s.a.x + 0.5 * s.c.x + 0.25 * s.b.x,
+              y: 0.25 * s.a.y + 0.5 * s.c.y + 0.25 * s.b.y,
+            };
+            const chord = { x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 };
+            expect(Math.hypot(mid.x - chord.x, mid.y - chord.y)).toBeCloseTo(
+              Math.abs(bend) * 10 * dpr,
+              6,
+            );
+            // Equal parametric pieces: each chord's middle within 0.01 device px of the curve there.
+            const n = s.pieces.length;
+            for (const [k, piece] of s.pieces.entries()) {
+              const u = (k + 0.5) / n;
+              const q = {
+                x: (1 - u) ** 2 * s.a.x + 2 * (1 - u) * u * s.c.x + u * u * s.b.x,
+                y: (1 - u) ** 2 * s.a.y + 2 * (1 - u) * u * s.c.y + u * u * s.b.y,
+              };
+              const m = { x: (piece.a.x + piece.b.x) / 2, y: (piece.a.y + piece.b.y) / 2 };
+              expect(Math.hypot(q.x - m.x, q.y - m.y)).toBeLessThanOrEqual(0.01 + 1e-9);
+            }
+          }
+        },
+      ),
+    );
+  });
+
+  it('F4 signed distance: negative inside, the disk exact, 1-Lipschitz across primitives', () => {
+    const prims: Prim[] = [
+      { kind: 'disk', c: { x: 3, y: 4 }, r: 6 },
+      { kind: 'stroke', a: { x: -10, y: 2 }, b: { x: 30, y: 14 }, h: 2.25 },
+      {
+        kind: 'polygon',
+        p: [
+          { x: 0, y: 0 },
+          { x: 12, y: 3 },
+          { x: 2, y: 9 },
+        ],
+      },
+    ];
+    expect(sdf(prims[0] as Prim, 3, 4)).toBe(-6);
+    expect(sdf(prims[0] as Prim, 3, 14)).toBeCloseTo(4, 12);
+    expect(sdf(prims[1] as Prim, 10, 8)).toBeCloseTo(-2.25, 9); // the centreline's middle
+    expect(sdf(prims[2] as Prim, 5, 4)).toBeLessThan(0);
+    expect(sdf(prims[2] as Prim, -5, 4)).toBeGreaterThan(0);
+    holds(
+      fc.property(fc.constantFrom(...prims), point, point, (p, u, v) => {
+        const d = Math.hypot(u.x - v.x, u.y - v.y);
+        expect(Math.abs(sdf(p, u.x, u.y) - sdf(p, v.x, v.y))).toBeLessThanOrEqual(d + 1e-9);
+      }),
+    );
+  });
+});
+
+describe("g4d K3's predicates", () => {
+  it('F5 alpha recovery: fg → 1, bg → 0, the midpoint → 0.5; equal endpoints refuse', () => {
+    expect(alphaOf(FG, FG, BG)).toBe(1);
+    expect(alphaOf(BG, FG, BG)).toBe(0);
+    expect(alphaOf([140, 163, 194], FG, BG)).toBeCloseTo(0.5, 2);
+    expect(() => alphaOf(FG, BG, BG)).toThrow('foreground and background are the same colour');
+  });
+
+  it('F6 slabs: an exact stroke passes; 1 px across, ±1 px width and an absent stroke each refuse', () => {
+    const y0 = 20.5;
+    const h = 2.25;
+    const image = paint(120, 40, [{ colour: FG, cover: hStroke(5, 115, y0, h) }]);
+    const at = { t0: 12, t1: 108, slab: 12, fg: FG, bg: BG };
+    const stroke = { a: { x: 5, y: y0 }, b: { x: 115, y: y0 }, h };
+    const clean = slabs(image, { x: 0, y: 0 }, stroke, at);
+    expect(strokeFaults(clean)).toEqual([]);
+    expect(Math.max(...clean.slabs.map((s) => s.width))).toBeLessThan(0.05);
+    const across = strokeFaults(
+      slabs(
+        image,
+        { x: 0, y: 0 },
+        { ...stroke, a: { x: 5, y: y0 + 1 }, b: { x: 115, y: y0 + 1 } },
+        at,
+      ),
+    );
+    expect(across.some((f) => /^slab \d+ centre off/u.test(f))).toBe(true);
+    for (const dh of [0.5, -0.5])
+      expect(
+        strokeFaults(slabs(image, { x: 0, y: 0 }, { ...stroke, h: h + dh }, at)).some((f) =>
+          /^slab \d+ width off/u.test(f),
+        ),
+      ).toBe(true);
+    const empty = paint(120, 40, []);
+    expect(strokeFaults(slabs(empty, { x: 0, y: 0 }, stroke, at))).toContain(
+      'slab 0 width off 4.500 px',
+    );
+  });
+
+  it('F7 mass: an exact disk passes; moved 1 px it refuses on its centroid, absent on its mass', () => {
+    const disk = { kind: 'disk' as const, c: { x: 20.3, y: 18.6 }, r: 9 };
+    const window = (x: number, y: number) => Math.hypot(x - disk.c.x, y - disk.c.y) <= disk.r + 3;
+    const read = (cx: number, cy: number) =>
+      massOf(
+        paint(44, 40, [
+          { colour: DOT, cover: fine((x, y) => Math.hypot(x - cx, y - cy) <= disk.r) },
+        ]),
+        { x: 0, y: 0 },
+        { window, gold: [disk], fg: DOT, bg: BG },
+      );
+    expect(massFaults('dot', read(20.3, 18.6))).toEqual([]);
+    expect(massFaults('dot', read(21.3, 18.6))).toEqual([
+      expect.stringMatching(/^dot: centroid off/u),
+    ]);
+    const absent = massOf(
+      paint(44, 40, []),
+      { x: 0, y: 0 },
+      { window, gold: [disk], fg: DOT, bg: BG },
+    );
+    expect(massFaults('dot', absent)).toEqual([
+      expect.stringMatching(/^dot: mass off/u),
+      'dot: centroid off Infinity px',
+    ]);
+    expect(
+      massFaults(
+        'dot',
+        massOf(
+          paint(44, 40, []),
+          { x: 0, y: 0 },
+          { window: () => false, gold: [disk], fg: DOT, bg: BG },
+        ),
+      ),
+    ).toContain('dot: empty window');
+  });
+
+  it('F8 band: an exact scene passes; +2 codes on a solid pixel refuses there; the 1 px band and hidden contours never exempt a solid pixel', () => {
+    const stroke = {
+      kind: 'stroke' as const,
+      a: { x: 2, y: 20.5 },
+      b: { x: 78, y: 20.5 },
+      h: 2.25,
+    };
+    const disk = { kind: 'disk' as const, c: { x: 40.5, y: 20.5 }, r: 12 };
+    const inDisk = (x: number, y: number) => Math.hypot(x - disk.c.x, y - disk.c.y) <= disk.r;
+    const image = paint(80, 40, [
+      { colour: FG, cover: hStroke(2, 78, 20.5, 2.25) },
+      { colour: DOT, cover: fine(inDisk) },
+    ]);
+    const groups = [
+      { colour: FG, prims: [stroke] },
+      { colour: DOT, prims: [disk] },
+    ];
+    const clean = bandCheck(image, { x: 0, y: 0 }, groups, BG);
+    expect(clean.over).toBe(0);
+    expect(clean.worst).toBeLessThanOrEqual(BOUNDS.band);
+    // A stroke-interior pixel, a disk-interior pixel ON the hidden stroke contour, a background pixel.
+    for (const [x, y] of [
+      [10, 20],
+      [40, 22],
+      [60, 5],
+    ] as const) {
+      const planted = { ...image, rgba: image.rgba.slice() };
+      planted.rgba[4 * (y * 80 + x)] = (planted.rgba[4 * (y * 80 + x)] ?? 0) + 2;
+      const r = bandCheck(planted, { x: 0, y: 0 }, groups, BG);
+      expect(r.over).toBe(1);
+      expect(r.first).toMatchObject({ x, y });
+    }
+    // A pixel whose centre lies within 1 device px of the visible stroke edge is exempt.
+    const edge = { ...image, rgba: image.rgba.slice() };
+    edge.rgba[4 * (17 * 80 + 10)] = 0;
+    expect(bandCheck(edge, { x: 0, y: 0 }, groups, BG).over).toBe(0);
+  });
+});

@@ -4,8 +4,11 @@
 
 /** Timed renderers: the shipped Canvas 2D adapter and the frozen Cytoscape adapter (g4c's pilot). */
 export const RENDERERS = /** @type {const} */ (['canvas', 'cytoscape']);
-/** Every arm the page can load: the renderers plus the untimed two-layer fixture (g4i W3). */
-export const ARMS = /** @type {const} */ ([...RENDERERS, 'fixture2']);
+/**
+ * Every arm the page can load: the renderers plus two untimed fixtures — the two-layer page (g4i W3)
+ * and the Canvas 2D renderer with one planted defect (g4d K3's controls, `arm-faults.ts`).
+ */
+export const ARMS = /** @type {const} */ ([...RENDERERS, 'fixture2', 'faults']);
 
 /** @typedef {(typeof ARMS)[number]} Arm */
 

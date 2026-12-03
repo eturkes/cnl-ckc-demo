@@ -45,6 +45,7 @@ import {
 } from './layout-budget/trace.mjs';
 import { P1 } from './layout-budget/p1.mjs';
 import { armChunks, RENDERERS, resolveArm } from './layout-budget/arms.mjs';
+import { DIRECTIONS, K3_CONTROLS, PHASES, primitiveCase } from './layout-budget/k3.mjs';
 import { gestureWindows } from './layout-budget/windows.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -351,7 +352,7 @@ const newPage = async (browser, vp, { arm = campaignArm, cold = false, fault } =
   }
   armOfPage.set(page, arm);
   await page.goto(
-    `${origin}/index.html?arm=${arm}&w=${String(v.canvas.w)}&h=${String(v.canvas.h)}${fault === undefined ? '' : `&fault=${fault}`}`,
+    `${origin}/index.html?arm=${arm}&w=${String(v.canvas.w)}&h=${String(v.canvas.h)}${fault === undefined ? '' : `&fault=${encodeURIComponent(fault)}`}`,
   );
   // A hidden page is throttled whatever the switches say (researcher-6 T8).
   if ((await page.evaluate(() => document.visibilityState)) !== 'visible')
@@ -1649,6 +1650,8 @@ const batched = async (label, vp, total, unit) => {
 const ASSUMPTION = "assumes one callback's two canvas updates co-present (g4i W4)";
 /** @type {Claim[]} */
 const claims = [];
+/** g4d K3's fidelity results, per arm (untimed). @type {unknown[]} */
+const fidelityRecord = [];
 /** @param {string} name @param {ClaimInput} claim */
 const recordClaim = (name, claim) => {
   // `computed` = the grader's verdict; `verdict` = what the run may claim (unadmitted → inconclusive).
@@ -1967,7 +1970,11 @@ const manifest = /** @type {Record<string, { file: string, imports?: string[] }>
   readJson(join(DIST, '.vite/manifest.json'))
 );
 const armRecord = Object.fromEntries(
-  [...(flag('--pilot') ? pilotArms : [campaignArm]), 'fixture2'].map((a) => [
+  [
+    ...(flag('--pilot') ? pilotArms : [campaignArm]),
+    'fixture2',
+    ...(flag('--fidelity') ? ['faults'] : []),
+  ].map((a) => [
     a,
     armChunks(manifest, resolveArm(a)).map((file) => ({
       file,
@@ -2207,8 +2214,90 @@ const layersControlled = async (vp, label) => {
 const writeRecord = () => {
   writeFileSync(
     join(out, 'run.json'),
-    `${JSON.stringify({ assumption: ASSUMPTION, arms: armRecord, lock, schedules, refusedLocks, sets, overhead, stopRule, batches, claims }, null, 1)}\n`,
+    `${JSON.stringify({ assumption: ASSUMPTION, arms: armRecord, fidelity: fidelityRecord, lock, schedules, refusedLocks, sets, overhead, stopRule, batches, claims }, null, 1)}\n`,
   );
+};
+
+/**
+ * g4d K3 C0's isolated primitives (untimed), at 375 (DPR 3): every direction × phase through the timed
+ * arm, graded against the expectation; on the reference arm, then each planted fault (`arm-faults.ts`)
+ * over every direction at the graded phases, which must be refused by its own predicate. A failed
+ * positive is a fail (exit 1); a fault graded clean or refused by another predicate means the
+ * instrument did not fire (exit 3).
+ */
+const fidelity = async () => {
+  const b = await batch(`fidelity ${campaignArm}`, 375, 1, async (browser) => {
+    /** @param {import('./layout-budget/arms.mjs').Arm} arm @param {string | undefined} fault @param {number[]} phases */
+    const cases = async (arm, fault, phases) => {
+      const { context, page, cdp } = await newPage(
+        browser,
+        375,
+        fault === undefined ? { arm } : { arm, fault },
+      );
+      try {
+        await opened(page, cdp, 375);
+        /** @type {import('./layout-budget/k3.mjs').Harness} */
+        const h = {
+          page,
+          dpr: VIEWPORTS[375].dpr,
+          show: async (scene) => {
+            const gen = await page.evaluate((s) => window.budget.showScene(s), scene);
+            await drawn(page, gen);
+            await sleep(100);
+          },
+          refuse: (message) => {
+            throw new Refusal(message);
+          },
+          integrity: arm === 'canvas',
+        };
+        const out = [];
+        for (const name of /** @type {(keyof typeof DIRECTIONS)[]} */ (Object.keys(DIRECTIONS)))
+          for (const phase of phases) out.push(await primitiveCase(h, name, phase));
+        return out;
+      } finally {
+        await context.close();
+      }
+    };
+    const positives = await cases(campaignArm, undefined, [...PHASES]);
+    /** @type {{ fault: string, expect: string, cases: Awaited<ReturnType<typeof cases>> }[]} */
+    const controls = [];
+    if (campaignArm === 'canvas')
+      for (const [fault, expect] of Object.entries(K3_CONTROLS))
+        controls.push({
+          fault,
+          expect: expect.source,
+          cases: await cases('faults', fault, [0, 0.5]),
+        });
+    return { positives, controls };
+  });
+  const unit = b.units[0];
+  if (unit === undefined || isRefused(unit)) {
+    log(`fidelity ${campaignArm}: refused — ${JSON.stringify(unit)}`);
+    controlFailed = true;
+    return;
+  }
+  fidelityRecord.push({ arm: campaignArm, ...unit });
+  for (const c of unit.positives)
+    log(
+      `fidelity ${campaignArm} ${c.name} phase ${String(c.phase)}${c.heldOut ? ' (held out)' : ''}: ${c.faults.length === 0 ? 'pass' : c.faults.join('; ')} (capture ${String(c.integrity)}; band worst ${String(c.band.worst)} over ${String(c.band.solid)} solid px; width ${Math.max(...c.slabs.map((s) => s.width)).toFixed(3)}, centre ${Math.max(...c.slabs.map((s) => s.centre)).toFixed(3)}; head mass ${c.head.error.toFixed(2)}/${c.head.limit.toFixed(2)} centroid ${c.head.centroid.toFixed(3)}; dots ${c.dots.map((d) => `${d.m.error.toFixed(2)}/${d.m.limit.toFixed(2)} ${d.m.centroid.toFixed(3)}`).join(', ')})`,
+    );
+  const failed = unit.positives.filter((c) => c.faults.length > 0);
+  for (const control of unit.controls) {
+    const expect = new RegExp(control.expect, 'u');
+    const missed = control.cases.filter((c) => !c.faults.some((f) => expect.test(f)));
+    log(
+      `fidelity control ${control.fault}: ${String(control.cases.length - missed.length)}/${String(control.cases.length)} refused by /${control.expect}/${missed.length === 0 ? '' : ` — MISSED ${missed.map((c) => `${c.name}@${String(c.phase)} [${c.faults.join('; ') || 'clean'}]`).join(', ')}`}`,
+    );
+    if (missed.length > 0) controlFailed = true;
+  }
+  if (campaignArm === 'canvas' && unit.controls.length !== Object.keys(K3_CONTROLS).length)
+    controlFailed = true;
+  claims.push({
+    name: `C0 ${campaignArm} isolated primitives`,
+    verdict: failed.length === 0 ? 'pass' : 'fail',
+    computed: failed.length === 0 ? 'pass' : 'fail',
+    summary: `${String(unit.positives.length - failed.length)}/${String(unit.positives.length)} cases within K3's bounds`,
+  });
 };
 
 /**
@@ -2701,7 +2790,8 @@ const campaign = async (vp) => {
 };
 
 try {
-  if (flag('--pilot')) await pilot();
+  if (flag('--fidelity')) await fidelity();
+  else if (flag('--pilot')) await pilot();
   else for (const vp of viewports) if (!controlFailed) await campaign(vp);
 } catch (cause) {
   writeRecord();
