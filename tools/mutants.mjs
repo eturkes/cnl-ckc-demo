@@ -2499,6 +2499,30 @@ export const MUTANTS = [
     },
   },
   {
+    label: 'inv layout-budget: a frame counts once any graph layer drew',
+    edits: [
+      {
+        path: 'tools/layout-budget/p1.mjs',
+        old: '[...layers()].every((layer) => drew.has(layer))',
+        new: '[...layers()].some((layer) => drew.has(layer))',
+      },
+    ],
+    check: {
+      test: 'tests/layout-budget-layers.dom.test.ts',
+      name: 'L3 one layer of two drawn alone is no graph draw',
+    },
+  },
+  {
+    label: 'inv layout-budget: the premise read-back reports nothing',
+    edits: [
+      { path: 'tools/layout-budget/p1.mjs', old: '    return unmet;\n', new: '    return [];\n' },
+    ],
+    check: {
+      test: 'tests/layout-budget-layers.dom.test.ts',
+      name: 'W4 the label canvas must follow the geometry canvas',
+    },
+  },
+  {
     label: 'inv kb-build-cache: the cache rule ignores the layout closure',
     edits: [
       {

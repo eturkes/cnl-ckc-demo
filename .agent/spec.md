@@ -608,17 +608,11 @@ variant alike.
   presented composite, validated by delaying each layer, else `inconclusive: endpoint`; Q2–Q6 amend
   (an instrument unit first; neutral primitive + final-pixel checks in motion; C1 n = 1 never drops an
   arm; a predeclared C2 tie rule; a direction case: depression ↔ depression treatment 3/1, the two
-  26-line fans being one-way). Rows ruled, all adopted (`g4.md` `### Results` g4d spike check). Next: g4i — contract `.agent/contracts/g4i.md` ruled (scientist-5 G1–G7 in
-  `.scratch/agents/scientist-5.md`; user: production = most performant path, co-presentation
-  declared): build P1 counting a draw only when both layers drew in one callback (each layer's
-  revision logged), the per-run premise read-back (no desynchronized, no offscreen transfer,
-  preserveDrawingBuffer false, label canvas above), W3 controls (split callback, each layer omitted,
-  desynchronized, offscreen, z-order), screencast = C0 diagnostics, the declared assumption printed
-  on every verdict → the instrument in `tools/layout-budget*` with firing controls → `pnpm ci:gate g4i`; then spikes (one
+  26-line fans being one-way). Rows ruled, all adopted (`g4.md` `### Results` g4d spike check). g4i built (contract `.agent/contracts/g4i.md`: layer gate, per-run premises, layer controls, the declared co-presentation; red `wip/g4i-red` `75491ed`; survivors → review GI-3) → `pnpm ci:gate g4i`; then spikes (one
   builder teammate each, worktree, an own WebGL2 layer; sigma.js only through custom layers); ≥ 3
   consultants + the advisor on the ruling → `Decisions`; g4d's unit; g4c's
   admitted pilot (after S7's recalibration protocol) + campaign on the new renderer. n3 landed
-  `984a7bb` (CI ). Then n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
+  `984a7bb`; its missing firing rows + a moved mutant anchor reddened main's Verify from `9252283` → fixed `3c39f11`. Then n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
   `playwright`'s pinned headless shell, `pnpm layout:budget` its full Chromium headed on the X11
   display, never chromiumfish (`.claude/rules/toolchain.md`). No teammate runs. Owed: the user's
   approval of the g7 old-check → new-check mapping. Branches: `wt/tester-7` `cd5e569` (acceptance
@@ -645,14 +639,16 @@ variant alike.
   `tests/network-layout.test.ts` G1 read red until `kb:build --force`. Accept: a plain `kb:build`
   after a closure-only change re-derives the layout, seen red first on a planted closure part; the
   asset checks stay as they are.
-- [ ] g4i `kernel` budget instrument for a two-layer renderer (g4.md `### Results` g4d spike check,
-  scientist-4 Q1–Q6): a per-layer content witness in one presented composite with delay/omit controls,
-  the C0 fidelity cameras, a GL-primitive + pixel oracle, the C2 tie rule; a grader change in its own
-  unit, before any g4d spike grades.
+- [ ] g4i `kernel` budget instrument for a two-layer renderer (contract `.agent/contracts/g4i.md`; user
+  ruling: co-presentation declared, premises enforced): P1's layer gate, the per-run premise read-back,
+  the layer controls, the declared assumption on every verdict; a grader change in its own unit,
+  before any g4d spike grades.
 - [ ] g4d `kernel` WebGL geometry layer (user ruling): orientation first — a `researcher` per candidate
   (an own WebGL2 layer, sigma.js), the budget check for spikes (each spike implements the adapter
   `src/network/canvas.ts` exports, timed through the harness's canvas arm) with a `scientist` on the
-  two-canvas presented endpoint and on what replaces `layout:check`'s Canvas 2D call observation, a
+  two-canvas presented endpoint and on what replaces `layout:check`'s Canvas 2D call observation; the
+  spike check carries scientist-4's C0 fidelity cameras, the GL-primitive + final-pixel oracle and the
+  C2 tie rule, declared before the first spike grades (`.agent/contracts/g4i.md`); a
   check-graded spike per finalist (builder teammates), ≥ 3 `consultant`s + the advisor on the
   ruling → `Decisions`; then the unit: contract `g4.md` `## Canvas adapter` amended, a blind
   rendered lane, geometry in WebGL, labels in Canvas 2D; before g4c's campaign.

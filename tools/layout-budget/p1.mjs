@@ -1,0 +1,181 @@
+// P1, the budget page's draw detector (`.agent/contracts/g4.md` `## Budgets (g4c)` P1, g4i W4).
+// `context.addInitScript(P1)` serializes the function, so it reads nothing outside its own body.
+
+/**
+ * Wraps rAF and the drawing calls of every canvas: a callback is a graph draw when EVERY layer the
+ * graph host holds drew in it — a Canvas 2D context = the labels, a WebGL one = the geometry — and
+ * marks `budget:draw:<seq>:<gen>`; the period tick alone marks generation -1. `__budgetPremises()`
+ * names each per-run premise of g4i W4 the live page breaks.
+ */
+export const P1 = () => {
+  let seq = 0;
+  /** The graph layers the callback drew on, and whether it drew the period tick. */
+  const drew = /** @type {Set<'labels' | 'geometry'>} */ (new Set());
+  let tick = false;
+  let transferred = false;
+  const w =
+    /** @type {Window & { __budgetDrawMs: number[], __budgetDrawBusy: number, __budgetBusyApplied: [number, number, boolean][], __budgetDrawLayers: [number, string][], __budgetPremises: () => string[] }} */ (
+      /** @type {unknown} */ (window)
+    );
+  w.__budgetDrawMs = [];
+  w.__budgetDrawBusy = 0;
+  w.__budgetBusyApplied = [];
+  w.__budgetDrawLayers = [];
+  // Each canvas's place, found once (scientist-2 r4 D2: no DOM search per frame). Only a canvas in
+  // the graph host is the graph; the period tick is calibration and stamps generation -1, so it
+  // can never satisfy a budget's endpoint; any other canvas (offscreen, texture) counts as nothing.
+  /** @type {WeakMap<object, 'graph' | 'tick' | null>} */
+  const places = new WeakMap();
+  /** @param {unknown} canvas @returns {'graph' | 'tick' | null} */
+  const placeOf = (canvas) => {
+    if (!(canvas instanceof HTMLCanvasElement) || !canvas.isConnected) return null;
+    let place = places.get(canvas);
+    if (place === undefined) {
+      place = canvas.closest('#canvas') !== null ? 'graph' : canvas.id === 'tick' ? 'tick' : null;
+      places.set(canvas, place);
+    }
+    return place;
+  };
+  /** Every canvas context the page created, with its layer. */
+  /** @type {{ canvas: HTMLCanvasElement, layer: 'labels' | 'geometry', context: unknown }[]} */
+  const contexts = [];
+  const canvasProto = /** @type {Record<string, (...args: unknown[]) => unknown>} */ (
+    /** @type {unknown} */ (HTMLCanvasElement.prototype)
+  );
+  const getContext = /** @type {(...args: unknown[]) => unknown} */ (canvasProto.getContext);
+  /** @param {unknown} ctor @param {unknown} value */
+  const is = (ctor, value) => typeof ctor === 'function' && value instanceof ctor;
+  canvasProto.getContext = function (/** @type {unknown[]} */ ...args) {
+    const context = getContext.apply(this, args);
+    // The returned context decides the layer, whatever name asked for it (`experimental-webgl` too).
+    const layer = is(window.CanvasRenderingContext2D, context)
+      ? 'labels'
+      : is(window.WebGLRenderingContext, context) || is(window.WebGL2RenderingContext, context)
+        ? 'geometry'
+        : null;
+    if (layer !== null && !contexts.some((c) => c.context === context))
+      contexts.push({
+        canvas: /** @type {HTMLCanvasElement} */ (/** @type {unknown} */ (this)),
+        layer,
+        context,
+      });
+    return context;
+  };
+  const transfer = /** @type {(...args: unknown[]) => unknown} */ (
+    canvasProto.transferControlToOffscreen
+  );
+  canvasProto.transferControlToOffscreen = function () {
+    transferred = true;
+    return transfer.call(this);
+  };
+  /** @param {unknown} self @param {'labels' | 'geometry'} layer */
+  const note = (self, layer) => {
+    const place = placeOf(/** @type {{ canvas?: unknown }} */ (self).canvas);
+    if (place === 'graph') drew.add(layer);
+    else if (place === 'tick') tick = true;
+  };
+  /** @param {unknown} ctor @param {string[]} names @param {'labels' | 'geometry'} layer */
+  const wrap = (ctor, names, layer) => {
+    if (typeof ctor !== 'function') return;
+    const proto = /** @type {Record<string, unknown>} */ (
+      /** @type {{ prototype: unknown }} */ (ctor).prototype
+    );
+    for (const name of names) {
+      const original = proto[name];
+      if (typeof original !== 'function') continue;
+      proto[name] = function (/** @type {unknown[]} */ ...args) {
+        note(this, layer);
+        return /** @type {(...a: unknown[]) => unknown} */ (original).apply(this, args);
+      };
+    }
+  };
+  wrap(window.CanvasRenderingContext2D, ['fillRect', 'clearRect', 'fillText'], 'labels');
+  const glDraws = [
+    'clear',
+    'drawArrays',
+    'drawElements',
+    'drawArraysInstanced',
+    'drawElementsInstanced',
+  ];
+  wrap(window.WebGLRenderingContext, glDraws, 'geometry');
+  wrap(window.WebGL2RenderingContext, glDraws, 'geometry');
+  /** The layers the graph host holds now, off the context registry. */
+  const layers = () =>
+    new Set(contexts.filter((c) => placeOf(c.canvas) === 'graph').map((c) => c.layer));
+  // g4i W4: neither canvas may present on a path of its own — read back from the live page.
+  w.__budgetPremises = () => {
+    const unmet = [];
+    if (transferred) unmet.push('a canvas was transferred offscreen');
+    const graph = contexts.filter((c) => placeOf(c.canvas) === 'graph');
+    for (const { layer, context } of graph) {
+      const attributes =
+        /** @type {{ getContextAttributes?: () => { desynchronized?: boolean, preserveDrawingBuffer?: boolean } | null }} */ (
+          context
+        ).getContextAttributes?.() ?? null;
+      if (attributes?.desynchronized === true) unmet.push(`the ${layer} canvas is desynchronized`);
+      if (layer === 'geometry' && attributes?.preserveDrawingBuffer === true)
+        unmet.push('the geometry canvas preserves its drawing buffer');
+    }
+    const geometry = graph.filter((c) => c.layer === 'geometry').map((c) => c.canvas);
+    const labels = graph.filter((c) => c.layer === 'labels').map((c) => c.canvas);
+    if (geometry.length > 0 && labels.length > 0) {
+      // A layer drawn at a lower resolution than its box would buy time with fewer pixels.
+      for (const { canvas, layer } of graph) {
+        const w = Math.round(canvas.clientWidth * devicePixelRatio);
+        const h = Math.round(canvas.clientHeight * devicePixelRatio);
+        if (canvas.width !== w || canvas.height !== h)
+          unmet.push(
+            `the ${layer} canvas backs ${String(canvas.width)}×${String(canvas.height)} for ${String(w)}×${String(h)} device px`,
+          );
+      }
+      for (const canvas of [...geometry, ...labels])
+        if (getComputedStyle(canvas).zIndex !== 'auto')
+          unmet.push(
+            `a ${geometry.includes(canvas) ? 'geometry' : 'labels'} canvas sets a z-index`,
+          );
+      const parent = geometry[0]?.parentElement ?? null;
+      if ([...geometry, ...labels].some((canvas) => canvas.parentElement !== parent))
+        unmet.push('the layers are not sibling canvases');
+      // Siblings without a z-index paint in document order: each label canvas must follow every
+      // geometry canvas.
+      else if (
+        labels.some((l) =>
+          geometry.some(
+            (g) => (l.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+          ),
+        )
+      )
+        unmet.push('the label canvas sits below the geometry canvas');
+    }
+    return unmet;
+  };
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (callback) =>
+    raf((time) => {
+      drew.clear();
+      tick = false;
+      const begun = performance.now();
+      callback(time);
+      const graph = drew.size > 0 && [...layers()].every((layer) => drew.has(layer));
+      if (!graph && !tick) return;
+      const at = ++seq;
+      // The page records the draw first: the once-only span lands on the first draw the open leg
+      // OWNS, never on an identical redraw before recognition (scientist-2 r5 E5b).
+      const owned = graph && w.__budgetOnDraw?.(at) === true;
+      const once = owned ? w.__budgetDrawBusyOnce : 0;
+      if (once > 0) w.__budgetDrawBusyOnce = 0;
+      const busy = w.__budgetDrawBusy + once;
+      if (busy > 0) {
+        const from = performance.now();
+        const until = from + busy;
+        while (performance.now() < until);
+        // The binding witness: which draw took which span, and how long it really spun.
+        w.__budgetBusyApplied.push([at, performance.now() - from, once > 0]);
+      }
+      if (graph) {
+        w.__budgetDrawMs.push(performance.now() - begun);
+        w.__budgetDrawLayers.push([at, [...drew].sort().join('+')]);
+      }
+      performance.mark(`budget:draw:${String(at)}:${String(graph ? w.__budgetGen : -1)}`);
+    });
+};

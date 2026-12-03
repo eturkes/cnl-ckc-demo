@@ -43,6 +43,7 @@ import {
   presentedDraws,
   TraceError,
 } from './layout-budget/trace.mjs';
+import { P1 } from './layout-budget/p1.mjs';
 import { gestureWindows } from './layout-budget/windows.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -155,7 +156,10 @@ const value = (name) => {
 /** @param {string} name */
 const list = (name) =>
   argv.flatMap((a, i) => (argv[i - 1] === name ? a.split(',') : [])).filter((s) => s !== '');
-const budgets = list('--budget').length > 0 ? list('--budget') : ['B1', 'B2', 'B3', 'B4'];
+// `--budget none` runs the shared controls alone (clock, layers).
+const budgets = (list('--budget').length > 0 ? list('--budget') : ['B1', 'B2', 'B3', 'B4']).filter(
+  (b) => b !== 'none',
+);
 const viewports = /** @type {Viewport[]} */ (
   (list('--viewport').length > 0 ? list('--viewport') : ['320', '375']).map(Number)
 );
@@ -308,77 +312,12 @@ const serve = () =>
 
 // ---------------------------------------------------------------- page + trace
 
-/** P1: wrap rAF + the two clearing calls; a callback that issued one is a graph draw. */
-const P1 = () => {
-  let seq = 0;
-  /** What the callback drew on: the graph, the period tick, or nothing counted. */
-  let drew = /** @type {'graph' | 'tick' | null} */ (null);
-  const w =
-    /** @type {Window & { __budgetDrawMs: number[], __budgetDrawBusy: number, __budgetBusyApplied: [number, number, boolean][] }} */ (
-      /** @type {unknown} */ (window)
-    );
-  w.__budgetDrawMs = [];
-  w.__budgetDrawBusy = 0;
-  w.__budgetBusyApplied = [];
-  // Each canvas's role, found once (scientist-2 r4 D2: no DOM search per frame). Only a canvas in
-  // the graph host is the graph; the period tick is calibration and stamps generation -1, so it
-  // can never satisfy a budget's endpoint; any other canvas (offscreen, texture) counts as nothing.
-  /** @type {WeakMap<object, 'graph' | 'tick' | null>} */
-  const roles = new WeakMap();
-  /** @param {unknown} canvas */
-  const roleOf = (canvas) => {
-    if (!(canvas instanceof HTMLCanvasElement) || !canvas.isConnected) return null;
-    let role = roles.get(canvas);
-    if (role === undefined) {
-      role = canvas.closest('#canvas') !== null ? 'graph' : canvas.id === 'tick' ? 'tick' : null;
-      roles.set(canvas, role);
-    }
-    return role;
-  };
-  const proto = /** @type {Record<string, (...args: unknown[]) => unknown>} */ (
-    /** @type {unknown} */ (CanvasRenderingContext2D.prototype)
-  );
-  for (const name of ['fillRect', 'clearRect']) {
-    const original = /** @type {(...args: unknown[]) => unknown} */ (proto[name]);
-    proto[name] = function (/** @type {unknown[]} */ ...args) {
-      const role = roleOf(/** @type {{ canvas?: unknown }} */ (this).canvas);
-      if (role === 'graph' || (role === 'tick' && drew === null)) drew = role;
-      return original.apply(this, args);
-    };
-  }
-  const raf = window.requestAnimationFrame.bind(window);
-  window.requestAnimationFrame = (callback) =>
-    raf((time) => {
-      drew = null;
-      const begun = performance.now();
-      callback(time);
-      if (drew === null) return;
-      const graph = drew === 'graph';
-      const at = ++seq;
-      // The page records the draw first: the once-only span lands on the first draw the open leg
-      // OWNS, never on an identical redraw before recognition (scientist-2 r5 E5b).
-      const owned = graph && w.__budgetOnDraw?.(at) === true;
-      const once = owned ? w.__budgetDrawBusyOnce : 0;
-      if (once > 0) w.__budgetDrawBusyOnce = 0;
-      const busy = w.__budgetDrawBusy + once;
-      if (busy > 0) {
-        const from = performance.now();
-        const until = from + busy;
-        while (performance.now() < until);
-        // The binding witness: which draw took which span, and how long it really spun.
-        w.__budgetBusyApplied.push([at, performance.now() - from, once > 0]);
-      }
-      if (graph) w.__budgetDrawMs.push(performance.now() - begun);
-      performance.mark(`budget:draw:${String(at)}:${String(graph ? w.__budgetGen : -1)}`);
-    });
-};
-
 /**
  * @param {Browser} browser
  * @param {Viewport} vp
- * @param {{ arm?: string, cold?: boolean }} [options]
+ * @param {{ arm?: string, cold?: boolean, fault?: string }} [options]
  */
-const newPage = async (browser, vp, { arm = 'canvas', cold = false } = {}) => {
+const newPage = async (browser, vp, { arm = 'canvas', cold = false, fault } = {}) => {
   const v = VIEWPORTS[vp];
   const context = await browser.newContext({
     viewport: v.viewport,
@@ -396,7 +335,7 @@ const newPage = async (browser, vp, { arm = 'canvas', cold = false } = {}) => {
     await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   }
   await page.goto(
-    `${origin}/index.html?arm=${arm}&w=${String(v.canvas.w)}&h=${String(v.canvas.h)}`,
+    `${origin}/index.html?arm=${arm}&w=${String(v.canvas.w)}&h=${String(v.canvas.h)}${fault === undefined ? '' : `&fault=${fault}`}`,
   );
   // A hidden page is throttled whatever the switches say (researcher-6 T8).
   if ((await page.evaluate(() => document.visibilityState)) !== 'visible')
@@ -553,21 +492,39 @@ const viewportCheck = async (page, vp) => {
     );
 };
 
-/** E3: a page hidden at any point of its trial refuses it. @param {Page} page */
+/**
+ * g4i W4: neither graph canvas may present on a path of its own (desynchronized, offscreen,
+ * preserved buffer, labels below geometry); P1 reads the premises back from the live page.
+ *
+ * @param {Page} page
+ */
+const premisesHold = async (page) => {
+  const unmet = await page.evaluate(() =>
+    /** @type {Window & { __budgetPremises: () => string[] }} */ (
+      /** @type {unknown} */ (window)
+    ).__budgetPremises(),
+  );
+  if (unmet.length > 0) throw new Refusal(`endpoint: ${unmet.join('; ')}`);
+};
+
+/** E3: a page hidden at any point of its trial refuses it; so do premises broken since it opened. @param {Page} page */
 const visibleThroughout = async (page) => {
   if ((await page.evaluate(() => window.budget.info())).hidden)
     throw new Refusal('input: the page was hidden during the trial');
+  await premisesHold(page);
 };
 
 const opened = async (
   /** @type {Page} */ page,
   /** @type {CDPSession} */ cdp,
   /** @type {Viewport} */ vp,
+  timeout = TRIAL_TIMEOUT,
 ) => {
   await tap(cdp, await buttonPoint(page));
   const gen = await page.evaluate(() => window.budget.opened());
-  await drawn(page, gen);
+  await drawn(page, gen, timeout);
   await viewportCheck(page, vp);
+  await premisesHold(page);
   // Every control reads off as a page opens (BM5); a control run sets its own only after this.
   const on = await page.evaluate(() => ({
     ...window.budget.controls(),
@@ -655,6 +612,7 @@ const b1Trial = async (browser, vp) => {
       await sleep(500);
     });
     await viewportCheck(page, vp);
+    await premisesHold(page);
     await visibleThroughout(page);
     const starts = await page.evaluate(() => window.budget.starts());
     const early = (await page.evaluate(() => window.budget.resources())).filter(
@@ -1640,6 +1598,11 @@ const batched = async (label, vp, total, unit) => {
 
 // ---------------------------------------------------------------- claims
 
+/**
+ * Declared, never measured (user ruling, g4i W4; scientist-5 G5/G6: Chromium publishes each canvas
+ * on its own): a timed frame where both layers drew in one callback presents them together.
+ */
+const ASSUMPTION = "assumes one callback's two canvas updates co-present (g4i W4)";
 /** @type {Claim[]} */
 const claims = [];
 /** @param {string} name @param {ClaimInput} claim */
@@ -1648,7 +1611,7 @@ const recordClaim = (name, claim) => {
   const verdict = noAdmission && claim.verdict !== 'pilot' ? 'inconclusive' : claim.verdict;
   claims.push({ ...claim, name, computed: claim.verdict, verdict });
   log(
-    `${name}: ${verdict}${verdict === claim.verdict ? '' : ` (computed ${claim.verdict}, host unadmitted)`} — ${claim.summary}`,
+    `${name}: ${verdict}${verdict === claim.verdict ? '' : ` (computed ${claim.verdict}, host unadmitted)`} — ${claim.summary}${claim.control === true ? '' : `; ${ASSUMPTION}`}`,
   );
 };
 
@@ -2100,10 +2063,86 @@ const clockControlled = async (vp, label) => {
   }
 };
 
+/**
+ * g4i W3: the layer gate's and the premises' controls, on the synthetic two-layer arm through the
+ * real opening path — the drawn-generation wait, the profile check, the premise read-back. The
+ * clean fixture must open; each fault must be refused by its own reading.
+ */
+const LAYER_FAULTS = /** @type {[string, string | null][]} */ ([
+  ['split', null],
+  ['no-geometry', null],
+  ['no-labels', null],
+  ['desynchronized', 'the geometry canvas is desynchronized'],
+  ['preserve', 'the geometry canvas preserves its drawing buffer'],
+  ['offscreen', 'a canvas was transferred offscreen'],
+  ['z-order', 'the label canvas sits below the geometry canvas'],
+  ['low-res', 'the labels canvas backs '],
+]);
+/** A missing layer reads as a generation never drawn; a broken premise opens with its name. @param {string} reading @param {string | null} premise */
+const refusedAs = (reading, premise) =>
+  premise === null
+    ? /^content: generation \d+ never drawn$/u.test(reading)
+    : reading.startsWith('endpoint: ') &&
+      reading
+        .slice(10)
+        .split('; ')
+        .some((p) => p.startsWith(premise));
+
+/** @param {Browser} browser @param {Viewport} vp @returns {Promise<[string, string][]>} */
+const layerControl = async (browser, vp) => {
+  /** @type {[string, string][]} */
+  const outcomes = [];
+  for (const fault of ['clean', ...LAYER_FAULTS.map(([f]) => f)]) {
+    const { context, page, cdp } = await newPage(browser, vp, { arm: 'fixture2', fault });
+    try {
+      await opened(page, cdp, vp, 3000);
+      outcomes.push([fault, 'opened']);
+    } catch (cause) {
+      if (!(cause instanceof Refusal)) throw cause;
+      outcomes.push([fault, cause.message]);
+    } finally {
+      await context.close();
+    }
+  }
+  return outcomes;
+};
+
+/** Runs the layer controls in their own batch; a control that never ran did not fire. @param {Viewport} vp @param {string} label */
+const layersControlled = async (vp, label) => {
+  const name = `control layers ${label}`;
+  const b = await batch(name, vp, 1, (browser) => layerControl(browser, vp));
+  const unit = b.units[0];
+  const outcomes = unit === undefined || isRefused(unit) ? null : new Map(unit);
+  const misses =
+    outcomes === null
+      ? ['never ran']
+      : [
+          ...(outcomes.get('clean') === 'opened'
+            ? []
+            : [`clean: ${String(outcomes.get('clean'))}`]),
+          ...LAYER_FAULTS.filter(([f, premise]) => !refusedAs(outcomes.get(f) ?? '', premise)).map(
+            ([f]) => `${f}: ${String(outcomes.get(f))}`,
+          ),
+        ];
+  recordClaim(name, {
+    verdict: misses.length === 0 ? 'fail' : outcomes === null ? 'inconclusive' : 'pass',
+    control: true,
+    reasons: outcomes === null ? [] : [...outcomes].map(([f, r]) => `${f}: ${r}`),
+    summary:
+      misses.length === 0
+        ? `the clean fixture opened; ${String(LAYER_FAULTS.length)} faults refused by name`
+        : `not refused as planted: ${misses.join(' | ')}`,
+  });
+  if (misses.length > 0) {
+    controlFailed = true;
+    log(`CONTROL DID NOT FIRE: ${name}`);
+  }
+};
+
 const writeRecord = () => {
   writeFileSync(
     join(out, 'run.json'),
-    `${JSON.stringify({ lock, schedules, refusedLocks, sets, overhead, stopRule, batches, claims }, null, 1)}\n`,
+    `${JSON.stringify({ assumption: ASSUMPTION, lock, schedules, refusedLocks, sets, overhead, stopRule, batches, claims }, null, 1)}\n`,
   );
 };
 
@@ -2199,6 +2238,7 @@ const pilot = async () => {
   schedules[vp] = schedule;
   log(`pinch schedule 375: out ×${schedule.out.toFixed(3)}, in ×${schedule.in.toFixed(3)}`);
   await clockControlled(vp, '375');
+  await layersControlled(vp, '375');
   if (controlFailed) return;
   for (const arm of ['canvas', 'cytoscape']) await pathPreflight(vp, arm, schedule);
   if (controlFailed) return;
@@ -2418,6 +2458,7 @@ const campaign = async (vp) => {
   // first, since every budget reads through it.
   const controls = n(PLAN.controls);
   await clockControlled(vp, label);
+  await layersControlled(vp, label);
   if (budgets.includes('B1')) {
     delay.pattern = /clinical-network-[^/]*\.json$/u;
     delay.ms = 1500;
@@ -2623,6 +2664,6 @@ const tally = ['pass', 'fail', 'inconclusive']
   .map((v) => `${String(real.filter((c) => c.verdict === v).length)} ${v}`)
   .join(', ');
 log(
-  `${String(real.length)} claims: ${tally}; controls ${controlFailed ? 'DID NOT ALL FIRE' : 'fired'}${overheadExceeded() ? '; inconclusive: overhead (BM6)' : ''}; record ${relative(ROOT, join(out, 'run.json'))}`,
+  `${String(real.length)} claims: ${tally}; controls ${controlFailed ? 'DID NOT ALL FIRE' : 'fired'}${overheadExceeded() ? '; inconclusive: overhead (BM6)' : ''}; ${ASSUMPTION}; record ${relative(ROOT, join(out, 'run.json'))}`,
 );
 process.exit(exit);

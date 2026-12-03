@@ -54,7 +54,8 @@ declare global {
 }
 
 const params = new URLSearchParams(location.search);
-const arm = params.get('arm') === 'cytoscape' ? 'cytoscape' : 'canvas';
+const ARMS = ['canvas', 'cytoscape', 'fixture2'] as const;
+const arm = ARMS.find((a) => a === params.get('arm')) ?? 'canvas';
 const host = document.getElementById('canvas') as HTMLDivElement;
 const button = document.getElementById('open') as HTMLButtonElement;
 host.style.width = `${params.get('w') ?? '343'}px`;
@@ -310,7 +311,11 @@ window.__budgetOnDraw = (seq: number) => {
 let opened: Promise<number> | null = null;
 const open = async (): Promise<number> => {
   const [armModule, sceneModule] = await Promise.all([
-    arm === 'canvas' ? import('./arm-canvas.ts') : import('./arm-cytoscape.ts'),
+    arm === 'canvas'
+      ? import('./arm-canvas.ts')
+      : arm === 'cytoscape'
+        ? import('./arm-cytoscape.ts')
+        : import('./arm-fixture2.ts'),
     import('./scene.ts'),
   ]);
   // The face starts beside the asset fetch; the adapter draws nothing before it loads.

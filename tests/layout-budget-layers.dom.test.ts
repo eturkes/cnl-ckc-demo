@@ -1,0 +1,485 @@
+// @vitest-environment jsdom
+// g4i W4 (`.agent/contracts/g4i.md`): P1 counts a graph draw only when every layer the host holds
+// drew in one rAF callback, and names each per-run premise a page breaks. Fake contexts stand in for
+// Chromium's: P1 wraps whatever prototypes the window carries.
+import fc from 'fast-check';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { P1 } from '../tools/layout-budget/p1.mjs';
+import { holds } from './support/property';
+
+type Layer = 'geometry' | 'labels';
+type Attrs = { desynchronized?: boolean; preserveDrawingBuffer?: boolean; lost?: boolean };
+type Probe = Window & {
+  __budgetGen: number;
+  __budgetDrawLayers?: [number, string][];
+  __budgetPremises?: () => string[];
+};
+
+const GEN = 7;
+const GL_DRAWS = [
+  'clear',
+  'drawArrays',
+  'drawElements',
+  'drawArraysInstanced',
+  'drawElementsInstanced',
+] as const;
+let queue: FrameRequestCallback[] = [];
+const probe = () => window as unknown as Probe;
+
+/** Installs fresh fake contexts, then P1 over them; `gl: false` = a window without WebGL. */
+const setup = ({ gl = true } = {}) => {
+  queue = [];
+  performance.clearMarks();
+  document.body.innerHTML = '<div id="canvas"></div><canvas id="tick"></canvas>';
+  // Fresh classes per case: P1 wraps their prototypes once per install.
+  class Context2D {
+    constructor(
+      readonly canvas: HTMLCanvasElement,
+      readonly attrs: Attrs,
+    ) {}
+    fillRect() {}
+    clearRect() {}
+    fillText() {}
+    getContextAttributes() {
+      return { desynchronized: this.attrs.desynchronized === true };
+    }
+  }
+  class ContextGL {
+    constructor(
+      readonly canvas: HTMLCanvasElement,
+      readonly attrs: Attrs,
+    ) {}
+    clear() {}
+    drawArrays() {}
+    drawElements() {}
+    getContextAttributes() {
+      if (this.attrs.lost === true) return null;
+      return {
+        desynchronized: this.attrs.desynchronized === true,
+        preserveDrawingBuffer: this.attrs.preserveDrawingBuffer === true,
+      };
+    }
+  }
+  // WebGL 1 has no instanced draws; P1 must not add them.
+  class ContextGL2 extends ContextGL {
+    drawArraysInstanced() {}
+    drawElementsInstanced() {}
+  }
+  const made = new WeakMap<HTMLCanvasElement, unknown>();
+  // jsdom's window and the test's global differ in places: P1 reads either.
+  const fakes = {
+    CanvasRenderingContext2D: Context2D,
+    WebGLRenderingContext: ContextGL,
+    WebGL2RenderingContext: ContextGL2,
+    requestAnimationFrame: (callback: FrameRequestCallback) => queue.push(callback),
+  };
+  Object.assign(HTMLCanvasElement.prototype, {
+    getContext(this: HTMLCanvasElement, kind: string, attrs: Attrs = {}) {
+      if (!made.has(this))
+        made.set(
+          this,
+          kind === 'bitmaprenderer'
+            ? {}
+            : kind === '2d'
+              ? new Context2D(this, attrs)
+              : kind === 'webgl'
+                ? new ContextGL(this, attrs)
+                : new ContextGL2(this, attrs),
+        );
+      return made.get(this);
+    },
+    transferControlToOffscreen: () => ({}),
+  });
+  if (!gl)
+    Object.assign(fakes, { WebGLRenderingContext: undefined, WebGL2RenderingContext: undefined });
+  Object.assign(window, fakes);
+  Object.assign(globalThis, fakes);
+  P1();
+  probe().__budgetGen = GEN;
+};
+beforeEach(() => {
+  setup();
+});
+
+/** Appends one canvas per layer to `parent` (the graph host by default), in order. */
+const mount = (
+  layers: readonly Layer[],
+  attrs: Partial<Record<Layer, Attrs>> = {},
+  parent: Element = document.getElementById('canvas') as HTMLElement,
+) =>
+  Object.fromEntries(
+    layers.map((layer) => {
+      const canvas = document.createElement('canvas');
+      // jsdom lays nothing out: a 100 × 50 box, backed at the device pixel ratio.
+      Object.defineProperties(canvas, { clientWidth: { value: 100 }, clientHeight: { value: 50 } });
+      canvas.width = 100 * devicePixelRatio;
+      canvas.height = 50 * devicePixelRatio;
+      parent.append(canvas);
+      return [
+        layer,
+        canvas.getContext(layer === 'labels' ? '2d' : 'webgl2', attrs[layer] ?? {}),
+      ] as const;
+    }),
+  ) as Partial<Record<Layer, Record<string, () => void>>>;
+
+/** Runs `draw` as one rAF callback through P1's wrapper. */
+const frame = (draw: () => void) => {
+  window.requestAnimationFrame(() => {
+    draw();
+  });
+  const due = queue;
+  queue = [];
+  for (const callback of due) callback(0);
+};
+const marks = (gen: number) =>
+  performance
+    .getEntriesByType('mark')
+    .filter((m) => new RegExp(`^budget:draw:\\d+:${String(gen)}$`, 'u').test(m.name)).length;
+const tickContext = () =>
+  (document.getElementById('tick') as HTMLCanvasElement).getContext('2d') as unknown as Record<
+    string,
+    () => void
+  >;
+
+describe('g4i P1 layer gate', () => {
+  it('L1 a lone Canvas 2D graph canvas still counts each clearing callback', () => {
+    const { labels } = mount(['labels']);
+    frame(() => labels?.['clearRect']?.());
+    expect(marks(GEN)).toBe(1);
+  });
+
+  it('L2 geometry + labels drawn in one callback count once, logging both layers', () => {
+    for (const [i, call] of GL_DRAWS.entries()) {
+      document.getElementById('canvas')?.replaceChildren();
+      const { geometry, labels } = mount(['geometry', 'labels']);
+      frame(() => {
+        geometry?.[call]?.();
+        labels?.['fillText']?.();
+      });
+      expect(marks(GEN), call).toBe(i + 1);
+    }
+    expect(probe().__budgetDrawLayers?.map(([, layers]) => layers)).toEqual(
+      GL_DRAWS.map(() => 'geometry+labels'),
+    );
+  });
+
+  it('L2 a WebGL 1 geometry context counts like WebGL 2', () => {
+    const host = document.getElementById('canvas') as HTMLElement;
+    const g = document.createElement('canvas');
+    const l = document.createElement('canvas');
+    host.append(g, l);
+    const geometry = g.getContext('webgl') as unknown as Record<string, () => void>;
+    const labels = l.getContext('2d') as unknown as Record<string, () => void>;
+    frame(() => {
+      geometry['drawArrays']?.();
+      labels['clearRect']?.();
+    });
+    frame(() => labels['clearRect']?.());
+    expect(marks(GEN)).toBe(1);
+  });
+
+  it('L3 one layer of two drawn alone is no graph draw', () => {
+    const { geometry, labels } = mount(['geometry', 'labels']);
+    frame(() => labels?.['fillText']?.());
+    frame(() => labels?.['clearRect']?.());
+    frame(() => geometry?.['clear']?.());
+    expect(marks(GEN)).toBe(0);
+    expect(marks(-1)).toBe(0);
+  });
+
+  it('L4 layers split across consecutive callbacks never count', () => {
+    const { geometry, labels } = mount(['geometry', 'labels']);
+    for (let i = 0; i < 3; i++) {
+      frame(() => geometry?.['drawArraysInstanced']?.());
+      frame(() => labels?.['clearRect']?.());
+      frame(() => labels?.['fillText']?.());
+      frame(() => geometry?.['clear']?.());
+    }
+    expect(marks(GEN)).toBe(0);
+  });
+
+  it('L5 the period tick marks generation -1, unless the whole graph drew too', () => {
+    const { geometry, labels } = mount(['geometry', 'labels']);
+    const tick = tickContext();
+    frame(() => tick['fillRect']?.());
+    frame(() => {
+      tick['fillRect']?.();
+      labels?.['fillText']?.();
+    });
+    expect(marks(-1)).toBe(2);
+    frame(() => {
+      tick['fillRect']?.();
+      geometry?.['clear']?.();
+      labels?.['fillText']?.();
+    });
+    expect(marks(-1)).toBe(2);
+    expect(marks(GEN)).toBe(1);
+  });
+
+  it('L6 a canvas outside the host counts as nothing, and a removed layer leaves the gate', () => {
+    const stray = mount(['geometry', 'labels'], {}, document.body);
+    frame(() => {
+      stray.geometry?.['clear']?.();
+      stray.labels?.['clearRect']?.();
+    });
+    expect(marks(GEN) + marks(-1)).toBe(0);
+    const { labels } = mount(['geometry', 'labels']);
+    document.querySelector('#canvas canvas')?.remove();
+    frame(() => labels?.['clearRect']?.());
+    expect(marks(GEN)).toBe(1);
+  });
+
+  it('L2 an experimental-webgl context is a geometry layer like any WebGL one', () => {
+    const host = document.getElementById('canvas') as HTMLElement;
+    const g = document.createElement('canvas');
+    const l = document.createElement('canvas');
+    host.append(g, l);
+    const geometry = g.getContext('experimental-webgl') as unknown as Record<string, () => void>;
+    const labels = l.getContext('2d') as unknown as Record<string, () => void>;
+    frame(() => labels['fillText']?.());
+    expect(marks(GEN)).toBe(0);
+    frame(() => {
+      geometry['drawArrays']?.();
+      labels['fillText']?.();
+    });
+    expect(marks(GEN)).toBe(1);
+  });
+
+  it('L2 the layer log is sorted whatever order the layers drew in', () => {
+    const { geometry, labels } = mount(['geometry', 'labels']);
+    frame(() => {
+      labels?.['fillText']?.();
+      geometry?.['clear']?.();
+    });
+    expect(probe().__budgetDrawLayers).toEqual([[1, 'geometry+labels']]);
+  });
+
+  it('L5 a tick-only callback adds no graph draw time or layer entry; logs start empty', () => {
+    const p = probe() as Probe & { __budgetDrawMs: number[]; __budgetBusyApplied: unknown[] };
+    expect([p.__budgetDrawMs, p.__budgetBusyApplied, p.__budgetDrawLayers]).toEqual([[], [], []]);
+    const tick = tickContext();
+    frame(() => tick['clearRect']?.());
+    expect(marks(-1)).toBe(1);
+    expect([p.__budgetDrawMs, p.__budgetDrawLayers]).toEqual([[], []]);
+  });
+
+  it('L6 a canvas removed from the host no longer draws for the graph', () => {
+    const { geometry } = mount(['geometry']);
+    frame(() => geometry?.['drawArrays']?.());
+    document.querySelector('#canvas canvas')?.remove();
+    frame(() => geometry?.['drawArrays']?.());
+    expect(marks(GEN) + marks(-1)).toBe(1);
+  });
+
+  it('L8 a window without WebGL still counts its Canvas 2D graph draws', () => {
+    setup({ gl: false });
+    // A WebGL context the window has no constructor for is no layer, and classifying it never throws.
+    document.getElementById('canvas')?.append(document.createElement('canvas'));
+    (document.querySelector('#canvas canvas') as HTMLCanvasElement).getContext('webgl2');
+    const { labels } = mount(['labels']);
+    frame(() => labels?.['fillText']?.());
+    expect(marks(GEN)).toBe(1);
+  });
+
+  it('L2 a context that is neither 2D nor WebGL is no layer', () => {
+    const { labels } = mount(['labels']);
+    const other = document.createElement('canvas');
+    document.getElementById('canvas')?.append(other);
+    other.getContext('bitmaprenderer');
+    frame(() => labels?.['fillText']?.());
+    expect(marks(GEN)).toBe(1);
+  });
+
+  it('L2 wrapping adds no draw method a context lacks (WebGL 1 has no instanced draws)', () => {
+    const canvas = document.createElement('canvas');
+    document.getElementById('canvas')?.append(canvas);
+    const gl1 = canvas.getContext('webgl') as unknown as object;
+    expect(['drawArraysInstanced', 'drawElementsInstanced'].filter((name) => name in gl1)).toEqual(
+      [],
+    );
+  });
+
+  it('L9 the busy span spins every draw it marks; the once-only span lands on the first owned draw', () => {
+    type Spans = Probe & {
+      __budgetDrawBusy: number;
+      __budgetDrawBusyOnce: number;
+      __budgetOnDraw?: (seq: number) => boolean;
+      __budgetBusyApplied: [number, number, boolean][];
+      __budgetDrawMs: number[];
+    };
+    const p = probe() as Spans;
+    const seen: number[] = [];
+    p.__budgetOnDraw = (seq) => {
+      seen.push(seq);
+      return seq > 1;
+    };
+    p.__budgetDrawBusyOnce = 3;
+    const { labels } = mount(['labels']);
+    const tick = tickContext();
+    frame(() => labels?.['clearRect']?.()); // seq 1: not owned → the once-only span waits
+    frame(() => tick['clearRect']?.()); // seq 2: the tick alone → no ownership call
+    frame(() => labels?.['clearRect']?.()); // seq 3: owned → the once-only span
+    p.__budgetDrawBusy = 2;
+    frame(() => labels?.['clearRect']?.()); // seq 4: the busy span alone
+    expect(seen).toEqual([1, 3, 4]);
+    expect(p.__budgetDrawBusyOnce).toBe(0);
+    const [once, busy] = p.__budgetBusyApplied;
+    expect([once?.[0], once?.[2], busy?.[0], busy?.[2], p.__budgetBusyApplied.length]).toEqual([
+      3,
+      true,
+      4,
+      false,
+      2,
+    ]);
+    expect(once?.[1] ?? 0).toBeGreaterThanOrEqual(3);
+    expect(once?.[1] ?? Infinity).toBeLessThan(1000);
+    expect(busy?.[1] ?? 0).toBeGreaterThanOrEqual(2);
+    expect(busy?.[1] ?? Infinity).toBeLessThan(1000);
+    const [, third = 0, fourth = 0] = p.__budgetDrawMs;
+    expect(p.__budgetDrawMs).toHaveLength(3);
+    expect([third >= 3 && third < 1000, fourth >= 2 && fourth < 1000]).toEqual([true, true]);
+  });
+
+  it('L7 over any callback sequence, a graph draw = both layers in one callback', () => {
+    const pick = fc.subarray(['geometry', 'labels', 'tick', 'stray'] as const);
+    holds(
+      fc.property(fc.array(pick, { maxLength: 12 }), (callbacks) => {
+        document.getElementById('canvas')?.replaceChildren();
+        performance.clearMarks();
+        const host = mount(['geometry', 'labels']);
+        const stray = mount(['labels'], {}, document.body);
+        const tick = tickContext();
+        for (const drawn of callbacks)
+          frame(() => {
+            if (drawn.includes('geometry')) host.geometry?.['drawElements']?.();
+            if (drawn.includes('labels')) host.labels?.['fillText']?.();
+            if (drawn.includes('tick')) tick['clearRect']?.();
+            if (drawn.includes('stray')) stray.labels?.['clearRect']?.();
+          });
+        const both = callbacks.filter((d) => d.includes('geometry') && d.includes('labels'));
+        const tickOnly = callbacks.filter(
+          (d) => d.includes('tick') && !(d.includes('geometry') && d.includes('labels')),
+        );
+        return marks(GEN) === both.length && marks(-1) === tickOnly.length;
+      }),
+    );
+  });
+});
+
+describe('g4i W4 premises', () => {
+  const premises = () => probe().__budgetPremises?.();
+
+  it('W4 a sound two-layer host meets every premise', () => {
+    mount(['geometry', 'labels']);
+    expect(premises()).toEqual([]);
+  });
+
+  it.each([
+    [{ geometry: { desynchronized: true } }, 'the geometry canvas is desynchronized'],
+    [{ labels: { desynchronized: true } }, 'the labels canvas is desynchronized'],
+    [
+      { geometry: { preserveDrawingBuffer: true } },
+      'the geometry canvas preserves its drawing buffer',
+    ],
+  ] as const)('W4 a context attribute breaks its premise: %j', (attrs, unmet) => {
+    mount(['geometry', 'labels'], attrs);
+    expect(premises()).toEqual([unmet]);
+  });
+
+  it('W4 an offscreen transfer anywhere breaks the premise', () => {
+    mount(['geometry', 'labels']);
+    document.createElement('canvas').transferControlToOffscreen();
+    expect(premises()).toEqual(['a canvas was transferred offscreen']);
+  });
+
+  it('W4 the label canvas must follow the geometry canvas', () => {
+    mount(['labels', 'geometry']);
+    expect(premises()).toEqual(['the label canvas sits below the geometry canvas']);
+  });
+
+  it('W4 each layer must back its box at the device pixel ratio', () => {
+    mount(['geometry', 'labels']);
+    (document.querySelector('#canvas canvas') as HTMLCanvasElement).width = 50 * devicePixelRatio;
+    expect(premises()).toEqual([
+      `the geometry canvas backs ${String(50 * devicePixelRatio)}×${String(50 * devicePixelRatio)} for ${String(100 * devicePixelRatio)}×${String(50 * devicePixelRatio)} device px`,
+    ]);
+  });
+
+  it('W4 a z-index on either layer breaks the premise', () => {
+    mount(['geometry', 'labels']);
+    (document.querySelector('#canvas canvas') as HTMLCanvasElement).style.zIndex = '1';
+    expect(premises()).toEqual(['a geometry canvas sets a z-index']);
+  });
+
+  it('W4 the two layers must be sibling canvases', () => {
+    const wrapper = document.createElement('div');
+    document.getElementById('canvas')?.append(wrapper);
+    mount(['geometry']);
+    mount(['labels'], {}, wrapper);
+    expect(premises()).toEqual(['the layers are not sibling canvases']);
+  });
+
+  it('W4 a canvas outside the host carries no premise', () => {
+    mount(['geometry', 'labels']);
+    mount(['geometry'], { geometry: { desynchronized: true } }, document.body);
+    expect(premises()).toEqual([]);
+  });
+
+  it('W4 a context asked for twice is graded once', () => {
+    mount(['geometry', 'labels'], { geometry: { desynchronized: true } });
+    (document.querySelector('#canvas canvas') as HTMLCanvasElement).getContext('webgl2');
+    expect(premises()).toEqual(['the geometry canvas is desynchronized']);
+  });
+
+  it('W4 a short backing height breaks the premise too', () => {
+    mount(['geometry', 'labels']);
+    (document.querySelectorAll('#canvas canvas')[1] as HTMLCanvasElement).height =
+      25 * devicePixelRatio;
+    expect(premises()).toEqual([
+      `the labels canvas backs ${String(100 * devicePixelRatio)}×${String(25 * devicePixelRatio)} for ${String(100 * devicePixelRatio)}×${String(50 * devicePixelRatio)} device px`,
+    ]);
+  });
+
+  it('W4 the backing scales with the device pixel ratio', () => {
+    const ratio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+    Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true });
+    try {
+      mount(['geometry', 'labels']);
+      expect(premises()).toEqual([]);
+      (document.querySelector('#canvas canvas') as HTMLCanvasElement).width = 100;
+      expect(premises()).toEqual(['the geometry canvas backs 100×100 for 200×100 device px']);
+    } finally {
+      if (ratio === undefined) Reflect.deleteProperty(window, 'devicePixelRatio');
+      else Object.defineProperty(window, 'devicePixelRatio', ratio);
+    }
+  });
+
+  it('W4 a z-index on the label layer names that layer', () => {
+    mount(['geometry', 'labels']);
+    (document.querySelectorAll('#canvas canvas')[1] as HTMLCanvasElement).style.zIndex = '2';
+    expect(premises()).toEqual(['a labels canvas sets a z-index']);
+  });
+
+  it('W4 a lone geometry canvas carries no layering premise', () => {
+    mount(['geometry']);
+    (document.querySelector('#canvas canvas') as HTMLCanvasElement).style.zIndex = '1';
+    expect(premises()).toEqual([]);
+  });
+
+  it('W4 every label canvas must follow every geometry canvas', () => {
+    mount(['geometry', 'labels', 'geometry', 'labels']);
+    expect(premises()).toEqual(['the label canvas sits below the geometry canvas']);
+  });
+
+  it('W4 a lost context (no attributes) breaks no premise and throws nothing', () => {
+    mount(['geometry', 'labels'], { geometry: { lost: true } });
+    expect(premises()).toEqual([]);
+  });
+
+  it('W4 a lone canvas carries no layering premise', () => {
+    mount(['labels']);
+    (document.querySelector('#canvas canvas') as HTMLCanvasElement).style.zIndex = '1';
+    expect(premises()).toEqual([]);
+  });
+});

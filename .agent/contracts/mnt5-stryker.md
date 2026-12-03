@@ -900,3 +900,24 @@ The 36 timeout-only kills left alive by the replay (r5):
 | Q34 | `tools/kb/provenance.mjs:465:51-465:85` | ConditionalExpression | `"false"` | F10 (timeout) | survived | equivalent: only the document-record special case is removed. That record follows the schema-version header and still precedes the first sentence marker, so returning sentence gives null just as before; the schema-version branch remains. (consultant-12) |
 | Q35 | `tools/kb/provenance.mjs:465:65-465:85` | StringLiteral | `"\"\""` | F10 (timeout) | survived | equivalent: the impossible empty predicate name removes the document-record special case, like Q34. The compiler's header order guarantees sentence=null at that point, so the clause-site metadata is identical. (consultant-12) |
 | Q36 | `tools/kb/provenance.mjs:477:9-477:26` | ConditionalExpression | `"false"` | F10 (timeout) | survived | equivalent: every id matched by this regex has a positive decimal cited sentence. If sentence is null, the following citedSentence > sentence comparison already compares that positive number with 0 and refuses it. Without a matched id the check is not entered. Removing the explicit null disjunct therefore changes no refusal. (consultant-12) |
+
+## g4i — `tests/layout-budget-layers.dom.test.ts` over `tools/layout-budget/p1.mjs`
+
+27 of the 30 red-first cases are RED at `wip/g4i-red` `75491ed` (`.agent/contracts/g4i.md` `## Red
+witnesses`); the four cases added after it (a non-layer context, no instanced methods on WebGL 1, the
+spans, a lost context) pin P1 behaviour that already passed and are credited by the full run below.
+Base-green L1 + both L6 alone: `STRYKER_SUITE=tests/layout-budget-layers.dom.test.ts
+STRYKER_MUTATE=tools/layout-budget/p1.mjs STRYKER_TESTNAME='L1 |L6 ' pnpm stryker` → 71 killed.
+Full suite: `STRYKER_SUITE=tests/layout-budget-layers.dom.test.ts STRYKER_MUTATE=tools/layout-budget/p1.mjs
+pnpm stryker` → 243 killed, 1 timeout (`35:7` the place cache's `set` dropped: L7's property run
+re-walks the DOM per draw), 7 survived. MAIN's readings; the ruling by a non-author is owed (review GI-3):
+
+| id | site | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| Y1 | `tools/layout-budget/p1.mjs:14:14` | BooleanLiteral | `true` | survived | equivalent: every callback sets `tick = false` before it runs, so the initial value is never read |
+| Y2 | `tools/layout-budget/p1.mjs:33:9` | ConditionalExpression | `true` | survived | equivalent output: the cache is skipped and the place recomputed per call; it differs only for a canvas moved between the host and elsewhere while connected, which no renderer does — the cache serves cost (D2), not output |
+| Y3 | `tools/layout-budget/p1.mjs:41:20` | ArrayDeclaration | `["Stryker was here"]` | survived | equivalent: a junk registry entry has no `canvas` or `context`; `placeOf(undefined)` is null and `some` never matches it, so every reader skips it |
+| Y4 | `tools/layout-budget/p1.mjs:112:126` | OptionalChaining | `context.getContextAttributes()` | survived | equivalent in Chromium: every 2D and WebGL context has the method |
+| Y5 | `tools/layout-budget/p1.mjs:116:11` | ConditionalExpression | `true` | survived | equivalent: a 2D context reports no `preserveDrawingBuffer`, so the layer test before it never decides |
+| Y6 | `tools/layout-budget/p1.mjs:136:22` | OptionalChaining | `geometry[0].parentElement` | survived | equivalent: the branch runs only with a geometry canvas present |
+| Y7 | `tools/layout-budget/p1.mjs:171:16` | EqualityOperator | `performance.now() <= until` | survived | equivalent within the clock's resolution: the spin lasts one tick longer |
