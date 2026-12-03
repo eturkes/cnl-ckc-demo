@@ -60,6 +60,7 @@ const arm = resolveArm(params.get('arm'));
 const LOADERS = {
   canvas: () => import('./arm-canvas.ts'),
   cytoscape: () => import('./arm-cytoscape.ts'),
+  gl2: () => import('./arm-gl2.ts'),
   fixture2: () => import('./arm-fixture2.ts'),
 } satisfies Record<Arm, unknown>;
 const host = document.getElementById('canvas') as HTMLDivElement;

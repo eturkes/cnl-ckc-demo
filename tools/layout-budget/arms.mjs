@@ -3,7 +3,7 @@
 // be timed as another arm. A new arm = a name here + its loader in `page.ts` `LOADERS`.
 
 /** Timed renderers: the shipped Canvas 2D adapter and the frozen Cytoscape adapter (g4c's pilot). */
-export const RENDERERS = /** @type {const} */ (['canvas', 'cytoscape']);
+export const RENDERERS = /** @type {const} */ (['canvas', 'cytoscape', 'gl2']);
 /** Every arm the page can load: the renderers plus the untimed two-layer fixture (g4i W3). */
 export const ARMS = /** @type {const} */ ([...RENDERERS, 'fixture2']);
 
