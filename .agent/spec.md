@@ -579,48 +579,28 @@ variant alike.
   sizes read back, a pixel sample, the tallest subject block panned to its last reading; blind
   lane from a `tester`; before g5.
 - [ ] RESUME: finish line in force = the IMPLEMENT body's `Met when`, body verbatim in
-  `.scratch/body.md`. The project runs on a third machine (i7-6820HQ, openSUSE), with every ref,
-  `.scratch/` and the gate ledger; the i7-8650U copy = a stale duplicate. Its gitignored
-  `CLAUDE.local.md` = the first read there: toolchain, agent setup (one Haiku teammate lane, the
-  fresh-context roles = MAIN's own pass), display, load, timings, recipes. Ready there: `pnpm gate`
-  + every release lane green but `graph:check` (C6, host-bound: queue row); a local full gate can
-  still flake there on cases near vitest's 5 s default (queue row `The live-engine suites time out
-  inside the load envelope`) ⇒ `pnpm ci:gate` decides a unit. g4c's runs there (user ruling at
-  this resume): a private X server on the laptop's own Intel panel (`:7`; real vblank, 60.020 Hz
-  measured) with the host's resident CPU-bound services frozen per run (safety thaw timer) —
-  wrapper `.scratch/g4c/quiet-run.sh <cmd>`, recipe in
-  `CLAUDE.local.md`; the VNC desktop rasters on SwiftShader and stays out.
-  g4c: the harness lands in `budget(g4c harness)` (squash of holding branch `wip/g4c-harness`
-  `5c7529b` onto the refresh; its full gate = `pnpm ci:gate g4c-harness`): `pnpm layout:budget`
-  (`tools/layout-budget.mjs`, `tools/layout-budget/`), its blind suite (`tests/layout-budget.test.ts`
-  + support + fixture; tester-14 `44fe119`), 4 `inv layout-budget` mutants, the contract
-  `.agent/contracts/g4.md` `## Budgets (g4c)`. Validated unadmitted: `dev/all6` (every budget
-  control with its witness) and `dev/pilot16-1` on this machine (pilot controls fired, pair 1
-  whole). Done since: the admitted pilot read `stop: investigate`; the investigation (contract `g4.md`
-  `### Results`, probes `wip/g4c-probe` `f11b897`, spikes `wip/g4c-spike` `c9de4af` per-element +
-  `1b30161` segmented curves) put the fork to the user → WebGL geometry (Decisions). Next: g4d's
-  orientation — done: `researcher-7` (own WebGL2 layer: instanced screen-space quads, curves
-  tessellated in the vertex shader, analytic coverage, CPU picking kept) and `researcher-8` (sigma
-  4.0.6 fits only through custom layer programs; direct WebGL = the parity baseline), reports
-  `.scratch/agents/researcher-{7,8}.md`; `scientist-4` done (`.scratch/agents/scientist-4.md`): Q1 unsound — the P1 draw mark +
-  PresentedAll cannot tell stale geometry behind fresh labels (probe
-  `.scratch/agents/scientist-4/endpoint-probe.mjs`) ⇒ a per-layer content-version witness in one
-  presented composite, validated by delaying each layer, else `inconclusive: endpoint`; Q2–Q6 amend
-  (an instrument unit first; neutral primitive + final-pixel checks in motion; C1 n = 1 never drops an
-  arm; a predeclared C2 tie rule; a direction case: depression ↔ depression treatment 3/1, the two
-  26-line fans being one-way). Rows ruled, all adopted (`g4.md` `### Results` g4d spike check). g4i built (contract `.agent/contracts/g4i.md`: layer gate, per-run premises, layer controls, the declared co-presentation; red `wip/g4i-red` `75491ed`; survivors → review GI-3) → `pnpm ci:gate g4i`; then spikes (one
-  builder teammate each, worktree, an own WebGL2 layer; sigma.js only through custom layers); ≥ 3
-  consultants + the advisor on the ruling → `Decisions`; g4d's unit; g4c's
-  admitted pilot (after S7's recalibration protocol) + campaign on the new renderer. n3 landed
-  `984a7bb`; its missing firing rows + a moved mutant anchor reddened main's Verify from `9252283` → fixed `3c39f11`. Then n3, g5, n4, n5, g6, g7, r1, d1. `pnpm layout:check` runs
-  `playwright`'s pinned headless shell, `pnpm layout:budget` its full Chromium headed on the X11
-  display, never chromiumfish (`.claude/rules/toolchain.md`). No teammate runs. Owed: the user's
-  approval of the g7 old-check → new-check mapping. Branches: `wt/tester-7` `cd5e569` (acceptance
-  o2, worktree kept), `wt/tester-8`, `wt/builder-40`, `wt/builder-41` (evidence worktrees, clean);
-  evidence `worktree-agent-abb05350c55c78cb3` `ae88430` (g4b lane),
-  `worktree-agent-a26314cd562a23f56` `9024400` and `wt/tester-14` `0cae1a9` (g4c blind suite,
-  its tests rerun green on MAIN), `wip/g4c-harness` `5c7529b` + `wip/g4b-cytoscape-arm` `9819f7c`
-  (landed in the g4c harness commit) join the d1 push with the user's go.
+  `.scratch/body.md`. Machine = the i7-6820HQ openSUSE host; its gitignored `CLAUDE.local.md` = the
+  first read there (toolchain, agents, display, load, timings, recipes). `pnpm ci:gate <unit>` decides
+  a unit (a local full gate can flake there near vitest's 5 s default). Timed runs = `.scratch/g4c/quiet-run.sh
+  <cmd>` (private X server `:7` on the Intel panel, resident CPU-bound services frozen per run; it
+  refuses while the NVIDIA driver is loaded). Done this resume: kbc `00a7f8e`, n3 `984a7bb` (its
+  missing firing rows + moved mutant anchor fixed `3c39f11`, ci:gate green), g4i (`.agent/contracts/g4i.md`).
+  Next = g4d's orientation: (1) the spike check, fixed + appraised by a `scientist` before any spike
+  grades — each spike = one more `pnpm layout:budget` arm implementing `src/network/canvas.ts`'s
+  adapter (the layer gate + premises apply); scientist-4's C0 cameras (`g4.md` `### Results` g4d spike
+  check) moving + settled, a GL-primitive + final-pixel oracle against the Canvas 2D reference on the
+  same backend; a missing feature = `ineligible: <feature>`; the C2 tie rule declared (draft: C0 +
+  every eligible budget pass; then the lower B2 missed-fraction upper bound; overlapping = tie → the own
+  WebGL2 layer over sigma.js, two canvases over a one-surface label sheet); (2) one builder teammate
+  per spike in its own worktree — own WebGL2 layer (`.scratch/agents/researcher-7.md`), sigma.js 4.0.6
+  through custom layer programs (`researcher-8.md`), a one-surface label-sheet variant (the user's
+  most-performant ruling); (3) ≥ 3 `consultant`s + the advisor on the ruling → `Decisions`; then g4d's
+  unit, then g4c's admitted pilot (S7 recalibration first) + campaign on the new renderer. Then g5,
+  n4, n5, g6, g7, r1, d1. Owed by the user: the g7 old-check → new-check mapping approval; the
+  evidence-branch push go at d1 (`wt/tester-7`, `wt/tester-8`, `wt/builder-40`, `wt/builder-41`,
+  `worktree-agent-abb05350c55c78cb3`, `worktree-agent-a26314cd562a23f56`, `wt/tester-14`,
+  `wip/g4c-harness`, `wip/g4b-cytoscape-arm`, `wip/g4c-probe`, `wip/g4c-spike`, `wip/kbc-red`,
+  `wip/n3-red`, `wip/g4i-red`). No teammate runs.
 - [ ] g4c `kernel` phone interaction budgets B1–B4 (`pnpm layout:budget`, scientist-2's protocols in
   `.scratch/agents/scientist-2.md` + r3 M5/M6, harness + B4 appraised before the runs): cold open,
   pan/zoom, selection-to-paint and a trace's focus layout timed on the full asset at 4× CPU in a
@@ -639,7 +619,7 @@ variant alike.
   `tests/network-layout.test.ts` G1 read red until `kb:build --force`. Accept: a plain `kb:build`
   after a closure-only change re-derives the layout, seen red first on a planted closure part; the
   asset checks stay as they are.
-- [ ] g4i `kernel` budget instrument for a two-layer renderer (contract `.agent/contracts/g4i.md`; user
+- [x] 2a307f7 g4i `kernel` budget instrument for a two-layer renderer (contract `.agent/contracts/g4i.md`; user
   ruling: co-presentation declared, premises enforced): P1's layer gate, the per-run premise read-back,
   the layer controls, the declared assumption on every verdict; a grader change in its own unit,
   before any g4d spike grades.
