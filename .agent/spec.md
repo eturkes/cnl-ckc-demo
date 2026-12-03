@@ -609,7 +609,7 @@ variant alike.
   n3 `984a7bb` + `3c39f11`, g4i `2a307f7`.
   IN FLIGHT: g4h on holding branch `wip/g4h-harness` (the primary tree is checked out on it; main does not
   hold it): K1 `bc19313` + `5c43611`, K5 `0967553`, K3a `053eb98`, K3b `e25033f` (fans, 3 canvases ×
-  2 themes, glref GL positive, A/A, mixing), then the pause snapshot (whole scenes K3d + labels-only
+  2 themes, glref GL positive, A/A, mixing), then the pause snapshot `477bf84` (whole scenes K3d + labels-only
   sheet + clean-case control rule + Canvas measured row + F10; lint + svelte-check clean, F1–F10 green,
   the scene part NOT yet run green on `:7` — dev run `.scratch/g4c/dev/g4h-k3-s11`). Nothing else
   uncommitted. Plan, numbers + next steps: `.scratch/g4c/g4h-plan.md` (read first). Spike branches,
