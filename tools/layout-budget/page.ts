@@ -7,6 +7,7 @@ import '../../src/app.css';
 import type { NetworkScene } from '../../src/network/asset.ts';
 import type { NetworkCamera, NetworkCanvasView } from '../../src/network/canvas.ts';
 import type { FocusSet } from '../../src/network/focus.ts';
+import { type Arm, resolveArm } from './arms.mjs';
 
 type Adapter = {
   show(view: NetworkCanvasView): void;
@@ -54,8 +55,13 @@ declare global {
 }
 
 const params = new URLSearchParams(location.search);
-const ARMS = ['canvas', 'cytoscape', 'fixture2'] as const;
-const arm = ARMS.find((a) => a === params.get('arm')) ?? 'canvas';
+// An unknown ?arm refuses here (g4d K1): a misnamed spike must never load another renderer.
+const arm = resolveArm(params.get('arm'));
+const LOADERS = {
+  canvas: () => import('./arm-canvas.ts'),
+  cytoscape: () => import('./arm-cytoscape.ts'),
+  fixture2: () => import('./arm-fixture2.ts'),
+} satisfies Record<Arm, unknown>;
 const host = document.getElementById('canvas') as HTMLDivElement;
 const button = document.getElementById('open') as HTMLButtonElement;
 host.style.width = `${params.get('w') ?? '343'}px`;
@@ -310,14 +316,7 @@ window.__budgetOnDraw = (seq: number) => {
 
 let opened: Promise<number> | null = null;
 const open = async (): Promise<number> => {
-  const [armModule, sceneModule] = await Promise.all([
-    arm === 'canvas'
-      ? import('./arm-canvas.ts')
-      : arm === 'cytoscape'
-        ? import('./arm-cytoscape.ts')
-        : import('./arm-fixture2.ts'),
-    import('./scene.ts'),
-  ]);
+  const [armModule, sceneModule] = await Promise.all([LOADERS[arm](), import('./scene.ts')]);
   // The face starts beside the asset fetch; the adapter draws nothing before it loads.
   void document.fonts.load(armModule.NETWORK_FONT);
   geometry = sceneModule;

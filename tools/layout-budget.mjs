@@ -44,6 +44,7 @@ import {
   TraceError,
 } from './layout-budget/trace.mjs';
 import { P1 } from './layout-budget/p1.mjs';
+import { armChunks, RENDERERS, resolveArm } from './layout-budget/arms.mjs';
 import { gestureWindows } from './layout-budget/windows.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -179,6 +180,20 @@ const fatal = (message) => {
   process.exit(3);
 };
 for (const b of budgets) if (!['B1', 'B2', 'B3', 'B4'].includes(b)) fatal(`unknown budget ${b}`);
+/** The renderer every route times (g4d K1): named through the registry, never a silent default. */
+const campaignArm = (() => {
+  try {
+    return resolveArm(value('--arm') ?? 'canvas');
+  } catch (cause) {
+    return fatal(cause instanceof Error ? cause.message : String(cause));
+  }
+})();
+if (!(/** @type {readonly string[]} */ (RENDERERS).includes(campaignArm)))
+  fatal(`arm ${campaignArm} is an untimed fixture`);
+if (flag('--pilot') && campaignArm === 'cytoscape')
+  fatal('--pilot times a renderer against the frozen Cytoscape adapter; --arm names that renderer');
+/** The pilot's pair (g4c, kept by g4d K4): the timed renderer, then the frozen Cytoscape adapter. */
+const pilotArms = [campaignArm, 'cytoscape'];
 for (const v of viewports) if (!(v in VIEWPORTS)) fatal(`unknown viewport ${String(v)}`);
 
 // ---------------------------------------------------------------- environment
@@ -317,7 +332,7 @@ const serve = () =>
  * @param {Viewport} vp
  * @param {{ arm?: string, cold?: boolean, fault?: string }} [options]
  */
-const newPage = async (browser, vp, { arm = 'canvas', cold = false, fault } = {}) => {
+const newPage = async (browser, vp, { arm = campaignArm, cold = false, fault } = {}) => {
   const v = VIEWPORTS[vp];
   const context = await browser.newContext({
     viewport: v.viewport,
@@ -746,7 +761,7 @@ const b2Run = async (
   vp,
   scenario,
   schedule,
-  { arm = 'canvas', busy = 0, control = {}, period = PERIOD.nominal } = {},
+  { arm = campaignArm, busy = 0, control = {}, period = PERIOD.nominal } = {},
 ) => {
   const { context, page, cdp } = await newPage(browser, vp, { arm });
   try {
@@ -1916,8 +1931,23 @@ armCheck();
 log(`building the budget page → ${relative(ROOT, DIST)}`);
 await build({
   configFile: join(ROOT, 'tools/layout-budget/vite.config.mjs'),
-  build: { outDir: DIST },
+  build: { outDir: DIST, manifest: true },
 });
+/** g4d K1: each timed arm's chunks, named and hashed, so a record says what it timed. */
+const manifest = /** @type {Record<string, { file: string, imports?: string[] }>} */ (
+  readJson(join(DIST, '.vite/manifest.json'))
+);
+const armRecord = Object.fromEntries(
+  (flag('--pilot') ? pilotArms : [campaignArm]).map((a) => [
+    a,
+    armChunks(manifest, resolveArm(a)).map((file) => ({
+      file,
+      sha256: createHash('sha256')
+        .update(readFileSync(join(DIST, file)))
+        .digest('hex'),
+    })),
+  ]),
+);
 const { server, origin } = await serve();
 mkdirSync(out, { recursive: true });
 const lock = {
@@ -2142,7 +2172,7 @@ const layersControlled = async (vp, label) => {
 const writeRecord = () => {
   writeFileSync(
     join(out, 'run.json'),
-    `${JSON.stringify({ assumption: ASSUMPTION, lock, schedules, refusedLocks, sets, overhead, stopRule, batches, claims }, null, 1)}\n`,
+    `${JSON.stringify({ assumption: ASSUMPTION, arms: armRecord, lock, schedules, refusedLocks, sets, overhead, stopRule, batches, claims }, null, 1)}\n`,
   );
 };
 
@@ -2240,13 +2270,13 @@ const pilot = async () => {
   await clockControlled(vp, '375');
   await layersControlled(vp, '375');
   if (controlFailed) return;
-  for (const arm of ['canvas', 'cytoscape']) await pathPreflight(vp, arm, schedule);
+  for (const arm of pilotArms) await pathPreflight(vp, arm, schedule);
   if (controlFailed) return;
   // Preflight, one untimed instance per arm: the opioid-therapy tap must select it, and both arms
   // must draw the same full view and the same focus (concepts, lines, the subject's block).
   /** @type {Record<string, { fullWorkload: unknown, focusWorkload: unknown }>} */
   const parity = {};
-  for (const arm of ['canvas', 'cytoscape']) {
+  for (const arm of pilotArms) {
     const check = await batch(`pilot preflight ${arm}`, vp, 1, (browser) =>
       pilotSelection(browser, vp, arm, schedule),
     );
@@ -2263,7 +2293,7 @@ const pilot = async () => {
     const x = /** @type {{ concepts?: number, lines?: number, block?: number } | null} */ (w);
     return JSON.stringify([x?.concepts, x?.lines, x?.block]);
   };
-  const a = parity['canvas'];
+  const a = parity[campaignArm];
   const b = parity['cytoscape'];
   if (
     a &&
@@ -2274,11 +2304,12 @@ const pilot = async () => {
     fatal(`pilot: the arms draw different content (${JSON.stringify(parity)})`);
   /** @typedef {{ intervals: number[], stalls: number[], initial: number[] }} Graded */
   /** @type {Record<string, { zoom: GestureRun | Refused, selection: number | Refused, period: number, pair: number, graded: Graded }[]>} */
-  const arms = { canvas: [], cytoscape: [] };
+  /** @type {Record<string, { arm: string, zoom: GestureRun | Refused, selection: number | Refused, period: number, pair: number, graded: Graded }[]>} */
+  const arms = Object.fromEntries(pilotArms.map((a) => [a, []]));
   /** @type {{ pair: number, status: string, matched: boolean | null, whole: boolean, refusals: string[] }[]} */
   const pairs = [];
   for (let pair = 0; pair < n(PLAN.pilotPairs); pair++) {
-    const order = pair % 2 === 0 ? ['canvas', 'cytoscape'] : ['cytoscape', 'canvas'];
+    const order = pair % 2 === 0 ? pilotArms : [...pilotArms].reverse();
     const b2 = await batch(
       `pilot pair ${String(pair + 1)} ${order.join('→')}`,
       vp,
@@ -2390,7 +2421,7 @@ const pilot = async () => {
           : `p50 ${iv.p50.toFixed(1)} / p95 ${iv.p95.toFixed(1)} / max ${iv.max.toFixed(1)} ms, missed ${(100 * missedFraction(intervals, period)).toFixed(1)} %`) +
         `; stalls max ${stalls.length === 0 ? '-' : Math.max(...stalls).toFixed(1)} ms; selection ${selections.length === 0 ? '-' : selections.map((s) => s.toFixed(0)).join(', ')} ms; draw p95 ${drawMs.length === 0 ? '-' : quantile(drawMs, 0.95).toFixed(1)} ms`,
     });
-    if (arm === 'canvas') {
+    if (arm === campaignArm) {
       // The stop rule, fixed before the pilot ran (D10): investigate rather than start the
       // campaign if MAIN's renderer shows a confirmed freeze, or a lower confidence limit past a
       // B2 or B3 target; otherwise the campaign runs whatever the point estimates say.

@@ -1,0 +1,77 @@
+// g4d K1: one arm registry; an unknown name refuses by name, never a default renderer.
+import { readFileSync } from 'node:fs';
+
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+
+import { ARMS, armChunks, RENDERERS, resolveArm } from '../tools/layout-budget/arms.mjs';
+import { holds } from './support/property';
+
+const page = readFileSync(new URL('../tools/layout-budget/page.ts', import.meta.url), 'utf8');
+const harness = readFileSync(new URL('../tools/layout-budget.mjs', import.meta.url), 'utf8');
+
+describe('g4d K1 arm chunks', () => {
+  const manifest = {
+    'arm-canvas.ts': { file: 'assets/arm-canvas-a1.js', imports: ['_shared.js', '_font.js'] },
+    '_shared.js': { file: 'assets/shared-b2.js', imports: ['_font.js'] },
+    '_font.js': { file: 'assets/font-c3.js', imports: ['_shared.js'] },
+    'arm-cytoscape.ts': { file: 'assets/arm-cytoscape-d4.js' },
+  };
+
+  it('K1.5 an arm names its own chunk then every static import, transitively, each once', () => {
+    expect(armChunks(manifest, 'canvas')).toEqual([
+      'assets/arm-canvas-a1.js',
+      'assets/shared-b2.js',
+      'assets/font-c3.js',
+    ]);
+    expect(armChunks(manifest, 'cytoscape')).toEqual(['assets/arm-cytoscape-d4.js']);
+  });
+
+  it('K1.6 an arm the build never emitted, or a dangling import, refuses by name', () => {
+    expect(() => armChunks(manifest, 'fixture2')).toThrow(
+      'no chunk for arm fixture2 in the build manifest',
+    );
+    expect(() =>
+      armChunks({ 'arm-canvas.ts': { file: 'a.js', imports: ['_gone.js'] } }, 'canvas'),
+    ).toThrow('the build manifest names _gone.js but holds no entry for it');
+  });
+});
+
+describe('g4d K1 arm registry', () => {
+  it('K1.1 every known arm resolves to itself', () => {
+    for (const arm of ARMS) expect(resolveArm(arm)).toBe(arm);
+  });
+
+  it('K1.2 any other name refuses, naming it and every known arm', () => {
+    holds(
+      fc.property(
+        fc.oneof(fc.string(), fc.constant(''), fc.constant('Canvas'), fc.constant('canvas ')),
+        (name) => {
+          if ((ARMS as readonly string[]).includes(name)) return true;
+          expect(() => resolveArm(name)).toThrow(
+            `unknown arm ${JSON.stringify(name)} (known: ${ARMS.join(', ')})`,
+          );
+          return true;
+        },
+      ),
+    );
+    expect(() => resolveArm(null)).toThrow('unknown arm null');
+    expect(() => resolveArm(undefined)).toThrow('unknown arm undefined');
+  });
+
+  it('K1.3 the page resolves its ?arm through the registry and holds one loader per arm', () => {
+    expect(page).toMatch(/resolveArm\(params\.get\('arm'\)\)/u);
+    expect(page).not.toMatch(/\?\? 'canvas'/u);
+    const loaders = [
+      ...page.matchAll(/^ {2}(\w+): \(\) => import\('\.\/arm-[\w-]+\.ts'\),$/gmu),
+    ].map((m) => m[1]);
+    expect(loaders).toEqual([...ARMS]);
+  });
+
+  it('K1.4 the harness names its timed arm through the registry, never a hard-coded Canvas default', () => {
+    expect(harness).toMatch(/resolveArm\(value\('--arm'\) \?\? 'canvas'\)/u);
+    expect(harness).not.toMatch(/arm = 'canvas'/u);
+    expect(harness).not.toMatch(/\['canvas', 'cytoscape'\]/u);
+    expect(RENDERERS).toEqual(['canvas', 'cytoscape']);
+  });
+});

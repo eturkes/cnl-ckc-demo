@@ -1,0 +1,49 @@
+// The renderer arms the budget page can load (g4d K1). The page and the harness both resolve a name
+// here: an unknown name refuses, never falls back to a default renderer, so a misnamed spike can never
+// be timed as another arm. A new arm = a name here + its loader in `page.ts` `LOADERS`.
+
+/** Timed renderers: the shipped Canvas 2D adapter and the frozen Cytoscape adapter (g4c's pilot). */
+export const RENDERERS = /** @type {const} */ (['canvas', 'cytoscape']);
+/** Every arm the page can load: the renderers plus the untimed two-layer fixture (g4i W3). */
+export const ARMS = /** @type {const} */ ([...RENDERERS, 'fixture2']);
+
+/** @typedef {(typeof ARMS)[number]} Arm */
+
+/**
+ * Every chunk file an arm's module loads, from Vite's build manifest (g4d K1: a run names and hashes
+ * what it timed): the arm's own chunk, then its static imports, transitively, each once, in walk order.
+ *
+ * @param {Record<string, { file: string, imports?: string[] }>} manifest
+ * @param {Arm} arm
+ * @returns {string[]}
+ */
+export const armChunks = (manifest, arm) => {
+  const key = `arm-${arm}.ts`;
+  if (manifest[key] === undefined) throw new Error(`no chunk for arm ${arm} in the build manifest`);
+  /** @type {string[]} */
+  const files = [];
+  const seen = new Set();
+  /** @param {string} k */
+  const walk = (k) => {
+    if (seen.has(k)) return;
+    seen.add(k);
+    const entry = manifest[k];
+    if (entry === undefined)
+      throw new Error(`the build manifest names ${k} but holds no entry for it`);
+    files.push(entry.file);
+    for (const next of entry.imports ?? []) walk(next);
+  };
+  walk(key);
+  return files;
+};
+
+/**
+ * @param {string | null | undefined} name
+ * @returns {Arm}
+ */
+export const resolveArm = (name) => {
+  const arm = ARMS.find((a) => a === name);
+  if (arm === undefined)
+    throw new Error(`unknown arm ${JSON.stringify(name)} (known: ${ARMS.join(', ')})`);
+  return arm;
+};
