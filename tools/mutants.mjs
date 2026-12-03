@@ -1868,8 +1868,8 @@ export const MUTANTS = [
     edits: [
       {
         path: 'src/demo/DemoController.svelte.ts',
-        old: '      void this.#mark(id, context);',
-        new: '      void this.#mark(id, Object.freeze({ evaluationDate: this.evaluationDate }));',
+        old: '      if (first !== undefined) void this.#mark(id, context);',
+        new: '      if (first !== undefined) void this.#mark(id, Object.freeze({ evaluationDate: this.evaluationDate }));',
       },
     ],
     check: { test: 'tests/run-context.test.ts', name: 'R8' },

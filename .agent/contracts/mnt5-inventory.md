@@ -75,6 +75,8 @@ record is `.claude/rules/firing.md`.
 | `tests/acceptance-gi-context.test.ts` | off | the run context API absent: every dated read, refusal and restore | text | `.agent/contracts/n1.md 32/32 RED at base `7caec35`` |
 | `tests/acceptance-gi-network.test.ts` | off | a boundary condition drifting from the live scope read | mutate | `inv acceptance-gi-network: a boundary condition drifts from the live scope read` |
 | `tests/acceptance-gi-records.test.ts` | off | the scope and superseded reads absent | text | `.agent/contracts/n2.md 16/16 RED at base` |
+| `tests/acceptance-gi-surfaces.dom.test.ts` | off | the answer panel shows no scope-exclusion line and no superseded group (A4) | commit | `984a7bb Red: blind A4 (wt/tester-7 cd5e569, A4 merged alone` |
+| `tests/answer-records.dom.test.ts` | off | the settled answer reads no records, or shows a failed read as none | commit | `984a7bb MAIN's wip/n3-red 42095fe 29 failed / 3 passed of 32` |
 | `tests/axe-contrast.browser.test.ts` | off | the probe's pair made readable | mutate | `inv axe-contrast.browser: the probe's pair made readable` |
 | `tests/axe-contrast.dom.test.ts` | off | the pin's own probe run in Chromium, which decides contrast | text | `tests/axe-contrast.browser.test.ts decides the unreadable pair a violation, where the jsdom pin no longer holds` |
 | `tests/boot-phases.dom.test.ts` | off | first progress wrongly settles boot | commit | `d6714d7 all 5 dom cases RED` |
@@ -175,6 +177,7 @@ record is `.claude/rules/firing.md`.
 | `tests/network-projection.test.ts` | off | a negated or negation-as-failure condition starting a line | mutate | `inv network-projection: a negated or negation-as-failure condition starts a line` |
 | `tests/page-viewer.dom.test.ts` | off | failed page draw leaves retry button disabled | mutate | `C3 a failed page draw keeps Load page viewer disabled` |
 | `tests/palette-check.test.ts` | off | protan simulated with the identity matrix | mutate | `inv palette-check: protan simulated with the identity matrix` |
+| `tests/scope-span.test.ts` | off | a condition spliced outside its template antecedent | commit | `984a7bb MAIN's wip/n3-red 42095fe 29 failed / 3 passed of 32` |
 | `tests/upstream-ui-corpus.test.ts` | off | the port lets an orphan ACE or Prolog file ride along | mutate | `inv upstream-ui: the port lets an orphan ACE or Prolog file ride along` |
 | `tests/readonly-arithmetic.test.ts` | off | a twin whose rewrite enters a `findall/3` template | text | `.agent/contracts/n34-readonly-arithmetic.md The rewrite entering a `findall/3` template` |
 | `tests/passage-locate.test.ts` | off | locator keeps standalone bullet items that the extracted passage drops | commit | `005903a pnpm exec vitest run tests/passage-locate.test.ts` → rc 1, 2/8 red` |
