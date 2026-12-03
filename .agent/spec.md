@@ -586,9 +586,8 @@ variant alike.
   refuses while the NVIDIA driver is loaded). Done this resume: kbc `00a7f8e`, n3 `984a7bb` (its
   missing firing rows + moved mutant anchor fixed `3c39f11`, ci:gate green), g4i (`.agent/contracts/g4i.md`).
   Next = g4d's orientation: (1) the spike check — RULED (`.agent/contracts/g4d.md` K1–K5 from scientist-6,
-  `g4d-appraisal.md`); next its harness: arm registry refusing unknown names, per-arm B1/B3/B4 routes,
-  the GL-observation + pixel grader with every K3 control, the C2 block runner + K5 statistics, its
-  Intel panel qualification — before any spike grades. Draft it held: each spike = one more `pnpm layout:budget` arm implementing `src/network/canvas.ts`'s
+  `g4d-appraisal.md`); next its harness = unit g4h (Tasks row). The 12-03 reboot
+  loaded the whole NVIDIA driver (an alias on nvidia-drm) → fixed host-side; host facts in `CLAUDE.local.md`. Draft it held: each spike = one more `pnpm layout:budget` arm implementing `src/network/canvas.ts`'s
   adapter (the layer gate + premises apply); scientist-4's C0 cameras (`g4.md` `### Results` g4d spike
   check) moving + settled, a GL-primitive + final-pixel oracle against the Canvas 2D reference on the
   same backend; a missing feature = `ineligible: <feature>`; the C2 tie rule declared (draft: C0 +
@@ -625,6 +624,20 @@ variant alike.
   ruling: co-presentation declared, premises enforced): P1's layer gate, the per-run premise read-back,
   the layer controls, the declared assumption on every verdict; a grader change in its own unit,
   before any g4d spike grades.
+- [ ] g4h `kernel` spike-check harness (`.agent/contracts/g4d.md` K1–K5, `g4d-appraisal.md` rows = the full
+  rules), a grader change in its own unit, before any spike grades: (1) K1 arm registry — the page
+  refuses an unknown `?arm=` by name (today it falls back to Canvas 2D), `--arm <name>` validated
+  against the same list, each run's arm chunks hashed into `run.json`; (2) K4 routes — B1–B4 + C2 per
+  arm, the pilot's arms named (new renderer vs the frozen Cytoscape adapter); (3) K3 C0 grader —
+  isolated primitives through the adapter's `show` (strokes H/V/oblique at both pixel phases, heads,
+  dots: coverage slabs, caps, mass + centroid per Q2), the whole-scene composite against a native
+  overlay of the label sheet on the same geometry, the Q3 cameras + gesture states; qualified A/A on the
+  Canvas 2D renderer and by every K3 control (1-px shifts, ±1 width, missing head/stroke, +2-code
+  colour, wrong fan/tangent, stale camera, stale/misordered labels, a coincident instance removed, an
+  uncomposited framebuffer) refused by its named predicate; (4) C2 block runner (30 balanced blocks,
+  published seed) + K5 statistics (`tools/layout-budget/stats.mjs`: paired block bootstrap, 10,000
+  draws, seed 20261117, tails .025/m, −1.00 pp dominance), red-first tests; (5) its Intel panel
+  qualification via `quiet-run.sh`. `pnpm ci:gate g4h`.
 - [ ] g4d `kernel` WebGL geometry layer (user ruling): orientation first — a `researcher` per candidate
   (an own WebGL2 layer, sigma.js), the budget check for spikes (each spike implements the adapter
   `src/network/canvas.ts` exports, timed through the harness's canvas arm) with a `scientist` on the
