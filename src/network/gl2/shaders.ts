@@ -115,6 +115,17 @@ float tightCoverage(vec2 p, vec2 first, vec2 last) {
   float s = chord * 0.5;
   float h = bend * 0.5;
   p.x -= s;
+  // Cull proxy pixels outside the curve's possible x interval at this y before solving cubics.
+  // A one-device-pixel fringe covers every nonzero AA sample and the cap calculation below.
+  float pad = halfWidth + 1.0 / dpr;
+  float y0 = (p.y - pad) / h;
+  float y1 = (p.y + pad) / h;
+  float minY = min(y0, y1);
+  float maxY = max(y0, y1);
+  if (minY > 1.0 || maxY < 0.0) return 0.0;
+  float minX = abs(s) * sqrt(max(0.0, 1.0 - maxY));
+  float maxX = abs(s) * sqrt(min(1.0, 1.0 - minY));
+  if (abs(p.x) < minX - pad || abs(p.x) > maxX + pad) return 0.0;
   float a = 2.0 * h * h;
   float b = s * s + 2.0 * h * (p.y - h);
   float c = -s * p.x;
