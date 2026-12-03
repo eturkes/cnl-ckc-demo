@@ -13,7 +13,10 @@ Q1–Q6 as ruled (`g4.md` `### Results`, g4d spike check). Applies to every arm 
 - **W2 (scientist-5 G1/G2 unsound → amended)**: screencast samples frames, stamps capture time, not
   presentation, and replays another run ⇒ it serves C0 fidelity diagnostics alone, never a timed
   license.
-- **W4 pinned atomic invariant, enforced per timed presentation** (draft, under appraisal G5–G6): a
+- **W4 premises enforced, co-presentation DECLARED** (user ruling after scientist-5 G5–G7: G5/G6
+  unsound as a proof — Chromium publishes each canvas independently; the user accepts the assumption
+  for production's most performant path): every budget verdict states "assumes one callback's two
+  canvas updates co-present". Per timed presentation, enforced: a
   timed frame counts only when (a) both layers drew in ONE requestAnimationFrame callback, each
   logging its content revision, equal; (b) that main frame's PipelineReporter reads
   STATE_PRESENTED_ALL (never PARTIAL); (c) per run, neither canvas can present on its own path — no

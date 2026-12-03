@@ -408,6 +408,12 @@ consultants' tables → `.agent/contracts/gi-orientation.md`.
   lines drop the fans. Lines, arrowheads and dots move to a WebGL layer at screen-fixed sizes; the
   Canvas 2D label layer, the layout asset and the reveal rule stay. It reopens MAIN's renderer ruling
   below under the IMPLEMENT orientation steps (unit g4d).
+- **Production takes the most performant label path; tests may assume** (user, g4i, after
+  scientist-5 G5–G7 found two visible canvases unprovable as co-presented): "For production, choose
+  the most performant option, even if we can't test it conclusively (having some assumptions is OK).
+  For testing, you can do whatever." ⇒ two visible canvases (no per-frame label-sheet copy) unless
+  g4d's spikes measure the one-surface variant faster; budget verdicts carry the declared assumption
+  that one callback's two canvas updates co-present, beside the per-run premises g4i enforces.
 - **Labels stay a separate Canvas 2D layer above the WebGL geometry** (user, g4i: "the more correct
   and visually appealing option, even at the cost of more work now"): every label drawn exactly as
   today; g4i's instrument proves that both layers of one camera revision show in one presented frame,
