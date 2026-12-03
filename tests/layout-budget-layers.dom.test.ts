@@ -99,6 +99,10 @@ const mount = (
   Object.fromEntries(
     layers.map((layer) => {
       const canvas = document.createElement('canvas');
+      // jsdom lays nothing out: a 100 × 50 box, backed at the device pixel ratio.
+      Object.defineProperties(canvas, { clientWidth: { value: 100 }, clientHeight: { value: 50 } });
+      canvas.width = 100 * devicePixelRatio;
+      canvas.height = 50 * devicePixelRatio;
       parent.append(canvas);
       return [
         layer,
@@ -269,6 +273,14 @@ describe('g4i W4 premises', () => {
   it('W4 the label canvas must follow the geometry canvas', () => {
     mount(['labels', 'geometry']);
     expect(premises()).toEqual(['the label canvas sits below the geometry canvas']);
+  });
+
+  it('W4 each layer must back its box at the device pixel ratio', () => {
+    mount(['geometry', 'labels']);
+    (document.querySelector('#canvas canvas') as HTMLCanvasElement).width = 50 * devicePixelRatio;
+    expect(premises()).toEqual([
+      `the geometry canvas backs ${String(50 * devicePixelRatio)}×${String(50 * devicePixelRatio)} for ${String(100 * devicePixelRatio)}×${String(50 * devicePixelRatio)} device px`,
+    ]);
   });
 
   it('W4 a z-index on either layer breaks the premise', () => {
