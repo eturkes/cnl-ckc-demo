@@ -46,6 +46,16 @@ export const K3_CONTROLS = Object.freeze({
   'dot-colour': /^band: /u,
   'stale-camera': /^band: /u,
 });
+/**
+ * A fault's predicate and place without its measured value — `curve 0 slab 11 width`, `head: mass`,
+ * `band: solid pixels` — so a control's faults compare with its clean case's.
+ *
+ * @param {string} fault
+ */
+export const faultKey = (fault) =>
+  (fault.split(' off ')[0] ?? fault)
+    .replace(/^(band|tip [pq]): \d+ solid pixels.*$/u, '$1: solid pixels')
+    .replace(/^(repeat|capture): \d+ .*$/u, '$1');
 /** Graded phases, then the held-out ones (K3b). */
 export const PHASES = Object.freeze([0, 0.5, 0.25, 0.75]);
 
@@ -83,6 +93,7 @@ const fixture = (dir, s, half) => {
  *   show: (scene: import('../../src/network/asset.ts').NetworkScene) => Promise<void>,
  *   refuse: (message: string) => never,
  *   integrity: boolean,
+ *   drawn: (gen: number) => Promise<void>,
  *   save: (name: string, png: Uint8Array) => void,
  * }} Harness
  */

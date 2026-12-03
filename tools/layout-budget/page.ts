@@ -109,6 +109,8 @@ button.addEventListener('pointerup', (e) => (starts.buttonUp = e.timeStamp));
 host.addEventListener('pointerup', (e) => starts.pointerups.push(e.timeStamp), { capture: true });
 
 let scene: NetworkScene | null = null;
+/** The shipped scene, kept apart from K3's synthetic ones. */
+let realScene: NetworkScene | null = null;
 let adapter: Adapter | null = null;
 let geometry: SceneModule | null = null;
 let focus: FocusModule | null = null;
@@ -323,6 +325,7 @@ const open = async (): Promise<number> => {
   void document.fonts.load(armModule.NETWORK_FONT);
   geometry = sceneModule;
   scene = await sceneModule.loadScene();
+  realScene = scene;
   adapter = armModule.mount(host, onSelect);
   return full();
 };
@@ -350,22 +353,38 @@ const api = {
     scene = s;
     return full();
   },
+  /** g4d K3: show the shipped scene's full view again after synthetic ones. */
+  showReal: (): number => {
+    scene = realScene;
+    return full();
+  },
+  /** g4d K3: zoom the shown view about a canvas point; the draw lands after the count it returns. */
+  zoomTo: (zoom: number, x: number, y: number): number => {
+    const before = performance
+      .getEntriesByType('mark')
+      .filter((m) => m.name.startsWith('budget:draw:')).length;
+    (adapter as Adapter).zoomTo?.(zoom, { x, y });
+    return before;
+  },
+  /** g4d K3: graph draw marks so far (a camera move keeps its generation). */
+  drawMarks: () =>
+    performance.getEntriesByType('mark').filter((m) => m.name.startsWith('budget:draw:')).length,
+  /** g4d K3: the view the page commanded (its input to the adapter, never the adapter's report). */
+  view: () =>
+    current === null
+      ? null
+      : current.kind === 'full'
+        ? { kind: 'full' as const }
+        : {
+            kind: 'focus' as const,
+            subject: current.subject,
+            nodes: current.nodes.map(([id, x, y]) => [id, x, y] as const),
+            lines: [...current.lines],
+          },
   /** g4d K3: the host's client box, so a capture clips exactly the canvases. */
   hostBox: () => {
     const r = host.getBoundingClientRect();
     return { x: r.x, y: r.y, width: r.width, height: r.height };
-  },
-  /** g4d K3: decode a PNG capture into raw RGBA (lossless) in the page; no Node decoder needed. */
-  decode: async (base64: string) => {
-    const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const ctx = canvas.getContext('2d', {
-      willReadFrequently: true,
-    }) as OffscreenCanvasRenderingContext2D;
-    ctx.drawImage(bitmap, 0, 0);
-    const data = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
-    return { width: bitmap.width, height: bitmap.height, rgba: Array.from(data) };
   },
   /** g4d K3's capture check: the sole 2D graph canvas's whole backing as base64 RGBA, else null. */
   backing: () => {

@@ -10,6 +10,7 @@ import {
   alphaOf,
   bandCheck,
   curve as curveOf,
+  curveSlabs,
   expectLine,
   massFaults,
   massOf,
@@ -314,6 +315,69 @@ describe('g4d K3 curve gold', () => {
         },
       ),
     );
+  });
+});
+
+describe('g4d K3 curve slabs', () => {
+  // A quadratic tube rasterized by this suite alone: 16 × 16 samples per pixel, each inside when it lies
+  // within h of a 4,000-segment polyline of the curve — the true stroke, independent of the gold's pieces.
+  const a = { x: 20, y: 100 };
+  const c = { x: 150, y: -60 };
+  const b = { x: 280, y: 100 };
+  const B = (t: number) => ({
+    x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
+    y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
+  });
+  const D = (t: number) => ({
+    x: 2 * (1 - t) * (c.x - a.x) + 2 * t * (b.x - c.x),
+    y: 2 * (1 - t) * (c.y - a.y) + 2 * t * (b.y - c.y),
+  });
+  const dd = { x: 2 * (a.x - 2 * c.x + b.x), y: 2 * (a.y - 2 * c.y + b.y) };
+  // Distance to the curve: the best of 64 samples, then Newton on (B(t) − p)·B'(t) = 0 within [0, 1].
+  const distance = (x: number, y: number) => {
+    let t = 0;
+    let best = Infinity;
+    for (let i = 0; i <= 64; i++) {
+      const q = B(i / 64);
+      const d = Math.hypot(q.x - x, q.y - y);
+      if (d < best) [best, t] = [d, i / 64];
+    }
+    for (let k = 0; k < 8; k++) {
+      const q = B(t);
+      const v = D(t);
+      const f = (q.x - x) * v.x + (q.y - y) * v.y;
+      const df = v.x * v.x + v.y * v.y + (q.x - x) * dd.x + (q.y - y) * dd.y;
+      t = Math.min(1, Math.max(0, t - f / df));
+    }
+    const q = B(t);
+    return Math.hypot(q.x - x, q.y - y);
+  };
+  const tube = (h: number, shift = 0) => {
+    const sample = fine((x, y) => distance(x, y - shift) <= h);
+    // A pixel centre farther than h + 1 px from the curve is empty, nearer than h − 1 px full.
+    const cover = (px: number, py: number) => {
+      const d = distance(px + 0.5, py + 0.5 - shift);
+      return d > h + 1 ? 0 : d < h - 1 ? 1 : sample(px, py);
+    };
+    return paint(300, 130, [{ colour: FG, cover }]);
+  };
+  const gold = curveOf(a, c, b, 2.25);
+  const at = { from: 40, to: 300, slab: 24, fg: FG, bg: BG };
+  const measured = (image: ReturnType<typeof paint>) =>
+    curveSlabs(image, { x: 0, y: 0 }, gold, [], at).filter((s) => s.measured);
+
+  it('F10 a stroke as wide as the gold reads within 0.05 px; 0.5 px thinner reads ≈ 0.5; 1 px off reads its centre', () => {
+    const exact = measured(tube(2.25));
+    expect(exact.length).toBeGreaterThanOrEqual(8);
+    expect(Math.max(...exact.map((s) => s.width))).toBeLessThan(0.05);
+    expect(Math.max(...exact.map((s) => s.centre))).toBeLessThan(0.05);
+    const thin = measured(tube(2));
+    for (const s of thin) expect(s.width).toBeGreaterThan(0.45);
+    for (const s of thin) expect(s.width).toBeLessThan(0.55);
+    // Moved 1 px down: the curve's normal turns along it, so the centre reads |cos| of 1 px, ≥ 0.5 here.
+    const moved = measured(tube(2.25, 1));
+    expect(Math.max(...moved.map((s) => s.centre))).toBeGreaterThan(0.9);
+    expect(Math.min(...moved.map((s) => s.centre))).toBeGreaterThan(0.45);
   });
 });
 

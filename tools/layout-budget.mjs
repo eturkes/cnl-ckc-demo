@@ -52,8 +52,17 @@ import {
   K3_FAN_CONTROLS,
   PHASES,
   fanCase,
+  faultKey,
   primitiveCase,
 } from './layout-budget/k3.mjs';
+import {
+  K3_SCENE_CONTROLS,
+  loadAssets,
+  sceneCase,
+  sheetOf,
+  subjects,
+  views,
+} from './layout-budget/k3-scene.mjs';
 import { gestureWindows } from './layout-budget/windows.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -2259,6 +2268,11 @@ const fidelity = async () => {
   for (const vp of viewports) for (const theme of THEMES) await fidelityCell(vp, theme);
 };
 
+/** K3's whole scenes: the shipped assets this tree built, their in-situ subjects and the view script. */
+const assets = loadAssets(ROOT);
+const named = subjects(assets);
+const sceneViews = views(named);
+
 /** Both shipped themes (`app.css` `:root[data-theme]`). */
 const THEMES = /** @type {const} */ (['light', 'dark']);
 
@@ -2301,6 +2315,7 @@ const fidelityCell = async (vp, theme) => {
             throw new Refusal(message);
           },
           integrity: arm === 'canvas',
+          drawn: (gen) => drawn(page, gen),
           save: (name, png) => {
             if (!flag('--shots')) return;
             const dir = join(
@@ -2338,18 +2353,56 @@ const fidelityCell = async (vp, theme) => {
     const allFans = /** @type {(keyof typeof FANS)[]} */ (Object.keys(FANS));
     /** @type {{ edge: number[], surface: number[] }} */
     const tokens = { edge: [], surface: [] };
-    const positives = await cases(campaignArm, undefined, (h) => primitives(h, PHASES));
-    const fanPositives = await cases(campaignArm, undefined, (h) => fans(h, allFans, [0, 0.5]));
+    // `--scenes-only`: a development run of the whole-scene part alone (never a qualification).
+    const scenesOnly = flag('--scenes-only');
+    const positives = scenesOnly
+      ? []
+      : await cases(campaignArm, undefined, (h) => primitives(h, PHASES));
+    const fanPositives = scenesOnly
+      ? []
+      : await cases(campaignArm, undefined, (h) => fans(h, allFans, [0, 0.5]));
+    // Whole scenes: the reference label sheet per view first, then the arm at the same views.
+    const sheets = await cases('faults', 'labels-only', async (h) => {
+      const out = [];
+      for (const v of sceneViews) out.push(await sheetOf(h, assets, v));
+      return out;
+    });
+    /** @param {import('./layout-budget/k3.mjs').Harness} h @param {readonly string[]} keys */
+    const scenes = async (h, keys) => {
+      /** @type {Map<string, string>} */
+      const pinned = new Map();
+      const out = [];
+      for (const [i, v] of sceneViews.entries())
+        if (keys.includes(v.key))
+          out.push(await sceneCase(h, assets, v, named, { sheet: sheets[i] ?? null, pinned }));
+      return out;
+    };
+    const scenePositives = await cases(campaignArm, undefined, (h) =>
+      scenes(
+        h,
+        sceneViews.map((v) => v.key),
+      ),
+    );
     /** @type {{ fault: string, expect: string | null, cases: { name: string, phase: number, faults: string[] }[] }[]} */
     const controls = [];
     if (campaignArm === 'canvas') {
-      for (const [fault, expect] of Object.entries(K3_CONTROLS))
+      for (const [fault, expect] of Object.entries(scenesOnly ? {} : K3_CONTROLS))
         controls.push({
           fault,
           expect: expect.source,
           cases: await cases('faults', fault, (h) => primitives(h, [0, 0.5])),
         });
-      for (const [fault, spec] of Object.entries(K3_FAN_CONTROLS))
+      for (const [fault, spec] of Object.entries(K3_SCENE_CONTROLS))
+        controls.push({
+          fault,
+          expect: spec.expect.source,
+          cases: (await cases('faults', fault, (h) => scenes(h, spec.views))).map((c) => ({
+            name: c.key,
+            phase: 0,
+            faults: c.faults,
+          })),
+        });
+      for (const [fault, spec] of Object.entries(scenesOnly ? {} : K3_FAN_CONTROLS))
         controls.push({
           fault,
           expect: spec.expect === null ? null : spec.expect.source,
@@ -2358,7 +2411,18 @@ const fidelityCell = async (vp, theme) => {
           ),
         });
     }
-    return { positives, fanPositives, controls, ...tokens };
+    return {
+      positives,
+      fanPositives,
+      scenePositives: scenePositives.map((c) => ({
+        ...c,
+        name: c.key,
+        phase: 0,
+        integrity: null,
+      })),
+      controls,
+      ...tokens,
+    };
   });
   const unit = b.units[0];
   if (unit === undefined || isRefused(unit)) {
@@ -2411,15 +2475,33 @@ const fidelityCell = async (vp, theme) => {
     log(
       `fidelity ${campaignArm} ${cell} fan ${c.name} phase ${String(c.phase)}: ${c.faults.length === 0 ? 'pass' : c.faults.slice(0, 6).join('; ')} (golds ${String(c.golds)}, reversed slots ${JSON.stringify(c.assignment)}, ${String(c.measured)} slabs measured; repeat ${String(c.repeat)}; band worst ${String(c.band.worst)}; tips ${c.tips.map((t) => `${t.end} ${t.error.toFixed(2)}/${t.limit.toFixed(2)} ${t.centroid.toFixed(3)}`).join(', ')})`,
     );
-  const failed = [...unit.positives, ...unit.fanPositives].filter((c) => c.faults.length > 0);
+  for (const c of unit.scenePositives)
+    log(
+      `fidelity ${campaignArm} ${cell} scene ${c.key}: ${c.faults.length === 0 ? 'pass' : c.faults.slice(0, 6).join('; ')} (camera off ${c.cameraOff.toExponential(1)}; repeat ${String(c.repeat)}; band worst ${String(c.band.worst)} over ${String(c.band.solid)} solid px, ${String(c.exempted)} exempt; ${String(c.measured)} subject slabs)`,
+    );
+  const cases = [...unit.positives, ...unit.fanPositives, ...unit.scenePositives];
+  const failed = cases.filter((c) => c.faults.length > 0);
+  // A control fires only on a fault its clean case (same fixture, phase and cell) does not report: a
+  // reference that already misses a predicate there cannot vouch for that predicate's firing.
+  /** @param {string} name @param {number} phase */
+  const cleanKeys = (name, phase) =>
+    new Set(
+      cases
+        .filter((c) => c.name === name && c.phase === phase)
+        .flatMap((c) => c.faults.map(faultKey)),
+    );
   for (const control of unit.controls) {
     const expect = control.expect === null ? null : new RegExp(control.expect, 'u');
-    // A null expectation is a legal-permutation positive: every case must grade clean.
-    const missed = control.cases.filter((c) =>
-      expect === null ? c.faults.length > 0 : !c.faults.some((f) => expect.test(f)),
+    const graded = control.cases.map((c) => {
+      const clean = cleanKeys(c.name, c.phase);
+      return { c, fired: c.faults.filter((f) => !clean.has(faultKey(f))) };
+    });
+    // A null expectation is a legal-permutation positive: no case may add a fault.
+    const missed = graded.filter(({ fired }) =>
+      expect === null ? fired.length > 0 : !fired.some((f) => expect.test(f)),
     );
     log(
-      `fidelity control ${cell} ${control.fault}: ${String(control.cases.length - missed.length)}/${String(control.cases.length)} ${expect === null ? 'passed as legal' : `refused by /${control.expect ?? ''}/`}${missed.length === 0 ? '' : ` — MISSED ${missed.map((c) => `${c.name}@${String(c.phase)} [${c.faults.slice(0, 4).join('; ') || 'clean'}]`).join(', ')}`}`,
+      `fidelity control ${cell} ${control.fault}: ${String(graded.length - missed.length)}/${String(graded.length)} ${expect === null ? 'passed as legal' : `refused by /${control.expect ?? ''}/ beyond the clean case`}${missed.length === 0 ? '' : ` — MISSED ${missed.map(({ c, fired }) => `${c.name}@${String(c.phase)} [${fired.slice(0, 4).join('; ') || 'nothing beyond the clean case'}]`).join(', ')}`}`,
     );
     if (missed.length > 0) controlFailed = true;
   }
@@ -2428,12 +2510,32 @@ const fidelityCell = async (vp, theme) => {
     unit.controls.length !== Object.keys(K3_CONTROLS).length + Object.keys(K3_FAN_CONTROLS).length
   )
     controlFailed = true;
+  const summary = `${String(cases.length - failed.length)}/${String(cases.length)} cases within K3's bounds`;
+  if (campaignArm === 'canvas') {
+    // The Canvas 2D reference is a measured row, never a graded claim (K3b's positives = A/A + an
+    // independent GL rasterizer, `glref`); what it must hold is the capture path: A/A and backing.
+    const path = cases.filter((c) => c.repeat !== 0 || (c.integrity !== null && c.integrity !== 0));
+    if (path.length > 0) {
+      log(
+        `fidelity canvas ${cell}: capture path — ${path.map((c) => `${c.name}@${String(c.phase)} repeat ${String(c.repeat)}, backing ${String(c.integrity)}`).join(', ')}`,
+      );
+      controlFailed = true;
+    }
+    claims.push({
+      name: `C0 reference canvas ${cell} (measured)`,
+      verdict: 'pass',
+      computed: failed.length === 0 ? 'pass' : 'fail',
+      control: true,
+      summary: `${summary}; failing: ${failed.map((c) => `${c.name}@${String(c.phase)}`).join(', ') || 'none'}`,
+    });
+    return;
+  }
   const verdict = failed.length > 0 ? 'fail' : unmixed.length > 0 ? 'inconclusive' : 'pass';
   claims.push({
     name: `C0 ${campaignArm} isolated primitives + fans ${cell}`,
     verdict,
     computed: verdict,
-    summary: `${String(unit.positives.length + unit.fanPositives.length - failed.length)}/${String(unit.positives.length + unit.fanPositives.length)} cases within K3's bounds`,
+    summary,
   });
 };
 

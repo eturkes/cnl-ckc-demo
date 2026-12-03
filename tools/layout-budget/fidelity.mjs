@@ -431,8 +431,9 @@ export const gridCoverage = (grid, px, py) => {
  * @param {Offset} offset
  * @param {readonly Group[]} groups  paint order, bottom first
  * @param {readonly number[]} bg
+ * @param {Uint8Array} [exempt]  1 per image pixel graded elsewhere (label ink, unordered dot overlaps)
  */
-export const bandCheck = (image, offset, groups, bg) => {
+export const bandCheck = (image, offset, groups, bg, exempt) => {
   const layers = [...groups].reverse().map((g) => ({ colour: g.colour, grid: gridOf(g.prims, 1) }));
   let worst = 0;
   /** @type {{ x: number, y: number, want: string } | null} */
@@ -445,6 +446,7 @@ export const bandCheck = (image, offset, groups, bg) => {
   const off = [];
   for (let py = 0; py < image.height; py++)
     for (let px = 0; px < image.width; px++) {
+      if (exempt?.[py * image.width + px] === 1) continue;
       const x = px + offset.x + 0.5;
       const y = py + offset.y + 0.5;
       /** @type {readonly number[] | null} */

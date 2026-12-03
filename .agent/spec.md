@@ -578,34 +578,6 @@ variant alike.
   three canvases, the shown-label set at every reveal boundary, zero rendered overlaps, screen-fixed
   sizes read back, a pixel sample, the tallest subject block panned to its last reading; blind
   lane from a `tester`; before g5.
-- [ ] RESUME: finish line in force = the IMPLEMENT body's `Met when`, body verbatim in
-  `.scratch/body.md`. Machine = the i7-6820HQ openSUSE host; its gitignored `CLAUDE.local.md` = the
-  first read there (toolchain, agents, display, load, timings, recipes). `pnpm ci:gate <unit>` decides
-  a unit (a local full gate can flake there near vitest's 5 s default). Timed runs = `.scratch/g4c/quiet-run.sh
-  <cmd>` (private X server `:7` on the Intel panel, resident CPU-bound services frozen per run; it
-  refuses while the NVIDIA driver is loaded). Done this resume: kbc `00a7f8e`, n3 `984a7bb` (its
-  missing firing rows + moved mutant anchor fixed `3c39f11`, ci:gate green), g4i (`.agent/contracts/g4i.md`).
-  IN FLIGHT: g4h on holding branch `wip/g4h-harness` (K1 `bc19313`, K5 `0967553`, K3a `053eb98` done; plan +
-  next steps `.scratch/g4c/g4h-plan.md`: K3 fans, labels, whole scenes, GL controls, C2 block runner, Intel
-  qualification, close). Spike holding branches, ungraded until g4h closes: `wt/builder-42` `73203c0` (own
-  WebGL2 arm `gl2`), `wt/builder-43` `4ff4c3c` (sigma.js arm `sigma`).
-  Next = g4d's orientation: (1) the spike check — RULED (`.agent/contracts/g4d.md` K1–K5 from scientist-6,
-  `g4d-appraisal.md`); next its harness = unit g4h (Tasks row). The 12-03 reboot
-  loaded the whole NVIDIA driver (an alias on nvidia-drm) → fixed host-side; host facts in `CLAUDE.local.md`. Draft it held: each spike = one more `pnpm layout:budget` arm implementing `src/network/canvas.ts`'s
-  adapter (the layer gate + premises apply); scientist-4's C0 cameras (`g4.md` `### Results` g4d spike
-  check) moving + settled, a GL-primitive + final-pixel oracle against the Canvas 2D reference on the
-  same backend; a missing feature = `ineligible: <feature>`; the C2 tie rule declared (draft: C0 +
-  every eligible budget pass; then the lower B2 missed-fraction upper bound; overlapping = tie → the own
-  WebGL2 layer over sigma.js, two canvases over a one-surface label sheet); (2) one builder teammate
-  per spike in its own worktree — own WebGL2 layer (`.scratch/agents/researcher-7.md`), sigma.js 4.0.6
-  through custom layer programs (`researcher-8.md`), a one-surface label-sheet variant (the user's
-  most-performant ruling); (3) ≥ 3 `consultant`s + the advisor on the ruling → `Decisions`; then g4d's
-  unit, then g4c's admitted pilot (S7 recalibration first) + campaign on the new renderer. Then g5,
-  n4, n5, g6, g7, r1, d1. Owed by the user: the g7 old-check → new-check mapping approval; the
-  evidence-branch push go at d1 (`wt/tester-7`, `wt/tester-8`, `wt/builder-40`, `wt/builder-41`,
-  `worktree-agent-abb05350c55c78cb3`, `worktree-agent-a26314cd562a23f56`, `wt/tester-14`,
-  `wip/g4c-harness`, `wip/g4b-cytoscape-arm`, `wip/g4c-probe`, `wip/g4c-spike`, `wip/kbc-red`,
-  `wip/n3-red`, `wip/g4i-red`). No teammate runs.
 - [ ] g4c `kernel` phone interaction budgets B1–B4 (`pnpm layout:budget`, scientist-2's protocols in
   `.scratch/agents/scientist-2.md` + r3 M5/M6, harness + B4 appraised before the runs): cold open,
   pan/zoom, selection-to-paint and a trace's focus layout timed on the full asset at 4× CPU in a
@@ -628,6 +600,37 @@ variant alike.
   ruling: co-presentation declared, premises enforced): P1's layer gate, the per-run premise read-back,
   the layer controls, the declared assumption on every verdict; a grader change in its own unit,
   before any g4d spike grades.
+- [ ] RESUME: finish line in force = the IMPLEMENT body's `Met when`, body verbatim in
+  `.scratch/body.md`. Machine = the i7-6820HQ openSUSE host; its gitignored `CLAUDE.local.md` = the
+  first read there (toolchain, agents, display, load, timings, recipes). `pnpm ci:gate <unit>` decides
+  a unit (a local full gate can flake there near vitest's 5 s default). Timed + fidelity runs =
+  `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7` on the Intel panel, resident CPU-bound
+  services frozen per run; it refuses while the NVIDIA driver is loaded). Done earlier: kbc `00a7f8e`,
+  n3 `984a7bb` + `3c39f11`, g4i `2a307f7`.
+  IN FLIGHT: g4h on holding branch `wip/g4h-harness` (the primary tree is checked out on it; main does not
+  hold it): K1 `bc19313` + `5c43611`, K5 `0967553`, K3a `053eb98`, K3b `e25033f` (fans, 3 canvases ×
+  2 themes, glref GL positive, A/A, mixing), then the pause snapshot (whole scenes K3d + labels-only
+  sheet + clean-case control rule + Canvas measured row + F10; lint + svelte-check clean, F1–F10 green,
+  the scene part NOT yet run green on `:7` — dev run `.scratch/g4c/dev/g4h-k3-s11`). Nothing else
+  uncommitted. Plan, numbers + next steps: `.scratch/g4c/g4h-plan.md` (read first). Spike branches,
+  ungraded, never rerun by MAIN (their K2 tables = leads): `wt/builder-42` `73203c0` (own WebGL2 arm
+  `gl2`, report `.scratch/agents/builder-42.md`), `wt/builder-43` `4ff4c3c` (sigma.js arm `sigma`,
+  adds sigma + graphology to the lockfile; `.scratch/agents/builder-43.md`). scientist-7 (harvested,
+  `.scratch/agents/scientist-7.md`): S1 + S5 supported (Canvas 2D strokes wide26's outer curves ≈ 4.0 for
+  4.5 device px at DPR 2–3; ideal + 0.35 bound decide every candidate), S3 partly, S2 + S4 amend — leads
+  MAIN adjudicates first: S2 the Canvas row must not read `pass` (report repeatability, nominal accuracy
+  and legacy compatibility apart); S4 a tip-window band miss must sit in the changed head's footprint
+  (its counterexample: one background pixel 26.8 px from the tip earned `wrong-tangent` credit).
+  Next action: rule S2 + S4 (+ S3's owed independence items), rerun the scene dev run and fix to green,
+  then K3c labels (sheet + 2D calls exact, native overlay), gestures, K3e GL-only controls (a WebGL
+  API wrapper, qualified on glref), the C2 block runner, the Intel qualification, g4h's close (inventory
+  rows, Stryker, squash to main, `pnpm ci:gate g4h`, tick). Then g4d: grade the spikes (K2 + K3 C0 + K4
+  C2 + K5), ≥ 3 `consultant`s + the advisor → `Decisions`, g4d's unit, g4c's pilot + campaign; then g5,
+  n4, n5, g6, g7, r1, d1. Owed by the user: the g7 old-check → new-check mapping approval; the
+  evidence-branch push go at d1 (`wt/tester-7`, `wt/tester-8`, `wt/builder-40`, `wt/builder-41`,
+  `worktree-agent-abb05350c55c78cb3`, `worktree-agent-a26314cd562a23f56`, `wt/tester-14`,
+  `wip/g4c-harness`, `wip/g4b-cytoscape-arm`, `wip/g4c-probe`, `wip/g4c-spike`, `wip/kbc-red`,
+  `wip/n3-red`, `wip/g4i-red`, `wip/g4d-appraisal`, `wt/builder-42`, `wt/builder-43`). No teammate runs.
 - [ ] g4h `kernel` spike-check harness (`.agent/contracts/g4d.md` K1–K5, `g4d-appraisal.md` rows = the full
   rules), a grader change in its own unit, before any spike grades: (1) K1 arm registry — the page
   refuses an unknown `?arm=` by name (today it falls back to Canvas 2D), `--arm <name>` validated

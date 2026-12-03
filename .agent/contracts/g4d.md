@@ -52,3 +52,22 @@ scientist-6's six amendments, all adopted (MAIN; record `.agent/contracts/g4d-ap
   unique winner dominates every other qualifier, else the undominated set reads "no demonstrated speed
   winner" → two visible layers first (A before B); C over a viable two-layer arm only on demonstrated C2
   superiority (user ruling). Missing comparisons or failed controls = unresolved, never a tie.
+
+## K3 qualification state (g4h, open)
+
+- Instrument (holding branch `wip/g4h-harness`): `tools/layout-budget/fidelity.mjs` (gold, band, slabs,
+  curve slabs, mass), `k3.mjs` (isolated primitives + fans), `k3-scene.mjs` (whole scenes),
+  `arm-faults.ts` (planted faults, `labels-only` reference sheet), `arm-glref.ts` (independent WebGL2
+  rasterizer of the expectation = K3b's GL positive); `pnpm layout:budget --fidelity --arm <arm>`.
+- Intel panel, 3 canvases × 2 themes: glref 180/180 isolated cases (primitives + fans); A/A + backing
+  integrity exact on every Canvas case; mixing = opposite half-covered lines, pair mean ≤ 0.5 code off.
+- Finding (scientist-7 S1 supported): the Canvas 2D reference strokes the widest fan's outer curves thin at
+  DPR 2–3 (curve 0 flank ≈ 4.0 for 4.5 device px, curve 3 ≈ 0.3 thin, apex exact; straight lines within
+  bounds); glref does not. The ideal + Q2 bounds grade every candidate (S5); the Canvas bitmap = legacy
+  compatibility evidence, never a bound.
+- Open before any spike grades (scientist-7, `.scratch/agents/scientist-7.md`; MAIN rules): S2 — the
+  Canvas row reports repeatability, nominal accuracy and legacy compatibility apart, never a blanket
+  pass; S4 — a control counts on its planted predicate at its endpoint inside the changed head's
+  footprint (a tip-window band miss elsewhere earned `wrong-tangent` credit); S3 — independence beyond
+  glref's shared geometry (scene → fan → contour, clipped / short / overdrawn caps, labelled and moving
+  frames).

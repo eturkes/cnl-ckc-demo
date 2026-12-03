@@ -4,7 +4,7 @@
 // It must pass K3 as the Canvas 2D reference does: what it proves is the two-layer capture path and
 // the grader's tolerance of other AA, never a candidate's fidelity.
 import type { NetworkCanvasView } from '../../src/network/canvas.ts';
-import { ANCHORS, METRICS, frameFull } from '../../src/network/geometry.ts';
+import { ANCHORS, METRICS, frameFocus, frameFull } from '../../src/network/geometry.ts';
 import { expectLine } from './fidelity.mjs';
 
 export { NETWORK_FONT } from '../../src/network/canvas.ts';
@@ -134,6 +134,7 @@ export const mount = (host: HTMLElement, _onSelect: (id: string) => void) => {
 
   let view: NetworkCanvasView | null = null;
   let camera = { zoom: 1, pan: { x: 0, y: 0 } };
+  let bounds = { min: 1, max: 1 };
   let pending = false;
   const width = () => host.clientWidth;
   const height = () => host.clientHeight;
@@ -150,13 +151,17 @@ export const mount = (host: HTMLElement, _onSelect: (id: string) => void) => {
     gl.viewport(0, 0, geometryCanvas.width, geometryCanvas.height);
     gl.clearColor(background[0], background[1], background[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    // A real scene (the page's open) draws its background alone: glref grades K3's fixtures, and a
-    // whole-curve shader over the full network's fans would stall the GPU for seconds.
-    if (view?.kind !== 'full' || !('synthetic' in view.scene.network.envelope)) return;
+    if (view === null) return;
     const { scene } = view;
+    const shown = view.kind === 'full' ? null : new Set(view.lines);
     const edge = token('--graph-edge');
     const classOf = new Map(scene.network.concepts.map((n) => [n.id, n.class]));
-    const nodes = new Map(scene.layout.nodes.map((n) => [n.id, n]));
+    const filled = new Map(scene.network.classes.map((c) => [c.id, c.filled]));
+    const nodes = new Map(
+      view.kind === 'full'
+        ? scene.layout.nodes.map((n) => [n.id, { x: n.x, y: n.y }])
+        : view.nodes.map(([id, x, y]) => [id, { x, y }]),
+    );
     const point = (id: string): P => {
       const n = nodes.get(id);
       if (n === undefined) throw new Error(`glref: unknown concept ${id}`);
@@ -166,7 +171,8 @@ export const mount = (host: HTMLElement, _onSelect: (id: string) => void) => {
       ((ANCHORS as readonly string[]).includes(id) ? METRICS.anchorDot : METRICS.dot) / 2;
     // R6: the n lines of one unordered pair take slots k − (n − 1)/2, signed in the pair's first direction.
     const pairs = new Map<string, { source: string; count: number }>();
-    const slots = scene.network.lines.map((l) => {
+    const lines = scene.network.lines.filter((l) => shown === null || shown.has(l.id));
+    const slots = lines.map((l) => {
       const key = [l.source, l.target].sort().join('\u0000');
       const pair = pairs.get(key) ?? { source: l.source, count: 0 };
       pairs.set(key, pair);
@@ -175,7 +181,7 @@ export const mount = (host: HTMLElement, _onSelect: (id: string) => void) => {
     });
     const strokes: Prim[] = [];
     const heads: Prim[] = [];
-    for (const [i, l] of scene.network.lines.entries()) {
+    for (const [i, l] of lines.entries()) {
       const slot = slots[i];
       const pair = slot === undefined ? undefined : pairs.get(slot.key);
       if (slot === undefined || pair === undefined) continue;
@@ -243,9 +249,12 @@ export const mount = (host: HTMLElement, _onSelect: (id: string) => void) => {
     };
     for (const p of strokes) paint(p, edge);
     for (const p of heads) paint(p, edge);
-    for (const n of scene.layout.nodes) {
+    for (const id of nodes.keys()) {
+      const n = { id };
       const cls = classOf.get(n.id) ?? null;
-      const fill = token(cls === null ? '--concept-other' : `--concept-${cls}`);
+      const fill = token(
+        cls !== null && filled.get(cls) === true ? `--concept-${cls}` : '--concept-other',
+      );
       const at = point(n.id);
       paint(
         { kind: 'disk', c: { x: at.x * ratio, y: at.y * ratio }, r: radius(n.id) * ratio },
@@ -260,9 +269,25 @@ export const mount = (host: HTMLElement, _onSelect: (id: string) => void) => {
   };
   return {
     show: (next: NetworkCanvasView) => {
-      if (next.kind !== 'full') throw new Error('glref draws the full view alone');
       view = next;
-      camera = frameFull(next.scene.layout, { width: width(), height: height() });
+      const canvas = { width: width(), height: height() };
+      if (next.kind === 'full') {
+        camera = frameFull(next.scene.layout, canvas);
+        bounds = { min: camera.zoom, max: METRICS.maxZoom };
+      } else {
+        const sizes = new Map(next.scene.layout.nodes.map((n) => [n.id, { W: n.W, H: n.H }]));
+        const block =
+          next.subject === null
+            ? null
+            : (next.scene.layout.blocks.find((b) => b.id === next.subject) ?? null);
+        camera = frameFocus(
+          { subject: next.subject, nodes: next.nodes.map(([id, x, y]) => ({ id, x, y })) },
+          sizes,
+          block,
+          canvas,
+        );
+        bounds = { min: 1, max: 1 };
+      }
       schedule();
     },
     camera: () => ({
@@ -271,12 +296,13 @@ export const mount = (host: HTMLElement, _onSelect: (id: string) => void) => {
       minZoom: camera.zoom,
       maxZoom: METRICS.maxZoom,
     }),
-    zoomTo: (zoom: number) => {
+    zoomTo: (next: number, at = { x: width() / 2, y: height() / 2 }) => {
+      const zoom = Math.min(bounds.max, Math.max(bounds.min, next));
       camera = {
         zoom,
         pan: {
-          x: width() / 2 - ((width() / 2 - camera.pan.x) * zoom) / camera.zoom,
-          y: height() / 2 - ((height() / 2 - camera.pan.y) * zoom) / camera.zoom,
+          x: at.x - ((at.x - camera.pan.x) * zoom) / camera.zoom,
+          y: at.y - ((at.y - camera.pan.y) * zoom) / camera.zoom,
         },
       };
       schedule();

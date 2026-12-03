@@ -25,6 +25,7 @@ export const FAULTS = [
   'fan-slot',
   'misdirect',
   'reflect',
+  'labels-only',
 ] as const;
 type Fault = (typeof FAULTS)[number];
 
@@ -288,6 +289,15 @@ const planted = (real: CanvasRenderingContext2D, f: Fault): CanvasRenderingConte
         return (...args: number[]) => {
           path.push({ op, args });
         };
+      }
+      if (f === 'labels-only') {
+        // The reference label sheet (K3): the labels alone on a transparent canvas; the frame's opening
+        // fill becomes a clear, so a view without labels still marks a draw.
+        if (prop === 'stroke' || prop === 'fill') return () => undefined;
+        if (prop === 'fillRect')
+          return (x: number, y: number, w: number, h: number) => {
+            real.clearRect(x, y, w, h);
+          };
       }
       if (prop === 'stroke') return stroke;
       if (prop === 'fill') return fill;
