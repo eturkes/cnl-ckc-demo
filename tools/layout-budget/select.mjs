@@ -80,7 +80,7 @@ export const pairedContrasts = (
     const values = /** @type {number[]} */ (draws[p]);
     const lower = quantile(values, low);
     const upper = quantile(values, high);
-    const estimate = 100 * /** @type {number} */ ((ratios[i]) - /** @type {number} */ (ratios[j]));
+    const estimate = 100 * (ratio(blocks, i) - ratio(blocks, j));
     return {
       i,
       j,

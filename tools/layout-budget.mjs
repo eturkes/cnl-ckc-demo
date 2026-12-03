@@ -349,6 +349,7 @@ const newPage = async (browser, vp, { arm = campaignArm, cold = false, fault } =
     await cdp.send('Network.enable');
     await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   }
+  armOfPage.set(page, arm);
   await page.goto(
     `${origin}/index.html?arm=${arm}&w=${String(v.canvas.w)}&h=${String(v.canvas.h)}${fault === undefined ? '' : `&fault=${fault}`}`,
   );
@@ -507,6 +508,32 @@ const viewportCheck = async (page, vp) => {
     );
 };
 
+/** The arm each page was opened for (g4d K1: a trial checks the page loaded that arm). */
+/** @type {WeakMap<Page, string>} */
+const armOfPage = new WeakMap();
+
+/**
+ * g4d K1: the page loaded the arm it was opened for — its own name read back, and every chunk the
+ * build manifest gives that arm among the page's resources — so a record never times another renderer.
+ *
+ * @param {Page} page
+ */
+const armLoaded = async (page) => {
+  const expected = armOfPage.get(page);
+  const seen = await page.evaluate(() => ({
+    arm: window.budget.arm,
+    names: window.budget.resources().map((r) => r.name),
+  }));
+  if (expected === undefined || seen.arm !== expected)
+    throw new Refusal(`content: the page loaded arm ${seen.arm}, not ${String(expected)}`);
+  const chunks = armRecord[expected]?.map((c) => c.file) ?? [];
+  const missing = chunks.filter((file) => !seen.names.some((name) => name.endsWith(`/${file}`)));
+  if (chunks.length === 0 || missing.length > 0)
+    throw new Refusal(
+      `content: arm ${expected} chunks not loaded: ${missing.join(', ') || 'none recorded'}`,
+    );
+};
+
 /**
  * g4i W4: neither graph canvas may present on a path of its own (desynchronized, offscreen,
  * preserved buffer, labels below geometry); P1 reads the premises back from the live page.
@@ -540,6 +567,7 @@ const opened = async (
   await drawn(page, gen, timeout);
   await viewportCheck(page, vp);
   await premisesHold(page);
+  await armLoaded(page);
   // Every control reads off as a page opens (BM5); a control run sets its own only after this.
   const on = await page.evaluate(() => ({
     ...window.budget.controls(),
@@ -628,6 +656,7 @@ const b1Trial = async (browser, vp) => {
     });
     await viewportCheck(page, vp);
     await premisesHold(page);
+    await armLoaded(page);
     await visibleThroughout(page);
     const starts = await page.evaluate(() => window.budget.starts());
     const early = (await page.evaluate(() => window.budget.resources())).filter(
@@ -1938,7 +1967,7 @@ const manifest = /** @type {Record<string, { file: string, imports?: string[] }>
   readJson(join(DIST, '.vite/manifest.json'))
 );
 const armRecord = Object.fromEntries(
-  (flag('--pilot') ? pilotArms : [campaignArm]).map((a) => [
+  [...(flag('--pilot') ? pilotArms : [campaignArm]), 'fixture2'].map((a) => [
     a,
     armChunks(manifest, resolveArm(a)).map((file) => ({
       file,
@@ -2122,8 +2151,10 @@ const refusedAs = (reading, premise) =>
 const layerControl = async (browser, vp) => {
   /** @type {[string, string][]} */
   const outcomes = [];
-  for (const fault of ['clean', ...LAYER_FAULTS.map(([f]) => f)]) {
+  for (const fault of ['clean', 'arm-mismatch', ...LAYER_FAULTS.map(([f]) => f)]) {
     const { context, page, cdp } = await newPage(browser, vp, { arm: 'fixture2', fault });
+    // g4d K1's control: a page opened for the fixture, recorded as the timed arm, must be refused.
+    if (fault === 'arm-mismatch') armOfPage.set(page, campaignArm);
     try {
       await opened(page, cdp, vp, 3000);
       outcomes.push([fault, 'opened']);
@@ -2150,6 +2181,10 @@ const layersControlled = async (vp, label) => {
           ...(outcomes.get('clean') === 'opened'
             ? []
             : [`clean: ${String(outcomes.get('clean'))}`]),
+          ...(outcomes.get('arm-mismatch') ===
+          `content: the page loaded arm fixture2, not ${campaignArm}`
+            ? []
+            : [`arm-mismatch: ${String(outcomes.get('arm-mismatch'))}`]),
           ...LAYER_FAULTS.filter(([f, premise]) => !refusedAs(outcomes.get(f) ?? '', premise)).map(
             ([f]) => `${f}: ${String(outcomes.get(f))}`,
           ),
@@ -2160,7 +2195,7 @@ const layersControlled = async (vp, label) => {
     reasons: outcomes === null ? [] : [...outcomes].map(([f, r]) => `${f}: ${r}`),
     summary:
       misses.length === 0
-        ? `the clean fixture opened; ${String(LAYER_FAULTS.length)} faults refused by name`
+        ? `the clean fixture opened; an arm mismatch refused; ${String(LAYER_FAULTS.length)} faults refused by name`
         : `not refused as planted: ${misses.join(' | ')}`,
   });
   if (misses.length > 0) {
