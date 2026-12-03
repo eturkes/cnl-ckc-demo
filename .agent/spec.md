@@ -585,8 +585,10 @@ variant alike.
   <cmd>` (private X server `:7` on the Intel panel, resident CPU-bound services frozen per run; it
   refuses while the NVIDIA driver is loaded). Done this resume: kbc `00a7f8e`, n3 `984a7bb` (its
   missing firing rows + moved mutant anchor fixed `3c39f11`, ci:gate green), g4i (`.agent/contracts/g4i.md`).
-  IN FLIGHT: g4h on holding branch `wip/g4h-harness` (K1 `bc19313`, K5 `0967553` done; plan + next
-  steps `.scratch/g4c/g4h-plan.md`: C2 block runner, K3 fidelity lane, Intel qualification, close).
+  IN FLIGHT: g4h on holding branch `wip/g4h-harness` (K1 `bc19313`, K5 `0967553`, K3a `053eb98` done; plan +
+  next steps `.scratch/g4c/g4h-plan.md`: K3 fans, labels, whole scenes, GL controls, C2 block runner, Intel
+  qualification, close). Spike holding branches, ungraded until g4h closes: `wt/builder-42` `73203c0` (own
+  WebGL2 arm `gl2`), `wt/builder-43` `4ff4c3c` (sigma.js arm `sigma`).
   Next = g4d's orientation: (1) the spike check — RULED (`.agent/contracts/g4d.md` K1–K5 from scientist-6,
   `g4d-appraisal.md`); next its harness = unit g4h (Tasks row). The 12-03 reboot
   loaded the whole NVIDIA driver (an alias on nvidia-drm) → fixed host-side; host facts in `CLAUDE.local.md`. Draft it held: each spike = one more `pnpm layout:budget` arm implementing `src/network/canvas.ts`'s

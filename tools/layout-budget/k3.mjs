@@ -5,7 +5,9 @@
 import { ANCHORS, METRICS, frameFull } from '../../src/network/geometry.ts';
 import {
   BOUNDS,
+  R6,
   bandCheck,
+  curveSlabs,
   expectLine,
   massFaults,
   massOf,
@@ -47,7 +49,8 @@ export const K3_CONTROLS = Object.freeze({
 /** Graded phases, then the held-out ones (K3b). */
 export const PHASES = Object.freeze([0, 0.5, 0.25, 0.75]);
 
-const HALF = 200;
+/** Half the measured line's length between the two points, CSS px: its stroke outruns the 8 middle slabs by ≥ 15 px past the source dot and the head on each canvas. */
+const HALF_CSS = 55;
 const anchorId = /** @type {string} */ (ANCHORS[0]);
 
 /**
@@ -55,17 +58,17 @@ const anchorId = /** @type {string} */ (ANCHORS[0]);
  * concept dot and an isolated anchor dot, all shifted so the line's middle sits at `phase` device px
  * off the pixel grid across it.
  *
- * @param {readonly [number, number]} dir @param {{ x: number, y: number }} s
+ * @param {readonly [number, number]} dir @param {{ x: number, y: number }} s @param {number} half model px
  */
-const fixture = (dir, s) => {
+const fixture = (dir, s, half) => {
   const [dx, dy] = dir;
   const n = Math.hypot(dx, dy);
   return syntheticScene(
     [
       { id: 'c1', x: -600, y: -600 },
       { id: 'c2', x: 600, y: 600 },
-      { id: 'a', x: s.x - (HALF * dx) / n, y: s.y - (HALF * dy) / n },
-      { id: 'b', x: s.x + (HALF * dx) / n, y: s.y + (HALF * dy) / n },
+      { id: 'a', x: s.x - (half * dx) / n, y: s.y - (half * dy) / n },
+      { id: 'b', x: s.x + (half * dx) / n, y: s.y + (half * dy) / n },
       { id: 'iso', x: s.x - 350, y: s.y + 350 },
       { id: anchorId, x: s.x + 350, y: s.y - 350 },
     ],
@@ -80,29 +83,30 @@ const fixture = (dir, s) => {
  *   show: (scene: import('../../src/network/asset.ts').NetworkScene) => Promise<void>,
  *   refuse: (message: string) => never,
  *   integrity: boolean,
+ *   save: (name: string, png: Uint8Array) => void,
  * }} Harness
  */
 
 /**
+ * One staged capture: the corners hold the fit, so a scene built at the predicted camera shifts its
+ * subject to `phase` device px off the grid across `across`; the arm shows it, its camera is read back
+ * apart, and the final composite is captured in device px (plus its backing on the reference arm).
+ *
  * @param {Harness} h
- * @param {keyof typeof DIRECTIONS} name
- * @param {number} phase
+ * @param {(shift: { x: number, y: number }, zoom: number) => ReturnType<typeof syntheticScene>} sceneOf
+ * @param {{ across: 'x' | 'y', phase: number, key: string }} at
  */
-export const primitiveCase = async (h, name, phase) => {
+const stage = async (h, sceneOf, { across, phase, key }) => {
   const { page, dpr } = h;
-  const dir = DIRECTIONS[name];
   const box = await page.evaluate(() => window.budget.hostBox());
   if (!Number.isInteger(box.x * dpr) || !Number.isInteger(box.y * dpr))
     h.refuse(`input: graph host at ${String(box.x)}, ${String(box.y)} CSS px, off the device grid`);
   const canvas = { width: box.width, height: box.height };
-  // The fit is the corners' alone, so the shift moves the line and dots under a fixed camera.
-  const camera = frameFull(fixture(dir, { x: 0, y: 0 }).layout, canvas);
-  // Shift across the line, along the axis nearer its normal, to put its middle at the phase.
-  const across = Math.abs(dir[0]) >= Math.abs(dir[1]) ? 'y' : 'x';
-  const at = camera.pan[across] * dpr;
-  const d = (Math.floor(at) + phase - at) / (camera.zoom * dpr);
-  const s = across === 'y' ? { x: 0, y: d } : { x: d, y: 0 };
-  const scene = fixture(dir, s);
+  // The fit is the corners' alone, so the shift moves the subject under a fixed camera.
+  const camera = frameFull(sceneOf({ x: 0, y: 0 }, 1).layout, canvas);
+  const pan = camera.pan[across] * dpr;
+  const d = (Math.floor(pan) + phase - pan) / (camera.zoom * dpr);
+  const scene = sceneOf(across === 'y' ? { x: 0, y: d } : { x: d, y: 0 }, camera.zoom);
   const expected = frameFull(scene.layout, canvas);
   if (
     expected.zoom !== camera.zoom ||
@@ -123,7 +127,21 @@ export const primitiveCase = async (h, name, phase) => {
     scale: 'device',
     clip: { x: box.x, y: box.y, width: box.width, height: box.height },
   });
+  h.save(key, png);
   const image = decodePng(png);
+  // K3b's A/A: the same scene shown again must composite to the same bytes (a renderer or capture
+  // path that varies run to run leaves every other verdict unreadable).
+  await h.show(scene);
+  const again = decodePng(
+    await page.screenshot({
+      type: 'png',
+      scale: 'device',
+      clip: { x: box.x, y: box.y, width: box.width, height: box.height },
+    }),
+  );
+  let repeat = again.rgba.length === image.rgba.length ? 0 : Infinity;
+  for (let i = 0; i < image.rgba.length && repeat !== Infinity; i++)
+    if (again.rgba[i] !== image.rgba[i]) repeat += 1;
   if (image.width !== Math.round(box.width * dpr) || image.height !== Math.round(box.height * dpr))
     h.refuse(
       `input: capture ${String(image.width)}×${String(image.height)} is not the canvas's device size`,
@@ -153,6 +171,54 @@ export const primitiveCase = async (h, name, phase) => {
   };
   /** @param {string} id */
   const radius = (id) => (id === anchorId ? METRICS.anchorDot : METRICS.dot) / 2;
+  /** Every concept's expected dot, device px. @type {import('./fidelity.mjs').Primitive[]} */
+  const dots = scene.layout.nodes.map((n) => {
+    const p = point(n.id);
+    return { kind: 'disk', c: { x: p.x * dpr, y: p.y * dpr }, r: radius(n.id) * dpr };
+  });
+  return {
+    scene,
+    camera,
+    cameraOff,
+    image,
+    integrity,
+    repeat,
+    edge,
+    surface,
+    dotFill,
+    point,
+    radius,
+    dots,
+  };
+};
+
+/**
+ * @param {Harness} h
+ * @param {keyof typeof DIRECTIONS} name
+ * @param {number} phase
+ */
+export const primitiveCase = async (h, name, phase) => {
+  const { dpr } = h;
+  const dir = DIRECTIONS[name];
+  // Shift across the line, along the axis nearer its normal, to put its middle at the phase.
+  const {
+    scene,
+    camera,
+    cameraOff,
+    image,
+    integrity,
+    repeat,
+    edge,
+    surface,
+    dotFill,
+    point,
+    radius,
+    dots,
+  } = await stage(h, (s, zoom) => fixture(dir, s, HALF_CSS / zoom), {
+    across: Math.abs(dir[0]) >= Math.abs(dir[1]) ? 'y' : 'x',
+    phase,
+    key: `${name}-${String(phase)}`,
+  });
   const line = expectLine({
     a: point('a'),
     b: point('b'),
@@ -160,14 +226,6 @@ export const primitiveCase = async (h, name, phase) => {
     bend: 0,
     dpr,
     lineWidth: METRICS.lineWidth,
-  });
-  const dots = scene.layout.nodes.map((n) => {
-    const p = point(n.id);
-    return /** @type {import('./fidelity.mjs').Primitive} */ ({
-      kind: 'disk',
-      c: { x: p.x * dpr, y: p.y * dpr },
-      r: radius(n.id) * dpr,
-    });
   });
   const origin = { x: 0, y: 0 };
   const band = bandCheck(
@@ -188,6 +246,36 @@ export const primitiveCase = async (h, name, phase) => {
     fg: edge,
     bg: surface,
   });
+  // K3b mixing space: the mean code of each exactly half-covered pixel line of an H or V stroke, by the
+  // half it covers (0 = the lower coordinate half). The cell pairs opposite halves: their mean must sit at
+  // the code midpoint, whatever the arm's sample pattern (every sample lies in one half or the other).
+  /** @type {{ orient: 'h' | 'v', side: 0 | 1, mean: number[] }[]} */
+  const halves = [];
+  if (name === 'h' || name === 'v') {
+    const along = name === 'h' ? 'x' : 'y';
+    const across = name === 'h' ? 'y' : 'x';
+    const centre = line.stroke.a[across];
+    const hw = line.stroke.h;
+    for (let k = Math.floor(centre - hw) - 1; k <= Math.ceil(centre + hw); k++) {
+      const cover = Math.max(0, Math.min(k + 1, centre + hw) - Math.max(k, centre - hw));
+      if (Math.abs(cover - 0.5) > 1e-9) continue;
+      const sum = [0, 0, 0];
+      let count = 0;
+      const from = line.stroke.a[along] + length / 2 - 32 * dpr;
+      for (let u = Math.ceil(from); u + 1 <= from + 64 * dpr; u++) {
+        const [x, y] = name === 'h' ? [u, k] : [k, u];
+        const i = 4 * (y * image.width + x);
+        for (let c = 0; c < 3; c++) sum[c] = (sum[c] ?? 0) + (image.rgba[i + c] ?? 0);
+        count += 1;
+      }
+      // The stroke covers this pixel line's lower half when its edge centre + hw sits at k + 0.5.
+      halves.push({
+        orient: name,
+        side: Math.abs(centre + hw - (k + 0.5)) < 1e-9 ? 0 : 1,
+        mean: sum.map((v) => v / count),
+      });
+    }
+  }
   const { tip, tangent: t } = line;
   const head = massOf(image, origin, {
     window: (x, y) => {
@@ -215,6 +303,7 @@ export const primitiveCase = async (h, name, phase) => {
     };
   });
   const faults = [
+    ...(repeat !== 0 ? [`repeat: ${String(repeat)} bytes differ between two showings`] : []),
     ...(cameraOff > 1e-6
       ? [`camera: reported off the predicted fit by ${cameraOff.toExponential(2)}`]
       : []),
@@ -237,11 +326,216 @@ export const primitiveCase = async (h, name, phase) => {
     camera,
     cameraOff,
     integrity,
+    repeat,
+    halves,
     band,
     slabs: strokeMetrics.slabs,
     head,
     dots: dotMass,
     faults,
     bounds: BOUNDS,
+  };
+};
+
+/**
+ * R6 fans (K3b): `forward` lines p → q and `reverse` lines q → p on a horizontal chord `chord` CSS px
+ * long — a one-way 3, a 1/1, a 3/1 mix, the widest 26 and the same 26 on a short chord (tight, nearly
+ * reversing bends at the widest slots).
+ */
+export const FANS = Object.freeze({
+  one3: { forward: 3, reverse: 0, chord: 110 },
+  opposite2: { forward: 1, reverse: 1, chord: 110 },
+  mixed31: { forward: 3, reverse: 1, chord: 110 },
+  wide26: { forward: 26, reverse: 0, chord: 110 },
+  tight26: { forward: 26, reverse: 0, chord: 30 },
+});
+
+/**
+ * K3b's fan controls (`arm-faults.ts`) → the predicate that must refuse each, and the fans each runs
+ * on. `reflect` is the legal-permutation POSITIVE: every bend mirrored across its chord must pass.
+ */
+export const K3_FAN_CONTROLS = Object.freeze({
+  'fan-flat': {
+    expect: /^(?:curve \d+ slab \d+ (?:centre|width) off|band: )/u,
+    fans: ['one3', 'mixed31', 'wide26', 'tight26'],
+  },
+  'fan-chords': {
+    expect: /^(?:curve \d+ slab \d+ (?:centre|width) off|band: )/u,
+    fans: ['one3', 'mixed31', 'wide26', 'tight26'],
+  },
+  'wrong-tangent': {
+    expect: /^tip [pq]: /u,
+    fans: ['one3', 'mixed31', 'wide26'],
+  },
+  'fan-slot': { expect: /./u, fans: ['one3', 'mixed31', 'wide26'] },
+  misdirect: { expect: /^tip [pq]: /u, fans: ['opposite2', 'mixed31'] },
+  reflect: { expect: null, fans: ['opposite2', 'mixed31'] },
+});
+
+/** Every way to choose r of n slots, as sorted index lists. @param {number} n @param {number} r @returns {number[][]} */
+const choose = (n, r) =>
+  r === 0
+    ? [[]]
+    : Array.from({ length: n }, (_, i) => i).flatMap((i) =>
+        choose(n - i - 1, r - 1).map((rest) => [i, ...rest.map((j) => j + i + 1)]),
+      );
+
+/**
+ * One fan through the arm, graded against every legal R6 assignment: the n lines take the slots
+ * k − (n − 1)/2 (k = 0…n − 1) across the chord, which reverse lines take is unobserved, so each choice
+ * of their slots is one gold. A gold passes when the band, every measured curve slab and both tips'
+ * head unions pass; the first passing gold's assignment is returned.
+ *
+ * @param {Harness} h
+ * @param {keyof typeof FANS} kind
+ * @param {number} phase
+ */
+export const fanCase = async (h, kind, phase) => {
+  const { dpr } = h;
+  const { forward, reverse, chord } = FANS[kind];
+  const n = forward + reverse;
+  const staged = await stage(
+    h,
+    (s, zoom) => {
+      const half = chord / 2 / zoom;
+      return syntheticScene(
+        [
+          { id: 'c1', x: -600, y: -600 },
+          { id: 'c2', x: 600, y: 600 },
+          { id: 'p', x: s.x - half, y: s.y },
+          { id: 'q', x: s.x + half, y: s.y },
+        ],
+        [
+          ...Array.from({ length: forward }, () => /** @type {const} */ (['p', 'q'])),
+          ...Array.from({ length: reverse }, () => /** @type {const} */ (['q', 'p'])),
+        ],
+      );
+    },
+    { across: 'y', phase, key: `${kind}-${String(phase)}` },
+  );
+  const { image, edge, surface, dotFill, point, radius, dots } = staged;
+  const origin = { x: 0, y: 0 };
+  const slots = Array.from({ length: n }, (_, k) => k - (n - 1) / 2);
+  const golds = choose(n, reverse).map((taken) => {
+    const lines = slots.map((v, k) =>
+      taken.includes(k)
+        ? {
+            end: 'p',
+            ...expectLine({
+              a: point('q'),
+              b: point('p'),
+              radius: radius('p'),
+              bend: -v,
+              dpr,
+              lineWidth: METRICS.lineWidth,
+            }),
+          }
+        : {
+            end: 'q',
+            ...expectLine({
+              a: point('p'),
+              b: point('q'),
+              radius: radius('q'),
+              bend: v,
+              dpr,
+              lineWidth: METRICS.lineWidth,
+            }),
+          },
+    );
+    const strokes = lines.map((l) => l.stroke);
+    const heads = lines.map((l) => l.head);
+    const faults = [];
+    const band = bandCheck(
+      image,
+      origin,
+      [
+        { colour: edge, prims: [...strokes, ...heads] },
+        { colour: dotFill, prims: dots },
+      ],
+      surface,
+    );
+    if (band.over > 0)
+      faults.push(
+        `band: ${String(band.over)} solid pixels off by up to ${String(band.worst)} codes, first at ${JSON.stringify(band.first)}`,
+      );
+    let measured = 0;
+    for (const [i, l] of lines.entries()) {
+      const others = [...strokes.filter((_, j) => j !== i), ...heads, ...dots];
+      const total =
+        l.stroke.kind === 'curve'
+          ? l.stroke.pieces.reduce((sum, p) => sum + Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y), 0)
+          : l.stroke.kind === 'stroke'
+            ? Math.hypot(l.stroke.b.x - l.stroke.a.x, l.stroke.b.y - l.stroke.a.y)
+            : 0;
+      const metrics = curveSlabs(image, origin, l.stroke, others, {
+        from: (radius(l.end === 'q' ? 'p' : 'q') + 3) * dpr,
+        to: total - (R6.arrowLength + 3) * dpr,
+        slab: 8 * dpr,
+        fg: edge,
+        bg: surface,
+      });
+      for (const [k, m] of metrics.entries()) {
+        if (!m.measured) continue;
+        measured += 1;
+        if (m.width > BOUNDS.width)
+          faults.push(`curve ${String(i)} slab ${String(k)} width off ${m.width.toFixed(3)} px`);
+        if (m.centre > BOUNDS.centre)
+          faults.push(`curve ${String(i)} slab ${String(k)} centre off ${m.centre.toFixed(3)} px`);
+      }
+    }
+    const tips = /** @type {const} */ (['p', 'q'])
+      .filter((end) => lines.some((l) => l.end === end))
+      .map((end) => {
+        const tip = /** @type {{ x: number, y: number }} */ (lines.find((l) => l.end === end)?.tip);
+        const r = (R6.arrowLength + 3) * dpr;
+        const m = massOf(image, origin, {
+          window: (x, y) => Math.hypot(x - tip.x, y - tip.y) <= r,
+          box: { left: tip.x - r, right: tip.x + r, top: tip.y - r, bottom: tip.y + r },
+          gold: [...strokes, ...heads],
+          exclude: dots,
+          fg: edge,
+          bg: surface,
+        });
+        faults.push(...massFaults(`tip ${end}`, m));
+        // A wrong head shows first as solid pixels off inside its tip's window (at DPR 1 its mass can stay
+        // within 10 %): the band's misses there are this tip's.
+        const near = band.off.filter((q) => Math.hypot(q.x - tip.x, q.y - tip.y) <= r).length;
+        if (near > 0) faults.push(`tip ${end}: ${String(near)} solid pixels off in its window`);
+        return { end, m };
+      });
+    return { reversed: taken.map((k) => slots[k]), faults, measured, band, tips };
+  });
+  const passing = golds.find((g) => g.faults.length === 0);
+  const best = passing ?? [...golds].sort((a, b) => a.faults.length - b.faults.length)[0];
+  if (best === undefined) throw new Error('a fan with no legal assignment');
+  return {
+    name: kind,
+    phase,
+    golds: golds.length,
+    assignment: passing === undefined ? null : passing.reversed,
+    measured: best.measured,
+    band: best.band,
+    tips: best.tips.map((t) => ({
+      end: t.end,
+      error: t.m.error,
+      limit: t.m.limit,
+      centroid: t.m.centroid,
+    })),
+    cameraOff: staged.cameraOff,
+    integrity: staged.integrity,
+    repeat: staged.repeat,
+    faults: [
+      ...(staged.repeat !== 0
+        ? [`repeat: ${String(staged.repeat)} bytes differ between two showings`]
+        : []),
+      ...(staged.cameraOff > 1e-6
+        ? [`camera: reported off the predicted fit by ${staged.cameraOff.toExponential(2)}`]
+        : []),
+      ...(staged.integrity !== null && staged.integrity !== 0
+        ? [`capture: ${String(staged.integrity)} channels differ from the backing`]
+        : []),
+      ...(best.measured === 0 && kind !== 'tight26' ? ['curves: no measurable slab'] : []),
+      ...(passing === undefined ? best.faults : []),
+    ],
   };
 };

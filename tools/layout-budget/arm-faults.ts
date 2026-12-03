@@ -19,6 +19,12 @@ export const FAULTS = [
   'edge-colour',
   'dot-colour',
   'stale-camera',
+  'fan-flat',
+  'fan-chords',
+  'wrong-tangent',
+  'fan-slot',
+  'misdirect',
+  'reflect',
 ] as const;
 type Fault = (typeof FAULTS)[number];
 
@@ -81,7 +87,113 @@ const twoCodes = (colour: string) => {
   return `#${next.toString(16).padStart(2, '0')}${colour.slice(3)}`;
 };
 
+const pointOf = (args: readonly number[], at: number) => ({
+  x: args[at] ?? 0,
+  y: args[at + 1] ?? 0,
+});
+const same = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+  Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6;
+/** A line subpath's start, control (null when straight) and end. */
+const lineOf = (ops: readonly Op[]) => {
+  const start = pointOf(ops[0]?.args ?? [], 0);
+  const last = ops.at(-1);
+  const curved = last?.op === 'quadraticCurveTo';
+  return {
+    start,
+    control: curved ? pointOf(last.args, 0) : null,
+    end: pointOf(last?.args ?? [], curved ? 2 : 0),
+  };
+};
+const lineOps = (l: ReturnType<typeof lineOf>): Op[] => [
+  { op: 'moveTo', args: [l.start.x, l.start.y] },
+  l.control === null
+    ? { op: 'lineTo', args: [l.end.x, l.end.y] }
+    : { op: 'quadraticCurveTo', args: [l.control.x, l.control.y, l.end.x, l.end.y] },
+];
+/** A head of the same length and width as `like`, tip at `tip`, pointing along `dir`. */
+const headAt = (
+  like: readonly Op[],
+  tip: { x: number; y: number },
+  dir: { x: number; y: number },
+): Op[] => {
+  const t = pointOf(like[0]?.args ?? [], 0);
+  const l = pointOf(like[1]?.args ?? [], 0);
+  const r = pointOf(like[2]?.args ?? [], 0);
+  const length = Math.hypot(t.x - (l.x + r.x) / 2, t.y - (l.y + r.y) / 2);
+  const half = Math.hypot(l.x - r.x, l.y - r.y) / 2;
+  const n = Math.hypot(dir.x, dir.y) || 1;
+  const u = { x: dir.x / n, y: dir.y / n };
+  return [
+    { op: 'moveTo', args: [tip.x, tip.y] },
+    { op: 'lineTo', args: [tip.x - u.x * length - u.y * half, tip.y - u.y * length + u.x * half] },
+    { op: 'lineTo', args: [tip.x - u.x * length + u.y * half, tip.y - u.y * length - u.x * half] },
+  ];
+};
+/** A point mirrored across the line through a and b. */
+const mirror = (
+  p: { x: number; y: number },
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+) => {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1);
+  const fx = a.x + dx * t;
+  const fy = a.y + dy * t;
+  return { x: 2 * fx - p.x, y: 2 * fy - p.y };
+};
+
 const planted = (real: CanvasRenderingContext2D, f: Fault): CanvasRenderingContext2D => {
+  // The lines as drawn (after any fan fault), by index: heads are filled in the same order.
+  let drawnLines: ReturnType<typeof lineOf>[] = [];
+  let originalLines: ReturnType<typeof lineOf>[] = [];
+  /** Heads to take from another head (fan-slot) or to rebuild (misdirect), by index. */
+  let headPlan = new Map<
+    number,
+    { copy: number } | { tip: { x: number; y: number }; dir: { x: number; y: number } }
+  >();
+  const fanLines = (lines: ReturnType<typeof lineOf>[]) => {
+    headPlan = new Map();
+    if (f === 'fan-flat') return lines.map((l) => ({ ...l, control: null }));
+    if (f === 'reflect')
+      return lines.map((l) =>
+        l.control === null ? l : { ...l, control: mirror(l.control, l.start, l.end) },
+      );
+    if (f === 'fan-slot') {
+      for (let j = lines.length - 1; j > 0; j--) {
+        const lj = lines[j];
+        const i = lines.findIndex(
+          (li, k) => k < j && lj !== undefined && same(li.start, lj.start) && same(li.end, lj.end),
+        );
+        if (i < 0) continue;
+        headPlan.set(j, { copy: i });
+        return lines.map((l, k) => (k === j ? (lines[i] ?? l) : l));
+      }
+      return lines;
+    }
+    if (f === 'misdirect') {
+      const counts = new Map<string, number>();
+      for (const l of lines)
+        counts.set(
+          `${String(l.start.x)},${String(l.start.y)}`,
+          (counts.get(`${String(l.start.x)},${String(l.start.y)}`) ?? 0) + 1,
+        );
+      const major = lines.find(
+        (l) =>
+          (counts.get(`${String(l.start.x)},${String(l.start.y)}`) ?? 0) ===
+          Math.max(...counts.values()),
+      );
+      if (major === undefined) return lines;
+      return lines.map((l, k) => {
+        if (same(l.start, major.start)) return l;
+        const next = { start: major.start, control: l.control, end: major.end };
+        const from = next.control ?? next.start;
+        headPlan.set(k, { tip: next.end, dir: { x: next.end.x - from.x, y: next.end.y - from.y } });
+        return next;
+      });
+    }
+    return lines;
+  };
   let path: Op[] = [];
   const replay = (ops: readonly Op[]) => {
     real.beginPath();
@@ -107,7 +219,21 @@ const planted = (real: CanvasRenderingContext2D, f: Fault): CanvasRenderingConte
   };
   const stroke = () => {
     if (f === 'no-stroke') return;
-    const ops = camera(subpaths(path).flatMap(along(false)));
+    originalLines = subpaths(path).map(lineOf);
+    drawnLines = fanLines(originalLines);
+    const fanned = drawnLines.flatMap((l): Op[] => {
+      if (f !== 'fan-chords' || l.control === null) return lineOps(l);
+      const m = {
+        x: 0.25 * l.start.x + 0.5 * l.control.x + 0.25 * l.end.x,
+        y: 0.25 * l.start.y + 0.5 * l.control.y + 0.25 * l.end.y,
+      };
+      return [
+        { op: 'moveTo', args: [l.start.x, l.start.y] },
+        { op: 'lineTo', args: [m.x, m.y] },
+        { op: 'lineTo', args: [l.end.x, l.end.y] },
+      ];
+    });
+    const ops = camera(subpaths(fanned).flatMap(along(false)));
     const width = real.lineWidth;
     const colour = real.strokeStyle;
     if (f === 'wide') real.lineWidth = width + px();
@@ -121,9 +247,32 @@ const planted = (real: CanvasRenderingContext2D, f: Fault): CanvasRenderingConte
   const fill = () => {
     const dots = path.some((o) => o.op === 'arc');
     if (!dots && f === 'no-head') return;
-    const ops = camera(dots ? path : subpaths(path).flatMap(along(true)));
+    const heads = dots ? [] : subpaths(path);
+    const planned = heads.map((head, k): Op[] => {
+      const line = originalLines[k];
+      const plan = headPlan.get(k);
+      if (plan !== undefined && 'copy' in plan) return heads[plan.copy] ?? head;
+      if (plan !== undefined) return headAt(head, plan.tip, plan.dir);
+      if (line === undefined) return head;
+      if (f === 'wrong-tangent' && line.control !== null)
+        return headAt(head, line.end, {
+          x: line.end.x - line.start.x,
+          y: line.end.y - line.start.y,
+        });
+      if (f === 'reflect')
+        return head.map((o, i) => {
+          if (i === 0) return o;
+          const q = mirror(pointOf(o.args, 0), line.start, line.end);
+          return { op: o.op, args: [q.x, q.y] };
+        });
+      return head;
+    });
+    const ops = camera(dots ? path : subpaths(planned.flat()).flatMap(along(true)));
     const colour = real.fillStyle;
     if (dots && f === 'dot-colour' && typeof colour === 'string') real.fillStyle = twoCodes(colour);
+    // A DPR 1 stroke has no solid pixel; its head does, at every DPR.
+    if (!dots && f === 'edge-colour' && typeof colour === 'string')
+      real.fillStyle = twoCodes(colour);
     replay(ops);
     real.fill();
     real.fillStyle = colour;

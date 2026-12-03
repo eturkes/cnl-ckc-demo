@@ -45,7 +45,15 @@ import {
 } from './layout-budget/trace.mjs';
 import { P1 } from './layout-budget/p1.mjs';
 import { armChunks, RENDERERS, resolveArm } from './layout-budget/arms.mjs';
-import { DIRECTIONS, K3_CONTROLS, PHASES, primitiveCase } from './layout-budget/k3.mjs';
+import {
+  DIRECTIONS,
+  FANS,
+  K3_CONTROLS,
+  K3_FAN_CONTROLS,
+  PHASES,
+  fanCase,
+  primitiveCase,
+} from './layout-budget/k3.mjs';
 import { gestureWindows } from './layout-budget/windows.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -69,7 +77,11 @@ const PERIOD = { nominal: 1000 / 60, tolerance: 0.5 };
 const VIEWPORTS = /** @type {const} */ ({
   320: { viewport: { width: 320, height: 568 }, dpr: 2, canvas: { w: 288, h: 320 } },
   375: { viewport: { width: 375, height: 812 }, dpr: 3, canvas: { w: 343, h: 440 } },
+  // K3's third canvas (layout:check's desktop): fidelity alone, never a budget viewport.
+  1152: { viewport: { width: 1280, height: 800 }, dpr: 1, canvas: { w: 1152, h: 660 } },
 });
+/** K3 grades every canvas the renderer contract names (`g4.md` R1–R6); budgets run on the phones. */
+const FIDELITY_VIEWPORTS = /** @type {const} */ ([320, 375, 1152]);
 const PLAN = {
   B1: 60,
   B2: 30,
@@ -163,7 +175,12 @@ const budgets = (list('--budget').length > 0 ? list('--budget') : ['B1', 'B2', '
   (b) => b !== 'none',
 );
 const viewports = /** @type {Viewport[]} */ (
-  (list('--viewport').length > 0 ? list('--viewport') : ['320', '375']).map(Number)
+  (list('--viewport').length > 0
+    ? list('--viewport')
+    : flag('--fidelity')
+      ? FIDELITY_VIEWPORTS.map(String)
+      : ['320', '375']
+  ).map(Number)
 );
 const waitMinutes = Number(value('--wait') ?? 60);
 /** A development run: a smaller n, never a certification. */
@@ -181,6 +198,11 @@ const fatal = (message) => {
   process.exit(3);
 };
 for (const b of budgets) if (!['B1', 'B2', 'B3', 'B4'].includes(b)) fatal(`unknown budget ${b}`);
+for (const vp of viewports) {
+  if (!(vp in VIEWPORTS)) fatal(`unknown viewport ${String(vp)}`);
+  if (vp === 1152 && !flag('--fidelity'))
+    fatal('viewport 1152 is K3 fidelity alone, never a budget');
+}
 /** The renderer every route times (g4d K1): named through the registry, never a silent default. */
 const campaignArm = (() => {
   try {
@@ -189,7 +211,10 @@ const campaignArm = (() => {
     return fatal(cause instanceof Error ? cause.message : String(cause));
   }
 })();
-if (!(/** @type {readonly string[]} */ (RENDERERS).includes(campaignArm)))
+if (
+  !(/** @type {readonly string[]} */ (RENDERERS).includes(campaignArm)) &&
+  !(flag('--fidelity') && campaignArm === 'glref')
+)
   fatal(`arm ${campaignArm} is an untimed fixture`);
 if (flag('--pilot') && campaignArm === 'cytoscape')
   fatal('--pilot times a renderer against the frozen Cytoscape adapter; --arm names that renderer');
@@ -331,9 +356,14 @@ const serve = () =>
 /**
  * @param {Browser} browser
  * @param {Viewport} vp
- * @param {{ arm?: string, cold?: boolean, fault?: string }} [options]
+ * @param {{ arm?: string, cold?: boolean, fault?: string, throttle?: boolean }} [options] `throttle`
+ *   false = an untimed page (K3) at host CPU speed
  */
-const newPage = async (browser, vp, { arm = campaignArm, cold = false, fault } = {}) => {
+const newPage = async (
+  browser,
+  vp,
+  { arm = campaignArm, cold = false, fault, throttle = true } = {},
+) => {
   const v = VIEWPORTS[vp];
   const context = await browser.newContext({
     viewport: v.viewport,
@@ -357,7 +387,7 @@ const newPage = async (browser, vp, { arm = campaignArm, cold = false, fault } =
   // A hidden page is throttled whatever the switches say (researcher-6 T8).
   if ((await page.evaluate(() => document.visibilityState)) !== 'visible')
     throw new Refusal('input: page not visible');
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_RATE });
+  if (throttle) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_RATE });
   return { context, page, cdp };
 };
 
@@ -2226,20 +2256,42 @@ const writeRecord = () => {
  * instrument did not fire (exit 3).
  */
 const fidelity = async () => {
-  const b = await batch(`fidelity ${campaignArm}`, 375, 1, async (browser) => {
-    /** @param {import('./layout-budget/arms.mjs').Arm} arm @param {string | undefined} fault @param {number[]} phases */
-    const cases = async (arm, fault, phases) => {
+  for (const vp of viewports) for (const theme of THEMES) await fidelityCell(vp, theme);
+};
+
+/** Both shipped themes (`app.css` `:root[data-theme]`). */
+const THEMES = /** @type {const} */ (['light', 'dark']);
+
+/** @param {Viewport} vp @param {(typeof THEMES)[number]} theme */
+const fidelityCell = async (vp, theme) => {
+  const cell = `${String(vp)} ${theme}`;
+  const b = await batch(`fidelity ${campaignArm} ${cell}`, vp, 1, async (browser) => {
+    /**
+     * @template T
+     * @param {import('./layout-budget/arms.mjs').Arm} arm
+     * @param {string | undefined} fault
+     * @param {(h: import('./layout-budget/k3.mjs').Harness) => Promise<T[]>} run
+     * @returns {Promise<T[]>}
+     */
+    const cases = async (arm, fault, run) => {
       const { context, page, cdp } = await newPage(
         browser,
-        375,
-        fault === undefined ? { arm } : { arm, fault },
+        vp,
+        fault === undefined ? { arm, throttle: false } : { arm, fault, throttle: false },
       );
       try {
-        await opened(page, cdp, 375);
+        await opened(page, cdp, vp);
+        await page.evaluate((t) => {
+          document.documentElement.dataset['theme'] = t;
+        }, theme);
+        if (tokens.edge.length === 0) {
+          tokens.edge = await page.evaluate(() => window.budget.token('--graph-edge'));
+          tokens.surface = await page.evaluate(() => window.budget.token('--surface-sunken'));
+        }
         /** @type {import('./layout-budget/k3.mjs').Harness} */
         const h = {
           page,
-          dpr: VIEWPORTS[375].dpr,
+          dpr: VIEWPORTS[vp].dpr,
           show: async (scene) => {
             const gen = await page.evaluate((s) => window.budget.showScene(s), scene);
             await drawn(page, gen);
@@ -2249,54 +2301,139 @@ const fidelity = async () => {
             throw new Refusal(message);
           },
           integrity: arm === 'canvas',
+          save: (name, png) => {
+            if (!flag('--shots')) return;
+            const dir = join(
+              out,
+              'fidelity',
+              `${String(vp)}-${theme}-${arm}${fault === undefined ? '' : `-${fault}`}`,
+            );
+            mkdirSync(dir, { recursive: true });
+            writeFileSync(join(dir, `${name}.png`), png);
+          },
         };
-        const out = [];
-        for (const name of /** @type {(keyof typeof DIRECTIONS)[]} */ (Object.keys(DIRECTIONS)))
-          for (const phase of phases) out.push(await primitiveCase(h, name, phase));
-        return out;
+        return await run(h);
       } finally {
         await context.close();
       }
     };
-    const positives = await cases(campaignArm, undefined, [...PHASES]);
-    /** @type {{ fault: string, expect: string, cases: Awaited<ReturnType<typeof cases>> }[]} */
+    /** @param {import('./layout-budget/k3.mjs').Harness} h @param {readonly number[]} phases */
+    const primitives = async (h, phases) => {
+      const results = [];
+      for (const name of /** @type {(keyof typeof DIRECTIONS)[]} */ (Object.keys(DIRECTIONS)))
+        for (const phase of phases) results.push(await primitiveCase(h, name, phase));
+      return results;
+    };
+    /**
+     * @param {import('./layout-budget/k3.mjs').Harness} h
+     * @param {readonly (keyof typeof FANS)[]} kinds
+     * @param {readonly number[]} phases
+     */
+    const fans = async (h, kinds, phases) => {
+      const results = [];
+      for (const kind of kinds)
+        for (const phase of phases) results.push(await fanCase(h, kind, phase));
+      return results;
+    };
+    const allFans = /** @type {(keyof typeof FANS)[]} */ (Object.keys(FANS));
+    /** @type {{ edge: number[], surface: number[] }} */
+    const tokens = { edge: [], surface: [] };
+    const positives = await cases(campaignArm, undefined, (h) => primitives(h, PHASES));
+    const fanPositives = await cases(campaignArm, undefined, (h) => fans(h, allFans, [0, 0.5]));
+    /** @type {{ fault: string, expect: string | null, cases: { name: string, phase: number, faults: string[] }[] }[]} */
     const controls = [];
-    if (campaignArm === 'canvas')
+    if (campaignArm === 'canvas') {
       for (const [fault, expect] of Object.entries(K3_CONTROLS))
         controls.push({
           fault,
           expect: expect.source,
-          cases: await cases('faults', fault, [0, 0.5]),
+          cases: await cases('faults', fault, (h) => primitives(h, [0, 0.5])),
         });
-    return { positives, controls };
+      for (const [fault, spec] of Object.entries(K3_FAN_CONTROLS))
+        controls.push({
+          fault,
+          expect: spec.expect === null ? null : spec.expect.source,
+          cases: await cases('faults', fault, (h) =>
+            fans(h, /** @type {(keyof typeof FANS)[]} */ (spec.fans), [0, 0.5]),
+          ),
+        });
+    }
+    return { positives, fanPositives, controls, ...tokens };
   });
   const unit = b.units[0];
   if (unit === undefined || isRefused(unit)) {
-    log(`fidelity ${campaignArm}: refused — ${JSON.stringify(unit)}`);
+    log(`fidelity ${campaignArm} ${cell}: refused — ${JSON.stringify(unit)}`);
     controlFailed = true;
     return;
   }
-  fidelityRecord.push({ arm: campaignArm, ...unit });
+  fidelityRecord.push({ arm: campaignArm, viewport: vp, theme, ...unit });
   for (const c of unit.positives)
     log(
-      `fidelity ${campaignArm} ${c.name} phase ${String(c.phase)}${c.heldOut ? ' (held out)' : ''}: ${c.faults.length === 0 ? 'pass' : c.faults.join('; ')} (capture ${String(c.integrity)}; band worst ${String(c.band.worst)} over ${String(c.band.solid)} solid px; width ${Math.max(...c.slabs.map((s) => s.width)).toFixed(3)}, centre ${Math.max(...c.slabs.map((s) => s.centre)).toFixed(3)}; head mass ${c.head.error.toFixed(2)}/${c.head.limit.toFixed(2)} centroid ${c.head.centroid.toFixed(3)}; dots ${c.dots.map((d) => `${d.m.error.toFixed(2)}/${d.m.limit.toFixed(2)} ${d.m.centroid.toFixed(3)}`).join(', ')})`,
+      `fidelity ${campaignArm} ${cell} ${c.name} phase ${String(c.phase)}${c.heldOut ? ' (held out)' : ''}: ${c.faults.length === 0 ? 'pass' : c.faults.join('; ')} (capture ${String(c.integrity)}; repeat ${String(c.repeat)}; band worst ${String(c.band.worst)} at ${JSON.stringify(c.band.worstAt)}; width ${Math.max(...c.slabs.map((s) => s.width)).toFixed(3)}, centre ${Math.max(...c.slabs.map((s) => s.centre)).toFixed(3)}; head ${c.head.error.toFixed(2)}/${c.head.limit.toFixed(2)} ${c.head.centroid.toFixed(3)}; dots ${c.dots.map((d) => `${d.m.error.toFixed(2)}/${d.m.limit.toFixed(2)} ${d.m.centroid.toFixed(3)}`).join(', ')})`,
     );
-  const failed = unit.positives.filter((c) => c.faults.length > 0);
-  for (const control of unit.controls) {
-    const expect = new RegExp(control.expect, 'u');
-    const missed = control.cases.filter((c) => !c.faults.some((f) => expect.test(f)));
+  // K3b: the mixing space, calibrated per orientation on opposite half-covered pixel lines: the mean of
+  // the two halves' codes must sit within 1 code of the fg/bg midpoint, else alpha recovery is unread.
+  const edgeToken = unit.edge;
+  const surfaceToken = unit.surface;
+  /** @type {string[]} */
+  const unmixed = [];
+  for (const orient of /** @type {const} */ (['h', 'v'])) {
+    const all = unit.positives.flatMap((c) => c.halves.filter((h) => h.orient === orient));
+    /** @param {0 | 1} side */
+    const meanOf = (side) => {
+      const rows = all.filter((h) => h.side === side);
+      return rows.length === 0
+        ? null
+        : [0, 1, 2].map((c) => rows.reduce((s, r) => s + (r.mean[c] ?? 0), 0) / rows.length);
+    };
+    const [low, high] = [meanOf(0), meanOf(1)];
+    if (low === null || high === null) {
+      unmixed.push(`${orient}: no pair of opposite half-covered lines`);
+      continue;
+    }
+    const off = Math.max(
+      ...[0, 1, 2].map((c) =>
+        Math.abs(
+          ((low[c] ?? 0) + (high[c] ?? 0)) / 2 - ((edgeToken[c] ?? 0) + (surfaceToken[c] ?? 0)) / 2,
+        ),
+      ),
+    );
     log(
-      `fidelity control ${control.fault}: ${String(control.cases.length - missed.length)}/${String(control.cases.length)} refused by /${control.expect}/${missed.length === 0 ? '' : ` — MISSED ${missed.map((c) => `${c.name}@${String(c.phase)} [${c.faults.join('; ') || 'clean'}]`).join(', ')}`}`,
+      `fidelity ${campaignArm} ${cell} mixing ${orient}: halves read ${low.map((v) => v.toFixed(1)).join(',')} / ${high.map((v) => v.toFixed(1)).join(',')}, pair mean ${off.toFixed(2)} codes off the midpoint`,
+    );
+    if (off > 1) unmixed.push(`${orient}: ${off.toFixed(2)} codes off`);
+  }
+  if (unmixed.length > 0) {
+    log(`fidelity ${campaignArm} ${cell}: input: mixing — ${unmixed.join('; ')}`);
+    controlFailed = true;
+  }
+  for (const c of unit.fanPositives)
+    log(
+      `fidelity ${campaignArm} ${cell} fan ${c.name} phase ${String(c.phase)}: ${c.faults.length === 0 ? 'pass' : c.faults.slice(0, 6).join('; ')} (golds ${String(c.golds)}, reversed slots ${JSON.stringify(c.assignment)}, ${String(c.measured)} slabs measured; repeat ${String(c.repeat)}; band worst ${String(c.band.worst)}; tips ${c.tips.map((t) => `${t.end} ${t.error.toFixed(2)}/${t.limit.toFixed(2)} ${t.centroid.toFixed(3)}`).join(', ')})`,
+    );
+  const failed = [...unit.positives, ...unit.fanPositives].filter((c) => c.faults.length > 0);
+  for (const control of unit.controls) {
+    const expect = control.expect === null ? null : new RegExp(control.expect, 'u');
+    // A null expectation is a legal-permutation positive: every case must grade clean.
+    const missed = control.cases.filter((c) =>
+      expect === null ? c.faults.length > 0 : !c.faults.some((f) => expect.test(f)),
+    );
+    log(
+      `fidelity control ${cell} ${control.fault}: ${String(control.cases.length - missed.length)}/${String(control.cases.length)} ${expect === null ? 'passed as legal' : `refused by /${control.expect ?? ''}/`}${missed.length === 0 ? '' : ` — MISSED ${missed.map((c) => `${c.name}@${String(c.phase)} [${c.faults.slice(0, 4).join('; ') || 'clean'}]`).join(', ')}`}`,
     );
     if (missed.length > 0) controlFailed = true;
   }
-  if (campaignArm === 'canvas' && unit.controls.length !== Object.keys(K3_CONTROLS).length)
+  if (
+    campaignArm === 'canvas' &&
+    unit.controls.length !== Object.keys(K3_CONTROLS).length + Object.keys(K3_FAN_CONTROLS).length
+  )
     controlFailed = true;
+  const verdict = failed.length > 0 ? 'fail' : unmixed.length > 0 ? 'inconclusive' : 'pass';
   claims.push({
-    name: `C0 ${campaignArm} isolated primitives`,
-    verdict: failed.length === 0 ? 'pass' : 'fail',
-    computed: failed.length === 0 ? 'pass' : 'fail',
-    summary: `${String(unit.positives.length - failed.length)}/${String(unit.positives.length)} cases within K3's bounds`,
+    name: `C0 ${campaignArm} isolated primitives + fans ${cell}`,
+    verdict,
+    computed: verdict,
+    summary: `${String(unit.positives.length + unit.fanPositives.length - failed.length)}/${String(unit.positives.length + unit.fanPositives.length)} cases within K3's bounds`,
   });
 };
 

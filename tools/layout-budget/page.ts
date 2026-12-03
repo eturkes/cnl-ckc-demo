@@ -62,6 +62,7 @@ const LOADERS = {
   cytoscape: () => import('./arm-cytoscape.ts'),
   fixture2: () => import('./arm-fixture2.ts'),
   faults: () => import('./arm-faults.ts'),
+  glref: () => import('./arm-glref.ts'),
 } satisfies Record<Arm, unknown>;
 const host = document.getElementById('canvas') as HTMLDivElement;
 const button = document.getElementById('open') as HTMLButtonElement;

@@ -158,9 +158,10 @@ export const R6 = Object.freeze({ rimGap: 1, step: 10, arrowLength: 7, arrowHalf
  * each its own centreline chord within 0.01 device px), a polygon, a disk.
  *
  * @typedef {{ kind: 'stroke', a: Point, b: Point, h: number }
- *   | { kind: 'curve', a: Point, c: Point, b: Point, h: number, pieces: { a: Point, b: Point, h: number }[] }
+ *   | { kind: 'curve', a: Point, c: Point, b: Point, h: number, pieces: Piece[] }
  *   | { kind: 'polygon', p: Point[] }
  *   | { kind: 'disk', c: Point, r: number }} Primitive
+ * @typedef {{ a: Point, b: Point, h: number, start: boolean, end: boolean }} Piece  a curve piece; start/end = a true (butt) end
  * @typedef {{ colour: readonly number[], prims: Primitive[] }} Group  one paint colour, union of its primitives
  */
 
@@ -170,7 +171,14 @@ const bezier = (a, c, b, t) => ({
   y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
 });
 
-/** A quadratic stroke; N pieces keep each chord within ‖a − 2c + b‖ / (4N²) ≤ 0.01 device px. @param {Point} a @param {Point} c @param {Point} b @param {number} h @returns {Primitive} */
+/**
+ * A quadratic stroke = the union of the normal segments ±h along the curve, butt-capped at its two ends.
+ * Held as equal parametric pieces, each chord within ‖a − 2c + b‖ / (4N²) ≤ 0.01 device px of the
+ * curve: round at the joints between pieces (a capsule), cut by the end tangent's half-plane at the two
+ * ends — so a bend tighter than h leaves no wedge gap on its outer side.
+ *
+ * @param {Point} a @param {Point} c @param {Point} b @param {number} h @returns {Primitive}
+ */
 export const curve = (a, c, b, h) => {
   const bend = Math.hypot(a.x - 2 * c.x + b.x, a.y - 2 * c.y + b.y);
   const n = Math.max(1, Math.ceil(Math.sqrt(bend / 0.04)));
@@ -181,7 +189,13 @@ export const curve = (a, c, b, h) => {
     c,
     b,
     h,
-    pieces: at.slice(1).map((q, k) => ({ a: /** @type {Point} */ (at[k]), b: q, h })),
+    pieces: at.slice(1).map((q, k) => ({
+      a: /** @type {Point} */ (at[k]),
+      b: q,
+      h,
+      start: k === 0,
+      end: k === n - 1,
+    })),
   };
 };
 
@@ -235,6 +249,27 @@ const boxSdf = (s, x, y) => {
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0);
 };
 
+/**
+ * A curve piece: a capsule (round at the joints), intersected with the end tangent's half-plane at a
+ * true end. The intersection's max reads at most the true distance outside a corner, so the band only widens.
+ *
+ * @param {Piece} s @param {number} x @param {number} y
+ */
+const pieceSdf = (s, x, y) => {
+  const ex = s.b.x - s.a.x;
+  const ey = s.b.y - s.a.y;
+  const length = Math.hypot(ex, ey);
+  if (length === 0) return Math.hypot(x - s.a.x, y - s.a.y) - s.h;
+  const ux = ex / length;
+  const uy = ey / length;
+  const t = (x - s.a.x) * ux + (y - s.a.y) * uy;
+  const clamped = Math.min(length, Math.max(0, t));
+  let d = Math.hypot(x - s.a.x - ux * clamped, y - s.a.y - uy * clamped) - s.h;
+  if (s.start) d = Math.max(d, -t);
+  if (s.end) d = Math.max(d, t - length);
+  return d;
+};
+
 /** Signed distance to a simple polygon. @param {Point[]} p @param {number} x @param {number} y */
 const polygonSdf = (p, x, y) => {
   let d = Infinity;
@@ -266,7 +301,7 @@ export const sdf = (p, x, y) => {
       return boxSdf(p, x, y);
     case 'curve': {
       let d = Infinity;
-      for (const piece of p.pieces) d = Math.min(d, boxSdf(piece, x, y));
+      for (const piece of p.pieces) d = Math.min(d, pieceSdf(piece, x, y));
       return d;
     }
     case 'polygon':
@@ -298,22 +333,6 @@ export const bounds = (p) => {
   };
 };
 
-/** The union's signed distance over primitives whose bounds lie within `reach` of the point. @param {readonly { p: Primitive, box: ReturnType<typeof bounds> }[]} prims @param {number} x @param {number} y @param {number} reach */
-const unionSdf = (prims, x, y, reach) => {
-  let d = Infinity;
-  for (const { p, box } of prims) {
-    if (
-      x < box.left - reach ||
-      x > box.right + reach ||
-      y < box.top - reach ||
-      y > box.bottom + reach
-    )
-      continue;
-    d = Math.min(d, sdf(p, x, y));
-  }
-  return d;
-};
-
 /** Exact coverage of device pixel (px, py) by a union of primitives, SAMPLES² sample centres. @param {readonly Primitive[]} prims @param {number} px @param {number} py */
 export const unionCoverage = (prims, px, py) => {
   let inside = 0;
@@ -323,6 +342,83 @@ export const unionCoverage = (prims, px, py) => {
       const y = py + (j + 0.5) / SAMPLES;
       if (prims.some((p) => sdf(p, x, y) <= 0)) inside += 1;
     }
+  return inside / (SAMPLES * SAMPLES);
+};
+
+/**
+ * A primitive's atoms: each straight box, curve piece, polygon or disk alone, with its bounds — the
+ * unit the grid indexes, so a long curve costs only its nearby pieces.
+ *
+ * @param {Primitive} p
+ * @returns {{ p: Primitive | { kind: 'piece', s: Piece }, box: ReturnType<typeof bounds> }[]}
+ */
+const atomsOf = (p) =>
+  p.kind === 'curve'
+    ? p.pieces.map((s) => ({
+        p: /** @type {const} */ ({ kind: 'piece', s }),
+        box: {
+          left: Math.min(s.a.x, s.b.x) - s.h,
+          right: Math.max(s.a.x, s.b.x) + s.h,
+          top: Math.min(s.a.y, s.b.y) - s.h,
+          bottom: Math.max(s.a.y, s.b.y) + s.h,
+        },
+      }))
+    : [{ p, box: bounds(p) }];
+
+/** @param {ReturnType<typeof atomsOf>[number]['p']} a @param {number} x @param {number} y */
+const atomSdf = (a, x, y) => (a.kind === 'piece' ? pieceSdf(a.s, x, y) : sdf(a, x, y));
+
+const CELL = 16;
+/**
+ * A uniform grid over atoms, each filed under every cell its bounds + `reach` meet: a query returns
+ * every atom whose signed distance at a point of that cell can be ≤ reach.
+ *
+ * @param {readonly Primitive[]} prims @param {number} reach
+ */
+export const gridOf = (prims, reach) => {
+  /** @type {Map<number, ReturnType<typeof atomsOf>>} */
+  const cells = new Map();
+  for (const p of prims)
+    for (const atom of atomsOf(p)) {
+      const x0 = Math.floor((atom.box.left - reach) / CELL);
+      const x1 = Math.floor((atom.box.right + reach) / CELL);
+      const y0 = Math.floor((atom.box.top - reach) / CELL);
+      const y1 = Math.floor((atom.box.bottom + reach) / CELL);
+      for (let cy = y0; cy <= y1; cy++)
+        for (let cx = x0; cx <= x1; cx++) {
+          const key = cy * 65536 + cx;
+          const list = cells.get(key);
+          if (list === undefined) cells.set(key, [atom]);
+          else list.push(atom);
+        }
+    }
+  return {
+    /** The union's signed distance at (x, y), exact up to `reach`; Infinity past it. @param {number} x @param {number} y */
+    sdf: (x, y) => {
+      const list = cells.get(Math.floor(y / CELL) * 65536 + Math.floor(x / CELL));
+      if (list === undefined) return Infinity;
+      let d = Infinity;
+      for (const { p, box } of list) {
+        if (
+          x < box.left - reach ||
+          x > box.right + reach ||
+          y < box.top - reach ||
+          y > box.bottom + reach
+        )
+          continue;
+        d = Math.min(d, atomSdf(p, x, y));
+      }
+      return d;
+    },
+  };
+};
+
+/** Exact coverage of device pixel (px, py) by a grid's union, SAMPLES² sample centres. @param {ReturnType<typeof gridOf>} grid @param {number} px @param {number} py */
+export const gridCoverage = (grid, px, py) => {
+  let inside = 0;
+  for (let i = 0; i < SAMPLES; i++)
+    for (let j = 0; j < SAMPLES; j++)
+      if (grid.sdf(px + (i + 0.5) / SAMPLES, py + (j + 0.5) / SAMPLES) <= 0) inside += 1;
   return inside / (SAMPLES * SAMPLES);
 };
 
@@ -337,14 +433,16 @@ export const unionCoverage = (prims, px, py) => {
  * @param {readonly number[]} bg
  */
 export const bandCheck = (image, offset, groups, bg) => {
-  const layers = [...groups]
-    .reverse()
-    .map((g) => ({ colour: g.colour, prims: g.prims.map((p) => ({ p, box: bounds(p) })) }));
+  const layers = [...groups].reverse().map((g) => ({ colour: g.colour, grid: gridOf(g.prims, 1) }));
   let worst = 0;
+  /** @type {{ x: number, y: number, want: string } | null} */
+  let worstAt = null;
   let over = 0;
   let solid = 0;
   /** @type {{ x: number, y: number, want: string } | null} */
   let first = null;
+  /** Pixel centres off their solid colour, device px (the first 4096), so a caller can localize them. @type {{ x: number, y: number }[]} */
+  const off = [];
   for (let py = 0; py < image.height; py++)
     for (let px = 0; px < image.width; px++) {
       const x = px + offset.x + 0.5;
@@ -353,7 +451,7 @@ export const bandCheck = (image, offset, groups, bg) => {
       let want = bg;
       let label = 'background';
       for (const [k, layer] of layers.entries()) {
-        const d = unionSdf(layer.prims, x, y, 1);
+        const d = layer.grid.sdf(x, y);
         if (Math.abs(d) <= 1) {
           want = null;
           break;
@@ -370,13 +468,130 @@ export const bandCheck = (image, offset, groups, bg) => {
       let error = 0;
       for (let c = 0; c < 3; c++)
         error = Math.max(error, Math.abs((image.rgba[i + c] ?? 0) - (want[c] ?? 0)));
-      worst = Math.max(worst, error);
+      if (error > worst) {
+        worst = error;
+        worstAt = { x: px + offset.x, y: py + offset.y, want: label };
+      }
       if (error > BOUNDS.band) {
         over += 1;
         first ??= { x: px + offset.x, y: py + offset.y, want: label };
+        if (off.length < 4096) off.push({ x, y });
       }
     }
-  return { worst, over, solid, first };
+  return { worst, worstAt, over, solid, first, off };
+};
+
+/**
+ * Q2's local slabs along a curve (K3b): pixels within h + 3 of its centreline, each placed by its
+ * nearest piece at arc length s and signed normal n; per slab of `slab` device px of arc from `from`
+ * to `to`, width = Σa / slab and centre = Σa·n / Σa for the capture and for the gold (this curve
+ * alone). A slab meeting another primitive within 1 device px is occluded; one whose radius of
+ * curvature falls below h + 3 is irregular — neither is measured (K3b: unmeasurable ≠ zero deviation).
+ *
+ * @param {Image} image
+ * @param {Offset} offset
+ * @param {Primitive} curve  a 'curve' or 'stroke' primitive
+ * @param {readonly Primitive[]} others
+ * @param {{ from: number, to: number, slab: number, fg: readonly number[], bg: readonly number[] }} at
+ */
+export const curveSlabs = (image, offset, curve, others, { from, to, slab, fg, bg }) => {
+  const pieces =
+    curve.kind === 'curve'
+      ? curve.pieces
+      : curve.kind === 'stroke'
+        ? [{ a: curve.a, b: curve.b, h: curve.h, start: true, end: true }]
+        : [];
+  if (pieces.length === 0) throw new RangeError('curveSlabs takes a stroke or a curve');
+  const h = /** @type {Piece} */ (pieces[0]).h;
+  const reach = h + 3;
+  /** @type {number[]} */
+  const arc = [0];
+  for (const p of pieces) arc.push((arc.at(-1) ?? 0) + Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y));
+  const count = Math.floor((to - from) / slab);
+  if (count < 1) return [];
+  const own = gridOf([curve], 0);
+  const near = gridOf(others, 1);
+  /** @type {Map<number, { d: number, s: number, n: number }>} */
+  const best = new Map();
+  for (const [k, p] of pieces.entries()) {
+    const ex = p.b.x - p.a.x;
+    const ey = p.b.y - p.a.y;
+    const length = Math.hypot(ex, ey);
+    if (length === 0) continue;
+    const ux = ex / length;
+    const uy = ey / length;
+    const x0 = Math.max(0, Math.floor(Math.min(p.a.x, p.b.x) - reach - offset.x));
+    const x1 = Math.min(image.width - 1, Math.ceil(Math.max(p.a.x, p.b.x) + reach - offset.x));
+    const y0 = Math.max(0, Math.floor(Math.min(p.a.y, p.b.y) - reach - offset.y));
+    const y1 = Math.min(image.height - 1, Math.ceil(Math.max(p.a.y, p.b.y) + reach - offset.y));
+    for (let py = y0; py <= y1; py++)
+      for (let px = x0; px <= x1; px++) {
+        const X = px + offset.x + 0.5 - p.a.x;
+        const Y = py + offset.y + 0.5 - p.a.y;
+        const t = Math.min(length, Math.max(0, X * ux + Y * uy));
+        const n = -X * uy + Y * ux;
+        const d = Math.hypot(X - ux * t, Y - uy * t);
+        const key = py * image.width + px;
+        const prior = best.get(key);
+        if (prior === undefined || d < prior.d) best.set(key, { d, s: (arc[k] ?? 0) + t, n });
+      }
+  }
+  // Radius of curvature per slab, from the curve's own control polygon (a stroke never bends).
+  /** @param {number} s0 @param {number} s1 */
+  const irregular = (s0, s1) => {
+    if (curve.kind !== 'curve') return false;
+    const { a, c, b } = curve;
+    const ddx = 2 * (a.x - 2 * c.x + b.x);
+    const ddy = 2 * (a.y - 2 * c.y + b.y);
+    const total = arc.at(-1) ?? 0;
+    for (let i = 0; i <= 8; i++) {
+      const t = (s0 + ((s1 - s0) * i) / 8) / total;
+      const dx = 2 * (1 - t) * (c.x - a.x) + 2 * t * (b.x - c.x);
+      const dy = 2 * (1 - t) * (c.y - a.y) + 2 * t * (b.y - c.y);
+      const speed = Math.hypot(dx, dy);
+      const cross = Math.abs(dx * ddy - dy * ddx);
+      if (cross > 0 && speed ** 3 / cross < reach) return true;
+    }
+    return false;
+  };
+  const sums = Array.from({ length: count }, (_, i) => ({
+    got: 0,
+    gold: 0,
+    gotN: 0,
+    goldN: 0,
+    occluded: false,
+    irregular: irregular(from + i * slab, from + (i + 1) * slab),
+  }));
+  for (const [key, { d, s, n }] of best) {
+    if (d > reach || s < from || s >= from + count * slab) continue;
+    const cell = /** @type {(typeof sums)[number]} */ (sums[Math.floor((s - from) / slab)]);
+    const px = key % image.width;
+    const py = Math.floor(key / image.width);
+    const x = px + offset.x;
+    const y = py + offset.y;
+    if (near.sdf(x + 0.5, y + 0.5) <= 1) {
+      cell.occluded = true;
+      continue;
+    }
+    const i = 4 * key;
+    const got = alphaOf(
+      [image.rgba[i] ?? 0, image.rgba[i + 1] ?? 0, image.rgba[i + 2] ?? 0],
+      fg,
+      bg,
+    );
+    const gold = gridCoverage(own, x, y);
+    cell.got += got;
+    cell.gold += gold;
+    cell.gotN += got * n;
+    cell.goldN += gold * n;
+  }
+  return sums.map((c) => ({
+    measured: !c.occluded && !c.irregular,
+    occluded: c.occluded,
+    irregular: c.irregular,
+    width: Math.abs(c.got - c.gold) / slab,
+    centre: c.got > 0 && c.gold > 0 ? Math.abs(c.gotN / c.got - c.goldN / c.gold) : Infinity,
+  }));
 };
 
 /**
@@ -386,23 +601,29 @@ export const bandCheck = (image, offset, groups, bg) => {
  *
  * @param {Image} image
  * @param {Offset} offset
- * @param {{ window: (x: number, y: number) => boolean, gold: readonly Primitive[], exclude?: readonly Primitive[], fg: readonly number[], bg: readonly number[] }} at
+ * @param {{ window: (x: number, y: number) => boolean, gold: readonly Primitive[], exclude?: readonly Primitive[], fg: readonly number[], bg: readonly number[], box?: { left: number, right: number, top: number, bottom: number } }} at  `box` = the window's device-px bounds, when known
  */
-export const massOf = (image, offset, { window, gold, exclude = [], fg, bg }) => {
+export const massOf = (image, offset, { window, gold, exclude = [], fg, bg, box }) => {
+  const goldGrid = gridOf(gold, 0);
+  const excludeGrid = gridOf(exclude, 1);
   const sums = { got: 0, gold: 0, gx: 0, gy: 0, ox: 0, oy: 0, pixels: 0 };
-  for (let py = 0; py < image.height; py++)
-    for (let px = 0; px < image.width; px++) {
+  const x0 = Math.max(0, Math.floor((box?.left ?? -Infinity) - offset.x));
+  const x1 = Math.min(image.width - 1, Math.ceil((box?.right ?? Infinity) - offset.x));
+  const y0 = Math.max(0, Math.floor((box?.top ?? -Infinity) - offset.y));
+  const y1 = Math.min(image.height - 1, Math.ceil((box?.bottom ?? Infinity) - offset.y));
+  for (let py = y0; py <= y1; py++)
+    for (let px = x0; px <= x1; px++) {
       const x = px + offset.x;
       const y = py + offset.y;
       if (!window(x + 0.5, y + 0.5)) continue;
-      if (exclude.some((p) => sdf(p, x + 0.5, y + 0.5) <= 1)) continue;
+      if (excludeGrid.sdf(x + 0.5, y + 0.5) <= 1) continue;
       const i = 4 * (py * image.width + px);
       const got = alphaOf(
         [image.rgba[i] ?? 0, image.rgba[i + 1] ?? 0, image.rgba[i + 2] ?? 0],
         fg,
         bg,
       );
-      const want = unionCoverage(gold, x, y);
+      const want = gridCoverage(goldGrid, x, y);
       sums.pixels += 1;
       sums.got += got;
       sums.gold += want;

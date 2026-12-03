@@ -9,6 +9,7 @@ import {
   BOUNDS,
   alphaOf,
   bandCheck,
+  curve as curveOf,
   expectLine,
   massFaults,
   massOf,
@@ -225,6 +226,93 @@ describe("g4d K3 R6's expectation", () => {
         const d = Math.hypot(u.x - v.x, u.y - v.y);
         expect(Math.abs(sdf(p, u.x, u.y) - sdf(p, v.x, v.y))).toBeLessThanOrEqual(d + 1e-9);
       }),
+    );
+  });
+});
+
+describe('g4d K3 curve gold', () => {
+  it('F9 a curve = the swept normal segments ±h, butt at both ends, at tight and nearly reversing bends', () => {
+    holds(
+      fc.property(
+        fc.double({ min: 8, max: 120, noNaN: true }),
+        fc.double({ min: -250, max: 250, noNaN: true }),
+        fc.constantFrom(0.75, 1.5, 2.25),
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        (chord, offset, h, u, v) => {
+          const a = { x: 0, y: 0 };
+          const b = { x: chord, y: 0 };
+          const c = { x: chord / 2, y: offset };
+          const curve = curveOf(a, c, b, h);
+          const B = (t: number) => ({
+            x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
+            y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
+          });
+          const D = (t: number) => ({
+            x: 2 * (1 - t) * (c.x - a.x) + 2 * t * (b.x - c.x),
+            y: 2 * (1 - t) * (c.y - a.y) + 2 * t * (b.y - c.y),
+          });
+          // A point anywhere in the curve's box, padded by h + 2.
+          const xs = [a.x, b.x, c.x];
+          const ys = [a.y, b.y, c.y];
+          const p = {
+            x: Math.min(...xs) - h - 2 + u * (Math.max(...xs) - Math.min(...xs) + 2 * h + 4),
+            y: Math.min(...ys) - h - 2 + v * (Math.max(...ys) - Math.min(...ys) + 2 * h + 4),
+          };
+          // Oracle: p lies on the normal segment at t iff (p − B(t))·B'(t) = 0 and |p − B(t)| ≤ h.
+          const f = (t: number) => {
+            const q = B(t);
+            const d = D(t);
+            return (p.x - q.x) * d.x + (p.y - q.y) * d.y;
+          };
+          let inside = false;
+          const steps = 4000;
+          for (let i = 0; i < steps && !inside; i++) {
+            let lo = i / steps;
+            let hi = (i + 1) / steps;
+            if (f(lo) === 0 || f(lo) * f(hi) < 0) {
+              for (let k = 0; k < 40 && f(lo) !== 0; k++) {
+                const mid = (lo + hi) / 2;
+                if (f(lo) * f(mid) <= 0) hi = mid;
+                else lo = mid;
+              }
+              const q = B(lo);
+              inside = Math.hypot(p.x - q.x, p.y - q.y) <= h;
+            }
+          }
+          const d = sdf(curve, p.x, p.y);
+          if (Math.abs(d) > 0.05) expect(d <= 0).toBe(inside);
+        },
+      ),
+    );
+    // Points on a normal segment just inside its end, where a piecewise gold opens wedge gaps at tight bends.
+    holds(
+      fc.property(
+        fc.double({ min: 8, max: 40, noNaN: true }),
+        fc.double({ min: 100, max: 250, noNaN: true }),
+        fc.constantFrom(0.75, 1.5, 2.25),
+        fc.double({ min: 0.02, max: 0.98, noNaN: true }),
+        fc.double({ min: 0.06, max: 0.4, noNaN: true }),
+        fc.constantFrom(1, -1),
+        (chord, offset, h, t, inset, side) => {
+          const a = { x: 0, y: 0 };
+          const b = { x: chord, y: 0 };
+          const c = { x: chord / 2, y: offset };
+          const curve = curveOf(a, c, b, h);
+          const q = {
+            x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
+            y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
+          };
+          const dx = 2 * (1 - t) * (c.x - a.x) + 2 * t * (b.x - c.x);
+          const dy = 2 * (1 - t) * (c.y - a.y) + 2 * t * (b.y - c.y);
+          const length = Math.hypot(dx, dy);
+          const s = side * (h - inset);
+          // On the normal segment at t, |s| < h: inside by definition.
+          expect(sdf(curve, q.x - (dy / length) * s, q.y + (dx / length) * s)).toBeLessThanOrEqual(
+            0,
+          );
+        },
+      ),
     );
   });
 });
