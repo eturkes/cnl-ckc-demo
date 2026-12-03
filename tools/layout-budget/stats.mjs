@@ -168,7 +168,7 @@ export const cadence = (presented, period) => {
 
 /** mulberry32: a seeded 32-bit generator, so one seed gives one bootstrap interval. */
 /** @param {number} seed */
-const generator = (seed) => {
+export const generator = (seed) => {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
