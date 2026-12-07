@@ -56,6 +56,24 @@ export const K3_CONTROLS = Object.freeze({
  * @param {number} dpr
  */
 export const headReach = (dpr) => Math.hypot(R6.arrowLength, R6.arrowHalfWidth) * dpr + 1;
+/** A stroke's or a curve's centreline length, device px (a curve's = its pieces' chords). @param {import('./fidelity.mjs').Primitive} s */
+export const lengthOf = (s) =>
+  s.kind === 'curve'
+    ? s.pieces.reduce((sum, p) => sum + Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y), 0)
+    : s.kind === 'stroke'
+      ? Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y)
+      : 0;
+/**
+ * The off pixels (image indices) whose centres lie within `reach` device px of a tip: a band's misses
+ * there are that tip's.
+ *
+ * @param {Iterable<number>} keys @param {number} width @param {{ x: number, y: number }} tip @param {number} reach
+ */
+export const offNear = (keys, width, tip, reach) =>
+  [...keys].filter(
+    (key) =>
+      Math.hypot((key % width) + 0.5 - tip.x, Math.floor(key / width) + 0.5 - tip.y) <= reach,
+  );
 /** Graded phases, then the held-out ones (K3b). */
 export const PHASES = Object.freeze([0, 0.5, 0.25, 0.75]);
 
@@ -251,7 +269,7 @@ export const primitiveCase = async (h, name, phase) => {
   );
   const marks = bandFaults(band);
   if (line.stroke.kind !== 'stroke') throw new Error('a straight fixture drew a curve');
-  const length = Math.hypot(line.stroke.b.x - line.stroke.a.x, line.stroke.b.y - line.stroke.a.y);
+  const length = lengthOf(line.stroke);
   const strokeMetrics = slabs(image, origin, line.stroke, {
     t0: length / 2 - 32 * dpr,
     t1: length / 2 + 32 * dpr,
@@ -458,15 +476,9 @@ export const fanCase = async (h, kind, phase) => {
     let measured = 0;
     for (const [i, l] of lines.entries()) {
       const others = [...strokes.filter((_, j) => j !== i), ...heads, ...dots];
-      const total =
-        l.stroke.kind === 'curve'
-          ? l.stroke.pieces.reduce((sum, p) => sum + Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y), 0)
-          : l.stroke.kind === 'stroke'
-            ? Math.hypot(l.stroke.b.x - l.stroke.a.x, l.stroke.b.y - l.stroke.a.y)
-            : 0;
       const metrics = curveSlabs(image, origin, l.stroke, others, {
         from: (radius(l.end === 'q' ? 'p' : 'q') + 3) * dpr,
-        to: total - (R6.arrowLength + 3) * dpr,
+        to: lengthOf(l.stroke) - (R6.arrowLength + 3) * dpr,
         slab: 8 * dpr,
         fg: edge,
         bg: surface,
@@ -496,14 +508,7 @@ export const fanCase = async (h, kind, phase) => {
         faults.push(...massFaults(`tip ${end}`, m));
         // A wrong head shows first as solid pixels off inside its reach (at DPR 1 its mass can stay within
         // 10 %): the band's misses there are this tip's.
-        const reach = headReach(dpr);
-        const near = [...band.keys.keys()].filter(
-          (key) =>
-            Math.hypot(
-              (key % image.width) + 0.5 - tip.x,
-              Math.floor(key / image.width) + 0.5 - tip.y,
-            ) <= reach,
-        );
+        const near = offNear(band.keys.keys(), image.width, tip, headReach(dpr));
         if (near.length > 0) {
           const fault = `tip ${end}: ${String(near.length)} solid pixels off in its head's reach`;
           faults.push(fault);

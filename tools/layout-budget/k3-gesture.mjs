@@ -1,6 +1,7 @@
 // g4d K3d gesture states (`.agent/contracts/g4d.md` K3, `g4d-appraisal.md` Q3): the camera a touch script
 // lands on, predicted from the pointer events as the page received them under `g4.md`'s input clause —
 // one pointer drags to pan, two pinch about their midpoint, all clamped — never from the arm's report.
+import { pixelGap } from './k3-labels.mjs';
 
 /** A pointer event as the page logs it, in canvas CSS px. @typedef {{ type: 'down' | 'move' | 'up', id: number, x: number, y: number }} PointerSample */
 /** @typedef {{ zoom: number, pan: { x: number, y: number } }} Camera */
@@ -101,24 +102,13 @@ export const responseFaults = (captured, frame) => {
       over: 0,
       worst: 0,
     };
-  let [differ, over, worst, first] = [0, 0, 0, -1];
-  for (let p = 0; p < captured.width * captured.height; p++) {
-    let off = 0;
-    for (let c = 0; c < 4; c++)
-      off = Math.max(off, Math.abs((captured.rgba[4 * p + c] ?? 0) - (frame.rgba[4 * p + c] ?? 0)));
-    if (off === 0) continue;
-    differ += 1;
-    worst = Math.max(worst, off);
-    if (off <= 1) continue;
-    over += 1;
-    if (first < 0) first = p;
-  }
+  const { differ, over, worst, first } = pixelGap(captured, frame);
   return {
     faults:
       over === 0
         ? []
         : [
-            `${lead} differs from the captured one in ${String(over)} px by up to ${String(worst)} codes, first at ${JSON.stringify({ x: first % captured.width, y: Math.floor(first / captured.width) })}`,
+            `${lead} differs from the captured one in ${String(over)} px by up to ${String(worst)} codes, first at ${first}`,
           ],
     differ,
     over,

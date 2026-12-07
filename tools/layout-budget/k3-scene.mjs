@@ -24,7 +24,7 @@ import {
 } from './fidelity.mjs';
 import { gestureCamera, pointersDown, responseFaults } from './k3-gesture.mjs';
 import { callFaults, compositeFaults, sheetFaults } from './k3-labels.mjs';
-import { headReach } from './k3.mjs';
+import { headReach, lengthOf, offNear } from './k3.mjs';
 import { decodePng } from './png.mjs';
 
 /** @typedef {import('./fidelity.mjs').Primitive} Primitive */
@@ -995,17 +995,10 @@ export const sceneCase = async (
       ...disks,
     ];
     for (const [i, x] of own.entries()) {
-      const s = x.line.stroke;
-      const total =
-        s.kind === 'curve'
-          ? s.pieces.reduce((sum, p) => sum + Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y), 0)
-          : s.kind === 'stroke'
-            ? Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y)
-            : 0;
       const metrics = curveSlabs(
         image,
         { x: 0, y: 0 },
-        s,
+        x.line.stroke,
         [
           ...others,
           ...own.filter((_, j) => j !== i).flatMap((y) => [y.line.stroke, y.line.head]),
@@ -1013,7 +1006,7 @@ export const sceneCase = async (
         ],
         {
           from: (METRICS.anchorDot / 2 + 3) * dpr,
-          to: total - (R6.arrowLength + 3) * dpr,
+          to: lengthOf(x.line.stroke) - (R6.arrowLength + 3) * dpr,
           slab: 8 * dpr,
           fg: edge,
           bg: surface,
@@ -1219,13 +1212,7 @@ export const sceneCase = async (
     const subject = view.subject;
     const reach = headReach(dpr);
     for (const tip of read.tips) {
-      const near = [...band.keys.keys()].filter(
-        (key) =>
-          Math.hypot(
-            (key % image.width) + 0.5 - tip.x,
-            Math.floor(key / image.width) + 0.5 - tip.y,
-          ) <= reach,
-      );
+      const near = offNear(band.keys.keys(), image.width, tip, reach);
       if (near.length > 0) {
         const fault = `${subject} tip: ${String(near.length)} solid pixels off in its head's reach`;
         faults.push(fault);

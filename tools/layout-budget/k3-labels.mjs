@@ -134,6 +134,28 @@ export const callFaults = (calls, reference) => {
 };
 
 /**
+ * Two images of one size, pixel by pixel over all four channels: the pixels that differ, those off by
+ * more than one code a channel, the worst gap, and where the first of those lies.
+ *
+ * @param {Sheet} a @param {Sheet} b
+ */
+export const pixelGap = (a, b) => {
+  let [differ, over, worst, first] = [0, 0, 0, -1];
+  for (let p = 0; p < a.width * a.height; p++) {
+    let off = 0;
+    for (let c = 0; c < 4; c++)
+      off = Math.max(off, Math.abs((a.rgba[4 * p + c] ?? 0) - (b.rgba[4 * p + c] ?? 0)));
+    if (off === 0) continue;
+    differ += 1;
+    worst = Math.max(worst, off);
+    if (off <= 1) continue;
+    over += 1;
+    if (first < 0) first = p;
+  }
+  return { differ, over, worst, first: at(first, first, a.width) };
+};
+
+/**
  * The final composite against the native overlay of the reference sheet on the same geometry: one code a
  * channel is the compositor's own rounding of a premultiplied blend, counted and never refused.
  *
@@ -150,27 +172,13 @@ export const compositeFaults = (composite, overlay) => {
       over: 0,
       worst: 0,
     };
-  let [differ, over, worst, first] = [0, 0, 0, -1];
-  for (let p = 0; p < overlay.width * overlay.height; p++) {
-    let off = 0;
-    for (let c = 0; c < 4; c++)
-      off = Math.max(
-        off,
-        Math.abs((composite.rgba[4 * p + c] ?? 0) - (overlay.rgba[4 * p + c] ?? 0)),
-      );
-    if (off === 0) continue;
-    differ += 1;
-    worst = Math.max(worst, off);
-    if (off <= 1) continue;
-    over += 1;
-    if (first < 0) first = p;
-  }
+  const { differ, over, worst, first } = pixelGap(composite, overlay);
   return {
     faults:
       over === 0
         ? []
         : [
-            `labels composite: ${String(over)} px off the native overlay by up to ${String(worst)} codes, first at ${at(first, first, overlay.width)}`,
+            `labels composite: ${String(over)} px off the native overlay by up to ${String(worst)} codes, first at ${first}`,
           ],
     differ,
     over,
