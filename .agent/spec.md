@@ -623,7 +623,8 @@ variant alike.
   Found + fixed: the page's own `getImageData` moved the reference canvas from GPU to CPU raster at its
   second read ⇒ the Canvas primitive + fan rows and scientist-7 S1's thin-curve finding get measured again
   at qualification. Plan, rulings, numbers + next steps: `.scratch/g4c/g4h-plan.md` `SESSION 12-07`,
-  `part 2`–`part 4` (read first; part 4 = the state + K3d's design). The 12-07 session
+  `part 2`–`part 5` (read first; part 4 = the state, part 5 = K3d's build plan; its first step, the
+  gesture camera, is in: F23). The 12-07 session
   runs under the `fable` launcher: teammates = one Haiku lane, no advisor ⇒ each fresh-context pass project
   law fixes (scientist, consultant, reviewer, tester, navigator, advisor) = MAIN's own pass, the independent
   one owed to a `claude` session and named in the final message. Spike branches, ungraded, never rerun by

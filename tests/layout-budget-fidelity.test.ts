@@ -1636,8 +1636,8 @@ describe('g4d K3d gestures', () => {
         }
         const last = steps.at(-1) ?? first;
         const k = last.half / first.half;
-        const camera = gestureCamera(from, limits, events);
-        // 0.3–0.6 scaled by at most 1.5: inside [0.2, 1] at every step.
+        // No limit in reach: one pointer moved before the other can spread the pair far past its ends.
+        const camera = gestureCamera(from, { minZoom: 0, maxZoom: Infinity }, events);
         expect(camera.zoom).toBeCloseTo(from.zoom * k, 9);
         expect(camera.pan.x).toBeCloseTo(last.m.x - (first.m.x - from.pan.x) * k, 6);
         expect(camera.pan.y).toBeCloseTo(last.m.y - (first.m.y - from.pan.y) * k, 6);

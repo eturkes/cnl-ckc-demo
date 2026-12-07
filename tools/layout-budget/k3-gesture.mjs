@@ -8,21 +8,90 @@
 /** A single pointer moves nothing until it has travelled this far from its touch-down (`g4.md`: a tap is < 6 px). */
 export const TAP_SLOP = 6;
 
-/**
- * @param {Camera} start
- * @param {{ minZoom: number, maxZoom: number }} _limits
- * @param {readonly PointerSample[]} _events
- * @returns {Camera}
- */
-export const gestureCamera = (start, _limits, _events) => ({
-  zoom: start.zoom,
-  pan: { ...start.pan },
-});
+/** @param {ReadonlyMap<number, { x: number, y: number }>} pointers */
+const middle = (pointers) => {
+  const all = [...pointers.values()];
+  return {
+    x: all.reduce((sum, p) => sum + p.x, 0) / all.length,
+    y: all.reduce((sum, p) => sum + p.y, 0) / all.length,
+  };
+};
+
+/** The distance between the first two pointers down, 0 with fewer. @param {ReadonlyMap<number, { x: number, y: number }>} pointers */
+const spreadOf = (pointers) => {
+  const [a, b] = [...pointers.values()];
+  return a !== undefined && b !== undefined ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+};
 
 /**
- * The pointers still down after a script, by id.
+ * The camera after the events, one at a time as delivered: each move pans by the motion of the pointers'
+ * midpoint (a lone pointer only once it has left its slop, then by its whole displacement) and, with two
+ * down, scales about that midpoint by the change of their spread, clamped to the view's limits.
  *
- * @param {readonly PointerSample[]} _events
+ * @param {Camera} start
+ * @param {{ minZoom: number, maxZoom: number }} limits
+ * @param {readonly PointerSample[]} events
+ * @returns {Camera}
+ */
+export const gestureCamera = (start, limits, events) => {
+  let zoom = start.zoom;
+  let pan = { ...start.pan };
+  /** @type {Map<number, { x: number, y: number }>} */
+  const pointers = new Map();
+  // The gesture in progress: the midpoint and spread at its last counted event, and whether it has moved.
+  let at = { x: 0, y: 0 };
+  let spread = 0;
+  let moved = false;
+  for (const e of events) {
+    if (e.type === 'down') {
+      pointers.set(e.id, { x: e.x, y: e.y });
+      moved = pointers.size > 1 || moved;
+      at = middle(pointers);
+      spread = spreadOf(pointers);
+    } else if (e.type === 'move') {
+      if (!pointers.has(e.id)) continue;
+      pointers.set(e.id, { x: e.x, y: e.y });
+      const next = middle(pointers);
+      const dx = next.x - at.x;
+      const dy = next.y - at.y;
+      if (!moved && pointers.size === 1 && Math.hypot(dx, dy) < TAP_SLOP) continue;
+      moved = true;
+      pan = { x: pan.x + dx, y: pan.y + dy };
+      if (pointers.size > 1) {
+        const wide = spreadOf(pointers);
+        if (spread > 0 && wide > 0) {
+          const scaled = Math.min(limits.maxZoom, Math.max(limits.minZoom, (zoom * wide) / spread));
+          pan = {
+            x: next.x - ((next.x - pan.x) * scaled) / zoom,
+            y: next.y - ((next.y - pan.y) * scaled) / zoom,
+          };
+          zoom = scaled;
+        }
+        spread = wide;
+      }
+      at = next;
+    } else if (pointers.delete(e.id)) {
+      if (pointers.size === 0) moved = false;
+      else {
+        at = middle(pointers);
+        spread = spreadOf(pointers);
+      }
+    }
+  }
+  return { zoom, pan };
+};
+
+/**
+ * The pointers still down after the events, by id.
+ *
+ * @param {readonly PointerSample[]} events
  * @returns {Map<number, { x: number, y: number }>}
  */
-export const pointersDown = (_events) => new Map();
+export const pointersDown = (events) => {
+  /** @type {Map<number, { x: number, y: number }>} */
+  const pointers = new Map();
+  for (const e of events)
+    if (e.type === 'up') pointers.delete(e.id);
+    else if (e.type === 'down' || pointers.has(e.id)) pointers.set(e.id, { x: e.x, y: e.y });
+  return pointers;
+};
