@@ -7,7 +7,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { focusSets } from '../src/network/focus.ts';
-import { METRICS, frameFull } from '../src/network/geometry.ts';
+import { METRICS, boxOf, frameFull } from '../src/network/geometry.ts';
 import {
   BOUNDS,
   R6,
@@ -1714,158 +1714,191 @@ describe('g4d K3d gestures', () => {
     return log;
   };
 
+  /**
+   * F24's and F27's stage: the tiny scene on a mock page whose arm paints it at the camera `paint` names,
+   * a harness whose touches the page logs, and one held drag with its closed-form camera.
+   */
+  const kit = () => {
+    const { canvas, dpr, scene } = TINY;
+    const HOST = { x: 10, y: 20 };
+    const fitOf = (size: typeof canvas) => viewModel(scene, { kind: 'full' }, size);
+    const fit = fitOf(canvas).camera;
+    /** The tiny scene as the gold paints it at a camera, on a canvas of the given size. */
+    const imageAt = (camera: Camera, size: typeof canvas) => {
+      const { nodes } = fitOf(size);
+      const { pairs, placed, positions, radius } = expectScene({
+        nodes,
+        lines: scene.network.lines,
+        camera,
+        dpr,
+      });
+      const [pair] = [...pairs.values()];
+      const [line] = pair === undefined ? [] : placed(pair, { forward: [0], reverse: [] });
+      if (line === undefined) throw new Error('no line');
+      const region = { left: 0, top: 0, right: size.width * dpr, bottom: size.height * dpr };
+      const edge = gridOf([line.line.stroke, line.line.head], 0, region);
+      const dots = gridOf(
+        nodes.map((n) => {
+          const p = positions.get(n.id) ?? { x: 0, y: 0 };
+          return {
+            kind: 'disk' as const,
+            c: { x: p.x * dpr, y: p.y * dpr },
+            r: radius(n.id) * dpr,
+          };
+        }),
+        0,
+        region,
+      );
+      return paint(region.right, region.bottom, [
+        { colour: FG, cover: (px, py) => gridCoverage(edge, px, py) },
+        { colour: DOT, cover: (px, py) => gridCoverage(dots, px, py) },
+      ]);
+    };
+    const blank = (size: typeof canvas) => ({
+      width: size.width * dpr,
+      height: size.height * dpr,
+      rgba: new Uint8Array(size.width * dpr * size.height * dpr * 4),
+    });
+    /**
+     * A page whose arm paints the scene at the camera `paint` names and reports `report`; its pointer
+     * log holds what the harness's touches deliver, less `drop` events at its end.
+     */
+    const arm = (plant: {
+      paint: (size: typeof canvas) => Camera;
+      report?: (size: typeof canvas) => Camera;
+      drop?: number;
+      premises?: string[];
+      touchless?: boolean;
+      /** The frame drawn at the last pointer move: null = none, a camera = that frame; default = the painted one. */
+      response?: ((size: typeof canvas) => Camera) | null;
+      /** Premises unmet at that draw. */
+      moving?: string[];
+    }) => {
+      const state = {
+        size: canvas,
+        steps: [] as Step[],
+        order: [] as string[],
+        resizes: [] as [number | null, number | null][],
+        /** Each film switch with the touch steps sent before it; the pointer-log lengths asked of the film. */
+        film: [] as [boolean, number][],
+        asked: [] as number[],
+      };
+      let from = 0;
+      const page = {
+        evaluate: (fn: unknown, arg?: unknown) => {
+          const source = String(fn);
+          if (source.includes('filmed')) {
+            state.asked.push(Number(arg));
+            // The frame filed under the log length the last move left: every event but the lifts.
+            const moves = delivered(state.steps.slice(from), HOST).filter((e) => e.type !== 'up');
+            if (plant.response === null || arg !== moves.length) return Promise.resolve(null);
+            const frame = imageAt((plant.response ?? plant.paint)(state.size), state.size);
+            return Promise.resolve({
+              width: frame.width,
+              height: frame.height,
+              data: Buffer.from(frame.rgba).toString('base64'),
+              premises: plant.moving ?? [],
+            });
+          }
+          if (source.includes('film(')) {
+            state.film.push([arg === true, state.steps.length]);
+            return Promise.resolve(0);
+          }
+          if (source.includes('pointerLog')) {
+            if (arg === true) from = state.steps.length;
+            const log = delivered(state.steps.slice(from), HOST);
+            return Promise.resolve(log.slice(0, log.length - (plant.drop ?? 0)));
+          }
+          if (source.includes('resize')) {
+            const [w, h] = arg as [number | null, number | null];
+            state.resizes.push([w, h]);
+            state.order.push('resize');
+            state.size = w === null || h === null ? canvas : { width: w, height: h };
+            return Promise.resolve(0);
+          }
+          if (source.includes('__budgetPremises')) return Promise.resolve(plant.premises ?? []);
+          if (source.includes('showFocus')) {
+            state.order.push(`show ${String(arg)}`);
+            return Promise.resolve(1);
+          }
+          if (source.includes('showReal')) {
+            state.order.push('show full');
+            return Promise.resolve(2);
+          }
+          if (source.includes('token'))
+            return Promise.resolve(
+              arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
+            );
+          if (source.includes('hostBox')) return Promise.resolve({ ...HOST, ...state.size });
+          if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
+          if (source.includes('camera()'))
+            return Promise.resolve((plant.report ?? plant.paint)(state.size));
+          if (source.includes('backing()'))
+            return Promise.resolve(Buffer.from(blank(state.size).rgba).toString('base64'));
+          if (source.includes('labelCalls()')) return Promise.resolve([]);
+          return Promise.resolve(0);
+        },
+        waitForFunction: () => Promise.resolve(),
+        screenshot: () => {
+          state.order.push('shot');
+          const shown = imageAt(plant.paint(state.size), state.size);
+          return Promise.resolve(encodePng(shown.width, shown.height, 4, shown.rgba, [0]));
+        },
+      };
+      const touch = (type: Step['type'], points: Step['points']) => {
+        state.steps.push({ type, points });
+        state.order.push(type);
+        return Promise.resolve();
+      };
+      return {
+        state,
+        h: {
+          page: page as never,
+          dpr,
+          refuse: (message: string): never => {
+            throw new Error(message);
+          },
+          drawn: () => Promise.resolve(),
+          save: () => undefined,
+          ...(plant.touchless === true ? {} : { touch }),
+        },
+      };
+    };
+    const named = {} as unknown as Parameters<typeof sceneCase>[3];
+    const graded = (
+      page: ReturnType<typeof arm>,
+      view: ViewArg,
+      read: Camera | null,
+      size = canvas,
+    ) =>
+      sceneCase(page.h, scene, view, named, {
+        sheet: { ...blank(size), ...(read === null ? {} : { camera: read }) },
+        pinned: new Map(),
+      });
+
+    // One pointer, 30.5 px left and 17.25 px down in four moves: the pan takes the whole displacement.
+    const P0 = { x: 120, y: 80 };
+    const P1 = { x: 89.5, y: 97.25 };
+    const drag: Step[] = [
+      { type: 'touchStart', points: [{ id: 0, ...P0 }] },
+      ...[1, 2, 3, 4].map((k) => ({
+        type: 'touchMove' as const,
+        points: [{ id: 0, x: P0.x + ((P1.x - P0.x) * k) / 4, y: P0.y + ((P1.y - P0.y) * k) / 4 }],
+      })),
+    ];
+    const dragged = {
+      zoom: fit.zoom,
+      pan: { x: fit.pan.x + P1.x - P0.x, y: fit.pan.y + P1.y - P0.y },
+    };
+    const held: ViewArg = { key: 'drag-held', show: 'full', touch: () => drag };
+    return { canvas, dpr, scene, HOST, fit, fitOf, arm, graded, P0, P1, drag, dragged, held };
+  };
+
   it(
     'F24 a gesture view is graded at the camera its delivered pointer log predicts: a drag and a pinch drawn at the closed-form camera pass, held until the captures are read; the frame from before the gesture, a log short of the last move, a reference sheet read at another camera, a premise the page reports and a harness without touch each refuse by name; a resized host is graded at its own fit and restored',
     { timeout: 120_000 },
     async () => {
-      const { canvas, dpr, scene } = TINY;
-      const HOST = { x: 10, y: 20 };
-      const fitOf = (size: typeof canvas) => viewModel(scene, { kind: 'full' }, size);
-      const fit = fitOf(canvas).camera;
-      /** The tiny scene as the gold paints it at a camera, on a canvas of the given size. */
-      const imageAt = (camera: Camera, size: typeof canvas) => {
-        const { nodes } = fitOf(size);
-        const { pairs, placed, positions, radius } = expectScene({
-          nodes,
-          lines: scene.network.lines,
-          camera,
-          dpr,
-        });
-        const [pair] = [...pairs.values()];
-        const [line] = pair === undefined ? [] : placed(pair, { forward: [0], reverse: [] });
-        if (line === undefined) throw new Error('no line');
-        const region = { left: 0, top: 0, right: size.width * dpr, bottom: size.height * dpr };
-        const edge = gridOf([line.line.stroke, line.line.head], 0, region);
-        const dots = gridOf(
-          nodes.map((n) => {
-            const p = positions.get(n.id) ?? { x: 0, y: 0 };
-            return {
-              kind: 'disk' as const,
-              c: { x: p.x * dpr, y: p.y * dpr },
-              r: radius(n.id) * dpr,
-            };
-          }),
-          0,
-          region,
-        );
-        return paint(region.right, region.bottom, [
-          { colour: FG, cover: (px, py) => gridCoverage(edge, px, py) },
-          { colour: DOT, cover: (px, py) => gridCoverage(dots, px, py) },
-        ]);
-      };
-      const blank = (size: typeof canvas) => ({
-        width: size.width * dpr,
-        height: size.height * dpr,
-        rgba: new Uint8Array(size.width * dpr * size.height * dpr * 4),
-      });
-      /**
-       * A page whose arm paints the scene at the camera `paint` names and reports `report`; its pointer
-       * log holds what the harness's touches deliver, less `drop` events at its end.
-       */
-      const arm = (plant: {
-        paint: (size: typeof canvas) => Camera;
-        report?: (size: typeof canvas) => Camera;
-        drop?: number;
-        premises?: string[];
-        touchless?: boolean;
-      }) => {
-        const state = {
-          size: canvas,
-          steps: [] as Step[],
-          order: [] as string[],
-          resizes: [] as [number | null, number | null][],
-        };
-        let from = 0;
-        const page = {
-          evaluate: (fn: unknown, arg?: unknown) => {
-            const source = String(fn);
-            if (source.includes('pointerLog')) {
-              if (arg === true) from = state.steps.length;
-              const log = delivered(state.steps.slice(from), HOST);
-              return Promise.resolve(log.slice(0, log.length - (plant.drop ?? 0)));
-            }
-            if (source.includes('resize')) {
-              const [w, h] = arg as [number | null, number | null];
-              state.resizes.push([w, h]);
-              state.order.push('resize');
-              state.size = w === null || h === null ? canvas : { width: w, height: h };
-              return Promise.resolve(0);
-            }
-            if (source.includes('__budgetPremises')) return Promise.resolve(plant.premises ?? []);
-            if (source.includes('showFocus')) {
-              state.order.push(`show ${String(arg)}`);
-              return Promise.resolve(1);
-            }
-            if (source.includes('showReal')) {
-              state.order.push('show full');
-              return Promise.resolve(2);
-            }
-            if (source.includes('token'))
-              return Promise.resolve(
-                arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
-              );
-            if (source.includes('hostBox')) return Promise.resolve({ ...HOST, ...state.size });
-            if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
-            if (source.includes('camera()'))
-              return Promise.resolve((plant.report ?? plant.paint)(state.size));
-            if (source.includes('backing()'))
-              return Promise.resolve(Buffer.from(blank(state.size).rgba).toString('base64'));
-            if (source.includes('labelCalls()')) return Promise.resolve([]);
-            return Promise.resolve(0);
-          },
-          waitForFunction: () => Promise.resolve(),
-          screenshot: () => {
-            state.order.push('shot');
-            const shown = imageAt(plant.paint(state.size), state.size);
-            return Promise.resolve(encodePng(shown.width, shown.height, 4, shown.rgba, [0]));
-          },
-        };
-        const touch = (type: Step['type'], points: Step['points']) => {
-          state.steps.push({ type, points });
-          state.order.push(type);
-          return Promise.resolve();
-        };
-        return {
-          state,
-          h: {
-            page: page as never,
-            dpr,
-            refuse: (message: string): never => {
-              throw new Error(message);
-            },
-            drawn: () => Promise.resolve(),
-            save: () => undefined,
-            ...(plant.touchless === true ? {} : { touch }),
-          },
-        };
-      };
-      const named = {} as unknown as Parameters<typeof sceneCase>[3];
-      const graded = (
-        page: ReturnType<typeof arm>,
-        view: ViewArg,
-        read: Camera | null,
-        size = canvas,
-      ) =>
-        sceneCase(page.h, scene, view, named, {
-          sheet: { ...blank(size), ...(read === null ? {} : { camera: read }) },
-          pinned: new Map(),
-        });
-
-      // One pointer, 30.5 px left and 17.25 px down in four moves: the pan takes the whole displacement.
-      const P0 = { x: 120, y: 80 };
-      const P1 = { x: 89.5, y: 97.25 };
-      const drag: Step[] = [
-        { type: 'touchStart', points: [{ id: 0, ...P0 }] },
-        ...[1, 2, 3, 4].map((k) => ({
-          type: 'touchMove' as const,
-          points: [{ id: 0, x: P0.x + ((P1.x - P0.x) * k) / 4, y: P0.y + ((P1.y - P0.y) * k) / 4 }],
-        })),
-      ];
-      const dragged = {
-        zoom: fit.zoom,
-        pan: { x: fit.pan.x + P1.x - P0.x, y: fit.pan.y + P1.y - P0.y },
-      };
-      const held: ViewArg = { key: 'drag-held', show: 'full', touch: () => drag };
+      const { canvas, dpr, scene, HOST, fit, fitOf, arm, graded, P0, drag, dragged, held } = kit();
       const clean = arm({ paint: () => dragged });
       const result = await graded(clean, held, dragged);
       expect(result.faults).toEqual([]);
@@ -1997,6 +2030,66 @@ describe('g4d K3d gestures', () => {
       await expect(
         sheetOf(arm({ paint: () => dragged, report: () => fit }).h, scene, held),
       ).rejects.toThrow('input: the reference renderer sits off the predicted camera');
+    },
+  );
+
+  it(
+    'F27 the frame drawn at the last pointer move is the frame captured: a view whose arm draws nothing after that move, one whose in-motion frame differs from the captured one, and a premise unmet at that draw each refuse by name, held or settled; a view without touch is never filmed',
+    { timeout: 120_000 },
+    async () => {
+      const { fit, arm, graded, drag, dragged, held } = kit();
+      const settled: ViewArg = {
+        key: 'drag-settled',
+        show: 'full',
+        touch: () => [...drag, { type: 'touchEnd', points: [] }],
+      };
+      // The film runs over the last move alone: on after the step before it, off once its frame is read.
+      const clean = arm({ paint: () => dragged });
+      expect((await graded(clean, held, dragged)).faults).toEqual([]);
+      expect(clean.state.film).toEqual([
+        [true, drag.length - 1],
+        [false, drag.length],
+      ]);
+      expect(clean.state.asked).toEqual([drag.length]);
+      const lifted = arm({ paint: () => dragged });
+      expect((await graded(lifted, settled, dragged)).faults).toEqual([]);
+      expect(lifted.state.film).toEqual([
+        [true, drag.length - 1],
+        [false, drag.length],
+      ]);
+      // The lift adds an event to the log; the frame is the one filed under the last move.
+      expect(lifted.state.asked).toEqual([drag.length]);
+      for (const view of [held, settled]) {
+        const none = await graded(arm({ paint: () => dragged, response: null }), view, dragged);
+        expect([view.key, none.faults]).toEqual([
+          view.key,
+          ['gesture: no frame drawn after the last pointer move'],
+        ]);
+        // A preview in motion, the right frame once the input rests: the capture alone would pass it.
+        const preview = await graded(
+          arm({ paint: () => dragged, response: () => fit }),
+          view,
+          dragged,
+        );
+        expect([view.key, preview.faults.length]).toEqual([view.key, 1]);
+        expect(preview.faults[0]).toMatch(
+          /^gesture: the frame drawn at the last pointer move differs from the captured one in \d+ px by up to \d+ codes, first at \{"x":\d+,"y":\d+\}$/u,
+        );
+        expect(preview.faults.map(faultKey)).toEqual([
+          'gesture: the frame drawn at the last pointer move differs',
+        ]);
+        const premise = 'the geometry canvas backs 200×140 for 400×280 device px';
+        const moving = await graded(
+          arm({ paint: () => dragged, moving: [premise] }),
+          view,
+          dragged,
+        );
+        expect([view.key, moving.faults]).toEqual([view.key, [`premise in motion: ${premise}`]]);
+        expect(moving.faults.map(faultKey)).toEqual(['premise in motion']);
+      }
+      const still = arm({ paint: () => fit, response: null });
+      expect((await graded(still, { key: 'fit', show: 'full' }, fit)).faults).toEqual([]);
+      expect([still.state.film, still.state.asked]).toEqual([[], []]);
     },
   );
 
@@ -2182,14 +2275,23 @@ describe('g4d K3d gestures', () => {
           );
         }),
       ).toBe(true);
-      // The subject's block panned half the canvas up, at the focus view's fixed zoom.
+      // The subject's block panned until its last reading sits three quarters down the canvas, 13.5 px
+      // aside, at the focus view's fixed zoom.
       const block = land('block-pan-held');
-      near(
-        block.camera,
-        1,
-        { x: block.start.pan.x - 13.5, y: block.start.pan.y - 0.5 * canvas.height },
-        `${tag} block pan`,
+      const subject = (scene.layout.focus['concept:opioid-therapy'] ?? []).find(
+        ([id]) => id === 'opioid-therapy',
       );
+      const size = scene.layout.nodes.find((n) => n.id === 'opioid-therapy');
+      const loops = scene.layout.blocks.find((b) => b.id === 'opioid-therapy');
+      if (subject === undefined || size === undefined || loops === undefined)
+        throw new Error('no subject block');
+      const bottom = subject[2] + boxOf(size, loops).bottom;
+      expect([tag, block.camera.zoom, block.camera.pan.x, bottom + block.camera.pan.y]).toEqual([
+        tag,
+        1,
+        expect.closeTo(block.start.pan.x - 13.5, 6),
+        expect.closeTo(0.75 * canvas.height, 6),
+      ]);
       const blockSettled = land('block-pan-settled');
       expect(blockSettled.camera).toEqual(block.camera);
       expect(byKey.get('resize')?.resize?.(canvas)).toEqual({
