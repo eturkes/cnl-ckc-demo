@@ -2523,7 +2523,7 @@ const fidelityCell = async (vp, theme) => {
     );
   for (const c of unit.scenePositives)
     log(
-      `fidelity ${campaignArm} ${cell} scene ${c.key}: ${c.faults.length === 0 ? 'pass' : c.faults.slice(0, 6).join('; ')} (camera off ${c.cameraOff.toExponential(1)}; repeat ${String(c.repeat)}; band worst ${String(c.band.worst)} over ${String(c.band.solid)} solid px, ${String(c.exempted)} exempt; ${String(c.measured)} subject slabs, ${String(c.tips)} tips${c.compatibility === null ? '' : `; legacy: ${String(c.compatibility.differ)} px differ from the Canvas 2D capture by up to ${String(c.compatibility.worst)} codes`})`,
+      `fidelity ${campaignArm} ${cell} scene ${c.key}: ${c.faults.length === 0 ? 'pass' : c.faults.slice(0, 6).join('; ')} (camera off ${c.cameraOff.toExponential(1)}; repeat ${String(c.repeat)}; band worst ${String(c.band.worst)} over ${String(c.band.solid)} solid px, ${String(c.exempted)} exempt; ${String(c.measured)} subject slabs, ${String(c.tips)} tips${c.subjectFan === null ? '' : `, read under fan ${c.subjectFan}`}${c.compatibility === null ? '' : `; legacy: ${String(c.compatibility.differ)} px differ from the Canvas 2D capture by up to ${String(c.compatibility.worst)} codes`})`,
     );
   const cases = [...unit.positives, ...unit.fanPositives, ...unit.scenePositives];
   const failed = cases.filter((c) => c.faults.length > 0);

@@ -37,6 +37,12 @@ import {
   views,
   zoomOf,
 } from '../tools/layout-budget/k3-scene.mjs';
+import {
+  type TextCall,
+  callFaults,
+  compositeFaults,
+  sheetFaults,
+} from '../tools/layout-budget/k3-labels.mjs';
 import { K3_FAN_CONTROLS, fanCase, headReach } from '../tools/layout-budget/k3.mjs';
 import { decodePng } from '../tools/layout-budget/png.mjs';
 import type { Call, State } from '../tools/layout-probe/observe.ts';
@@ -1208,5 +1214,141 @@ describe('g4d K3 long lines and open fan slots (whole scenes)', () => {
         },
       ),
     );
+  });
+});
+
+describe('g4d K3c labels', () => {
+  /** A transparent sheet with one opaque 6 × 3 block of ink and a half-covered rim pixel. */
+  const sheet = (width = 12, height = 8) => {
+    const rgba = new Uint8Array(width * height * 4);
+    for (let y = 2; y < 5; y++)
+      for (let x = 3; x < 9; x++) rgba.set([20, 24, 31, 255], 4 * (y * width + x));
+    rgba.set([20, 24, 31, 128], 4 * (5 * width + 3));
+    return { width, height, rgba };
+  };
+
+  it('F19 the label sheet equals the reference sheet byte for byte: one alpha code, another size, no sheet and an inkless reference each refuse by name', () => {
+    expect(sheetFaults(sheet(), sheet())).toEqual([]);
+    const off = sheet();
+    off.rgba[4 * (5 * 12 + 3) + 3] = 129;
+    expect(sheetFaults(off, sheet())).toEqual([
+      'labels sheet: 1 px differ from the reference sheet, first at {"x":3,"y":5}',
+    ]);
+    const moved = sheet();
+    moved.rgba.copyWithin(4, 0);
+    expect(sheetFaults(moved, sheet())[0]).toMatch(/^labels sheet: \d+ px differ/u);
+    expect(sheetFaults(sheet(12, 9), sheet())).toEqual([
+      "labels sheet: 12 × 9 px for the reference's 12 × 8",
+    ]);
+    expect(sheetFaults(null, sheet())).toEqual([
+      'labels sheet: the arm holds no readable label sheet',
+    ]);
+    const blank = { width: 12, height: 8, rgba: new Uint8Array(12 * 8 * 4) };
+    expect(sheetFaults(blank, blank)).toEqual(['labels input: the reference sheet holds no ink']);
+  });
+
+  const call = (over: Partial<TextCall> = {}): TextCall => ({
+    op: 'fillText',
+    text: 'opioid therapy',
+    x: 40,
+    y: 25,
+    font: '600 13px "Atkinson Hyperlegible Next"',
+    textRendering: 'geometricPrecision',
+    fillStyle: '#14181f',
+    strokeStyle: '#eef1f4',
+    lineWidth: 6,
+    lineJoin: 'round',
+    textAlign: 'center',
+    textBaseline: 'alphabetic',
+    globalAlpha: 1,
+    transform: [3, 0, 0, 3, 0, 0],
+    ...over,
+  });
+  const label = (text: string, x: number, y: number) => [
+    call({ op: 'strokeText', text, x, y }),
+    call({ text, x, y }),
+  ];
+  const frame = () => [...label('acute pain', 40, 25), ...label('opioid therapy', 90, 61.5)];
+
+  it('F20 the label text calls equal the reference calls in order: a shift, a swap, a missing call and a changed style each refuse; the same ink through another transform passes', () => {
+    expect(callFaults(frame(), frame())).toEqual([]);
+    // The same device position, glyph scale and stroke width, written through a translated transform.
+    const translated = frame().map((c) => ({
+      ...c,
+      x: c.x - 10,
+      y: c.y - 4,
+      transform: [3, 0, 0, 3, 30, 12],
+    }));
+    expect(callFaults(translated, frame())).toEqual([]);
+    // Half a device px along x: a stale camera's label.
+    const stale = frame().map((c) => ({ ...c, x: c.x + 0.5 / 3 }));
+    expect(callFaults(stale, frame())).toEqual([
+      'labels calls: 4 of 4 calls differ from the reference, first call 0 (strokeText "acute pain") in position',
+    ]);
+    // Two labels painted in the other order: every pixel may agree where they do not overlap.
+    const swapped = [...frame().slice(2), ...frame().slice(0, 2)];
+    expect(callFaults(swapped, frame())[0]).toMatch(
+      /^labels calls: 4 of 4 calls differ from the reference, first call 0 \(strokeText "opioid therapy"\) in text, position$/u,
+    );
+    expect(callFaults(frame().slice(0, 3), frame())).toEqual([
+      "labels calls: 3 text calls for the reference's 4",
+    ]);
+    const fields: [Partial<TextCall>, string][] = [
+      [{ fillStyle: '#14181e' }, 'fillStyle'],
+      [{ font: '600 13px sans-serif' }, 'font'],
+      [{ textAlign: 'left' }, 'textAlign'],
+      [{ textBaseline: 'top' }, 'textBaseline'],
+      [{ globalAlpha: 0.99 }, 'globalAlpha'],
+      [{ textRendering: 'auto' }, 'textRendering'],
+      [{ transform: [2, 0, 0, 2, 0, 0], x: 60, y: 37.5 }, 'scale'],
+    ];
+    for (const [over, field] of fields) {
+      const changed = frame();
+      changed[1] = { ...(changed[1] as TextCall), ...over };
+      expect([field, callFaults(changed, frame())]).toEqual([
+        field,
+        [
+          `labels calls: 1 of 4 calls differ from the reference, first call 1 (fillText "acute pain") in ${field}`,
+        ],
+      ]);
+    }
+    // A halo's own state: its colour, width and join; a fill's stroke state decides no ink.
+    for (const [over, field] of [
+      [{ strokeStyle: '#eef1f5' }, 'strokeStyle'],
+      [{ lineWidth: 5 }, 'lineWidth'],
+      [{ lineJoin: 'miter' }, 'lineJoin'],
+    ] as [Partial<TextCall>, string][]) {
+      const halo = frame();
+      halo[0] = { ...(halo[0] as TextCall), ...over };
+      expect(callFaults(halo, frame())[0]).toContain(
+        `first call 0 (strokeText "acute pain") in ${field}`,
+      );
+      const fill = frame();
+      fill[1] = { ...(fill[1] as TextCall), ...over };
+      expect(callFaults(fill, frame())).toEqual([]);
+    }
+    expect(callFaults([], [])).toEqual(['labels input: the reference recorded no text call']);
+  });
+
+  it('F21 the composite equals the native overlay within one code a channel: one code is counted, two refuse at their pixel', () => {
+    const flat = () => paint(10, 6, []);
+    expect(compositeFaults(flat(), flat())).toEqual({ faults: [], differ: 0, over: 0, worst: 0 });
+    const one = flat();
+    one.rgba[4 * 7 + 1] = (one.rgba[4 * 7 + 1] ?? 0) - 1;
+    expect(compositeFaults(one, flat())).toEqual({ faults: [], differ: 1, over: 0, worst: 1 });
+    const two = flat();
+    two.rgba[4 * 23 + 2] = (two.rgba[4 * 23 + 2] ?? 0) + 2;
+    two.rgba[4 * 7 + 1] = (two.rgba[4 * 7 + 1] ?? 0) - 1;
+    expect(compositeFaults(two, flat())).toEqual({
+      faults: [
+        'labels composite: 1 px off the native overlay by up to 2 codes, first at {"x":3,"y":2}',
+      ],
+      differ: 2,
+      over: 1,
+      worst: 2,
+    });
+    expect(compositeFaults(paint(10, 7, []), flat()).faults).toEqual([
+      "labels composite: 10 × 7 px for the overlay's 10 × 6",
+    ]);
   });
 });
