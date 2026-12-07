@@ -277,6 +277,11 @@ export class DemoController {
     return this.#exclusive(() => run(goal, CHAT_BUDGET, context, signal));
   }
 
+  /** RED-WITNESS stub (n5 R1). */
+  supersessions(_signal?: AbortSignal): Promise<SupersessionsOutcome> | undefined {
+    return undefined;
+  }
+
   dispose(): void {
     this.#disposed = true;
     this.#active?.controller.abort();
