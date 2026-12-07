@@ -656,10 +656,12 @@ variant alike.
   Side units while the display is busy (out of `Tasks` order, each lands after g4h): n5 is BUILT on holding
   branch `wip/n5-corpus-marks` `2d81712` (worktree `.scratch/worktrees/n5`, a sparse checkout without the
   instruction files; contract `.agent/contracts/n5.md`; red witness `8a9dabb`; suites, `visual-qa` and the
-  copy checks green there; what is left + the landing checklist: `.scratch/n5/plan.md`); n4 is STARTED on
-  `wip/n4-chat` `942cc51`, stacked on n5 in the same worktree (A5 merged and red; facts + draft design:
-  `.scratch/n4/plan.md`). Each adds one controller member (`supersessions`, `scope`): the API pin edits need
-  the user's approval at landing, asked together.
+  copy checks green there; what is left + the landing checklist: `.scratch/n5/plan.md`); n4 is BUILT on
+  `wip/n4-chat` `7e040af`, stacked on n5 in the same worktree (contract `.agent/contracts/n4.md`; red witness
+  `72efa1c`; its suites, `visual-qa`, the copy checks and a real-browser run green there; what is left + the
+  landing checklist: `.scratch/n4/plan.md` `STATE 12-07 13:45`). Three pin edits need the user's approval at
+  landing, asked together: the controller members `supersessions` (n5) and `scope` (n4), and the read-only
+  allowlist entry `clinical_record_text/3` (n4: 31 → 32 entry points).
   Next action: read the qualification of record (`.scratch/g4c/qual2/run.log`, started 12-07 12:25 on
   `cc199f3` from the worktree `.scratch/worktrees/g4h-qual`: canvas, then glref, ~3 h; that tree's
   `tools/layout-budget.mjs` + `tools/layout-budget/` must equal the closing tree's, else it runs again)
