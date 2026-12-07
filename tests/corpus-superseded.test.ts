@@ -122,6 +122,14 @@ describe('superseded marks: the join', () => {
     expect(
       supersededSentences(evidence, [...records, { document: DOC, sentence: 4, ...ACT }]),
     ).toBeNull();
+    // U2's shrunk counterexample against a join that sorted by one serialized key: `Law` leads.
+    const second = { ...ACT, citation: 'Law 2' };
+    expect(
+      supersededSentences(evidence, [
+        { document: DOC, sentence: 2, ...second },
+        { document: DOC, sentence: 2, ...ACT },
+      ])?.[0]?.records.map(({ citation }) => citation),
+    ).toEqual(['Law', 'Law 2']);
     // Another document's record never reaches this one, missing sentence or not.
     expect(supersededSentences(evidence, [{ document: 'doc-b', sentence: 9, ...ACT }])).toEqual([]);
   });
