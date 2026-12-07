@@ -263,10 +263,7 @@ describe('chat scope read: the turn', () => {
     ['a failure', () => Promise.resolve({ kind: 'failure' })],
     ['a limit', () => Promise.resolve({ kind: 'limit', limit: 'inference', solutions: [] })],
     ['a cancelled read', () => Promise.resolve({ kind: 'cancelled', solutions: [] })],
-    [
-      'an error',
-      () => Promise.resolve({ kind: 'error', error: { code: 'prolog', message: 'x' } }),
-    ],
+    ['an error', () => Promise.resolve({ kind: 'error', error: { code: 'prolog', message: 'x' } })],
     ['an empty list', () => Promise.resolve(scoped([]))],
   ])('S4 %s settles the line unavailable, never empty', async (_name, answer) => {
     const host = new Host();

@@ -77,9 +77,9 @@ const solved = async (goal: string, readonly = true): Promise<PlSolution[]> => {
 
 /** The provenance asset's sentence: the bag's `% S<n>:` text, as the page's corpus browser shows it. */
 const sentence = (document: string, number: number): string => {
-  const evidence = JSON.parse(
-    read(`../kb/generated/provenance/documents/${document}.json`),
-  ) as { ace: { sentences: { number: number; text: string }[] } };
+  const evidence = JSON.parse(read(`../kb/generated/provenance/documents/${document}.json`)) as {
+    ace: { sentences: { number: number; text: string }[] };
+  };
   const found = evidence.ace.sentences.find((entry) => entry.number === number);
   if (found === undefined) throw new Error(`${document} holds no sentence ${String(number)}`);
   return found.text;
@@ -127,13 +127,17 @@ describe('record wording through the read-only path', () => {
     const records = await solved('guideline_supersession(Doc,Sentence,Source,Date)');
     expect(records.length).toBeGreaterThan(0);
     expect(superseded).toHaveLength(records.length);
-    for (const entry of superseded) expect(entry.text).toBe(sentence(entry.document, entry.sentence));
+    for (const entry of superseded)
+      expect(entry.text).toBe(sentence(entry.document, entry.sentence));
 
     // The rest are the exclusion sentences: the sites the page's own scope read draws on.
     const [rest] = await solved(
       'findall(D-S,(clinical_record_text(D,S,_), \\+ guideline_supersession(D,S,_,_)),L0), sort(L0,L)',
     );
-    const [sites] = await solved('findall(D-S,clinical_exclusion_site(D,S,_),L0), sort(L0,L)', false);
+    const [sites] = await solved(
+      'findall(D-S,clinical_exclusion_site(D,S,_),L0), sort(L0,L)',
+      false,
+    );
     expect(rest?.display.L).toBeDefined();
     expect(rest?.display.L).not.toBe('[]');
     expect(rest?.display.L).toBe(sites?.display.L);
@@ -176,7 +180,7 @@ const replay = async (goal: string): Promise<{ message: AssistantMessage; posted
 };
 
 describe('a recorded turn about a superseded statement', () => {
-  it('K3 shows the sentence in its KB part\'s card and in what the model read, and no digest', async () => {
+  it("K3 shows the sentence in its KB part's card and in what the model read, and no digest", async () => {
     const { message, posted } = await replay(SUPERSEDED);
     expect(message.status).toBe('answered');
     expect(message.segments.map((segment) => segment.label)).toEqual(['kb']);
@@ -237,7 +241,11 @@ describe('the chat guide on statement wording, validity and scope', () => {
   });
 
   it.each([
-    ['the superseded statements with their wording', 'guideline_supersession(', 'clinical_record_text('],
+    [
+      'the superseded statements with their wording',
+      'guideline_supersession(',
+      'clinical_record_text(',
+    ],
     ['the exclusion sentences', 'clinical_record_text(', 'guideline_supersession('],
     ['the exclusion conditions', 'clause(guideline_exclusion(', ''],
   ] as const)('K5 its goal for %s answers on the shipped image', async (_name, prefix, needle) => {

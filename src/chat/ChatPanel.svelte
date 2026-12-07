@@ -7,6 +7,7 @@
 
   import type { QueryOutcome } from '../engine/client.js';
   import { messages } from '../i18n/locale.svelte.js';
+  import ScopeExclusions from '../questions/ScopeExclusions.svelte';
 
   import type {
     AssistantMessage,
@@ -100,6 +101,8 @@
     id: string;
     call: string;
     goal: string;
+    /** The evaluation date the goal ran under, in words. */
+    date: string;
     summary: string;
     /** The engine's own message for a refused or failed goal; `''` otherwise. */
     message: string;
@@ -134,6 +137,12 @@
   interface ViewTurn {
     user: boolean;
     state: string;
+    /** The page date captured when the turn was sent; `''` for none, and for a user turn. */
+    date: string;
+    /** Says the date the turn's goals ran under; `''` for a turn without a query card. */
+    dateLine: string;
+    /** The exclusion line's read, on a reply holding a KB part. */
+    scope: AssistantMessage['scope'];
     text: string;
     commentary: string;
     /** Says the turn ended without an answer; `''` for a turn that answered or still streams. */
@@ -238,6 +247,7 @@
       id: cardId(card.call),
       call: card.call,
       goal: card.goal,
+      date: t.TEXT.answerDate(card.evaluationDate),
       summary: summary(card),
       message: result?.kind === 'error' ? result.error.message : '',
       // Each binding's canonical display text, as the engine rendered it.
@@ -257,6 +267,9 @@
       return {
         user: true,
         state: '',
+        date: '',
+        dateLine: '',
+        scope: undefined,
         text: message.text,
         commentary: '',
         ended: '',
@@ -271,6 +284,9 @@
     return {
       user: false,
       state: message.status,
+      date: message.evaluationDate ?? '',
+      dateLine: message.cards.length > 0 ? t.TEXT.answerDate(message.evaluationDate) : '',
+      scope: message.scope,
       text: '',
       commentary: message.status === 'streaming' ? (message.commentary.at(-1) ?? '') : '',
       ended:
@@ -365,6 +381,7 @@
         class:user={view.user}
         data-chat-role={view.user ? 'user' : 'assistant'}
         data-chat-state={view.user ? undefined : view.state}
+        data-evaluation-date={view.user ? undefined : view.date}
       >
         <p class="who">{view.user ? t.LABELS.chatYou : t.LABELS.chatAssistant}</p>
         {#if view.user}
@@ -397,6 +414,12 @@
             {/if}
           </p>
         {/each}
+        {#if view.dateLine !== ''}
+          <p class="meta" data-chat-date>{view.dateLine}</p>
+        {/if}
+        {#if view.scope !== undefined}
+          <ScopeExclusions scope={view.scope} />
+        {/if}
 
         {#if view.cards.length > 0}
           <details class="cards" data-chat-cards>
@@ -411,6 +434,7 @@
                   </p>
                   <p class="meta">{t.LABELS.chatGoal}</p>
                   <pre class="goal"><code>{card.goal}</code></pre>
+                  <p class="meta">{card.date}</p>
                   {#if card.message !== ''}
                     <p class="meta">{card.message}</p>
                   {/if}
