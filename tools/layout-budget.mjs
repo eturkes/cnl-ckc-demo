@@ -47,7 +47,7 @@ import {
   TraceError,
 } from './layout-budget/trace.mjs';
 import { P1 } from './layout-budget/p1.mjs';
-import { armChunks, recordedArms, RENDERERS, resolveArm } from './layout-budget/arms.mjs';
+import { armChunks, c0Counts, recordedArms, RENDERERS, resolveArm } from './layout-budget/arms.mjs';
 import {
   DIRECTIONS,
   FANS,
@@ -2688,11 +2688,13 @@ const fidelityCell = async (vp, theme) => {
     return;
   }
   const verdict = failed.length > 0 ? 'fail' : unmixed.length > 0 ? 'inconclusive' : 'pass';
+  const counts = c0Counts(campaignArm, verdict);
+  if (counts.instrument) controlFailed = true;
   recordClaim(
     `C0 ${campaignArm} primitives, fans + scenes ${cell}`,
     {
       verdict,
-      control: true,
+      control: counts.control,
       summary: `${summary}${failed.length === 0 ? '' : `; failing: ${failed.map((c) => `${c.name}@${String(c.phase)}`).join(', ')}`}`,
     },
     true,

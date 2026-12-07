@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ARMS,
   armChunks,
+  c0Counts,
   recordedArms,
   RENDERERS,
   resolveArm,
@@ -99,6 +100,22 @@ describe('g4d K1 arm registry', () => {
     // The harness builds its record from that list alone, and refuses a page whose arm it lacks.
     expect(harness).toMatch(/const armRecord = Object\.fromEntries\(\n {2}recordedArms\(\{/u);
     expect(harness).toMatch(/chunks not loaded: \$\{missing\.join\(', '\) \|\| 'none recorded'\}/u);
+  });
+
+  it("K1.8 a timed renderer's C0 cell is a claim that decides the exit; a fixture's cell is the instrument's own control, and off its bounds the instrument did not qualify", () => {
+    for (const arm of RENDERERS)
+      for (const verdict of ['pass', 'fail', 'inconclusive'] as const)
+        expect(c0Counts(arm, verdict)).toEqual({ control: false, instrument: false });
+    for (const arm of ARMS.filter((a) => !(RENDERERS as readonly string[]).includes(a))) {
+      expect(c0Counts(arm, 'pass')).toEqual({ control: true, instrument: false });
+      expect(c0Counts(arm, 'fail')).toEqual({ control: true, instrument: true });
+      expect(c0Counts(arm, 'inconclusive')).toEqual({ control: true, instrument: true });
+    }
+    // The harness counts a candidate cell through that rule alone.
+    expect(harness).toMatch(
+      /const counts = c0Counts\(campaignArm, verdict\);\n {2}if \(counts\.instrument\) controlFailed = true;/u,
+    );
+    expect(harness).toMatch(/verdict,\n {6}control: counts\.control,/u);
   });
 
   it('K1.4 the harness names its timed arm through the registry, never a hard-coded Canvas default', () => {

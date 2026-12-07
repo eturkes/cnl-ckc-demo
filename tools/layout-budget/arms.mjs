@@ -60,6 +60,18 @@ export const recordedArms = ({ campaign, pilot, c2, fidelity }) => [
 ];
 
 /**
+ * How an arm's K3 C0 cell counts (g4d K3). A timed renderer's cell is the claim itself: its verdict
+ * decides the exit. A fixture's cell qualifies the instrument — the GL positive off K3's bounds means the
+ * instrument did not qualify (a control that did not fire), never a graded claim.
+ *
+ * @param {string} arm
+ * @param {'pass' | 'fail' | 'inconclusive'} verdict
+ * @returns {{ control: boolean, instrument: boolean }} `instrument` = the instrument itself failed
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the red stub: the runner's behaviour to date
+export const c0Counts = (arm, verdict) => ({ control: true, instrument: false });
+
+/**
  * @param {string | null | undefined} name
  * @returns {Arm}
  */
