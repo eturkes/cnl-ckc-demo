@@ -420,8 +420,9 @@ const CELL = 16;
  * every atom whose signed distance at a point of that cell can be ≤ reach.
  *
  * @param {readonly Primitive[]} prims @param {number} reach
+ * @param {{ left: number, top: number, right: number, bottom: number }} [_region]
  */
-export const gridOf = (prims, reach) => {
+export const gridOf = (prims, reach, _region) => {
   /** @type {Map<number, ReturnType<typeof atomsOf>>} */
   const cells = new Map();
   for (const p of prims)
@@ -466,6 +467,77 @@ export const gridCoverage = (grid, px, py) => {
     for (let j = 0; j < SAMPLES; j++)
       if (grid.sdf(px + (i + 0.5) / SAMPLES, py + (j + 0.5) / SAMPLES) <= 0) inside += 1;
   return inside / (SAMPLES * SAMPLES);
+};
+
+/**
+ * The solid expectation of every pixel of a width × height image at `offset`: −1 where the centre lies
+ * within 1 device px of a VISIBLE contour (the band, ungraded), 0 = background, k + 1 = `groups[k]`
+ * (paint order, bottom first; a group covering the centre by more than 1 px hides those beneath).
+ *
+ * @param {number} width @param {number} height @param {Offset} offset @param {readonly Group[]} groups
+ * @returns {Int16Array}
+ */
+export const solidsOf = (width, height, offset, groups) => {
+  const region = {
+    left: offset.x,
+    top: offset.y,
+    right: offset.x + width,
+    bottom: offset.y + height,
+  };
+  const layers = groups
+    .map((g, k) => ({ grid: gridOf(g.prims, 1, region), index: k + 1 }))
+    .reverse();
+  const out = new Int16Array(width * height);
+  for (let py = 0; py < height; py++)
+    for (let px = 0; px < width; px++) {
+      const x = px + offset.x + 0.5;
+      const y = py + offset.y + 0.5;
+      let want = 0;
+      for (const layer of layers) {
+        const d = layer.grid.sdf(x, y);
+        if (Math.abs(d) <= 1) {
+          want = -1;
+          break;
+        }
+        if (d < 0) {
+          want = layer.index;
+          break;
+        }
+      }
+      out[py * width + px] = want;
+    }
+  return out;
+};
+
+/** The net solid pixels by which a capture must favour one expectation before it refutes another (`standing`). */
+export const FAN_EVIDENCE = 4;
+
+/**
+ * Which of several expectations of one capture stand (R6 leaves a mixed pair's slots open, so the grader
+ * infers them). RED STUB: the exact-score rule — the expectations with the fewest off pixels.
+ *
+ * @param {Image} image
+ * @param {readonly (readonly number[])[]} colours  by solid index: background, then each group
+ * @param {readonly Int16Array[]} solids  one `solidsOf` map per expectation, the image's size
+ * @param {Uint8Array} [exempt]
+ * @returns {number[]} the indices standing, ascending
+ */
+export const standing = (image, colours, solids, exempt) => {
+  const scores = solids.map((s) => {
+    let off = 0;
+    for (let p = 0; p < s.length; p++) {
+      const want = s[p] ?? -1;
+      if (want < 0 || exempt?.[p] === 1) continue;
+      const colour = colours[want] ?? [];
+      let error = 0;
+      for (let c = 0; c < 3; c++)
+        error = Math.max(error, Math.abs((image.rgba[4 * p + c] ?? 0) - (colour[c] ?? 0)));
+      if (error > BOUNDS.band) off += 1;
+    }
+    return off;
+  });
+  const best = Math.min(...scores);
+  return scores.flatMap((s, k) => (s === best ? [k] : []));
 };
 
 /**

@@ -24,6 +24,8 @@ import {
   massOf,
   sdf,
   slabs,
+  solidsOf,
+  standing,
   strokeFaults,
 } from '../tools/layout-budget/fidelity.mjs';
 import {
@@ -932,5 +934,74 @@ describe("g4d K3 the gold against the blind lane's reading of R6 (scientist-7 S3
       }
     expect(graded).toBe(13 + FANNED.size + 2 * SPOT.size);
     expect(mixedSeen).toBeGreaterThan(0);
+  });
+});
+
+describe('g4d K3 long lines and open fan slots (whole scenes)', () => {
+  /** Exact coverage near a primitive's contour, 0 or 1 away from it. */
+  const cover = (prim: Prim) => (px: number, py: number) => {
+    const d = sdf(prim, px + 0.5, py + 0.5);
+    return Math.abs(d) > 2 ? (d < 0 ? 1 : 0) : fine((x, y) => sdf(prim, x, y) <= 0)(px, py);
+  };
+
+  it('F15 a line longer than the image: every slab whose tube lies on the image is measured, the rest read clipped', () => {
+    const at = { slab: 24, fg: FG, bg: BG };
+    const straight: Prim = {
+      kind: 'stroke',
+      a: { x: -300, y: 20.5 },
+      b: { x: 500, y: 99.3 },
+      h: 2.25,
+    };
+    const bent = curveOf({ x: -420, y: 150 }, { x: 110, y: 20 }, { x: 640, y: 130 }, 2.25);
+    for (const prim of [straight, bent]) {
+      const image = paint(200, 120, [{ colour: FG, cover: cover(prim) }]);
+      const total =
+        prim.kind === 'curve'
+          ? prim.pieces.reduce((s, p) => s + Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y), 0)
+          : Math.hypot(800, 78.8);
+      const read = curveSlabs(image, { x: 0, y: 0 }, prim, [], { ...at, from: 0, to: total });
+      const measured = read.filter((s) => s.measured);
+      // The image holds about 200 px of the line: seven whole 24-px slabs at least, one or two cut at each border.
+      expect([prim.kind, measured.length >= 6 && measured.length <= 9]).toEqual([prim.kind, true]);
+      for (const s of measured) expect(s.width).toBeLessThan(0.05);
+      for (const s of measured) expect(s.centre).toBeLessThan(0.05);
+      expect(read.filter((s) => !s.measured).every((s) => s.clipped)).toBe(true);
+      // A slab is clipped by its own stretch alone: the measured ones sit together, the line's middle among them.
+      const first = read.findIndex((s) => s.measured);
+      expect(read.slice(first, first + measured.length).every((s) => s.measured)).toBe(true);
+    }
+  });
+
+  it('F16 fan evidence: the capture refutes an expectation only where two differ in their solids, by 4 pixels at least', () => {
+    const [W, H, h] = [60, 24, 2.25];
+    const expectation = (y: number) =>
+      solidsOf(W, H, { x: 0, y: 0 }, [
+        {
+          colour: FG,
+          prims: [{ kind: 'stroke', a: { x: 6, y }, b: { x: 54, y }, h }],
+          name: 'edge',
+        },
+      ]);
+    const image = paint(W, H, [{ colour: FG, cover: hStroke(6, 54, 9.5, h) }]);
+    // 4 px apart: rows the one paints solid the other leaves background — the capture shows the first.
+    expect(standing(image, [BG, FG], [expectation(9.5), expectation(13.5)])).toEqual([0]);
+    expect(standing(image, [BG, FG], [expectation(13.5), expectation(9.5)])).toEqual([1]);
+    // 0.4 px apart: no pixel is solid in both and differs, so neither refutes the other — even when a
+    // pixel off its colour counts against one alone (solid there in the first, in the second's band).
+    const noisy = { ...image, rgba: image.rgba.slice() };
+    BG.forEach((v, c) => (noisy.rgba[4 * (8 * W + 30) + c] = v));
+    const [first, second] = [expectation(9.5), expectation(9.9)];
+    expect([first[8 * W + 30], second[8 * W + 30]]).toEqual([1, -1]);
+    expect(standing(noisy, [BG, FG], [first, second])).toEqual([0, 1]);
+    // Three pixels of net evidence leave both standing; a fourth refutes.
+    const few = paint(W, H, []);
+    const marks = (n: number) => {
+      const out = { ...few, rgba: few.rgba.slice() };
+      for (let k = 0; k < n; k++) FG.forEach((v, c) => (out.rgba[4 * (9 * W + 20 + k) + c] = v));
+      return out;
+    };
+    const far = [expectation(9.5), expectation(15.5)];
+    expect(standing(marks(3), [BG, FG], far)).toEqual([0, 1]);
+    expect(standing(marks(4), [BG, FG], far)).toEqual([0]);
   });
 });

@@ -2275,20 +2275,34 @@ const writeRecord = () => {
  * instrument did not fire (exit 3).
  */
 const fidelity = async () => {
+  if (PARTIAL)
+    log('fidelity: development run (--scenes-only, --theme or --views): never a qualification');
   for (const vp of viewports) for (const theme of THEMES) await fidelityCell(vp, theme);
 };
+
+/** Development cuts of a fidelity run (never a qualification): one theme, some scene views, the scenes alone. */
+const themeCut = value('--theme');
+const viewCut = value('--views')?.split(',');
+const PARTIAL = flag('--scenes-only') || themeCut !== undefined || viewCut !== undefined;
 
 /** K3's whole scenes: the shipped assets this tree built, their in-situ subjects and the view script. */
 const assets = loadAssets(ROOT);
 const named = subjects(assets);
-const sceneViews = views(named);
+const sceneViews = views(named).filter((v) => viewCut === undefined || viewCut.includes(v.key));
+if (viewCut !== undefined && sceneViews.length !== viewCut.length)
+  fatal(
+    `--views names no scene view: ${viewCut.filter((k) => !sceneViews.some((v) => v.key === k)).join(', ')}`,
+  );
 
 /** Both shipped themes (`app.css` `:root[data-theme]`). */
-const THEMES = /** @type {const} */ (['light', 'dark']);
+const THEMES = /** @type {const} */ (['light', 'dark']).filter(
+  (t) => themeCut === undefined || t === themeCut,
+);
+if (THEMES.length === 0) fatal(`--theme ${String(themeCut)} is no shipped theme (light, dark)`);
 
 /** @param {Viewport} vp @param {(typeof THEMES)[number]} theme */
 const fidelityCell = async (vp, theme) => {
-  const cell = `${String(vp)} ${theme}`;
+  const cell = `${String(vp)} ${theme}${PARTIAL ? ' [development run]' : ''}`;
   const b = await batch(
     `fidelity ${campaignArm} ${cell}`,
     vp,
