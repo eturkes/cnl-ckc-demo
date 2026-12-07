@@ -165,6 +165,7 @@ export const DESCRIPTIONS = {
   networkNothingDrawn: 'This view draws no concept. Its content is listed below.',
   networkArranging: 'Arranging the concepts of this answer.',
   networkNoKinds: 'No document kind is selected, so no relationship shows.',
+  networkEmptyView: 'The selected document kinds hold no relationship for this view.',
   networkHowToRead:
     'A line starts from a patient situation or from a treatment in course, and it ends at what the rule acts on. Its words say what the rule states. Open a rule to read its whole sentence, with its full condition.',
   networkLoopNote:

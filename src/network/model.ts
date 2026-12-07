@@ -122,6 +122,10 @@ export interface NetworkIndex {
   readonly order: ReadonlyMap<object, number>;
   /** M15: each document's grade sentences. */
   readonly grades: ReadonlyMap<string, readonly RuleRef[]>;
+  /** The codebook classes that carry their own fill. */
+  readonly filled: ReadonlySet<string>;
+  /** Each document's kind. */
+  readonly kinds: ReadonlyMap<string, DocumentKind>;
 }
 
 export interface SearchResult {
@@ -355,6 +359,21 @@ export const indexNetwork = (asset: NetworkAsset): NetworkIndex => {
   for (const o of asset.occurrences)
     for (const line of o.lines) byClauseLine.set(line, [...(byClauseLine.get(line) ?? []), o.key]);
 
+  const grades = new Map<string, RuleRef[]>();
+  for (const row of asset.coverage) {
+    if (row.form !== 'grade') continue;
+    grades.set(row.document, [
+      ...(grades.get(row.document) ?? []),
+      {
+        sentence: sentenceKey(row.document, row.sentence),
+        document: row.document,
+        number: row.sentence,
+        text: row.text,
+        starts: [],
+      },
+    ]);
+  }
+
   const relations = [...lines.values(), ...loops];
   return {
     asset,
@@ -374,7 +393,9 @@ export const indexNetwork = (asset: NetworkAsset): NetworkIndex => {
     byOccurrence,
     byClauseLine,
     focusKeys: new Set(sets.map((set) => set.key)),
-    grades: new Map(),
+    grades,
+    kinds,
+    filled: new Set(asset.classes.filter((c) => c.filled).map((c) => c.id)),
     order: new Map<object, number>(
       [
         ...relations,
@@ -449,24 +470,24 @@ export const viewOf = (
   }
 };
 
-/** M8: the adapter's view of a page view; null when this view draws nothing from the layout. */
+/**
+ * M8 + M11: the adapter's view of a page view; null when this view draws nothing. A trace has no
+ * layout entry: it draws the nodes its own layout returned, once they exist.
+ */
 export const canvasOf = (
   spec: ViewSpec,
   view: NetworkView,
   scene: NetworkScene,
-  _laidOut: readonly (readonly [string, number, number])[] | null = null,
+  laidOut: readonly (readonly [string, number, number])[] | null = null,
 ): NetworkCanvasView | null => {
   if (spec.kind === 'full') return { kind: 'full', scene };
+  const lines = view.relations.filter((r) => r.form === 'line').map((r) => r.id);
+  if (spec.kind === 'trace')
+    return laidOut === null ? null : { kind: 'focus', scene, subject: null, nodes: laidOut, lines };
   if (view.focus === null || !Object.hasOwn(scene.layout.focus, view.focus)) return null;
   const nodes = scene.layout.focus[view.focus];
   if (nodes === undefined) return null;
-  return {
-    kind: 'focus',
-    scene,
-    subject: view.subject,
-    nodes,
-    lines: view.relations.filter((r) => r.form === 'line').map((r) => r.id),
-  };
+  return { kind: 'focus', scene, subject: view.subject, nodes, lines };
 };
 
 const fold = (text: string): string =>
@@ -507,7 +528,6 @@ export const isoDate = (date: number): string => {
   return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
 };
 
-// STUBS (g5 component red): present and wrong.
 export const ALL_KINDS: ReadonlySet<DocumentKind> = new Set(DOCUMENT_KINDS);
 
 export interface TraceInput {
@@ -515,27 +535,70 @@ export interface TraceInput {
   readonly ids: readonly string[];
   readonly lines: readonly { readonly source: string; readonly target: string }[];
 }
-export const focusInputOf = (_view: NetworkView): TraceInput => ({
-  subject: null,
-  ids: [],
-  lines: [],
-});
-export const sizesOf = (_layout: LayoutAsset): ReadonlyMap<string, { W: number; H: number }> =>
-  new Map();
+
+/** M11: what a trace hands the focus layout — the concepts its relations name, and its lines' ends. */
+export const focusInputOf = (view: NetworkView): TraceInput => {
+  const lines = view.relations.flatMap((r) =>
+    r.source === null ? [] : [{ source: r.source, target: r.target }],
+  );
+  const named = view.relations.flatMap((r) =>
+    r.source === null ? [r.target] : [r.source, r.target],
+  );
+  return { subject: null, ids: [...new Set(named)].sort(), lines };
+};
+
+/** M11: each layout node's label box, the sizes a trace's own layout places. */
+export const sizesOf = (layout: LayoutAsset): ReadonlyMap<string, { W: number; H: number }> =>
+  new Map(layout.nodes.map((node) => [node.id, { W: node.W, H: node.H }]));
+
 export interface RelationGroups {
   readonly from: readonly Relation[];
   readonly about: readonly Relation[];
   readonly to: readonly Relation[];
 }
-export const groupsOf = (relations: readonly Relation[], _concept: string): RelationGroups => ({
-  from: relations,
-  about: [],
-  to: [],
+
+/** M12: a concept view's relations by the end the concept holds; each falls in exactly one group. */
+export const groupsOf = (relations: readonly Relation[], concept: string): RelationGroups => ({
+  from: relations.filter((r) => r.form === 'line' && r.source === concept),
+  about: relations.filter((r) => r.form === 'loop'),
+  to: relations.filter((r) => r.form === 'line' && r.source !== concept),
 });
-export const topConcepts = (_index: NetworkIndex, _n: number): readonly NetworkConcept[] => [];
-export const fillOf = (_index: NetworkIndex, _concept: string): string => '--concept-other';
+
+/** M13: the concepts with the most lines; one without a line never enters. */
+export const topConcepts = (index: NetworkIndex, n: number): readonly NetworkConcept[] =>
+  index.asset.concepts
+    .map((concept) => ({ concept, lines: index.degree.get(concept.id) ?? 0 }))
+    .filter(({ lines }) => lines > 0)
+    .sort(
+      (a, b) =>
+        b.lines - a.lines ||
+        (a.concept.label < b.concept.label ? -1 : a.concept.label > b.concept.label ? 1 : 0),
+    )
+    .slice(0, n)
+    .map(({ concept }) => concept);
+
+const OTHER_FILL = '--concept-other';
+
+/** M14: the token of a class with its own fill, else the shared one. */
+export const classFill = (index: NetworkIndex, id: string | null): string =>
+  id !== null && index.filled.has(id) ? `--concept-${id}` : OTHER_FILL;
+
+/** M14: a concept's fill token. */
+export const fillOf = (index: NetworkIndex, concept: string): string =>
+  classFill(index, index.concepts.get(concept)?.class ?? null);
+
+/** M14: the superseded relations of the kinds switched on, in asset order. */
 export const supersededOf = (
-  _index: NetworkIndex,
-  _kinds: ReadonlySet<DocumentKind>,
-): readonly Relation[] => [];
-export const linkOf = (url: string): string | null => url;
+  index: NetworkIndex,
+  kinds: ReadonlySet<DocumentKind>,
+): readonly Relation[] => index.relations.filter((r) => r.superseded !== null && kinds.has(r.kind));
+
+/** M14: a law's address as a link target, only when it is a web address. */
+export const linkOf = (url: string): string | null => {
+  try {
+    const { protocol } = new URL(url);
+    return protocol === 'https:' || protocol === 'http:' ? url : null;
+  } catch {
+    return null;
+  }
+};

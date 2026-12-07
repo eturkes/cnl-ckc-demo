@@ -879,7 +879,8 @@ describe('P9 trace input', () => {
 
   it('P9.2 lays the trace out through the focus module, loaded on the first trace alone', async () => {
     const { layout } = await open({ trace: TRACE });
-    expect(focus.loads).toBe(0);
+    // The module is instantiated once a file (P9.1 saw it unloaded); the input log is per test.
+    expect(focus.inputs).toHaveLength(0);
     props.traceRequest = 1;
     flushSync();
     await vi.waitFor(() => expect(lastShown()).toMatchObject({ kind: 'focus', subject: null }));
@@ -1218,14 +1219,14 @@ describe('the shipped asset', () => {
       (line) => line.source === 'acute-pain' || line.target === 'acute-pain',
     );
     const loops = shipped.loops.filter((loop) => loop.concept === 'acute-pain');
-    const counts = Object.fromEntries(
+    const counts = new Map(
       all('[data-group]', one('[data-network-panel]')).map((g) => [
         g.getAttribute('data-group'),
         Number(g.getAttribute('data-count')),
       ]),
     );
-    expect((counts['from'] ?? 0) + (counts['to'] ?? 0)).toBe(incident.length);
-    expect(counts['about'] ?? 0).toBe(loops.length);
+    expect((counts.get('from') ?? 0) + (counts.get('to') ?? 0)).toBe(incident.length);
+    expect(counts.get('about') ?? 0).toBe(loops.length);
     expect(lastShown()).toMatchObject({
       kind: 'focus',
       subject: 'acute-pain',
