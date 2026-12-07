@@ -608,23 +608,23 @@ variant alike.
   services frozen per run; it refuses while the NVIDIA driver is loaded). Done earlier: kbc `00a7f8e`,
   n3 `984a7bb` + `3c39f11`, g4i `2a307f7`.
   IN FLIGHT: g4h on holding branch `wip/g4h-harness` (the primary tree is checked out on it; main does not
-  hold it): K1 `bc19313` + `5c43611`, K5 `0967553`, K3a `053eb98`, K3b `e25033f` (fans, 3 canvases ×
-  2 themes, glref GL positive, A/A, mixing), then the pause snapshot `477bf84` (whole scenes K3d + labels-only
-  sheet + clean-case control rule + Canvas measured row + F10; lint + svelte-check clean, F1–F10 green,
-  the scene part NOT yet run green on `:7` — dev run `.scratch/g4c/dev/g4h-k3-s11`). Nothing else
-  uncommitted. Plan, numbers + next steps: `.scratch/g4c/g4h-plan.md` (read first). Spike branches,
-  ungraded, never rerun by MAIN (their K2 tables = leads): `wt/builder-42` `73203c0` (own WebGL2 arm
-  `gl2`, report `.scratch/agents/builder-42.md`), `wt/builder-43` `4ff4c3c` (sigma.js arm `sigma`,
-  adds sigma + graphology to the lockfile; `.scratch/agents/builder-43.md`). scientist-7 (harvested,
-  `.scratch/agents/scientist-7.md`): S1 + S5 supported (Canvas 2D strokes wide26's outer curves ≈ 4.0 for
-  4.5 device px at DPR 2–3; ideal + 0.35 bound decide every candidate), S3 partly, S2 + S4 amend — leads
-  MAIN adjudicates first: S2 the Canvas row must not read `pass` (report repeatability, nominal accuracy
-  and legacy compatibility apart); S4 a tip-window band miss must sit in the changed head's footprint
-  (its counterexample: one background pixel 26.8 px from the tip earned `wrong-tangent` credit).
-  Next action: rule S2 + S4 (+ S3's owed independence items), rerun the scene dev run and fix to green,
-  then K3c labels (sheet + 2D calls exact, native overlay), gestures, K3e GL-only controls (a WebGL
-  API wrapper, qualified on glref), the C2 block runner, the Intel qualification, g4h's close (inventory
-  rows, Stryker, squash to main, `pnpm ci:gate g4h`, tick). Then g4d: grade the spikes (K2 + K3 C0 + K4
+  hold it): K1 `bc19313` + `5c43611`, K5 `0967553`, K3a `053eb98`, K3b `e25033f`, the pause snapshot
+  `477bf84`, then the 12-07 rulings snapshot `dc63fab` (scientist-7 S2 + S4 adopted, S3a = R6's legal fans
+  `legalFans`, whole scenes reworked: 13 views, tie-aware pinning, scene controls; red witness F11 `7e31be9`;
+  check + lint clean, fidelity suite 12/12; the scene part NOT yet run green on `:7` in this form). Plan,
+  rulings, numbers + next steps: `.scratch/g4c/g4h-plan.md` `SESSION 12-07` (read first). The 12-07 session
+  runs under the `fable` launcher: teammates = one Haiku lane, no advisor ⇒ each fresh-context pass project
+  law fixes (scientist, consultant, reviewer, tester, navigator, advisor) = MAIN's own pass, the independent
+  one owed to a `claude` session and named in the final message. Spike branches, ungraded, never rerun by
+  MAIN (their K2 tables = leads): `wt/builder-42` `73203c0` (own WebGL2 arm `gl2`, report
+  `.scratch/agents/builder-42.md`), `wt/builder-43` `4ff4c3c` (sigma.js arm `sigma`, adds sigma + graphology
+  to the lockfile; `.scratch/agents/builder-43.md`).
+  Next action: read dev run s12, rerun the scenes on `:7` (canvas = measured row, `glref` must pass every
+  view), F13 (the expectation fed to the blind oracle), K3c labels (sheet + 2D calls exact, native overlay),
+  gestures, K3e GL-only controls (a WebGL API wrapper, qualified on glref), the Intel qualification on 3
+  canvases × 2 themes, the C2 block runner, g4h's close (inventory rows, Stryker, squash to main,
+  `pnpm ci:gate g4h`, tick).
+  Then g4d: grade the spikes (K2 + K3 C0 + K4
   C2 + K5), ≥ 3 `consultant`s + the advisor → `Decisions`, g4d's unit, g4c's pilot + campaign; then g5,
   n4, n5, g6, g7, r1, d1. Owed by the user: the g7 old-check → new-check mapping approval; the
   evidence-branch push go at d1 (`wt/tester-7`, `wt/tester-8`, `wt/builder-40`, `wt/builder-41`,
