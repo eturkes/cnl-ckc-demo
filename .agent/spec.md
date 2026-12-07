@@ -662,16 +662,20 @@ variant alike.
   landing checklist: `.scratch/n4/plan.md` `STATE 12-07 13:45`). Three pin edits need the user's approval at
   landing, asked together: the controller members `supersessions` (n5) and `scope` (n4), and the read-only
   allowlist entry `clinical_record_text/3` (n4: 31 → 32 entry points). g5's renderer-independent part 1
-  is IN FLIGHT on `wip/g5-page`, stacked on n4 in the same worktree: the page model is built (`9d31d47`,
-  red witness `89ae332`, contract `.agent/contracts/g5.md` M1–M10 there); the component (P1–P13) is next,
-  design + facts in `.scratch/g5/plan.md` `STATE 12-07 14:08`; part 2 (line styles, highlight, the rendered
-  campaign) waits for g4d's ruling.
+  is IN FLIGHT on `wip/g5-page`, stacked on n4 in the same worktree: the page model (`9d31d47`,
+  red witness `89ae332`) and the component (`62a79e5`, red witness `a979a19`: the page suite, blind A8 +
+  A9.2 and the model additions, 153 cases green) are built there, contract `.agent/contracts/g5.md`; left:
+  a real-browser run with screenshots, visual-qa states, Stryker credit, facts in `.scratch/g5/plan.md`
+  `STATE 12-07 14:42`; part 2 (line styles, highlight, the rendered campaign) waits for g4d's ruling.
   The qualification of record PASSED (12-07 12:25–14:02, tree `cc199f3`: `--arm canvas` rc 0, `--arm glref`
   rc 0, six cells 60/60, 204 control lines complete) and sits in `.agent/contracts/g4d.md` with K4's
   development facts and `## Red witnesses (g4h)` (`9da2a7c`); it holds while `tools/layout-budget.mjs` +
   `tools/layout-budget/` equal `cc199f3`'s. The first C2 development run with two panning arms
   (`--c2 canvas,gl2 --n 2 --no-admission` from the spikes worktree, log `.scratch/g4c/g4d/c2dev-gl2.log`)
-  is to read: a runner defect it shows is a g4h fix, red first.
+  ran clean: control fired, both arms passed the endpoint preflight, 2/2 blocks, `inconclusive` by design
+  (lead: missed slots canvas 54 %, gl2 0.4 %). The spikes' C0 runs follow on `:7` (log
+  `.scratch/g4c/g4d/c0.log`, leads until g4h closes on the same harness bytes): gl2 read `fail` in all six
+  cells (54, 54, 46, 46, 38, 38 of 60 cases), sigma running.
   Next action: Stryker stage 1 (`.scratch/g4c/stryker-fid1.log`, started 12:16), then stages 2 + 3 and the
   survivor triage (`mnt5-stryker.md` `## g4h`, review GI-4), the arms + select Stryker reruns; g4h's close
   (claims seed, `waves.md`, cleanup, squash to main, `pnpm ci:gate g4h`, tick).
