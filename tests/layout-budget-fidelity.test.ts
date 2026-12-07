@@ -31,6 +31,7 @@ import {
 import {
   expectScene,
   loadAssets,
+  sceneCase,
   subjects,
   viewModel,
   views,
@@ -1011,6 +1012,162 @@ describe('g4d K3 long lines and open fan slots (whole scenes)', () => {
     expect(standing(marks(3), [BG, FG], far)).toEqual([0, 1]);
     expect(standing(marks(4), [BG, FG], far)).toEqual([0]);
   });
+
+  it(
+    'F18 a mixed pair is graded under the standing fan its capture fits best: a legal fan drawn exactly passes, whichever fans stand beside it',
+    { timeout: 60_000 },
+    async () => {
+      type SceneArg = Parameters<typeof sceneCase>[1];
+      type ViewArg = Parameters<typeof sceneCase>[2];
+      const node = (id: string, x: number, y: number) => ({
+        id,
+        x,
+        y,
+        label: [id],
+        W: 20,
+        H: 16,
+        reveal: 2,
+        degree: 4,
+        component: 0,
+      });
+      const line = (id: string, source: string, target: string) => ({
+        id,
+        source,
+        target,
+        reading: id,
+        kind: 'recommendation' as const,
+        superseded: false,
+        guarded: false,
+        occurrences: [],
+      });
+      // Three a → b lines and one b → a, 500 model px long: a path taken forward and the same slot taken
+      // in reverse lie about a pixel apart near the pair's ends, inside the band of each other.
+      const scene: SceneArg = {
+        network: {
+          schemaVersion: 1,
+          envelope: {},
+          classes: [],
+          concepts: [
+            { id: 'a', label: 'a', class: null },
+            { id: 'b', label: 'b', class: null },
+          ],
+          lines: [
+            line('f1', 'a', 'b'),
+            line('f2', 'a', 'b'),
+            line('f3', 'a', 'b'),
+            line('r1', 'b', 'a'),
+          ],
+          loops: [],
+        },
+        layout: {
+          schemaVersion: 1,
+          envelope: { digest: '', parts: {}, network: {} },
+          nodes: [node('a', 0, 0), node('b', 480, 140)],
+          blocks: [],
+          focus: {},
+        },
+      };
+      const named = {
+        fan31: { lines: scene.network.lines.map((l) => l.id) },
+      } as unknown as Parameters<typeof sceneCase>[3];
+      const drawn = { forward: [-1.5, -0.5, 1.5], reverse: [0.5] };
+      expect(legalFans(3, 1)).toContainEqual(drawn);
+      const graded = async (
+        canvas: { width: number; height: number },
+        dpr: number,
+        subject: boolean,
+      ) => {
+        // Zoom 1 with the point (half the canvas + 30 px) along a → b at the canvas centre: both dots and
+        // every head lie off the image, so the capture holds the four strokes alone.
+        const along = (canvas.width / 2 + 30) / Math.hypot(480, 140);
+        const m = { x: 480 * along, y: 140 * along };
+        const view: ViewArg = {
+          key: 'mid',
+          show: 'full',
+          zoom: () => 1,
+          at: (c, fit, zoom) => {
+            const k = zoom / fit.zoom;
+            return {
+              x: (c.width / 2 - m.x * zoom - fit.pan.x * k) / (1 - k),
+              y: (c.height / 2 - m.y * zoom - fit.pan.y * k) / (1 - k),
+            };
+          },
+          ...(subject ? { subject: 'fan31' as const } : {}),
+        };
+        const model = viewModel(scene, { kind: 'full' }, canvas);
+        const camera = zoomOf(view, 'full', canvas, model.camera)?.camera;
+        if (camera === undefined) throw new Error('the view commands no zoom');
+        const { pairs, placed, positions, radius } = expectScene({
+          nodes: model.nodes,
+          lines: scene.network.lines,
+          camera,
+          dpr,
+        });
+        const [pair] = [...pairs.values()];
+        if (pair === undefined) throw new Error('no pair');
+        const region = { left: 0, top: 0, right: canvas.width * dpr, bottom: canvas.height * dpr };
+        const edge = gridOf(
+          placed(pair, drawn).flatMap((x) => [x.line.stroke, x.line.head]),
+          0,
+          region,
+        );
+        const dots = gridOf(
+          model.nodes.map((n) => {
+            const p = positions.get(n.id) ?? { x: 0, y: 0 };
+            return {
+              kind: 'disk' as const,
+              c: { x: p.x * dpr, y: p.y * dpr },
+              r: radius(n.id) * dpr,
+            };
+          }),
+          0,
+          region,
+        );
+        const image = paint(region.right, region.bottom, [
+          { colour: FG, cover: (px, py) => gridCoverage(edge, px, py) },
+          { colour: DOT, cover: (px, py) => gridCoverage(dots, px, py) },
+        ]);
+        const png = encodePng(image.width, image.height, 4, image.rgba, [0]);
+        const page = {
+          evaluate: (fn: unknown, arg?: unknown) => {
+            const source = String(fn);
+            if (source.includes('token'))
+              return Promise.resolve(
+                arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
+              );
+            if (source.includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...canvas });
+            if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
+            if (source.includes('camera()')) return Promise.resolve(camera);
+            return Promise.resolve(0);
+          },
+          waitForFunction: () => Promise.resolve(),
+          screenshot: () => Promise.resolve(png),
+        };
+        return sceneCase(
+          {
+            page: page as never,
+            dpr,
+            refuse: (message) => {
+              throw new Error(message);
+            },
+            drawn: () => Promise.resolve(),
+            save: () => undefined,
+          },
+          scene,
+          view,
+          named,
+          { sheet: null, pinned: new Map() },
+        );
+      };
+      // DPR 2: the capture refutes the mirrored fans alone; of those left, one reads every slab on its path.
+      const subject = await graded({ width: 200, height: 140 }, 2, true);
+      expect.soft(subject.faults).toEqual([]);
+      expect(subject.measured).toBeGreaterThan(8);
+      // DPR 1: a 1.5-px stroke has no solid core, so no fan is refuted — the solid pixels still pick.
+      const thin = await graded({ width: 300, height: 220 }, 1, false);
+      expect(thin.faults).toEqual([]);
+    },
+  );
 
   it('F17 a grid cut to a region reads every point of it as the whole primitives do, lines far longer than the region included', () => {
     const region = { left: 0, top: 0, right: 200, bottom: 120 };
