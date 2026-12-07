@@ -64,6 +64,9 @@ const LOADERS = {
   faults: () => import('./arm-faults.ts'),
   glref: () => import('./arm-glref.ts'),
 } satisfies Record<Arm, unknown>;
+// g4d K3: the theme is set before anything reads a token — the adapter reads its palette once per scene.
+const theme = params.get('theme');
+if (theme !== null) document.documentElement.dataset['theme'] = theme;
 const host = document.getElementById('canvas') as HTMLDivElement;
 const button = document.getElementById('open') as HTMLButtonElement;
 host.style.width = `${params.get('w') ?? '343'}px`;
@@ -145,18 +148,20 @@ const focusSetsOf = async (): Promise<Map<string, FocusSet<Line>>> => {
   return sets;
 };
 
-const concept = async (id: string): Promise<number> => {
-  const set = (await focusSetsOf()).get(`concept:${id}`);
-  const nodes = (scene as NetworkScene).layout.focus[`concept:${id}`];
-  if (set === undefined || nodes === undefined) throw new Error(`no focus view for ${id}`);
+/** A build-time focus view by its key: `concept:<id>` (the concept its subject) or `rule:<sentence>` (none). */
+const focusView = async (key: string): Promise<number> => {
+  const set = (await focusSetsOf()).get(key);
+  const nodes = (scene as NetworkScene).layout.focus[key];
+  if (set === undefined || nodes === undefined) throw new Error(`no focus view ${key}`);
   return show({
     kind: 'focus',
     scene: scene as NetworkScene,
-    subject: id,
+    subject: key.startsWith('concept:') ? key.slice('concept:'.length) : null,
     nodes,
     lines: set.lines.map((l) => l.id),
   });
 };
+const concept = (id: string): Promise<number> => focusView(`concept:${id}`);
 
 const onSelect = (id: string) => {
   if (control.selectBusy > 0) spin(control.selectBusy);
@@ -485,6 +490,11 @@ const api = {
   },
   showFull: () => full(),
   showConcept: (id: string) => concept(id),
+  /** g4d K3: a build-time focus view of the shipped scene by key (a concept's, or a rule's: no subject). */
+  showFocus: (key: string) => {
+    scene = realScene;
+    return focusView(key);
+  },
   selection: () => selection,
   clearSelection: () => {
     selection = null;

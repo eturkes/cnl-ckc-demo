@@ -10,6 +10,7 @@ import {
   bandFaults,
   curveSlabs,
   expectLine,
+  legalFans,
   massFaults,
   massOf,
   slabs,
@@ -54,7 +55,7 @@ export const K3_CONTROLS = Object.freeze({
  *
  * @param {number} dpr
  */
-export const headReach = (dpr) => (R6.arrowLength + 3) * dpr; // RED-WITNESS old window
+export const headReach = (dpr) => Math.hypot(R6.arrowLength, R6.arrowHalfWidth) * dpr + 1;
 /** Graded phases, then the held-out ones (K3b). */
 export const PHASES = Object.freeze([0, 0.5, 0.25, 0.75]);
 
@@ -381,19 +382,10 @@ export const K3_FAN_CONTROLS = Object.freeze({
   reflect: { expect: null, fans: ['opposite2', 'mixed31'] },
 });
 
-/** Every way to choose r of n slots, as sorted index lists. @param {number} n @param {number} r @returns {number[][]} */
-const choose = (n, r) =>
-  r === 0
-    ? [[]]
-    : Array.from({ length: n }, (_, i) => i).flatMap((i) =>
-        choose(n - i - 1, r - 1).map((rest) => [i, ...rest.map((j) => j + i + 1)]),
-      );
-
 /**
- * One fan through the arm, graded against every legal R6 assignment: the n lines take the slots
- * k − (n − 1)/2 (k = 0…n − 1) across the chord, which reverse lines take is unobserved, so each choice
- * of their slots is one gold. A gold passes when the band, every measured curve slab and both tips'
- * head unions pass; the first passing gold's assignment is returned.
+ * One fan through the arm, graded against every legal R6 fan (`legalFans`): each is one gold. A gold
+ * passes when the band, every measured curve slab and both tips' head unions pass; the first passing
+ * gold's reverse offsets are returned.
  *
  * @param {Harness} h
  * @param {keyof typeof FANS} kind
@@ -402,7 +394,6 @@ const choose = (n, r) =>
 export const fanCase = async (h, kind, phase) => {
   const { dpr } = h;
   const { forward, reverse, chord } = FANS[kind];
-  const n = forward + reverse;
   const staged = await stage(
     h,
     (s, zoom) => {
@@ -424,33 +415,32 @@ export const fanCase = async (h, kind, phase) => {
   );
   const { image, edge, surface, dotFill, point, radius, dots } = staged;
   const origin = { x: 0, y: 0 };
-  const slots = Array.from({ length: n }, (_, k) => k - (n - 1) / 2);
-  const golds = choose(n, reverse).map((taken) => {
-    const lines = slots.map((v, k) =>
-      taken.includes(k)
-        ? {
-            end: 'p',
-            ...expectLine({
-              a: point('q'),
-              b: point('p'),
-              radius: radius('p'),
-              bend: -v,
-              dpr,
-              lineWidth: METRICS.lineWidth,
-            }),
-          }
-        : {
-            end: 'q',
-            ...expectLine({
-              a: point('p'),
-              b: point('q'),
-              radius: radius('q'),
-              bend: v,
-              dpr,
-              lineWidth: METRICS.lineWidth,
-            }),
-          },
-    );
+  const golds = legalFans(forward, reverse).map((fan) => {
+    const lines = [
+      ...fan.forward.map((v) => ({
+        end: 'q',
+        ...expectLine({
+          a: point('p'),
+          b: point('q'),
+          radius: radius('q'),
+          bend: v,
+          dpr,
+          lineWidth: METRICS.lineWidth,
+        }),
+      })),
+      // A reverse line's own normal points the other way: its bend is its pair-frame offset, negated.
+      ...fan.reverse.map((v) => ({
+        end: 'p',
+        ...expectLine({
+          a: point('q'),
+          b: point('p'),
+          radius: radius('p'),
+          bend: -v,
+          dpr,
+          lineWidth: METRICS.lineWidth,
+        }),
+      })),
+    ];
     const strokes = lines.map((l) => l.stroke);
     const heads = lines.map((l) => l.head);
     const band = bandCheck(
@@ -508,8 +498,10 @@ export const fanCase = async (h, kind, phase) => {
         const reach = headReach(dpr);
         const near = [...band.keys.keys()].filter(
           (key) =>
-            Math.hypot((key % image.width) + 0.5 - tip.x, Math.floor(key / image.width) + 0.5 - tip.y) <=
-            reach,
+            Math.hypot(
+              (key % image.width) + 0.5 - tip.x,
+              Math.floor(key / image.width) + 0.5 - tip.y,
+            ) <= reach,
         );
         if (near.length > 0) {
           const fault = `tip ${end}: ${String(near.length)} solid pixels off in its head's reach`;
@@ -518,7 +510,7 @@ export const fanCase = async (h, kind, phase) => {
         }
         return { end, m };
       });
-    return { reversed: taken.map((k) => slots[k]), faults, measured, band, tips, marks };
+    return { reversed: fan.reverse, faults, measured, band, tips, marks };
   });
   const passing = golds.find((g) => g.faults.length === 0);
   const best = passing ?? [...golds].sort((a, b) => a.faults.length - b.faults.length)[0];

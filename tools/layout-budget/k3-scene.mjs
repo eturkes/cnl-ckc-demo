@@ -7,7 +7,19 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { ANCHORS, METRICS, frameFocus, frameFull } from '../../src/network/geometry.ts';
-import { BOUNDS, R6, bandCheck, curveSlabs, expectLine, massFaults, massOf } from './fidelity.mjs';
+import {
+  BOUNDS,
+  R6,
+  bandCheck,
+  bandFaults,
+  bounds,
+  curveSlabs,
+  expectLine,
+  legalFans,
+  massFaults,
+  massOf,
+} from './fidelity.mjs';
+import { headReach } from './k3.mjs';
 import { decodePng } from './png.mjs';
 
 /** @typedef {import('./fidelity.mjs').Primitive} Primitive */
@@ -53,12 +65,18 @@ export const subjects = (scene) => {
   const mixed = [...list]
     .filter((p) => reversed(p) > 0)
     .sort((a, b) => b.lines.length - a.lines.length)[0];
-  /** @param {(typeof list)[number]} p */
+  /** A pair's first line: its ends, middle and length, model px. @param {(typeof list)[number]} p */
   const middle = (p) => {
     const l = /** @type {(typeof list)[number]['lines'][number]} */ (p.lines[0]);
     const a = /** @type {{ x: number, y: number }} */ (at.get(l.source));
     const b = /** @type {{ x: number, y: number }} */ (at.get(l.target));
-    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, length: Math.hypot(b.x - a.x, b.y - a.y) };
+    return {
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
+      length: Math.hypot(b.x - a.x, b.y - a.y),
+      source: { x: a.x, y: a.y },
+      target: { x: b.x, y: b.y },
+    };
   };
   // A lone arrow: a single-line pair whose midpoint has no other concept within 60 model px and whose
   // ends have no other line within 40 (zoom 1 shows it alone).
@@ -85,8 +103,25 @@ export const subjects = (scene) => {
     anchor === undefined
   )
     throw new Error('the assets lack a K3 in-situ subject');
+  // A subject-null focus view (a rule's): the rule view drawing the most lines, the first by key.
+  const rules = Object.keys(scene.layout.focus)
+    .filter((k) => k.startsWith('rule:'))
+    .sort();
+  const counts = new Map(rules.map((k) => [k, 0]));
+  for (const l of scene.network.lines)
+    for (const o of l.occurrences) {
+      const key = `rule:${o.slice(0, o.indexOf('#'))}`;
+      if (counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  const rule = rules.reduce(
+    (best, k) => ((counts.get(k) ?? 0) > (counts.get(best) ?? 0) ? k : best),
+    rules[0] ?? '',
+  );
+  if (rule === '') throw new Error('the assets lack a rule focus view');
+  const origin = { x: anchor.x, y: anchor.y };
   return {
-    anchor: { lines: [], at: { x: anchor.x, y: anchor.y } },
+    rule,
+    anchor: { lines: [], at: { ...origin, length: 0, source: origin, target: origin } },
     fan26: { lines: widest.lines.map((l) => l.id), at: middle(widest) },
     fan31: { lines: mixed.lines.map((l) => l.id), at: middle(mixed) },
     arrow: { lines: lone.p.lines.map((l) => l.id), at: lone.m },
@@ -94,46 +129,119 @@ export const subjects = (scene) => {
   };
 };
 
+/** The in-situ subjects a view can name. @typedef {'fan26' | 'fan31' | 'arrow' | 'entering'} SubjectName */
+
 /**
- * The view script (Q3's static cameras): each view shows from the full fit or a focus view, then at
- * most one zoom about a canvas point.
+ * The view script (Q3's static cameras): each view shows the full fit or a focus view, then at most one
+ * zoom about a canvas point.
  *
- * @typedef {{ key: string, show: 'full' | { concept: string } | 'trace', zoom?: (fit: number) => number, at?: (canvas: { width: number, height: number }, fit: { zoom: number, pan: { x: number, y: number } }) => { x: number, y: number }, subject?: keyof ReturnType<typeof subjects> }} View
+ * @typedef {{ width: number, height: number }} CanvasSize
+ * @typedef {{ zoom: number, pan: { x: number, y: number } }} Camera
+ * @typedef {{
+ *   key: string,
+ *   show: 'full' | { focus: string },
+ *   zoom?: (fit: number) => number,
+ *   at?: (canvas: CanvasSize, fit: Camera, zoom: number) => { x: number, y: number },
+ *   subject?: SubjectName,
+ *   tips?: number,
+ * }} View  `tips` = how many of the subject's tips the view must hold on the image
  * @param {ReturnType<typeof subjects>} s
  * @returns {View[]}
  */
 export const views = (s) => {
-  /** @param {{ x: number, y: number }} p */
-  const fitAt =
-    (p) =>
-    (
-      /** @type {{ width: number, height: number }} */ _c,
-      /** @type {{ zoom: number, pan: { x: number, y: number } }} */ f,
-    ) => ({
-      x: p.x * f.zoom + f.pan.x,
-      y: p.y * f.zoom + f.pan.y,
-    });
+  /** @param {{ x: number, y: number }} p @returns {NonNullable<View['at']>} */
+  const fitAt = (p) => (_c, f) => ({ x: p.x * f.zoom + f.pan.x, y: p.y * f.zoom + f.pan.y });
+  /**
+   * The zoom point that lands model point `m` on the canvas point `to(canvas)`: a zoom about p moves the
+   * pan to p(1 − k) + pan·k (k = zoom / fit zoom), so p = (to − m·zoom − pan·k) / (1 − k).
+   *
+   * @param {{ x: number, y: number }} m @param {(c: CanvasSize) => { x: number, y: number }} to
+   * @returns {NonNullable<View['at']>}
+   */
+  const landing = (m, to) => (canvas, fit, zoom) => {
+    const k = zoom / fit.zoom;
+    if (k === 1) throw new Error('a view at its fit zoom cannot be placed by a zoom');
+    const t = to(canvas);
+    return {
+      x: (t.x - m.x * zoom - fit.pan.x * k) / (1 - k),
+      y: (t.y - m.y * zoom - fit.pan.y * k) / (1 - k),
+    };
+  };
+  /** @param {CanvasSize} c */
+  const centre = (c) => ({ x: c.width / 2, y: c.height / 2 });
+  /**
+   * The canvas centre moved a quarter of the canvas's short side along a pair's direction (`sign` ±1):
+   * an end placed there leaves its lines the longer way across the canvas.
+   *
+   * @param {{ length: number, source: { x: number, y: number }, target: { x: number, y: number } }} pair @param {number} sign
+   * @returns {(c: CanvasSize) => { x: number, y: number }}
+   */
+  const along = (pair, sign) => (c) => {
+    const d = (sign * 0.25 * Math.min(c.width, c.height)) / pair.length;
+    return {
+      x: c.width / 2 + (pair.target.x - pair.source.x) * d,
+      y: c.height / 2 + (pair.target.y - pair.source.y) * d,
+    };
+  };
+  const one = () => 1;
+  const { fan26, fan31, arrow, entering } = s;
   return [
     { key: 'fit', show: 'full' },
-    {
-      key: 'zoom1.25',
-      show: 'full',
-      zoom: (z) => z * 1.25,
-      at: (c) => ({ x: c.width / 2, y: c.height / 2 }),
-    },
+    { key: 'zoom1.25', show: 'full', zoom: (z) => z * 1.25, at: centre },
     {
       key: 'zoom1.6-off',
       show: 'full',
       zoom: (z) => z * 1.6,
       at: (c) => ({ x: 0.3 * c.width, y: 0.35 * c.height }),
     },
-    { key: 'zoom1-anchor', show: 'full', zoom: () => 1, at: fitAt(s.anchor.at) },
-    { key: 'fan26', show: 'full', zoom: () => 1, at: fitAt(s.fan26.at), subject: 'fan26' },
-    { key: 'fan31', show: 'full', zoom: () => 1, at: fitAt(s.fan31.at), subject: 'fan31' },
-    { key: 'arrow', show: 'full', zoom: () => 1, at: fitAt(s.arrow.at), subject: 'arrow' },
-    { key: 'entering', show: 'full', zoom: () => 1, at: fitAt(s.entering.at), subject: 'entering' },
-    { key: 'focus-acute', show: { concept: 'acute-pain' } },
-    { key: 'focus-opioid', show: { concept: 'opioid-therapy' } },
+    // Zoom 1 about an anchor's fit position: the anchor dot beside its non-anchor neighbours.
+    { key: 'zoom1-anchor', show: 'full', zoom: one, at: fitAt(s.anchor.at) },
+    // The widest one-way pair: its 26 heads at their shared tip, then its 26 parallel middles.
+    {
+      key: 'fan26-head',
+      show: 'full',
+      zoom: one,
+      at: landing(fan26.at.target, along(fan26.at, 1)),
+      subject: 'fan26',
+      tips: 1,
+    },
+    { key: 'fan26-mid', show: 'full', zoom: one, at: landing(fan26.at, centre), subject: 'fan26' },
+    // The 3/1 pair: its three heads at one end, its reverse line's head at the other.
+    {
+      key: 'fan31-head',
+      show: 'full',
+      zoom: one,
+      at: landing(fan31.at.target, along(fan31.at, 1)),
+      subject: 'fan31',
+      tips: 1,
+    },
+    {
+      key: 'fan31-tail',
+      show: 'full',
+      zoom: one,
+      at: landing(fan31.at.source, along(fan31.at, -1)),
+      subject: 'fan31',
+      tips: 1,
+    },
+    {
+      key: 'arrow',
+      show: 'full',
+      zoom: one,
+      at: landing(arrow.at, centre),
+      subject: 'arrow',
+      tips: 1,
+    },
+    // A line longer than any canvas, both ends out: its strokes enter and leave the image.
+    {
+      key: 'entering',
+      show: 'full',
+      zoom: one,
+      at: landing(entering.at, centre),
+      subject: 'entering',
+    },
+    { key: 'focus-acute', show: { focus: 'concept:acute-pain' } },
+    { key: 'focus-opioid', show: { focus: 'concept:opioid-therapy' } },
+    { key: 'focus-rule', show: { focus: s.rule } },
   ];
 };
 
@@ -159,14 +267,6 @@ const pairsOf = (lines) => {
   }
   return pairs;
 };
-
-/** Every way to choose r of n slots. @param {number} n @param {number} r @returns {number[][]} */
-const choose = (n, r) =>
-  r === 0
-    ? [[]]
-    : Array.from({ length: n }, (_, i) => i).flatMap((i) =>
-        choose(n - i - 1, r - 1).map((rest) => [i, ...rest.map((j) => j + i + 1)]),
-      );
 
 /**
  * The pixels the band leaves to other checks: label ink (alpha > 0 on the reference sheet, dilated
@@ -242,13 +342,11 @@ const command = async (h, scene, view) => {
   const gen =
     view.show === 'full'
       ? await page.evaluate(() => window.budget.showReal())
-      : view.show === 'trace'
-        ? h.refuse('input: the trace view is driven by the B4 harness, not this script')
-        : await page.evaluate((id) => window.budget.showConcept(id), view.show.concept);
+      : await page.evaluate((key) => window.budget.showFocus(key), view.show.focus);
   await h.drawn(gen);
   const commanded = await page.evaluate(() => window.budget.view());
   if (commanded === null) h.refuse('content: the page commanded no view');
-  /** @type {{ zoom: number, pan: { x: number, y: number } }} */
+  /** @type {Camera} */
   let camera;
   let nodes;
   /** @type {Set<string>} */
@@ -273,12 +371,13 @@ const command = async (h, scene, view) => {
       METRICS.maxZoom,
       Math.max(commanded.kind === 'full' ? fit.zoom : 1, view.zoom(fit.zoom)),
     );
-    const point = view.at(canvas, fit);
+    const point = view.at(canvas, fit, target);
     const before = await page.evaluate(
       ([z, x, y]) => window.budget.zoomTo(z, x, y),
       /** @type {[number, number, number]} */ ([target, point.x, point.y]),
     );
     await page.waitForFunction((n) => window.budget.drawMarks() > n, before);
+    // The renderer's own arithmetic (`zoomAt`), from the commanded zoom and point.
     camera = {
       zoom: target,
       pan: {
@@ -308,16 +407,21 @@ export const sheetOf = async (h, scene, view) => {
 
 /**
  * One whole-scene view through the arm: command it, predict its camera, capture the composite twice
- * (A/A), and grade the geometry against R6's expectation; mixed-direction pairs resolve their slots
- * at their own tips, pinned across the cell's views through `pinned`.
+ * (A/A), and grade the geometry against R6's expectation. A mixed-direction pair's slots are R6's to
+ * leave open: every assignment that scores best on the pair's own box is kept, and `pinned` holds the
+ * assignments still fitting every camera of the cell so far — none left is a fault.
  *
  * @param {SceneHarness} h
  * @param {NetworkScene} scene
  * @param {View} view
  * @param {ReturnType<typeof subjects>} named
- * @param {{ sheet: { width: number, height: number, rgba: ArrayLike<number> } | null, pinned: Map<string, string> }} at
+ * @param {{
+ *   sheet: { width: number, height: number, rgba: ArrayLike<number> } | null,
+ *   pinned: Map<string, Set<string>>,
+ *   legacy?: { width: number, height: number, rgba: ArrayLike<number> } | null,
+ * }} at  `legacy` = the Canvas 2D reference's capture of this view (compatibility, measured apart)
  */
-export const sceneCase = async (h, scene, view, named, { sheet, pinned }) => {
+export const sceneCase = async (h, scene, view, named, { sheet, pinned, legacy = null }) => {
   const { page, dpr } = h;
   const { box, camera, nodes, lineIds } = await command(h, scene, view);
 
@@ -368,6 +472,7 @@ export const sceneCase = async (h, scene, view, named, { sheet, pinned }) => {
       fill: await fillOf(n.id),
     });
   }
+  const disks = dots.map((d) => /** @type {Primitive} */ ({ kind: 'disk', c: d.c, r: d.r }));
   const lines = scene.network.lines.filter((l) => lineIds.has(l.id));
   const pairs = pairsOf(lines);
   const byId = new Map(lines.map((l) => [l.id, l]));
@@ -383,66 +488,62 @@ export const sceneCase = async (h, scene, view, named, { sheet, pinned }) => {
       lineWidth: METRICS.lineWidth,
     });
   };
-  /** Each pair's lines with their slots under a choice of reversed slots (indices). @param {{ forward: string[], reverse: string[] }} p @param {number[]} taken */
-  const placed = (p, taken) => {
-    const n = p.forward.length + p.reverse.length;
-    const slots = Array.from({ length: n }, (_, k) => k - (n - 1) / 2);
-    const free = slots.filter((_, k) => !taken.includes(k));
-    return [
-      ...p.forward.map((id, i) => ({ id, line: lineAt(id, /** @type {number} */ (free[i])) })),
-      ...p.reverse.map((id, i) => ({
-        id,
-        line: lineAt(id, -(slots[taken[i] ?? 0] ?? 0)),
-      })),
-    ];
-  };
+  /** @typedef {ReturnType<typeof legalFans>[number]} Fan */
+  /** Each pair's lines under one legal fan (a reverse line's bend is its pair-frame offset, negated). @param {{ forward: string[], reverse: string[] }} p @param {Fan} fan */
+  const placed = (p, fan) => [
+    ...p.forward.map((id, i) => ({ id, line: lineAt(id, fan.forward[i] ?? 0) })),
+    ...p.reverse.map((id, i) => ({ id, line: lineAt(id, -(fan.reverse[i] ?? 0)) })),
+  ];
+  const NONE = { forward: [], reverse: [] };
   const exempt = exemptOf(sheet, image, dots);
   const dotGroups = [...fills.keys()].map((name) => ({
+    name: `dots ${name.slice(2)}`,
     colour: /** @type {number[]} */ (fills.get(name)),
     prims: /** @type {Primitive[]} */ (
       dots.filter((d) => d.fill === name).map((d) => ({ kind: 'disk', c: d.c, r: d.r }))
     ),
   }));
-  // Mixed pairs: each choice graded on the band inside that pair's own box, the rest at their first choice.
-  /** @type {Map<string, number[]>} */
+  /** @type {Map<string, Fan>} */
   const choice = new Map();
   for (const [key, p] of pairs)
-    choice.set(key, choose(p.forward.length + p.reverse.length, p.reverse.length)[0] ?? []);
+    choice.set(key, legalFans(p.forward.length, p.reverse.length)[0] ?? NONE);
   const geometry = () => {
-    const placedAll = [...pairs].flatMap(([key, p]) => placed(p, choice.get(key) ?? []));
+    const placedAll = [...pairs].flatMap(([key, p]) => placed(p, choice.get(key) ?? NONE));
     return {
       placedAll,
       strokes: placedAll.map((x) => x.line.stroke),
       heads: placedAll.map((x) => x.line.head),
     };
   };
+  /** @type {string[]} */
   const faults = [];
+  // Mixed pairs: each legal fan scored on the band inside that pair's own box, the rest as they stand.
   for (const [key, p] of pairs) {
     if (p.reverse.length === 0) continue;
-    const options = choose(p.forward.length + p.reverse.length, p.reverse.length);
-    const pinnedChoice = pinned.get(key);
-    let best = { off: Infinity, taken: /** @type {number[]} */ ([]) };
-    for (const taken of options) {
-      choice.set(key, taken);
-      const own = placed(p, taken);
-      const pts = own.flatMap((x) => [
-        x.line.tip,
-        ...(x.line.head.kind === 'polygon' ? x.line.head.p : []),
-      ]);
-      const ends = own.flatMap((x) =>
-        x.line.stroke.kind === 'curve'
-          ? [x.line.stroke.a, x.line.stroke.c, x.line.stroke.b]
-          : x.line.stroke.kind === 'stroke'
-            ? [x.line.stroke.a, x.line.stroke.b]
-            : [],
-      );
-      const all = [...pts, ...ends];
+    const options = legalFans(p.forward.length, p.reverse.length);
+    const scores = options.map((fan) => {
+      choice.set(key, fan);
+      const all = placed(p, fan).flatMap((x) => {
+        const b = bounds(x.line.stroke);
+        return [
+          ...(x.line.head.kind === 'polygon' ? x.line.head.p : []),
+          { x: b.left, y: b.top },
+          { x: b.right, y: b.bottom },
+        ];
+      });
       const left = Math.max(0, Math.floor(Math.min(...all.map((q) => q.x)) - 6));
       const right = Math.min(image.width, Math.ceil(Math.max(...all.map((q) => q.x)) + 6));
       const top = Math.max(0, Math.floor(Math.min(...all.map((q) => q.y)) - 6));
       const bottom = Math.min(image.height, Math.ceil(Math.max(...all.map((q) => q.y)) + 6));
-      if (right <= left || bottom <= top) continue;
+      if (right <= left || bottom <= top) return Infinity;
       const { strokes, heads } = geometry();
+      /** @param {Primitive} prim */
+      const hits = (prim) => {
+        const b = bounds(prim);
+        return (
+          b.right >= left - 2 && b.left <= right + 2 && b.bottom >= top - 2 && b.top <= bottom + 2
+        );
+      };
       const local = {
         width: right - left,
         height: bottom - top,
@@ -451,52 +552,61 @@ export const sceneCase = async (h, scene, view, named, { sheet, pinned }) => {
       const localExempt = new Uint8Array(local.width * local.height);
       for (let y = top; y < bottom; y++)
         for (let x = left; x < right; x++) {
-          const src = 4 * (y * image.width + x);
-          const dst = 4 * ((y - top) * local.width + (x - left));
-          for (let c = 0; c < 4; c++) local.rgba[dst + c] = image.rgba[src + c] ?? 0;
+          const from = 4 * (y * image.width + x);
+          const to = 4 * ((y - top) * local.width + (x - left));
+          for (let c = 0; c < 4; c++) local.rgba[to + c] = image.rgba[from + c] ?? 0;
           localExempt[(y - top) * local.width + (x - left)] = exempt[y * image.width + x] ?? 0;
         }
-      const off = bandCheck(
+      return bandCheck(
         local,
         { x: left, y: top },
-        [{ colour: edge, prims: [...strokes, ...heads] }, ...dotGroups],
+        [
+          { colour: edge, prims: [...strokes, ...heads].filter(hits) },
+          ...dotGroups.map((g) => ({ ...g, prims: g.prims.filter(hits) })),
+        ],
         surface,
         localExempt,
       ).over;
-      if (off < best.off) best = { off, taken };
+    });
+    const best = Math.min(...scores);
+    // Off the image the pair shows nothing: every assignment stands.
+    if (best === Infinity) {
+      choice.set(key, options[0] ?? NONE);
+      continue;
     }
-    choice.set(key, best.taken);
-    const id = JSON.stringify(best.taken);
-    if (best.off !== Infinity) {
-      if (pinnedChoice !== undefined && pinnedChoice !== id)
-        faults.push(
-          `fan ${key.replace('\u0000', '|')}: slots ${id} here, ${pinnedChoice} at an earlier camera`,
-        );
-      pinned.set(key, id);
-    }
+    const texts = options.map((o) => JSON.stringify(o));
+    const tied = texts.filter((_, k) => scores[k] === best);
+    const prior = pinned.get(key);
+    const kept = prior === undefined ? tied : tied.filter((t) => prior.has(t));
+    if (kept.length === 0)
+      faults.push(
+        `fan ${key.replace('\u0000', '|')}: slots ${tied.join(' ')} here, ${[...(prior ?? [])].join(' ')} at the earlier cameras`,
+      );
+    else pinned.set(key, new Set(kept));
+    choice.set(key, options[texts.indexOf(kept[0] ?? tied[0] ?? '')] ?? NONE);
   }
   const { placedAll, strokes, heads } = geometry();
   const band = bandCheck(
     image,
     { x: 0, y: 0 },
-    [{ colour: edge, prims: [...strokes, ...heads] }, ...dotGroups],
+    [{ name: 'edge', colour: edge, prims: [...strokes, ...heads] }, ...dotGroups],
     surface,
     exempt,
   );
-  if (band.over > 0)
-    faults.push(
-      `band: ${String(band.over)} solid pixels off by up to ${String(band.worst)} codes, first at ${JSON.stringify(band.first)}`,
-    );
+  const marks = bandFaults(band);
+  faults.push(...marks.keys());
   // Named in-situ subjects: slabs on every measurable stretch of their lines + their tips' head unions.
   let measured = 0;
+  let tipsSeen = 0;
   if (view.subject !== undefined) {
-    const subjectLines = new Set(named[view.subject].lines);
+    const subject = view.subject;
+    const subjectLines = new Set(named[subject].lines);
     const own = placedAll.filter((x) => subjectLines.has(x.id));
     const others = [
       ...placedAll
         .filter((x) => !subjectLines.has(x.id))
         .flatMap((x) => [x.line.stroke, x.line.head]),
-      ...dots.map((d) => /** @type {Primitive} */ ({ kind: 'disk', c: d.c, r: d.r })),
+      ...disks,
     ];
     for (const [i, x] of own.entries()) {
       const s = x.line.stroke;
@@ -521,6 +631,7 @@ export const sceneCase = async (h, scene, view, named, { sheet, pinned }) => {
           slab: 8 * dpr,
           fg: edge,
           bg: surface,
+          exempt,
         },
       );
       for (const [k, m] of metrics.entries()) {
@@ -528,45 +639,97 @@ export const sceneCase = async (h, scene, view, named, { sheet, pinned }) => {
         measured += 1;
         if (m.width > BOUNDS.width)
           faults.push(
-            `${view.subject} line ${String(i)} slab ${String(k)} width off ${m.width.toFixed(3)} px`,
+            `${subject} line ${String(i)} slab ${String(k)} width off ${m.width.toFixed(3)} px`,
           );
         if (m.centre > BOUNDS.centre)
           faults.push(
-            `${view.subject} line ${String(i)} slab ${String(k)} centre off ${m.centre.toFixed(3)} px`,
+            `${subject} line ${String(i)} slab ${String(k)} centre off ${m.centre.toFixed(3)} px`,
           );
       }
     }
-    const tips = [...new Set(own.map((x) => `${x.line.tip.x},${x.line.tip.y}`))].map(
-      (k) => own.find((x) => `${x.line.tip.x},${x.line.tip.y}` === k)?.line.tip,
+    // Each distinct tip whose mass window lies on the image: the union of the heads and stroke ends there.
+    const window = (R6.arrowLength + 3) * dpr;
+    const reach = headReach(dpr);
+    const tips = [
+      ...new Map(
+        own.map((x) => [`${String(x.line.tip.x)},${String(x.line.tip.y)}`, x.line.tip]),
+      ).values(),
+    ].filter(
+      (tip) =>
+        tip.x - window >= 0 &&
+        tip.y - window >= 0 &&
+        tip.x + window <= image.width &&
+        tip.y + window <= image.height,
     );
+    tipsSeen = tips.length;
     for (const tip of tips) {
-      if (tip === undefined) continue;
-      const r = (R6.arrowLength + 3) * dpr;
       const m = massOf(
         image,
         { x: 0, y: 0 },
         {
           window: (x, y) =>
-            Math.hypot(x - tip.x, y - tip.y) <= r &&
+            Math.hypot(x - tip.x, y - tip.y) <= window &&
             exempt[Math.floor(y) * image.width + Math.floor(x)] !== 1,
-          box: { left: tip.x - r, right: tip.x + r, top: tip.y - r, bottom: tip.y + r },
+          box: {
+            left: tip.x - window,
+            right: tip.x + window,
+            top: tip.y - window,
+            bottom: tip.y + window,
+          },
           gold: [...strokes, ...heads],
-          exclude: dots.map((d) => /** @type {Primitive} */ ({ kind: 'disk', c: d.c, r: d.r })),
+          exclude: disks,
           fg: edge,
           bg: surface,
         },
       );
-      faults.push(...massFaults(`${view.subject} tip`, m));
+      faults.push(...massFaults(`${subject} tip`, m));
+      // As on the isolated fans: the band's misses inside the heads' reach are this tip's.
+      const near = [...band.keys.keys()].filter(
+        (key) =>
+          Math.hypot(
+            (key % image.width) + 0.5 - tip.x,
+            Math.floor(key / image.width) + 0.5 - tip.y,
+          ) <= reach,
+      );
+      if (near.length > 0) {
+        const fault = `${subject} tip: ${String(near.length)} solid pixels off in its head's reach`;
+        faults.push(fault);
+        marks.set(fault, [...(marks.get(fault) ?? []), ...near]);
+      }
     }
-    if (measured === 0) faults.push(`${view.subject}: no measurable slab`);
+    if (tips.length < (view.tips ?? 0))
+      faults.push(`${subject}: ${String(tips.length)} of ${String(view.tips)} tips on the image`);
+    if (measured === 0) faults.push(`${subject}: no measurable slab`);
+  }
+  // Legacy compatibility (K3, scientist-7 S2): raw bytes against the Canvas 2D reference's capture of
+  // the same view — a measurement, never a bound.
+  let compatibility = null;
+  if (legacy !== null) {
+    let differ = legacy.width === image.width && legacy.height === image.height ? 0 : Infinity;
+    let worst = 0;
+    for (let k = 0; differ !== Infinity && k < image.rgba.length; k += 4) {
+      const d = Math.max(
+        Math.abs((image.rgba[k] ?? 0) - (legacy.rgba[k] ?? 0)),
+        Math.abs((image.rgba[k + 1] ?? 0) - (legacy.rgba[k + 1] ?? 0)),
+        Math.abs((image.rgba[k + 2] ?? 0) - (legacy.rgba[k + 2] ?? 0)),
+      );
+      if (d > 0) differ += 1;
+      worst = Math.max(worst, d);
+    }
+    compatibility = { differ, worst };
   }
   return {
     key: view.key,
+    image,
     camera,
     cameraOff,
     repeat,
     band,
+    marks,
+    off: new Set(band.keys.keys()),
     measured,
+    tips: tipsSeen,
+    compatibility,
     exempted: exempt.reduce((n, v) => n + v, 0),
     faults: [
       ...(repeat !== 0 ? [`repeat: ${String(repeat)} bytes differ between two captures`] : []),
@@ -580,17 +743,19 @@ export const sceneCase = async (h, scene, view, named, { sheet, pinned }) => {
 
 /**
  * K3's controls on whole scenes (`arm-faults.ts`): the views each runs on → the predicate that must
- * refuse it beyond the clean view.
+ * refuse it beyond the clean view (`beyondClean`).
  */
 export const K3_SCENE_CONTROLS = Object.freeze({
-  'stale-camera': { expect: /^band: /u, views: ['fit', 'arrow', 'focus-acute'] },
-  'dot-colour': { expect: /^band: /u, views: ['fit', 'focus-opioid'] },
+  'stale-camera': { expect: /^band /u, views: ['fit', 'arrow', 'focus-acute'] },
+  'dot-colour': { expect: /^band dots /u, views: ['fit', 'focus-opioid'] },
+  'edge-colour': { expect: /^band edge: /u, views: ['arrow', 'focus-rule'] },
   'no-head': {
-    expect: /^(?:arrow|fan26|fan31) tip: mass off/u,
-    views: ['arrow', 'fan26', 'fan31'],
+    expect: /^(?:arrow|fan26|fan31) tip: /u,
+    views: ['arrow', 'fan26-head', 'fan31-head', 'fan31-tail'],
   },
+  'wrong-tangent': { expect: /^fan26 tip: /u, views: ['fan26-head'] },
   'fan-chords': {
-    expect: /^(?:fan26|fan31) line \d+ slab \d+ (?:centre|width) off|^band: /u,
-    views: ['fan26', 'fan31'],
+    expect: /^(?:fan26|fan31) line \d+ slab \d+ (?:centre|width) off|^band (?:edge|background): /u,
+    views: ['fan26-mid', 'fan31-head'],
   },
 });

@@ -237,6 +237,52 @@ export const expectLine = ({ a, b, radius, bend, side = 1, dpr, lineWidth }) => 
   };
 };
 
+/**
+ * R6's legal fans for one unordered pair (`.agent/contracts/g4.md` R6): its n lines draw as n distinct
+ * paths whose midpoint offsets form the multiset |k − (n − 1)/2| steps; reflection is free and which
+ * line takes which offset is unobserved. A path = its direction + its signed offset in the pair's frame,
+ * so two lines of one direction never share a signed offset, while a forward and a reverse line may.
+ * Each fan = the signed offsets (steps, pair frame) its forward lines take and those its reverse lines
+ * take; a one-way pair has exactly one.
+ *
+ * @param {number} forward @param {number} reverse
+ * @returns {{ forward: number[], reverse: number[] }[]}
+ */
+export const legalFans = (forward, reverse) => {
+  const n = forward + reverse;
+  /** Each distinct magnitude with how many lines take it (1 at the middle of an odd fan, else 2). @type {[number, number][]} */
+  const magnitudes = [];
+  for (let k = 0; k < n; k++) {
+    const m = Math.abs(k - (n - 1) / 2);
+    const row = magnitudes.find(([v]) => v === m);
+    if (row === undefined) magnitudes.push([m, 1]);
+    else row[1] += 1;
+  }
+  /** The signed sets `count` lines of one direction can take at magnitude m. @param {number} m @param {number} count @returns {number[][]} */
+  const signed = (m, count) =>
+    count === 0 ? [[]] : m === 0 ? [[0]] : count === 1 ? [[m], [-m]] : [[-m, m]];
+  /** @param {number} i @param {number[]} f @param {number[]} r @returns {{ forward: number[], reverse: number[] }[]} */
+  const walk = (i, f, r) => {
+    const row = magnitudes[i];
+    if (row === undefined)
+      return f.length === forward && r.length === reverse
+        ? [{ forward: [...f].sort((a, b) => a - b), reverse: [...r].sort((a, b) => a - b) }]
+        : [];
+    const [m, count] = row;
+    const out = [];
+    for (let toForward = 0; toForward <= count; toForward++) {
+      const toReverse = count - toForward;
+      // The middle offset (0) is one path per direction at most; so is each signed side.
+      if (m === 0 && (toForward > 1 || toReverse > 1)) continue;
+      if (f.length + toForward > forward || r.length + toReverse > reverse) continue;
+      for (const a of signed(m, toForward))
+        for (const b of signed(m, toReverse)) out.push(...walk(i + 1, [...f, ...a], [...r, ...b]));
+    }
+    return out;
+  };
+  return walk(0, [], []);
+};
+
 /** Signed distance to a butt-capped box from a to b, half width h. @param {{ a: Point, b: Point, h: number }} s @param {number} x @param {number} y */
 const boxSdf = (s, x, y) => {
   const length = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
@@ -435,7 +481,11 @@ export const gridCoverage = (grid, px, py) => {
  */
 export const bandCheck = (image, offset, groups, bg, exempt) => {
   const layers = [...groups]
-    .map((g, k) => ({ colour: g.colour, grid: gridOf(g.prims, 1), name: g.name ?? `group ${String(k)}` }))
+    .map((g, k) => ({
+      colour: g.colour,
+      grid: gridOf(g.prims, 1),
+      name: g.name ?? `group ${String(k)}`,
+    }))
     .reverse();
   let worst = 0;
   /** @type {{ x: number, y: number, want: string } | null} */
@@ -485,7 +535,11 @@ export const bandCheck = (image, offset, groups, bg, exempt) => {
         first ??= { x: px + offset.x, y: py + offset.y, want: label };
         if (off.length < 4096) off.push({ x, y });
         keys.set(py * image.width + px, label);
-        const row = (by[label] ??= { n: 0, worst: 0, first: { x: px + offset.x, y: py + offset.y } });
+        const row = (by[label] ??= {
+          n: 0,
+          worst: 0,
+          first: { x: px + offset.x, y: py + offset.y },
+        });
         row.n += 1;
         row.worst = Math.max(row.worst, error);
       }
@@ -537,7 +591,7 @@ export const beyondClean = (control, clean) => {
   const keys = new Set(clean.faults.map(faultKey));
   return control.faults.filter((f) => {
     const pixels = control.marks.get(f);
-    return pixels === undefined ? !keys.has(faultKey(f)) : !keys.has(faultKey(f)); // RED-WITNESS old rule
+    return pixels === undefined ? !keys.has(faultKey(f)) : pixels.some((k) => !clean.off.has(k));
   });
 };
 
@@ -545,16 +599,17 @@ export const beyondClean = (control, clean) => {
  * Q2's local slabs along a curve (K3b): pixels within h + 3 of its centreline, each placed by its
  * nearest piece at arc length s and signed normal n; per slab of `slab` device px of arc from `from`
  * to `to`, width = Σa / slab and centre = Σa·n / Σa for the capture and for the gold (this curve
- * alone). A slab meeting another primitive within 1 device px is occluded; one whose radius of
- * curvature falls below h + 3 is irregular — neither is measured (K3b: unmeasurable ≠ zero deviation).
+ * alone). A slab meeting another primitive within 1 device px, or an `exempt` pixel (label ink), is
+ * occluded; one whose radius of curvature falls below h + 3 is irregular; one whose tube leaves the
+ * image is clipped — none is measured (K3b: unmeasurable ≠ zero deviation).
  *
  * @param {Image} image
  * @param {Offset} offset
  * @param {Primitive} curve  a 'curve' or 'stroke' primitive
  * @param {readonly Primitive[]} others
- * @param {{ from: number, to: number, slab: number, fg: readonly number[], bg: readonly number[] }} at
+ * @param {{ from: number, to: number, slab: number, fg: readonly number[], bg: readonly number[], exempt?: Uint8Array }} at  `exempt`: 1 per image pixel another check grades
  */
-export const curveSlabs = (image, offset, curve, others, { from, to, slab, fg, bg }) => {
+export const curveSlabs = (image, offset, curve, others, { from, to, slab, fg, bg, exempt }) => {
   const pieces =
     curve.kind === 'curve'
       ? curve.pieces
@@ -573,6 +628,8 @@ export const curveSlabs = (image, offset, curve, others, { from, to, slab, fg, b
   const near = gridOf(others, 1);
   /** @type {Map<number, { d: number, s: number, n: number }>} */
   const best = new Map();
+  /** Arc spans of the pieces whose tubes leave the image. @type {[number, number][]} */
+  const clippedArcs = [];
   for (const [k, p] of pieces.entries()) {
     const ex = p.b.x - p.a.x;
     const ey = p.b.y - p.a.y;
@@ -584,6 +641,14 @@ export const curveSlabs = (image, offset, curve, others, { from, to, slab, fg, b
     const x1 = Math.min(image.width - 1, Math.ceil(Math.max(p.a.x, p.b.x) + reach - offset.x));
     const y0 = Math.max(0, Math.floor(Math.min(p.a.y, p.b.y) - reach - offset.y));
     const y1 = Math.min(image.height - 1, Math.ceil(Math.max(p.a.y, p.b.y) + reach - offset.y));
+    // A piece whose tube leaves the image clips every slab it meets.
+    if (
+      Math.min(p.a.x, p.b.x) - reach - offset.x < 0 ||
+      Math.max(p.a.x, p.b.x) + reach - offset.x > image.width ||
+      Math.min(p.a.y, p.b.y) - reach - offset.y < 0 ||
+      Math.max(p.a.y, p.b.y) + reach - offset.y > image.height
+    )
+      clippedArcs.push([arc[k] ?? 0, arc[k + 1] ?? 0]);
     for (let py = y0; py <= y1; py++)
       for (let px = x0; px <= x1; px++) {
         const X = px + offset.x + 0.5 - p.a.x;
@@ -621,6 +686,7 @@ export const curveSlabs = (image, offset, curve, others, { from, to, slab, fg, b
     goldN: 0,
     occluded: false,
     irregular: irregular(from + i * slab, from + (i + 1) * slab),
+    clipped: clippedArcs.some(([s0, s1]) => s1 > from + i * slab && s0 < from + (i + 1) * slab),
   }));
   for (const [key, { d, s, n }] of best) {
     if (d > reach || s < from || s >= from + count * slab) continue;
@@ -629,7 +695,7 @@ export const curveSlabs = (image, offset, curve, others, { from, to, slab, fg, b
     const py = Math.floor(key / image.width);
     const x = px + offset.x;
     const y = py + offset.y;
-    if (near.sdf(x + 0.5, y + 0.5) <= 1) {
+    if (near.sdf(x + 0.5, y + 0.5) <= 1 || exempt?.[key] === 1) {
       cell.occluded = true;
       continue;
     }
@@ -646,9 +712,10 @@ export const curveSlabs = (image, offset, curve, others, { from, to, slab, fg, b
     cell.goldN += gold * n;
   }
   return sums.map((c) => ({
-    measured: !c.occluded && !c.irregular,
+    measured: !c.occluded && !c.irregular && !c.clipped,
     occluded: c.occluded,
     irregular: c.irregular,
+    clipped: c.clipped,
     width: Math.abs(c.got - c.gold) / slab,
     centre: c.got > 0 && c.gold > 0 ? Math.abs(c.gotN / c.got - c.goldN / c.gold) : Infinity,
   }));

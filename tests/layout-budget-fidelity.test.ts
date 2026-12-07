@@ -17,6 +17,7 @@ import {
   expectLine,
   gridCoverage,
   gridOf,
+  legalFans,
   massFaults,
   massOf,
   sdf,
@@ -613,7 +614,9 @@ describe("g4d K3's control rule (scientist-7 S4)", () => {
       // One background pixel 18 px above the tip: past any head's reach (16.2 px at DPR 2), inside the
       // old (7 + 3) px window. The band names it; the tip takes no credit for it.
       const far = await graded(false, (rgba, key) => off(rgba, key(0, -18)));
-      expect(far.faults.some((f) => f.startsWith('band background: 1 solid pixels off'))).toBe(true);
+      expect(far.faults.some((f) => f.startsWith('band background: 1 solid pixels off'))).toBe(
+        true,
+      );
       expect.soft(beyondClean(far, clean).filter((f) => tipFault.test(f))).toEqual([]);
       // A miss the clean capture already makes inside the reach vouches for nothing…
       const stale = await graded(false, (rgba, key) => off(rgba, key(0, -13)));
@@ -630,4 +633,39 @@ describe("g4d K3's control rule (scientist-7 S4)", () => {
       expect(beyondClean(wrong, undefined)).toEqual([]);
     },
   );
+});
+
+describe("g4d K3 R6's legal fans", () => {
+  it('F12 a pair draws n distinct paths over the multiset |k − (n − 1)/2|: one fan one-way, every side choice across directions', () => {
+    // One-way: both sides of each magnitude, the middle once — exactly one fan.
+    expect(legalFans(3, 0)).toEqual([{ forward: [-1, 0, 1], reverse: [] }]);
+    expect(legalFans(26, 0)).toHaveLength(1);
+    expect(legalFans(26, 0)[0]?.forward).toEqual(Array.from({ length: 26 }, (_, k) => k - 12.5));
+    // 1/1: each line on either side — the same side included, the two paths differing by direction.
+    expect(legalFans(1, 1)).toHaveLength(4);
+    expect(legalFans(1, 1)).toContainEqual({ forward: [0.5], reverse: [0.5] });
+    // 3/1: the reverse line takes 0.5 or 1.5 on either side; the forward 0.5s (or 1.5s) then split.
+    expect(legalFans(3, 1)).toHaveLength(8);
+    holds(
+      fc.property(fc.integer({ min: 0, max: 5 }), fc.integer({ min: 0, max: 3 }), (f, r) => {
+        const n = f + r;
+        const want = Array.from({ length: n }, (_, k) => Math.abs(k - (n - 1) / 2)).sort(
+          (a, b) => a - b,
+        );
+        const fans = legalFans(f, r);
+        if (n > 0 && fans.length === 0) return false;
+        const seen = new Set<string>();
+        for (const fan of fans) {
+          const magnitudes = [...fan.forward, ...fan.reverse].map(Math.abs).sort((a, b) => a - b);
+          if (JSON.stringify(magnitudes) !== JSON.stringify(want)) return false;
+          // Distinct paths: no two lines of one direction on one signed offset.
+          if (new Set(fan.forward).size !== f || new Set(fan.reverse).size !== r) return false;
+          const key = JSON.stringify(fan);
+          if (seen.has(key)) return false;
+          seen.add(key);
+        }
+        return true;
+      }),
+    );
+  });
 });

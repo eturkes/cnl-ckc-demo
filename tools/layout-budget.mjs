@@ -54,7 +54,7 @@ import {
   fanCase,
   primitiveCase,
 } from './layout-budget/k3.mjs';
-import { beyondClean } from './layout-budget/fidelity.mjs';
+import { beyondClean, faultKey } from './layout-budget/fidelity.mjs';
 import {
   K3_SCENE_CONTROLS,
   loadAssets,
@@ -78,6 +78,8 @@ const DIST = join(ROOT, 'node_modules/.cache/cnl-ckc-demo/layout-budget/dist');
 const ARM_DIGEST = '0c4718d843ac8fbea4f68e4976971321d95990becdd595a390413ad3cbbc817f';
 const WHOLE_RUN = 8 * 3600_000;
 const TRIAL_TIMEOUT = 60_000;
+/** One K3 fidelity cell (untimed): its whole case list in one unit. */
+const UNTIMED_TIMEOUT = 3_600_000;
 /** A leg's last camera revision must draw within this (ms): arm B frames last 0.3–2.2 s. */
 const DRAIN_TIMEOUT = 20_000;
 const CPU_RATE = 4;
@@ -142,9 +144,9 @@ const PAN_SPEED = 40;
  *   before: Admission | null, after: Admission | null, gpu: Record<string, unknown> | null,
  *   period: number | null, contention: ReturnType<ReturnType<typeof contention>> | null,
  *   units: unknown[] }} BatchRecord
- * @typedef {{ verdict: Verdict | 'pilot', summary: string, control?: boolean,
- *   [key: string]: unknown }} ClaimInput
- * @typedef {ClaimInput & { name: string, computed: Verdict | 'pilot' }} Claim
+ * @typedef {{ verdict: Verdict | 'pilot' | 'measured', summary: string, control?: boolean,
+ *   [key: string]: unknown }} ClaimInput  `measured` = a reading reported beside the grade, never a verdict
+ * @typedef {ClaimInput & { name: string, computed: Verdict | 'pilot' | 'measured' }} Claim
  */
 
 /** A trial the contract refuses (trace, clock, input, content, miss): recorded, never a sample. */
@@ -365,13 +367,14 @@ const serve = () =>
 /**
  * @param {Browser} browser
  * @param {Viewport} vp
- * @param {{ arm?: string, cold?: boolean, fault?: string, throttle?: boolean }} [options] `throttle`
- *   false = an untimed page (K3) at host CPU speed
+ * @param {{ arm?: string, cold?: boolean, fault?: string, throttle?: boolean, theme?: string }} [options]
+ *   `throttle` false = an untimed page (K3) at host CPU speed; `theme` = the shipped theme the page
+ *   opens in (K3: before any token is read)
  */
 const newPage = async (
   browser,
   vp,
-  { arm = campaignArm, cold = false, fault, throttle = true } = {},
+  { arm = campaignArm, cold = false, fault, throttle = true, theme } = {},
 ) => {
   const v = VIEWPORTS[vp];
   const context = await browser.newContext({
@@ -391,7 +394,7 @@ const newPage = async (
   }
   armOfPage.set(page, arm);
   await page.goto(
-    `${origin}/index.html?arm=${arm}&w=${String(v.canvas.w)}&h=${String(v.canvas.h)}${fault === undefined ? '' : `&fault=${encodeURIComponent(fault)}`}`,
+    `${origin}/index.html?arm=${arm}&w=${String(v.canvas.w)}&h=${String(v.canvas.h)}${fault === undefined ? '' : `&fault=${encodeURIComponent(fault)}`}${theme === undefined ? '' : `&theme=${theme}`}`,
   );
   // A hidden page is throttled whatever the switches say (researcher-6 T8).
   if ((await page.evaluate(() => document.visibilityState)) !== 'visible')
@@ -1579,9 +1582,12 @@ const withTimeout = (promise, ms, what) =>
  * @param {Viewport} vp
  * @param {number} count
  * @param {(browser: Browser, period: number, i: number) => Promise<T>} unit
+ * @param {{ untimed?: boolean }} [options] `untimed` (K3 fidelity): nothing in the batch is a duration, so
+ *   host admission is not asked; the GPU and refresh checks stay
  * @returns {Promise<BatchRecord & { units: (T | Refused)[] }>}
  */
-const batch = async (label, vp, count, unit) => {
+const batch = async (label, vp, count, unit, { untimed = false } = {}) => {
+  const admit = !noAdmission && !untimed;
   /** @type {BatchRecord & { units: (T | Refused)[] }} */
   const record = {
     label,
@@ -1596,7 +1602,8 @@ const batch = async (label, vp, count, unit) => {
     units: [],
   };
   batches.push(record);
-  if (noAdmission) record.status = 'inconclusive: host (admission skipped)';
+  if (untimed) record.status = 'ok';
+  else if (noAdmission) record.status = 'inconclusive: host (admission skipped)';
   else {
     record.before = await awaitAdmission(deadline(), log);
     if (!record.before.admitted) {
@@ -1625,7 +1632,7 @@ const batch = async (label, vp, count, unit) => {
         record.units.push(
           await withTimeout(
             unit(browser, period, i),
-            TRIAL_TIMEOUT * 10,
+            untimed ? UNTIMED_TIMEOUT : TRIAL_TIMEOUT * 10,
             `${label} unit ${String(i)}`,
           ),
         );
@@ -1642,7 +1649,7 @@ const batch = async (label, vp, count, unit) => {
     await browser.close();
     record.contention = stop();
   }
-  if (!noAdmission && record.status === 'ok') {
+  if (admit && record.status === 'ok') {
     record.after = await admission();
     // The reason stays with the batch: foreign load and a throttled CPU read apart (D1).
     if (!record.after.admitted)
@@ -1691,10 +1698,13 @@ const ASSUMPTION = "assumes one callback's two canvas updates co-present (g4i W4
 const claims = [];
 /** g4d K3's fidelity results, per arm (untimed). @type {unknown[]} */
 const fidelityRecord = [];
-/** @param {string} name @param {ClaimInput} claim */
-const recordClaim = (name, claim) => {
+/** @param {string} name @param {ClaimInput} claim @param {boolean} [untimed] a K3 fidelity claim: no duration in it, so admission never reads on it */
+const recordClaim = (name, claim, untimed = false) => {
   // `computed` = the grader's verdict; `verdict` = what the run may claim (unadmitted → inconclusive).
-  const verdict = noAdmission && claim.verdict !== 'pilot' ? 'inconclusive' : claim.verdict;
+  const verdict =
+    noAdmission && !untimed && claim.verdict !== 'pilot' && claim.verdict !== 'measured'
+      ? 'inconclusive'
+      : claim.verdict;
   claims.push({ ...claim, name, computed: claim.verdict, verdict });
   log(
     `${name}: ${verdict}${verdict === claim.verdict ? '' : ` (computed ${claim.verdict}, host unadmitted)`} — ${claim.summary}${claim.control === true ? '' : `; ${ASSUMPTION}`}`,
@@ -2279,151 +2289,170 @@ const THEMES = /** @type {const} */ (['light', 'dark']);
 /** @param {Viewport} vp @param {(typeof THEMES)[number]} theme */
 const fidelityCell = async (vp, theme) => {
   const cell = `${String(vp)} ${theme}`;
-  const b = await batch(`fidelity ${campaignArm} ${cell}`, vp, 1, async (browser) => {
-    /**
-     * @template T
-     * @param {import('./layout-budget/arms.mjs').Arm} arm
-     * @param {string | undefined} fault
-     * @param {(h: import('./layout-budget/k3.mjs').Harness) => Promise<T[]>} run
-     * @returns {Promise<T[]>}
-     */
-    const cases = async (arm, fault, run) => {
-      const { context, page, cdp } = await newPage(
-        browser,
-        vp,
-        fault === undefined ? { arm, throttle: false } : { arm, fault, throttle: false },
-      );
-      try {
-        await opened(page, cdp, vp);
-        await page.evaluate((t) => {
-          document.documentElement.dataset['theme'] = t;
-        }, theme);
-        if (tokens.edge.length === 0) {
-          tokens.edge = await page.evaluate(() => window.budget.token('--graph-edge'));
-          tokens.surface = await page.evaluate(() => window.budget.token('--surface-sunken'));
+  const b = await batch(
+    `fidelity ${campaignArm} ${cell}`,
+    vp,
+    1,
+    async (browser) => {
+      /**
+       * @template T
+       * @param {import('./layout-budget/arms.mjs').Arm} arm
+       * @param {string | undefined} fault
+       * @param {(h: import('./layout-budget/k3.mjs').Harness) => Promise<T[]>} run
+       * @returns {Promise<T[]>}
+       */
+      const cases = async (arm, fault, run) => {
+        const { context, page, cdp } = await newPage(
+          browser,
+          vp,
+          fault === undefined
+            ? { arm, throttle: false, theme }
+            : { arm, fault, throttle: false, theme },
+        );
+        try {
+          await opened(page, cdp, vp);
+          if (tokens.edge.length === 0) {
+            tokens.edge = await page.evaluate(() => window.budget.token('--graph-edge'));
+            tokens.surface = await page.evaluate(() => window.budget.token('--surface-sunken'));
+          }
+          /** @type {import('./layout-budget/k3.mjs').Harness} */
+          const h = {
+            page,
+            dpr: VIEWPORTS[vp].dpr,
+            show: async (scene) => {
+              const gen = await page.evaluate((s) => window.budget.showScene(s), scene);
+              await drawn(page, gen);
+              await sleep(100);
+            },
+            refuse: (message) => {
+              throw new Refusal(message);
+            },
+            integrity: arm === 'canvas',
+            drawn: (gen) => drawn(page, gen),
+            save: (name, png) => {
+              if (!flag('--shots')) return;
+              const dir = join(
+                out,
+                'fidelity',
+                `${String(vp)}-${theme}-${arm}${fault === undefined ? '' : `-${fault}`}`,
+              );
+              mkdirSync(dir, { recursive: true });
+              writeFileSync(join(dir, `${name}.png`), png);
+            },
+          };
+          return await run(h);
+        } finally {
+          await context.close();
         }
-        /** @type {import('./layout-budget/k3.mjs').Harness} */
-        const h = {
-          page,
-          dpr: VIEWPORTS[vp].dpr,
-          show: async (scene) => {
-            const gen = await page.evaluate((s) => window.budget.showScene(s), scene);
-            await drawn(page, gen);
-            await sleep(100);
-          },
-          refuse: (message) => {
-            throw new Refusal(message);
-          },
-          integrity: arm === 'canvas',
-          drawn: (gen) => drawn(page, gen),
-          save: (name, png) => {
-            if (!flag('--shots')) return;
-            const dir = join(
-              out,
-              'fidelity',
-              `${String(vp)}-${theme}-${arm}${fault === undefined ? '' : `-${fault}`}`,
+      };
+      /** @param {import('./layout-budget/k3.mjs').Harness} h @param {readonly number[]} phases */
+      const primitives = async (h, phases) => {
+        const results = [];
+        for (const name of /** @type {(keyof typeof DIRECTIONS)[]} */ (Object.keys(DIRECTIONS)))
+          for (const phase of phases) results.push(await primitiveCase(h, name, phase));
+        return results;
+      };
+      /**
+       * @param {import('./layout-budget/k3.mjs').Harness} h
+       * @param {readonly (keyof typeof FANS)[]} kinds
+       * @param {readonly number[]} phases
+       */
+      const fans = async (h, kinds, phases) => {
+        const results = [];
+        for (const kind of kinds)
+          for (const phase of phases) results.push(await fanCase(h, kind, phase));
+        return results;
+      };
+      const allFans = /** @type {(keyof typeof FANS)[]} */ (Object.keys(FANS));
+      /** @type {{ edge: number[], surface: number[] }} */
+      const tokens = { edge: [], surface: [] };
+      // `--scenes-only`: a development run of the whole-scene part alone (never a qualification).
+      const scenesOnly = flag('--scenes-only');
+      const positives = scenesOnly
+        ? []
+        : await cases(campaignArm, undefined, (h) => primitives(h, PHASES));
+      const fanPositives = scenesOnly
+        ? []
+        : await cases(campaignArm, undefined, (h) => fans(h, allFans, [0, 0.5]));
+      // Whole scenes: the reference label sheet per view first, then the arm at the same views.
+      const sheets = await cases('faults', 'labels-only', async (h) => {
+        const out = [];
+        for (const v of sceneViews) out.push(await sheetOf(h, assets, v));
+        return out;
+      });
+      /**
+       * @param {import('./layout-budget/k3.mjs').Harness} h @param {readonly string[]} keys
+       * @param {readonly ({ width: number, height: number, rgba: ArrayLike<number> } | undefined)[]} [legacy] per view
+       */
+      const scenes = async (h, keys, legacy = []) => {
+        /** @type {Map<string, Set<string>>} */
+        const pinned = new Map();
+        const out = [];
+        for (const [i, v] of sceneViews.entries())
+          if (keys.includes(v.key))
+            out.push(
+              await sceneCase(h, assets, v, named, {
+                sheet: sheets[i] ?? null,
+                pinned,
+                legacy: legacy[i] ?? null,
+              }),
             );
-            mkdirSync(dir, { recursive: true });
-            writeFileSync(join(dir, `${name}.png`), png);
-          },
-        };
-        return await run(h);
-      } finally {
-        await context.close();
+        return out;
+      };
+      const everyView = sceneViews.map((v) => v.key);
+      // Legacy compatibility (scientist-7 S2): a candidate's raw bytes against the Canvas 2D reference's
+      // capture of each view, measured apart from the grade.
+      const legacy =
+        campaignArm === 'canvas'
+          ? []
+          : (await cases('canvas', undefined, (h) => scenes(h, everyView))).map((c) => c.image);
+      const scenePositives = await cases(campaignArm, undefined, (h) =>
+        scenes(h, everyView, legacy),
+      );
+      /** @type {{ fault: string, expect: string | null, cases: { name: string, phase: number, faults: string[], marks: Map<string, number[]> }[] }[]} */
+      const controls = [];
+      if (campaignArm === 'canvas') {
+        for (const [fault, expect] of Object.entries(scenesOnly ? {} : K3_CONTROLS))
+          controls.push({
+            fault,
+            expect: expect.source,
+            cases: await cases('faults', fault, (h) => primitives(h, [0, 0.5])),
+          });
+        for (const [fault, spec] of Object.entries(K3_SCENE_CONTROLS))
+          controls.push({
+            fault,
+            expect: spec.expect.source,
+            cases: (await cases('faults', fault, (h) => scenes(h, spec.views))).map((c) => ({
+              name: c.key,
+              phase: 0,
+              faults: c.faults,
+              marks: c.marks,
+            })),
+          });
+        for (const [fault, spec] of Object.entries(scenesOnly ? {} : K3_FAN_CONTROLS))
+          controls.push({
+            fault,
+            expect: spec.expect === null ? null : spec.expect.source,
+            cases: await cases('faults', fault, (h) =>
+              fans(h, /** @type {(keyof typeof FANS)[]} */ (spec.fans), [0, 0.5]),
+            ),
+          });
       }
-    };
-    /** @param {import('./layout-budget/k3.mjs').Harness} h @param {readonly number[]} phases */
-    const primitives = async (h, phases) => {
-      const results = [];
-      for (const name of /** @type {(keyof typeof DIRECTIONS)[]} */ (Object.keys(DIRECTIONS)))
-        for (const phase of phases) results.push(await primitiveCase(h, name, phase));
-      return results;
-    };
-    /**
-     * @param {import('./layout-budget/k3.mjs').Harness} h
-     * @param {readonly (keyof typeof FANS)[]} kinds
-     * @param {readonly number[]} phases
-     */
-    const fans = async (h, kinds, phases) => {
-      const results = [];
-      for (const kind of kinds)
-        for (const phase of phases) results.push(await fanCase(h, kind, phase));
-      return results;
-    };
-    const allFans = /** @type {(keyof typeof FANS)[]} */ (Object.keys(FANS));
-    /** @type {{ edge: number[], surface: number[] }} */
-    const tokens = { edge: [], surface: [] };
-    // `--scenes-only`: a development run of the whole-scene part alone (never a qualification).
-    const scenesOnly = flag('--scenes-only');
-    const positives = scenesOnly
-      ? []
-      : await cases(campaignArm, undefined, (h) => primitives(h, PHASES));
-    const fanPositives = scenesOnly
-      ? []
-      : await cases(campaignArm, undefined, (h) => fans(h, allFans, [0, 0.5]));
-    // Whole scenes: the reference label sheet per view first, then the arm at the same views.
-    const sheets = await cases('faults', 'labels-only', async (h) => {
-      const out = [];
-      for (const v of sceneViews) out.push(await sheetOf(h, assets, v));
-      return out;
-    });
-    /** @param {import('./layout-budget/k3.mjs').Harness} h @param {readonly string[]} keys */
-    const scenes = async (h, keys) => {
-      /** @type {Map<string, string>} */
-      const pinned = new Map();
-      const out = [];
-      for (const [i, v] of sceneViews.entries())
-        if (keys.includes(v.key))
-          out.push(await sceneCase(h, assets, v, named, { sheet: sheets[i] ?? null, pinned }));
-      return out;
-    };
-    const scenePositives = await cases(campaignArm, undefined, (h) =>
-      scenes(
-        h,
-        sceneViews.map((v) => v.key),
-      ),
-    );
-    /** @type {{ fault: string, expect: string | null, cases: { name: string, phase: number, faults: string[], marks: Map<string, number[]> }[] }[]} */
-    const controls = [];
-    if (campaignArm === 'canvas') {
-      for (const [fault, expect] of Object.entries(scenesOnly ? {} : K3_CONTROLS))
-        controls.push({
-          fault,
-          expect: expect.source,
-          cases: await cases('faults', fault, (h) => primitives(h, [0, 0.5])),
-        });
-      for (const [fault, spec] of Object.entries(K3_SCENE_CONTROLS))
-        controls.push({
-          fault,
-          expect: spec.expect.source,
-          cases: (await cases('faults', fault, (h) => scenes(h, spec.views))).map((c) => ({
-            name: c.key,
-            phase: 0,
-            faults: c.faults,
-          })),
-        });
-      for (const [fault, spec] of Object.entries(scenesOnly ? {} : K3_FAN_CONTROLS))
-        controls.push({
-          fault,
-          expect: spec.expect === null ? null : spec.expect.source,
-          cases: await cases('faults', fault, (h) =>
-            fans(h, /** @type {(keyof typeof FANS)[]} */ (spec.fans), [0, 0.5]),
-          ),
-        });
-    }
-    return {
-      positives,
-      fanPositives,
-      scenePositives: scenePositives.map((c) => ({
-        ...c,
-        name: c.key,
-        phase: 0,
-        integrity: null,
-      })),
-      controls,
-      ...tokens,
-    };
-  });
+      return {
+        positives,
+        fanPositives,
+        scenePositives: scenePositives.map(({ image: _image, ...c }) => ({
+          ...c,
+          name: c.key,
+          phase: 0,
+          integrity: null,
+        })),
+        controls,
+        ...tokens,
+      };
+    },
+    { untimed: true },
+  );
   const unit = b.units[0];
   if (unit === undefined || isRefused(unit)) {
     log(`fidelity ${campaignArm} ${cell}: refused — ${JSON.stringify(unit)}`);
@@ -2477,7 +2506,7 @@ const fidelityCell = async (vp, theme) => {
     );
   for (const c of unit.scenePositives)
     log(
-      `fidelity ${campaignArm} ${cell} scene ${c.key}: ${c.faults.length === 0 ? 'pass' : c.faults.slice(0, 6).join('; ')} (camera off ${c.cameraOff.toExponential(1)}; repeat ${String(c.repeat)}; band worst ${String(c.band.worst)} over ${String(c.band.solid)} solid px, ${String(c.exempted)} exempt; ${String(c.measured)} subject slabs)`,
+      `fidelity ${campaignArm} ${cell} scene ${c.key}: ${c.faults.length === 0 ? 'pass' : c.faults.slice(0, 6).join('; ')} (camera off ${c.cameraOff.toExponential(1)}; repeat ${String(c.repeat)}; band worst ${String(c.band.worst)} over ${String(c.band.solid)} solid px, ${String(c.exempted)} exempt; ${String(c.measured)} subject slabs, ${String(c.tips)} tips${c.compatibility === null ? '' : `; legacy: ${String(c.compatibility.differ)} px differ from the Canvas 2D capture by up to ${String(c.compatibility.worst)} codes`})`,
     );
   const cases = [...unit.positives, ...unit.fanPositives, ...unit.scenePositives];
   const failed = cases.filter((c) => c.faults.length > 0);
@@ -2503,36 +2532,62 @@ const fidelityCell = async (vp, theme) => {
   }
   if (
     campaignArm === 'canvas' &&
-    unit.controls.length !== Object.keys(K3_CONTROLS).length + Object.keys(K3_FAN_CONTROLS).length
+    unit.controls.length !==
+      Object.keys(K3_SCENE_CONTROLS).length +
+        (flag('--scenes-only')
+          ? 0
+          : Object.keys(K3_CONTROLS).length + Object.keys(K3_FAN_CONTROLS).length)
   )
     controlFailed = true;
   const summary = `${String(cases.length - failed.length)}/${String(cases.length)} cases within K3's bounds`;
   if (campaignArm === 'canvas') {
-    // The Canvas 2D reference is a measured row, never a graded claim (K3b's positives = A/A + an
-    // independent GL rasterizer, `glref`); what it must hold is the capture path: A/A and backing.
+    // The Canvas 2D reference, three readings kept apart (scientist-7 S2). Repeatability — A/A and its
+    // backing, the capture path every other verdict rests on — must hold. Its accuracy against the ideal
+    // is measured and never read as a pass: K3's positives are A/A + an independent GL rasterizer
+    // (`glref`), and the same ideal + bounds grade every candidate (S5). Legacy compatibility is each
+    // candidate's own row, measured against this arm's captures.
     const path = cases.filter((c) => c.repeat !== 0 || (c.integrity !== null && c.integrity !== 0));
-    if (path.length > 0) {
-      log(
-        `fidelity canvas ${cell}: capture path — ${path.map((c) => `${c.name}@${String(c.phase)} repeat ${String(c.repeat)}, backing ${String(c.integrity)}`).join(', ')}`,
-      );
-      controlFailed = true;
-    }
-    claims.push({
-      name: `C0 reference canvas ${cell} (measured)`,
-      verdict: 'pass',
-      computed: failed.length === 0 ? 'pass' : 'fail',
-      control: true,
-      summary: `${summary}; failing: ${failed.map((c) => `${c.name}@${String(c.phase)}`).join(', ') || 'none'}`,
-    });
+    if (path.length > 0) controlFailed = true;
+    recordClaim(
+      `C0 canvas repeatability ${cell}`,
+      {
+        verdict: path.length === 0 ? 'pass' : 'fail',
+        control: true,
+        summary: `${String(cases.length - path.length)}/${String(cases.length)} cases byte-equal on a second showing and to their backing${path.length === 0 ? '' : `; off: ${path.map((c) => `${c.name}@${String(c.phase)} repeat ${String(c.repeat)}, backing ${String(c.integrity)}`).join(', ')}`}`,
+      },
+      true,
+    );
+    recordClaim(
+      `C0 canvas nominal accuracy ${cell}`,
+      {
+        verdict: 'measured',
+        control: true,
+        summary: `${summary} (the ideal; ungraded); off the ideal: ${failed.map((c) => `${c.name}@${String(c.phase)} [${[...new Set(c.faults.map(faultKey))].slice(0, 3).join('; ')}]`).join(', ') || 'none'}`,
+      },
+      true,
+    );
     return;
   }
   const verdict = failed.length > 0 ? 'fail' : unmixed.length > 0 ? 'inconclusive' : 'pass';
-  claims.push({
-    name: `C0 ${campaignArm} isolated primitives + fans ${cell}`,
-    verdict,
-    computed: verdict,
-    summary,
-  });
+  recordClaim(
+    `C0 ${campaignArm} primitives, fans + scenes ${cell}`,
+    {
+      verdict,
+      control: true,
+      summary: `${summary}${failed.length === 0 ? '' : `; failing: ${failed.map((c) => `${c.name}@${String(c.phase)}`).join(', ')}`}`,
+    },
+    true,
+  );
+  const compat = unit.scenePositives.filter((c) => c.compatibility !== null);
+  recordClaim(
+    `C0 ${campaignArm} legacy compatibility ${cell}`,
+    {
+      verdict: 'measured',
+      control: true,
+      summary: `raw bytes against the Canvas 2D capture, per view: ${compat.map((c) => `${c.key} ${String(c.compatibility?.differ)} px ≤ ${String(c.compatibility?.worst)} codes`).join(', ') || 'none captured'}`,
+    },
+    true,
+  );
 };
 
 /**
