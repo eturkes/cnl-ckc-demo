@@ -570,6 +570,36 @@ export const solidsOf = (width, height, offset, groups) => {
 export const FAN_EVIDENCE = 4;
 
 /**
+ * Whether pixel p reads its expected solid colour within `BOUNDS.band` codes.
+ *
+ * @param {Image} image @param {readonly (readonly number[])[]} colours @param {number} p @param {number} want
+ */
+const solidMatch = (image, colours, p, want) => {
+  const colour = colours[want] ?? [];
+  for (let c = 0; c < 3; c++)
+    if (Math.abs((image.rgba[4 * p + c] ?? 0) - (colour[c] ?? NaN)) > BOUNDS.band) return false;
+  return true;
+};
+
+/**
+ * How many solid pixels of one expectation the capture misses (the band check's count, on a `solidsOf`
+ * map already made): what ranks the expectations left `standing`, where none refutes another.
+ *
+ * @param {Image} image
+ * @param {readonly (readonly number[])[]} colours  by solid index: background, then each group
+ * @param {Int16Array} solid
+ * @param {Uint8Array} [exempt]
+ */
+export const solidMisses = (image, colours, solid, exempt) => {
+  let misses = 0;
+  for (let p = 0; p < solid.length; p++) {
+    const want = solid[p] ?? -1;
+    if (want >= 0 && exempt?.[p] !== 1 && !solidMatch(image, colours, p, want)) misses += 1;
+  }
+  return misses;
+};
+
+/**
  * Which of several expectations of one capture stand (R6 leaves a mixed pair's slots open, so the grader
  * infers them). Two expectations are compared only on the pixels where both are solid and differ: one
  * falls when the capture matches the other on FAN_EVIDENCE more of those pixels than it matches it. A
@@ -584,12 +614,7 @@ export const FAN_EVIDENCE = 4;
  */
 export const standing = (image, colours, solids, exempt) => {
   /** @param {number} p @param {number} want */
-  const matches = (p, want) => {
-    const colour = colours[want] ?? [];
-    for (let c = 0; c < 3; c++)
-      if (Math.abs((image.rgba[4 * p + c] ?? 0) - (colour[c] ?? NaN)) > BOUNDS.band) return false;
-    return true;
-  };
+  const matches = (p, want) => solidMatch(image, colours, p, want);
   /** @type {Set<number>} */
   const fallen = new Set();
   for (let i = 0; i < solids.length; i++)

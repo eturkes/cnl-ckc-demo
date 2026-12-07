@@ -18,6 +18,7 @@ import {
   legalFans,
   massFaults,
   massOf,
+  solidMisses,
   solidsOf,
   standing,
 } from './fidelity.mjs';
@@ -481,8 +482,8 @@ export const sheetOf = async (h, scene, view) => {
 /**
  * One whole-scene view through the arm: command it, predict its camera, capture the composite twice
  * (A/A), and grade the geometry against R6's expectation. A mixed-direction pair's slots are R6's to
- * leave open: every assignment that scores best on the pair's own box is kept, and `pinned` holds the
- * assignments still fitting every camera of the cell so far — none left is a fault.
+ * leave open: `pinned` holds the fans the capture's solids have refuted at no camera of the cell so far
+ * (none left is a fault), and each view is read under the one of them it fits best.
  *
  * @param {SceneHarness} h
  * @param {NetworkScene} scene
@@ -569,6 +570,107 @@ export const sceneCase = async (h, scene, view, named, { sheet, pinned, legacy =
       heads: placedAll.map((x) => x.line.head),
     };
   };
+  /** The lines of the view's named subject, null when it names none. */
+  const subjectIds = view.subject === undefined ? null : new Set(named[view.subject].lines);
+  /**
+   * The named in-situ subject under the pairs as they stand: slabs on every measurable stretch of its
+   * lines, and the head union's mass at each distinct tip whose window lies on the image.
+   */
+  const subjectRead = () => {
+    /** @type {string[]} */
+    const found = [];
+    /** @type {{ x: number, y: number }[]} */
+    let tips = [];
+    let measured = 0;
+    if (view.subject === undefined || subjectIds === null) return { faults: found, measured, tips };
+    const subject = view.subject;
+    const { placedAll, strokes, heads } = geometry();
+    const own = placedAll.filter((x) => subjectIds.has(x.id));
+    const others = [
+      ...placedAll
+        .filter((x) => !subjectIds.has(x.id))
+        .flatMap((x) => [x.line.stroke, x.line.head]),
+      ...disks,
+    ];
+    for (const [i, x] of own.entries()) {
+      const s = x.line.stroke;
+      const total =
+        s.kind === 'curve'
+          ? s.pieces.reduce((sum, p) => sum + Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y), 0)
+          : s.kind === 'stroke'
+            ? Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y)
+            : 0;
+      const metrics = curveSlabs(
+        image,
+        { x: 0, y: 0 },
+        s,
+        [
+          ...others,
+          ...own.filter((_, j) => j !== i).flatMap((y) => [y.line.stroke, y.line.head]),
+          x.line.head,
+        ],
+        {
+          from: (METRICS.anchorDot / 2 + 3) * dpr,
+          to: total - (R6.arrowLength + 3) * dpr,
+          slab: 8 * dpr,
+          fg: edge,
+          bg: surface,
+          exempt,
+        },
+      );
+      for (const [k, m] of metrics.entries()) {
+        if (!m.measured) continue;
+        measured += 1;
+        if (m.width > BOUNDS.width)
+          found.push(
+            `${subject} line ${String(i)} slab ${String(k)} width off ${m.width.toFixed(3)} px`,
+          );
+        if (m.centre > BOUNDS.centre)
+          found.push(
+            `${subject} line ${String(i)} slab ${String(k)} centre off ${m.centre.toFixed(3)} px`,
+          );
+      }
+    }
+    const window = (R6.arrowLength + 3) * dpr;
+    tips = [
+      ...new Map(
+        own.map((x) => [`${String(x.line.tip.x)},${String(x.line.tip.y)}`, x.line.tip]),
+      ).values(),
+    ].filter(
+      (tip) =>
+        tip.x - window >= 0 &&
+        tip.y - window >= 0 &&
+        tip.x + window <= image.width &&
+        tip.y + window <= image.height,
+    );
+    for (const tip of tips) {
+      const m = massOf(
+        image,
+        { x: 0, y: 0 },
+        {
+          window: (x, y) =>
+            Math.hypot(x - tip.x, y - tip.y) <= window &&
+            exempt[Math.floor(y) * image.width + Math.floor(x)] !== 1,
+          box: {
+            left: tip.x - window,
+            right: tip.x + window,
+            top: tip.y - window,
+            bottom: tip.y + window,
+          },
+          gold: [...strokes, ...heads],
+          exclude: disks,
+          fg: edge,
+          bg: surface,
+        },
+      );
+      found.push(...massFaults(`${subject} tip`, m));
+    }
+    return { faults: found, measured, tips };
+  };
+  /** Each mixed pair on the image → the fan it is read under. @type {Map<string, string>} */
+  const fans = new Map();
+  /** @type {string | null} */
+  let subjectFan = null;
   /** @type {string[]} */
   const faults = [];
   // Mixed pairs: R6 leaves their slots open, so the capture picks among the legal fans, each read on
@@ -638,9 +740,35 @@ export const sceneCase = async (h, scene, view, named, { sheet, pinned, legacy =
         `fan ${key.replace('\u0000', '|')}: slots ${stood.join(' ')} here, ${[...(prior ?? [])].join(' ')} at the earlier cameras`,
       );
     else pinned.set(key, new Set(kept));
-    choose(key, p, options[texts.indexOf(kept[0] ?? stood[0] ?? '')] ?? NONE);
+    // The fans left standing lie within the band of each other wherever the capture could tell them
+    // apart, yet off each other by more than a slab's bound (a slot taken forward and the same slot in
+    // reverse end R + 1 short of opposite dots). R6 admits each, so the capture is read under the one it
+    // fits best: fewest metric faults on the view's subject, then fewest solid pixels missed.
+    const own =
+      subjectIds !== null && [...p.forward, ...p.reverse].some((id) => subjectIds.has(id));
+    const ranked = (kept.length > 0 ? kept : stood)
+      .map((text) => {
+        const k = texts.indexOf(text);
+        const fan = options[k] ?? NONE;
+        choose(key, p, fan);
+        return {
+          text,
+          fan,
+          metric: own ? subjectRead().faults.length : 0,
+          misses: solidMisses(
+            local,
+            solidColours,
+            /** @type {Int16Array} */ (solids[k]),
+            localExempt,
+          ),
+        };
+      })
+      .sort((a, b) => a.metric - b.metric || a.misses - b.misses);
+    choose(key, p, ranked[0]?.fan ?? NONE);
+    fans.set(key.replace('\u0000', '|'), ranked[0]?.text ?? '');
+    if (own) subjectFan = ranked[0]?.text ?? null;
   }
-  const { placedAll, strokes, heads } = geometry();
+  const { strokes, heads } = geometry();
   const band = bandCheck(
     image,
     { x: 0, y: 0 },
@@ -650,95 +778,14 @@ export const sceneCase = async (h, scene, view, named, { sheet, pinned, legacy =
   );
   const marks = bandFaults(band);
   faults.push(...marks.keys());
-  // Named in-situ subjects: slabs on every measurable stretch of their lines + their tips' head unions.
-  let measured = 0;
-  let tipsSeen = 0;
+  // The named subject under the fans chosen; as on the isolated fans, the band's misses inside a
+  // head's reach are that tip's.
+  const read = subjectRead();
+  faults.push(...read.faults);
   if (view.subject !== undefined) {
     const subject = view.subject;
-    const subjectLines = new Set(named[subject].lines);
-    const own = placedAll.filter((x) => subjectLines.has(x.id));
-    const others = [
-      ...placedAll
-        .filter((x) => !subjectLines.has(x.id))
-        .flatMap((x) => [x.line.stroke, x.line.head]),
-      ...disks,
-    ];
-    for (const [i, x] of own.entries()) {
-      const s = x.line.stroke;
-      const total =
-        s.kind === 'curve'
-          ? s.pieces.reduce((sum, p) => sum + Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y), 0)
-          : s.kind === 'stroke'
-            ? Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y)
-            : 0;
-      const metrics = curveSlabs(
-        image,
-        { x: 0, y: 0 },
-        s,
-        [
-          ...others,
-          ...own.filter((_, j) => j !== i).flatMap((y) => [y.line.stroke, y.line.head]),
-          x.line.head,
-        ],
-        {
-          from: (METRICS.anchorDot / 2 + 3) * dpr,
-          to: total - (R6.arrowLength + 3) * dpr,
-          slab: 8 * dpr,
-          fg: edge,
-          bg: surface,
-          exempt,
-        },
-      );
-      for (const [k, m] of metrics.entries()) {
-        if (!m.measured) continue;
-        measured += 1;
-        if (m.width > BOUNDS.width)
-          faults.push(
-            `${subject} line ${String(i)} slab ${String(k)} width off ${m.width.toFixed(3)} px`,
-          );
-        if (m.centre > BOUNDS.centre)
-          faults.push(
-            `${subject} line ${String(i)} slab ${String(k)} centre off ${m.centre.toFixed(3)} px`,
-          );
-      }
-    }
-    // Each distinct tip whose mass window lies on the image: the union of the heads and stroke ends there.
-    const window = (R6.arrowLength + 3) * dpr;
     const reach = headReach(dpr);
-    const tips = [
-      ...new Map(
-        own.map((x) => [`${String(x.line.tip.x)},${String(x.line.tip.y)}`, x.line.tip]),
-      ).values(),
-    ].filter(
-      (tip) =>
-        tip.x - window >= 0 &&
-        tip.y - window >= 0 &&
-        tip.x + window <= image.width &&
-        tip.y + window <= image.height,
-    );
-    tipsSeen = tips.length;
-    for (const tip of tips) {
-      const m = massOf(
-        image,
-        { x: 0, y: 0 },
-        {
-          window: (x, y) =>
-            Math.hypot(x - tip.x, y - tip.y) <= window &&
-            exempt[Math.floor(y) * image.width + Math.floor(x)] !== 1,
-          box: {
-            left: tip.x - window,
-            right: tip.x + window,
-            top: tip.y - window,
-            bottom: tip.y + window,
-          },
-          gold: [...strokes, ...heads],
-          exclude: disks,
-          fg: edge,
-          bg: surface,
-        },
-      );
-      faults.push(...massFaults(`${subject} tip`, m));
-      // As on the isolated fans: the band's misses inside the heads' reach are this tip's.
+    for (const tip of read.tips) {
       const near = [...band.keys.keys()].filter(
         (key) =>
           Math.hypot(
@@ -752,9 +799,11 @@ export const sceneCase = async (h, scene, view, named, { sheet, pinned, legacy =
         marks.set(fault, [...(marks.get(fault) ?? []), ...near]);
       }
     }
-    if (tips.length < (view.tips ?? 0))
-      faults.push(`${subject}: ${String(tips.length)} of ${String(view.tips)} tips on the image`);
-    if (measured === 0) faults.push(`${subject}: no measurable slab`);
+    if (read.tips.length < (view.tips ?? 0))
+      faults.push(
+        `${subject}: ${String(read.tips.length)} of ${String(view.tips)} tips on the image`,
+      );
+    if (read.measured === 0) faults.push(`${subject}: no measurable slab`);
   }
   // Legacy compatibility (K3, scientist-7 S2): raw bytes against the Canvas 2D reference's capture of
   // the same view — a measurement, never a bound.
@@ -782,8 +831,10 @@ export const sceneCase = async (h, scene, view, named, { sheet, pinned, legacy =
     band,
     marks,
     off: new Set(band.keys.keys()),
-    measured,
-    tips: tipsSeen,
+    measured: read.measured,
+    tips: read.tips.length,
+    fans: Object.fromEntries(fans),
+    subjectFan,
     compatibility,
     exempted: exempt.reduce((n, v) => n + v, 0),
     faults: [
