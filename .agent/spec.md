@@ -613,21 +613,24 @@ variant alike.
   `legalFans`, whole scenes reworked: 13 views, tie-aware pinning, scene controls; red witness F11 `7e31be9`;
   check + lint clean), then F13/F14 `4195e0c` (the gold against the blind lane's R6; red `b7a1cc8`) and
   the scene-grader repairs `46a030a` (per-slab clipping, fan slots by solid evidence, region grids; red
-  `6d53a29`; budget suites 157/157). Dev runs on `:7` (canvas, 375, light): every scene control fires,
-  A/A exact; the fan views miss up to 2,150 solid px where same-paint strokes cross at shallow angles — a
-  Canvas 2D deviation from the ideal, a measured row. Plan, rulings, numbers + next steps:
-  `.scratch/g4c/g4h-plan.md` `SESSION 12-07` + `part 2` (read first). The 12-07 session
+  `6d53a29`; budget suites 157/157), the fan reading `8fe7ef3` (a mixed pair read under the standing
+  fan its capture fits best; red F18 `6123148`) and K3c's red `a92be4a` (label predicates as stubs, F19–F21
+  red). Dev runs on `:7` (375, both themes): canvas — every scene control fires, A/A exact, the fan views
+  miss up to 2,150 solid px where same-paint strokes cross at shallow angles (a Canvas 2D deviation from
+  the ideal, a measured row); `glref`, the independent GL rasterizer — 13/13 scene views within K3's
+  bounds. Plan, rulings, numbers + next steps: `.scratch/g4c/g4h-plan.md` `SESSION 12-07`, `part 2` +
+  `part 3` (read first; part 3 = K3c's build plan). The 12-07 session
   runs under the `fable` launcher: teammates = one Haiku lane, no advisor ⇒ each fresh-context pass project
   law fixes (scientist, consultant, reviewer, tester, navigator, advisor) = MAIN's own pass, the independent
   one owed to a `claude` session and named in the final message. Spike branches, ungraded, never rerun by
   MAIN (their K2 tables = leads): `wt/builder-42` `73203c0` (own WebGL2 arm `gl2`, report
   `.scratch/agents/builder-42.md`), `wt/builder-43` `4ff4c3c` (sigma.js arm `sigma`, adds sigma + graphology
   to the lockfile; `.scratch/agents/builder-43.md`).
-  Next action: read dev runs s13 (canvas) + s13g (`glref`, must pass every view) under
-  `.scratch/g4c/dev/`, record the Canvas deviation in `g4d.md`, K3c labels (sheet + 2D calls exact, native overlay),
-  gestures, K3e GL-only controls (a WebGL API wrapper, qualified on glref), the Intel qualification on 3
-  canvases × 2 themes, the C2 block runner, g4h's close (inventory rows, Stryker, squash to main,
-  `pnpm ci:gate g4h`, tick).
+  Next action: K3c labels per the plan's part 3 (`k3-labels.mjs` green, the page's sheet / call recorder /
+  overlay, the real label painter beside `glref`'s GL canvas, label controls), then gestures, K3e GL-only
+  controls (a WebGL API wrapper, qualified on glref), the Intel qualification on 3 canvases × 2 themes
+  recorded in `g4d.md` with the rulings and the Canvas deviation, the C2 block runner, g4h's close
+  (inventory rows, Stryker, squash to main, `pnpm ci:gate g4h`, tick).
   Then g4d: grade the spikes (K2 + K3 C0 + K4
   C2 + K5), ≥ 3 `consultant`s + the advisor → `Decisions`, g4d's unit, g4c's pilot + campaign; then g5,
   n4, n5, g6, g7, r1, d1. Owed by the user: the g7 old-check → new-check mapping approval; the
