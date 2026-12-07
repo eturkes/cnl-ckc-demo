@@ -391,42 +391,95 @@ export const unionCoverage = (prims, px, py) => {
   return inside / (SAMPLES * SAMPLES);
 };
 
+/** A device-px rectangle: the only part of the plane a grid is asked about. @typedef {{ left: number, top: number, right: number, bottom: number }} Region */
+
+const CELL = 16;
+/** The longest stretch of a straight run one grid entry files: a long diagonal's own bounds would file it under every cell of a huge box. */
+const CHUNK = 4 * CELL;
+
 /**
- * A primitive's atoms: each straight box, curve piece, polygon or disk alone, with its bounds — the
- * unit the grid indexes, so a long curve costs only its nearby pieces.
+ * The bounds (grown by h) of a straight run a → b, cut into stretches no longer than CHUNK and, given a
+ * region, to the stretch within `pad` of it (Liang–Barsky): the boxes a long run is filed or scanned by.
  *
- * @param {Primitive} p
- * @returns {{ p: Primitive | { kind: 'piece', s: Piece }, box: ReturnType<typeof bounds> }[]}
+ * @param {Point} a @param {Point} b @param {number} h @param {Region | undefined} region @param {number} pad
+ * @returns {Region[]}
  */
-const atomsOf = (p) =>
-  p.kind === 'curve'
-    ? p.pieces.map((s) => ({
-        p: /** @type {const} */ ({ kind: 'piece', s }),
-        box: {
-          left: Math.min(s.a.x, s.b.x) - s.h,
-          right: Math.max(s.a.x, s.b.x) + s.h,
-          top: Math.min(s.a.y, s.b.y) - s.h,
-          bottom: Math.max(s.a.y, s.b.y) + s.h,
-        },
-      }))
-    : [{ p, box: bounds(p) }];
+const runBoxes = (a, b, h, region, pad) => {
+  const ex = b.x - a.x;
+  const ey = b.y - a.y;
+  let t0 = 0;
+  let t1 = 1;
+  if (region !== undefined)
+    for (const [p, q] of [
+      [-ex, a.x - (region.left - pad)],
+      [ex, region.right + pad - a.x],
+      [-ey, a.y - (region.top - pad)],
+      [ey, region.bottom + pad - a.y],
+    ]) {
+      if (p === undefined || q === undefined) continue;
+      if (p === 0) {
+        if (q < 0) return [];
+      } else if (p < 0) t0 = Math.max(t0, q / p);
+      else t1 = Math.min(t1, q / p);
+    }
+  if (t0 > t1) return [];
+  const n = Math.max(1, Math.ceil(((t1 - t0) * Math.hypot(ex, ey)) / CHUNK));
+  /** @type {Region[]} */
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const u0 = t0 + ((t1 - t0) * k) / n;
+    const u1 = t0 + ((t1 - t0) * (k + 1)) / n;
+    out.push({
+      left: Math.min(a.x + ex * u0, a.x + ex * u1) - h,
+      right: Math.max(a.x + ex * u0, a.x + ex * u1) + h,
+      top: Math.min(a.y + ey * u0, a.y + ey * u1) - h,
+      bottom: Math.max(a.y + ey * u0, a.y + ey * u1) + h,
+    });
+  }
+  return out;
+};
+
+/**
+ * A primitive's atoms: each straight stroke, curve piece, polygon or disk under the boxes it is filed
+ * by — a run's stretches, so a long line costs only the cells it passes; the distance is always the
+ * whole primitive's (or piece's), so the cut changes no value.
+ *
+ * @param {Primitive} p @param {number} reach @param {Region} [region]
+ * @returns {{ p: Primitive | { kind: 'piece', s: Piece }, box: Region }[]}
+ */
+const atomsOf = (p, reach, region) => {
+  if (p.kind === 'stroke')
+    return runBoxes(p.a, p.b, p.h, region, p.h + reach).map((box) => ({ p, box }));
+  if (p.kind === 'curve')
+    return p.pieces.flatMap((s) => {
+      const piece = /** @type {const} */ ({ kind: 'piece', s });
+      return runBoxes(s.a, s.b, s.h, region, s.h + reach).map((box) => ({ p: piece, box }));
+    });
+  const box = bounds(p);
+  return region !== undefined &&
+    (box.right < region.left - reach ||
+      box.left > region.right + reach ||
+      box.bottom < region.top - reach ||
+      box.top > region.bottom + reach)
+    ? []
+    : [{ p, box }];
+};
 
 /** @param {ReturnType<typeof atomsOf>[number]['p']} a @param {number} x @param {number} y */
 const atomSdf = (a, x, y) => (a.kind === 'piece' ? pieceSdf(a.s, x, y) : sdf(a, x, y));
 
-const CELL = 16;
 /**
- * A uniform grid over atoms, each filed under every cell its bounds + `reach` meet: a query returns
- * every atom whose signed distance at a point of that cell can be ≤ reach.
+ * A uniform grid over atoms, each filed under every cell its box + `reach` meets: a query returns
+ * every atom whose signed distance at a point of that cell can be ≤ reach. With a `region`, only what
+ * can reach it is filed, and a query outside it is undefined.
  *
- * @param {readonly Primitive[]} prims @param {number} reach
- * @param {{ left: number, top: number, right: number, bottom: number }} [_region]
+ * @param {readonly Primitive[]} prims @param {number} reach @param {Region} [region]
  */
-export const gridOf = (prims, reach, _region) => {
+export const gridOf = (prims, reach, region) => {
   /** @type {Map<number, ReturnType<typeof atomsOf>>} */
   const cells = new Map();
   for (const p of prims)
-    for (const atom of atomsOf(p)) {
+    for (const atom of atomsOf(p, reach, region)) {
       const x0 = Math.floor((atom.box.left - reach) / CELL);
       const x1 = Math.floor((atom.box.right + reach) / CELL);
       const y0 = Math.floor((atom.box.top - reach) / CELL);
@@ -445,14 +498,18 @@ export const gridOf = (prims, reach, _region) => {
       const list = cells.get(Math.floor(y / CELL) * 65536 + Math.floor(x / CELL));
       if (list === undefined) return Infinity;
       let d = Infinity;
+      /** One primitive's stretches sit together in a cell's list: its distance is read once. @type {unknown} */
+      let read = null;
       for (const { p, box } of list) {
         if (
+          p === read ||
           x < box.left - reach ||
           x > box.right + reach ||
           y < box.top - reach ||
           y > box.bottom + reach
         )
           continue;
+        read = p;
         d = Math.min(d, atomSdf(p, x, y));
       }
       return d;
@@ -514,7 +571,10 @@ export const FAN_EVIDENCE = 4;
 
 /**
  * Which of several expectations of one capture stand (R6 leaves a mixed pair's slots open, so the grader
- * infers them). RED STUB: the exact-score rule — the expectations with the fewest off pixels.
+ * infers them). Two expectations are compared only on the pixels where both are solid and differ: one
+ * falls when the capture matches the other on FAN_EVIDENCE more of those pixels than it matches it. A
+ * pixel solid in one and in the other's band decides nothing — two fans whose golds lie within the band
+ * of each other at this camera both stand. None standing (a cycle) = all stand.
  *
  * @param {Image} image
  * @param {readonly (readonly number[])[]} colours  by solid index: background, then each group
@@ -523,21 +583,32 @@ export const FAN_EVIDENCE = 4;
  * @returns {number[]} the indices standing, ascending
  */
 export const standing = (image, colours, solids, exempt) => {
-  const scores = solids.map((s) => {
-    let off = 0;
-    for (let p = 0; p < s.length; p++) {
-      const want = s[p] ?? -1;
-      if (want < 0 || exempt?.[p] === 1) continue;
-      const colour = colours[want] ?? [];
-      let error = 0;
-      for (let c = 0; c < 3; c++)
-        error = Math.max(error, Math.abs((image.rgba[4 * p + c] ?? 0) - (colour[c] ?? 0)));
-      if (error > BOUNDS.band) off += 1;
+  /** @param {number} p @param {number} want */
+  const matches = (p, want) => {
+    const colour = colours[want] ?? [];
+    for (let c = 0; c < 3; c++)
+      if (Math.abs((image.rgba[4 * p + c] ?? 0) - (colour[c] ?? NaN)) > BOUNDS.band) return false;
+    return true;
+  };
+  /** @type {Set<number>} */
+  const fallen = new Set();
+  for (let i = 0; i < solids.length; i++)
+    for (let j = i + 1; j < solids.length; j++) {
+      const a = /** @type {Int16Array} */ (solids[i]);
+      const b = /** @type {Int16Array} */ (solids[j]);
+      let net = 0;
+      for (let p = 0; p < a.length; p++) {
+        const wa = a[p] ?? -1;
+        const wb = b[p] ?? -1;
+        if (wa < 0 || wb < 0 || wa === wb || exempt?.[p] === 1) continue;
+        net += (matches(p, wa) ? 1 : 0) - (matches(p, wb) ? 1 : 0);
+      }
+      if (net >= FAN_EVIDENCE) fallen.add(j);
+      else if (net <= -FAN_EVIDENCE) fallen.add(i);
     }
-    return off;
-  });
-  const best = Math.min(...scores);
-  return scores.flatMap((s, k) => (s === best ? [k] : []));
+  const all = solids.map((_, k) => k);
+  const left = all.filter((k) => !fallen.has(k));
+  return left.length > 0 ? left : all;
 };
 
 /**
@@ -552,13 +623,8 @@ export const standing = (image, colours, solids, exempt) => {
  * @param {Uint8Array} [exempt]  1 per image pixel graded elsewhere (label ink, unordered dot overlaps)
  */
 export const bandCheck = (image, offset, groups, bg, exempt) => {
-  const layers = [...groups]
-    .map((g, k) => ({
-      colour: g.colour,
-      grid: gridOf(g.prims, 1),
-      name: g.name ?? `group ${String(k)}`,
-    }))
-    .reverse();
+  const solids = solidsOf(image.width, image.height, offset, groups);
+  const names = groups.map((g, k) => g.name ?? `group ${String(k)}`);
   let worst = 0;
   /** @type {{ x: number, y: number, want: string } | null} */
   let worstAt = null;
@@ -577,22 +643,10 @@ export const bandCheck = (image, offset, groups, bg, exempt) => {
       if (exempt?.[py * image.width + px] === 1) continue;
       const x = px + offset.x + 0.5;
       const y = py + offset.y + 0.5;
-      /** @type {readonly number[] | null} */
-      let want = bg;
-      let label = 'background';
-      for (const layer of layers) {
-        const d = layer.grid.sdf(x, y);
-        if (Math.abs(d) <= 1) {
-          want = null;
-          break;
-        }
-        if (d < 0) {
-          want = layer.colour;
-          label = layer.name;
-          break;
-        }
-      }
-      if (want === null) continue;
+      const index = solids[py * image.width + px] ?? -1;
+      if (index < 0) continue;
+      const want = index === 0 ? bg : (groups[index - 1]?.colour ?? bg);
+      const label = index === 0 ? 'background' : (names[index - 1] ?? 'background');
       solid += 1;
       const i = 4 * (py * image.width + px);
       let error = 0;
@@ -696,12 +750,16 @@ export const curveSlabs = (image, offset, curve, others, { from, to, slab, fg, b
   for (const p of pieces) arc.push((arc.at(-1) ?? 0) + Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y));
   const count = Math.floor((to - from) / slab);
   if (count < 1) return [];
-  const own = gridOf([curve], 0);
-  const near = gridOf(others, 1);
+  const region = {
+    left: offset.x,
+    top: offset.y,
+    right: offset.x + image.width,
+    bottom: offset.y + image.height,
+  };
+  const own = gridOf([curve], 0, region);
+  const near = gridOf(others, 1, region);
   /** @type {Map<number, { d: number, s: number, n: number }>} */
   const best = new Map();
-  /** Arc spans of the pieces whose tubes leave the image. @type {[number, number][]} */
-  const clippedArcs = [];
   for (const [k, p] of pieces.entries()) {
     const ex = p.b.x - p.a.x;
     const ey = p.b.y - p.a.y;
@@ -709,30 +767,47 @@ export const curveSlabs = (image, offset, curve, others, { from, to, slab, fg, b
     if (length === 0) continue;
     const ux = ex / length;
     const uy = ey / length;
-    const x0 = Math.max(0, Math.floor(Math.min(p.a.x, p.b.x) - reach - offset.x));
-    const x1 = Math.min(image.width - 1, Math.ceil(Math.max(p.a.x, p.b.x) + reach - offset.x));
-    const y0 = Math.max(0, Math.floor(Math.min(p.a.y, p.b.y) - reach - offset.y));
-    const y1 = Math.min(image.height - 1, Math.ceil(Math.max(p.a.y, p.b.y) + reach - offset.y));
-    // A piece whose tube leaves the image clips every slab it meets.
-    if (
-      Math.min(p.a.x, p.b.x) - reach - offset.x < 0 ||
-      Math.max(p.a.x, p.b.x) + reach - offset.x > image.width ||
-      Math.min(p.a.y, p.b.y) - reach - offset.y < 0 ||
-      Math.max(p.a.y, p.b.y) + reach - offset.y > image.height
-    )
-      clippedArcs.push([arc[k] ?? 0, arc[k + 1] ?? 0]);
-    for (let py = y0; py <= y1; py++)
-      for (let px = x0; px <= x1; px++) {
-        const X = px + offset.x + 0.5 - p.a.x;
-        const Y = py + offset.y + 0.5 - p.a.y;
-        const t = Math.min(length, Math.max(0, X * ux + Y * uy));
-        const n = -X * uy + Y * ux;
-        const d = Math.hypot(X - ux * t, Y - uy * t);
-        const key = py * image.width + px;
-        const prior = best.get(key);
-        if (prior === undefined || d < prior.d) best.set(key, { d, s: (arc[k] ?? 0) + t, n });
-      }
+    // The piece's tube, scanned by its stretches on the image: a long piece's own bounds hold the whole image.
+    for (const box of runBoxes(p.a, p.b, reach, region, reach)) {
+      const x0 = Math.max(0, Math.floor(box.left - offset.x));
+      const x1 = Math.min(image.width - 1, Math.ceil(box.right - offset.x));
+      const y0 = Math.max(0, Math.floor(box.top - offset.y));
+      const y1 = Math.min(image.height - 1, Math.ceil(box.bottom - offset.y));
+      for (let py = y0; py <= y1; py++)
+        for (let px = x0; px <= x1; px++) {
+          const X = px + offset.x + 0.5 - p.a.x;
+          const Y = py + offset.y + 0.5 - p.a.y;
+          const t = Math.min(length, Math.max(0, X * ux + Y * uy));
+          const n = -X * uy + Y * ux;
+          const d = Math.hypot(X - ux * t, Y - uy * t);
+          const key = py * image.width + px;
+          const prior = best.get(key);
+          if (prior === undefined || d < prior.d) best.set(key, { d, s: (arc[k] ?? 0) + t, n });
+        }
+    }
   }
+  /** The centreline point at arc length s. @param {number} s */
+  const pointAt = (s) => {
+    let k = 0;
+    while (k < pieces.length - 1 && (arc[k + 1] ?? 0) < s) k += 1;
+    const p = /** @type {Piece} */ (pieces[k]);
+    const span = (arc[k + 1] ?? 0) - (arc[k] ?? 0);
+    const t = span === 0 ? 0 : (s - (arc[k] ?? 0)) / span;
+    return { x: p.a.x + (p.b.x - p.a.x) * t, y: p.a.y + (p.b.y - p.a.y) * t };
+  };
+  /** A slab is clipped by its own stretch alone: the tube around it leaves the image. @param {number} s0 @param {number} s1 */
+  const clipped = (s0, s1) =>
+    [
+      pointAt(s0),
+      pointAt(s1),
+      ...pieces.flatMap((p, k) => ((arc[k] ?? 0) > s0 && (arc[k] ?? 0) < s1 ? [p.a] : [])),
+    ].some(
+      (q) =>
+        q.x - reach < region.left ||
+        q.x + reach > region.right ||
+        q.y - reach < region.top ||
+        q.y + reach > region.bottom,
+    );
   // Radius of curvature per slab, from the curve's own control polygon (a stroke never bends).
   /** @param {number} s0 @param {number} s1 */
   const irregular = (s0, s1) => {
@@ -758,7 +833,7 @@ export const curveSlabs = (image, offset, curve, others, { from, to, slab, fg, b
     goldN: 0,
     occluded: false,
     irregular: irregular(from + i * slab, from + (i + 1) * slab),
-    clipped: clippedArcs.some(([s0, s1]) => s1 > from + i * slab && s0 < from + (i + 1) * slab),
+    clipped: clipped(from + i * slab, from + (i + 1) * slab),
   }));
   for (const [key, { d, s, n }] of best) {
     if (d > reach || s < from || s >= from + count * slab) continue;
@@ -803,8 +878,14 @@ export const curveSlabs = (image, offset, curve, others, { from, to, slab, fg, b
  * @param {{ window: (x: number, y: number) => boolean, gold: readonly Primitive[], exclude?: readonly Primitive[], fg: readonly number[], bg: readonly number[], box?: { left: number, right: number, top: number, bottom: number } }} at  `box` = the window's device-px bounds, when known
  */
 export const massOf = (image, offset, { window, gold, exclude = [], fg, bg, box }) => {
-  const goldGrid = gridOf(gold, 0);
-  const excludeGrid = gridOf(exclude, 1);
+  const region = {
+    left: offset.x,
+    top: offset.y,
+    right: offset.x + image.width,
+    bottom: offset.y + image.height,
+  };
+  const goldGrid = gridOf(gold, 0, region);
+  const excludeGrid = gridOf(exclude, 1, region);
   const sums = { got: 0, gold: 0, gx: 0, gy: 0, ox: 0, oy: 0, pixels: 0 };
   const x0 = Math.max(0, Math.floor((box?.left ?? -Infinity) - offset.x));
   const x1 = Math.min(image.width - 1, Math.ceil((box?.right ?? Infinity) - offset.x));

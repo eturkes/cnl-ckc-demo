@@ -993,15 +993,63 @@ describe('g4d K3 long lines and open fan slots (whole scenes)', () => {
     const [first, second] = [expectation(9.5), expectation(9.9)];
     expect([first[8 * W + 30], second[8 * W + 30]]).toEqual([1, -1]);
     expect(standing(noisy, [BG, FG], [first, second])).toEqual([0, 1]);
-    // Three pixels of net evidence leave both standing; a fourth refutes.
-    const few = paint(W, H, []);
+    // Net evidence counts pixel by pixel: where the two differ in their solids, a capture matching
+    // neither says nothing; three pixels matching the first leave both standing, a fourth refutes.
+    const far = [expectation(9.5), expectation(15.5)] as const;
     const marks = (n: number) => {
-      const out = { ...few, rgba: few.rgba.slice() };
-      for (let k = 0; k < n; k++) FG.forEach((v, c) => (out.rgba[4 * (9 * W + 20 + k) + c] = v));
+      const out = paint(W, H, []);
+      let marked = 0;
+      for (let p = 0; p < W * H; p++) {
+        const [a, b] = [far[0][p] ?? -1, far[1][p] ?? -1];
+        if (a < 0 || b < 0 || a === b) continue;
+        const colour = a === 1 && marked++ < n ? FG : DOT;
+        colour.forEach((v, c) => (out.rgba[4 * p + c] = v));
+      }
       return out;
     };
-    const far = [expectation(9.5), expectation(15.5)];
+    expect(standing(marks(0), [BG, FG], far)).toEqual([0, 1]);
     expect(standing(marks(3), [BG, FG], far)).toEqual([0, 1]);
     expect(standing(marks(4), [BG, FG], far)).toEqual([0]);
+  });
+
+  it('F17 a grid cut to a region reads every point of it as the whole primitives do, lines far longer than the region included', () => {
+    const region = { left: 0, top: 0, right: 200, bottom: 120 };
+    const coord = fc.double({ min: -3000, max: 3000, noNaN: true });
+    const inside = fc.tuple(
+      fc.double({ min: 0, max: 200, noNaN: true }),
+      fc.double({ min: 0, max: 120, noNaN: true }),
+    );
+    holds(
+      fc.property(
+        fc.array(fc.tuple(coord, coord, coord, coord, coord, coord, fc.boolean()), {
+          minLength: 1,
+          maxLength: 5,
+        }),
+        fc.array(inside, { minLength: 30, maxLength: 30 }),
+        fc.constantFrom(0, 1, 3),
+        (lines, points, reach) => {
+          const prims: Prim[] = lines
+            .filter(([ax, ay, , , bx, by]) => Math.hypot(bx - ax, by - ay) > 1)
+            .map(([ax, ay, cx, cy, bx, by, bent]) =>
+              bent
+                ? curveOf(
+                    { x: ax, y: ay },
+                    { x: (ax + bx) / 2 + cx / 40, y: (ay + by) / 2 + cy / 40 },
+                    { x: bx, y: by },
+                    2.25,
+                  )
+                : { kind: 'stroke', a: { x: ax, y: ay }, b: { x: bx, y: by }, h: 2.25 },
+            );
+          const grid = gridOf(prims, reach, region);
+          for (const [x, y] of points) {
+            const exact = Math.min(Infinity, ...prims.map((p) => sdf(p, x, y)));
+            const read = grid.sdf(x, y);
+            // Exact up to `reach`; past it a grid reads some distance past it, or Infinity.
+            if (exact <= reach) expect(read).toBe(exact);
+            else expect(read).toBeGreaterThan(reach);
+          }
+        },
+      ),
+    );
   });
 });

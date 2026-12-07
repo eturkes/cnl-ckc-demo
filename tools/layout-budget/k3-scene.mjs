@@ -18,6 +18,8 @@ import {
   legalFans,
   massFaults,
   massOf,
+  solidsOf,
+  standing,
 } from './fidelity.mjs';
 import { headReach } from './k3.mjs';
 import { decodePng } from './png.mjs';
@@ -548,10 +550,17 @@ export const sceneCase = async (h, scene, view, named, { sheet, pinned, legacy =
   }));
   /** @type {Map<string, Fan>} */
   const choice = new Map();
+  /** Each pair's lines as placed under its chosen fan. @type {Map<string, ReturnType<typeof placed>>} */
+  const drawnPairs = new Map();
+  /** @param {string} key @param {{ forward: string[], reverse: string[] }} p @param {Fan} fan */
+  const choose = (key, p, fan) => {
+    choice.set(key, fan);
+    drawnPairs.set(key, placed(p, fan));
+  };
   for (const [key, p] of pairs)
-    choice.set(key, legalFans(p.forward.length, p.reverse.length)[0] ?? NONE);
+    choose(key, p, legalFans(p.forward.length, p.reverse.length)[0] ?? NONE);
   const geometry = () => {
-    const placedAll = [...pairs].flatMap(([key, p]) => placed(p, choice.get(key) ?? NONE));
+    const placedAll = [...drawnPairs.values()].flat();
     return {
       placedAll,
       strokes: placedAll.map((x) => x.line.stroke),
@@ -560,73 +569,74 @@ export const sceneCase = async (h, scene, view, named, { sheet, pinned, legacy =
   };
   /** @type {string[]} */
   const faults = [];
-  // Mixed pairs: each legal fan scored on the band inside that pair's own box, the rest as they stand.
+  // Mixed pairs: R6 leaves their slots open, so the capture picks among the legal fans, each read on
+  // the pair's own box with every other pair as it stands. A fan falls only to one the capture favours
+  // on the pixels where the two differ in their solids (`standing`): near a pair's ends two fans'
+  // golds lie within the band of each other, and no pixel there may decide between them.
+  const solidColours = [surface, edge, ...dotGroups.map((g) => g.colour)];
   for (const [key, p] of pairs) {
     if (p.reverse.length === 0) continue;
     const options = legalFans(p.forward.length, p.reverse.length);
-    const scores = options.map((fan) => {
-      choice.set(key, fan);
-      const all = placed(p, fan).flatMap((x) => {
+    const reachOf = options.flatMap((fan) =>
+      placed(p, fan).flatMap((x) => {
         const b = bounds(x.line.stroke);
         return [
           ...(x.line.head.kind === 'polygon' ? x.line.head.p : []),
           { x: b.left, y: b.top },
           { x: b.right, y: b.bottom },
         ];
-      });
-      const left = Math.max(0, Math.floor(Math.min(...all.map((q) => q.x)) - 6));
-      const right = Math.min(image.width, Math.ceil(Math.max(...all.map((q) => q.x)) + 6));
-      const top = Math.max(0, Math.floor(Math.min(...all.map((q) => q.y)) - 6));
-      const bottom = Math.min(image.height, Math.ceil(Math.max(...all.map((q) => q.y)) + 6));
-      if (right <= left || bottom <= top) return Infinity;
-      const { strokes, heads } = geometry();
-      /** @param {Primitive} prim */
-      const hits = (prim) => {
-        const b = bounds(prim);
-        return (
-          b.right >= left - 2 && b.left <= right + 2 && b.bottom >= top - 2 && b.top <= bottom + 2
-        );
-      };
-      const local = {
-        width: right - left,
-        height: bottom - top,
-        rgba: new Uint8Array((right - left) * (bottom - top) * 4),
-      };
-      const localExempt = new Uint8Array(local.width * local.height);
-      for (let y = top; y < bottom; y++)
-        for (let x = left; x < right; x++) {
-          const from = 4 * (y * image.width + x);
-          const to = 4 * ((y - top) * local.width + (x - left));
-          for (let c = 0; c < 4; c++) local.rgba[to + c] = image.rgba[from + c] ?? 0;
-          localExempt[(y - top) * local.width + (x - left)] = exempt[y * image.width + x] ?? 0;
-        }
-      return bandCheck(
-        local,
-        { x: left, y: top },
-        [
-          { colour: edge, prims: [...strokes, ...heads].filter(hits) },
-          ...dotGroups.map((g) => ({ ...g, prims: g.prims.filter(hits) })),
-        ],
-        surface,
-        localExempt,
-      ).over;
-    });
-    const best = Math.min(...scores);
+      }),
+    );
+    const left = Math.max(0, Math.floor(Math.min(...reachOf.map((q) => q.x)) - 6));
+    const right = Math.min(image.width, Math.ceil(Math.max(...reachOf.map((q) => q.x)) + 6));
+    const top = Math.max(0, Math.floor(Math.min(...reachOf.map((q) => q.y)) - 6));
+    const bottom = Math.min(image.height, Math.ceil(Math.max(...reachOf.map((q) => q.y)) + 6));
     // Off the image the pair shows nothing: every assignment stands.
-    if (best === Infinity) {
-      choice.set(key, options[0] ?? NONE);
-      continue;
-    }
+    if (right <= left || bottom <= top) continue;
+    /** @param {Primitive} prim */
+    const hits = (prim) => {
+      const b = bounds(prim);
+      return (
+        b.right >= left - 2 && b.left <= right + 2 && b.bottom >= top - 2 && b.top <= bottom + 2
+      );
+    };
+    const local = {
+      width: right - left,
+      height: bottom - top,
+      rgba: new Uint8Array((right - left) * (bottom - top) * 4),
+    };
+    const localExempt = new Uint8Array(local.width * local.height);
+    for (let y = top; y < bottom; y++)
+      for (let x = left; x < right; x++) {
+        const from = 4 * (y * image.width + x);
+        const to = 4 * ((y - top) * local.width + (x - left));
+        for (let c = 0; c < 4; c++) local.rgba[to + c] = image.rgba[from + c] ?? 0;
+        localExempt[(y - top) * local.width + (x - left)] = exempt[y * image.width + x] ?? 0;
+      }
+    const rest = [...drawnPairs]
+      .filter(([other]) => other !== key)
+      .flatMap(([, lines]) => lines.flatMap((x) => [x.line.stroke, x.line.head]))
+      .filter(hits);
+    const localDots = dotGroups.map((g) => ({ ...g, prims: g.prims.filter(hits) }));
+    const solids = options.map((fan) =>
+      solidsOf(local.width, local.height, { x: left, y: top }, [
+        {
+          colour: edge,
+          prims: [...rest, ...placed(p, fan).flatMap((x) => [x.line.stroke, x.line.head])],
+        },
+        ...localDots,
+      ]),
+    );
     const texts = options.map((o) => JSON.stringify(o));
-    const tied = texts.filter((_, k) => scores[k] === best);
+    const stood = standing(local, solidColours, solids, localExempt).map((k) => texts[k] ?? '');
     const prior = pinned.get(key);
-    const kept = prior === undefined ? tied : tied.filter((t) => prior.has(t));
+    const kept = prior === undefined ? stood : stood.filter((t) => prior.has(t));
     if (kept.length === 0)
       faults.push(
-        `fan ${key.replace('\u0000', '|')}: slots ${tied.join(' ')} here, ${[...(prior ?? [])].join(' ')} at the earlier cameras`,
+        `fan ${key.replace('\u0000', '|')}: slots ${stood.join(' ')} here, ${[...(prior ?? [])].join(' ')} at the earlier cameras`,
       );
     else pinned.set(key, new Set(kept));
-    choice.set(key, options[texts.indexOf(kept[0] ?? tied[0] ?? '')] ?? NONE);
+    choose(key, p, options[texts.indexOf(kept[0] ?? stood[0] ?? '')] ?? NONE);
   }
   const { placedAll, strokes, heads } = geometry();
   const band = bandCheck(
