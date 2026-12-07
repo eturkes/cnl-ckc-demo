@@ -631,7 +631,7 @@ variant alike.
   and capture on every gesture view, its three controls refused by name. K4's C2 block runner (red `635789f`:
   `pnpm layout:budget --c2 a,b[,c] --arm a`, `tools/layout-budget/c2.mjs`) is built and suite-green; its live
   development run ran (below). Plan, rulings, numbers +
-  next steps: `.scratch/g4c/g4h-plan.md` `SESSION 12-07`, `part 2`–`part 11` (read first: parts 9–11 = the
+  next steps: `.scratch/g4c/g4h-plan.md` `SESSION 12-07`, `part 2`–`part 12` (read first: parts 9–12 = the
   state). The 12-07 session
   runs under the `fable` launcher: teammates = one Haiku lane, no advisor ⇒ each fresh-context pass project
   law fixes (scientist, consultant, reviewer, tester, navigator, advisor) = MAIN's own pass, the independent
@@ -649,10 +649,14 @@ variant alike.
   (`zoom changed in a pan`) ⇒ the 30-block loop's first live run = g4d's start, with a pan-capable second
   arm, before any spike grades; the runner's self-review — a candidate's C0 verdict never decided the exit
   (red `229c46b` K1.8, fix `93a5d3f`).
-  Next action: read the qualification of record (`.scratch/g4c/qual2/run.log`, started 12-07 12:16 on
-  `93a5d3f` from the worktree `.scratch/worktrees/g4h-qual`: canvas, then glref, ~3 h; that tree's
+  The self-review of the remaining checker modules found no defect and merged three near-duplicate blocks
+  (`cc199f3`), so the qualification restarted on that tree. Both spike arms are ported onto this harness on
+  the holding branch `wip/g4d-spikes` `275ac46` (worktree `.scratch/worktrees/g4d-spikes`; `gl2` + `sigma`
+  in the registry, sigma + graphology in its lockfile; lint, check and the registry suites clean; ungraded).
+  Next action: read the qualification of record (`.scratch/g4c/qual2/run.log`, started 12-07 12:25 on
+  `cc199f3` from the worktree `.scratch/worktrees/g4h-qual`: canvas, then glref, ~3 h; that tree's
   `tools/layout-budget.mjs` + `tools/layout-budget/` must equal the closing tree's, else it runs again)
-  and Stryker stage 1 (`.scratch/g4c/stryker-fid1.log`), then stages 2 + 3 and the survivor triage
+  and Stryker stage 1 (`.scratch/g4c/stryker-fid1.log`, started 12:16), then stages 2 + 3 and the survivor triage
   (`mnt5-stryker.md` `## g4h`, review GI-4), the arms + select Stryker reruns; write `g4d.md`'s
   qualification state from `.scratch/g4c/g4d-state-draft.md`; g4h's close (claims seed, `waves.md`,
   cleanup, squash to main, `pnpm ci:gate g4h`, tick).
