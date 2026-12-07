@@ -366,6 +366,32 @@ describe('P2 + P3 handles and the first view', () => {
     expect(controls.every((c) => c instanceof HTMLButtonElement)).toBe(true);
   });
 
+  it('P2.2 the page reads in one order: views, search, drawing, kinds, legend, panel, table', async () => {
+    await open();
+    const order = [
+      '[data-view-control]',
+      '[data-network-search]',
+      '[data-network-canvas]',
+      '[data-kind-filter]',
+      '[data-legend-class]',
+      '[data-network-panel]',
+      '[data-network-table]',
+    ];
+    const nodes = order.map((selector) => {
+      const node = root.querySelector(selector);
+      if (node === null) throw new Error(`missing ${selector}`);
+      return node;
+    });
+    const follows = nodes
+      .slice(1)
+      .map((node, at) =>
+        (nodes[at]?.compareDocumentPosition(node) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING
+          ? null
+          : order[at + 1],
+      );
+    expect(follows.filter((selector) => selector !== null)).toEqual([]);
+  });
+
   it('P2.1 each view carries its own handles and no other view handle', async () => {
     await open();
     const handles = (): Record<string, string | null> =>
@@ -571,6 +597,19 @@ describe('P5 relation item', () => {
         (c) => c instanceof HTMLButtonElement,
       ),
     ).toBe(true);
+  });
+  it('P5.9 a relation item shows the controlled sentence of each rule, before that rule control', async () => {
+    await open();
+    expect(all('[data-rule-text]', one('[data-relation="line:1"]')).map(text)).toEqual([
+      TEXT['r1:1'],
+    ]);
+    const item = one('[data-relation="line:4"]');
+    expect(all('[data-rule-text]', item).map(text)).toEqual([TEXT['s1:1'], TEXT['s1:2']]);
+    expect(
+      all('[data-rule-text], [data-rule-control]', item).map(
+        (node) => node.dataset['ruleText'] ?? node.dataset['ruleControl'],
+      ),
+    ).toEqual(['s1:1', 's1:1', 's1:2', 's1:2']);
   });
 });
 
@@ -1054,6 +1093,24 @@ describe('P10 legend', () => {
     expect(one('[data-boundary-target] [data-fill]').getAttribute('data-fill')).toBe(
       '--concept-other',
     );
+  });
+  it('P10.3 the legend is a disclosure named for the categories, open where the screen is unknown', async () => {
+    await open();
+    const legend = one<HTMLDetailsElement>('details[data-network-legend]');
+    expect(legend.open).toBe(true);
+    expect(text(one('summary', legend))).toBe(t().LABELS.networkLegend);
+    expect(all('[data-legend-class]', legend)).toHaveLength(5);
+  });
+
+  it.each([
+    [false, 'closed on a narrow screen'],
+    [true, 'open on a wide screen'],
+  ])('P10.4 the legend opens %s: it is %s, its classes in the page', async (matches) => {
+    vi.stubGlobal('matchMedia', (media: string) => ({ matches, media }));
+    await open();
+    const legend = one<HTMLDetailsElement>('details[data-network-legend]');
+    expect(legend.open).toBe(matches);
+    expect(all('[data-legend-class]', legend)).toHaveLength(5);
   });
 });
 
