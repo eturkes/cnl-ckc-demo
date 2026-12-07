@@ -611,16 +611,20 @@ variant alike.
   hold it): K1 `bc19313` + `5c43611`, K5 `0967553`, K3a `053eb98`, K3b `e25033f`, the pause snapshot
   `477bf84`, then the 12-07 rulings snapshot `dc63fab` (scientist-7 S2 + S4 adopted, S3a = R6's legal fans
   `legalFans`, whole scenes reworked: 13 views, tie-aware pinning, scene controls; red witness F11 `7e31be9`;
-  check + lint clean, fidelity suite 12/12; the scene part NOT yet run green on `:7` in this form). Plan,
-  rulings, numbers + next steps: `.scratch/g4c/g4h-plan.md` `SESSION 12-07` (read first). The 12-07 session
+  check + lint clean), then F13/F14 `4195e0c` (the gold against the blind lane's R6; red `b7a1cc8`) and
+  the scene-grader repairs `46a030a` (per-slab clipping, fan slots by solid evidence, region grids; red
+  `6d53a29`; budget suites 157/157). Dev runs on `:7` (canvas, 375, light): every scene control fires,
+  A/A exact; the fan views miss up to 2,150 solid px where same-paint strokes cross at shallow angles — a
+  Canvas 2D deviation from the ideal, a measured row. Plan, rulings, numbers + next steps:
+  `.scratch/g4c/g4h-plan.md` `SESSION 12-07` + `part 2` (read first). The 12-07 session
   runs under the `fable` launcher: teammates = one Haiku lane, no advisor ⇒ each fresh-context pass project
   law fixes (scientist, consultant, reviewer, tester, navigator, advisor) = MAIN's own pass, the independent
   one owed to a `claude` session and named in the final message. Spike branches, ungraded, never rerun by
   MAIN (their K2 tables = leads): `wt/builder-42` `73203c0` (own WebGL2 arm `gl2`, report
   `.scratch/agents/builder-42.md`), `wt/builder-43` `4ff4c3c` (sigma.js arm `sigma`, adds sigma + graphology
   to the lockfile; `.scratch/agents/builder-43.md`).
-  Next action: read dev run s12, rerun the scenes on `:7` (canvas = measured row, `glref` must pass every
-  view), F13 (the expectation fed to the blind oracle), K3c labels (sheet + 2D calls exact, native overlay),
+  Next action: read dev runs s13 (canvas) + s13g (`glref`, must pass every view) under
+  `.scratch/g4c/dev/`, record the Canvas deviation in `g4d.md`, K3c labels (sheet + 2D calls exact, native overlay),
   gestures, K3e GL-only controls (a WebGL API wrapper, qualified on glref), the Intel qualification on 3
   canvases × 2 themes, the C2 block runner, g4h's close (inventory rows, Stryker, squash to main,
   `pnpm ci:gate g4h`, tick).
