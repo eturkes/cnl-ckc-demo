@@ -3,7 +3,8 @@
 // context is wrapped while the adapter mounts: path calls are held until their stroke or fill, then
 // replayed with the delta — strokes = the lines, an arc-free fill = the heads, a fill holding arcs =
 // the dots. `mountFault` also serves the GL positive's label layer (`arm-glref.ts`): the renderer
-// drawing its labels alone, with or without a label defect.
+// drawing its labels alone, with or without a label defect. `no-intermediate` (K3d) draws nothing while a
+// pointer is down: a gesture shows the frame from before it until release.
 import { mountNetworkCanvas } from '../../src/network/canvas.ts';
 
 export { NETWORK_FONT } from '../../src/network/canvas.ts';
@@ -29,6 +30,7 @@ export const FAULTS = [
   'labels-only',
   'stale-labels',
   'misordered-labels',
+  'no-intermediate',
 ] as const;
 export type Fault = (typeof FAULTS)[number];
 
@@ -142,6 +144,10 @@ const mirror = (
   const fy = a.y + dy * t;
   return { x: 2 * fx - p.x, y: 2 * fy - p.y };
 };
+
+/** no-intermediate: the pointers down on the page now. */
+let pointersHeld = 0;
+const DRAWS = new Set(['fillRect', 'clearRect', 'stroke', 'fill', 'fillText', 'strokeText']);
 
 /**
  * @param f the planted defect, null for none
@@ -309,6 +315,13 @@ const planted = (
   };
   return new Proxy(real, {
     get(target, prop) {
+      if (
+        f === 'no-intermediate' &&
+        pointersHeld > 0 &&
+        typeof prop === 'string' &&
+        DRAWS.has(prop)
+      )
+        return () => undefined;
       if (prop === 'beginPath')
         return () => {
           path = [];
@@ -392,6 +405,14 @@ export const mount: typeof mountNetworkCanvas = (container, onSelect) => {
   const named = new URLSearchParams(location.search).get('fault');
   const fault = FAULTS.find((f) => f === named);
   if (fault === undefined) throw new Error(`arm faults: unknown fault ${JSON.stringify(named)}`);
+  if (fault === 'no-intermediate') {
+    // Capture phase on the window: counted before the renderer's own handlers request a frame.
+    window.addEventListener('pointerdown', () => (pointersHeld += 1), { capture: true });
+    for (const type of ['pointerup', 'pointercancel'])
+      window.addEventListener(type, () => (pointersHeld = Math.max(0, pointersHeld - 1)), {
+        capture: true,
+      });
+  }
   return mountFault(fault === 'labels-only' ? null : fault, fault === 'labels-only')(
     container,
     onSelect,

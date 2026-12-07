@@ -726,7 +726,7 @@ export const faultKey = (fault) =>
   (fault.split(' off ')[0] ?? fault)
     .replace(/^(band [^:]+|[^:]*tip(?: [pq])?): \d+ solid pixels.*$/u, '$1: solid pixels')
     .replace(/^(repeat|capture): \d+ .*$/u, '$1')
-    .replace(/^(labels(?: (?:sheet|calls|composite|input))?): .*$/u, '$1');
+    .replace(/^(labels(?: (?:sheet|calls|composite|input))?|premise): .*$/u, '$1');
 
 /**
  * The faults a control case reports BEYOND its clean case (scientist-7 S4) — same fixture, phase and

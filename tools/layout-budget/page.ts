@@ -8,6 +8,7 @@ import type { NetworkScene } from '../../src/network/asset.ts';
 import type { NetworkCamera, NetworkCanvasView } from '../../src/network/canvas.ts';
 import type { FocusSet } from '../../src/network/focus.ts';
 import { type Arm, resolveArm } from './arms.mjs';
+import type { PointerSample } from './k3-gesture.mjs';
 import type { TextCall } from './k3-labels.mjs';
 
 type Adapter = {
@@ -81,7 +82,26 @@ window.__budgetDrawBusyOnce = 0;
  * candidate's label painter and the reference's are recorded alike.
  */
 let textCalls: TextCall[] = [];
+/**
+ * g4d K3d (fidelity pages alone): the pointer events the graph host received, in delivery order and in
+ * host CSS px — what the renderer's own handlers were given, read before any of them runs.
+ */
+const pointerLog: PointerSample[] = [];
 if (params.get('record') === 'labels') {
+  for (const [name, type] of [
+    ['pointerdown', 'down'],
+    ['pointermove', 'move'],
+    ['pointerup', 'up'],
+    ['pointercancel', 'up'],
+  ] as const)
+    host.addEventListener(
+      name,
+      (e) => {
+        const r = host.getBoundingClientRect();
+        pointerLog.push({ type, id: e.pointerId, x: e.clientX - r.left, y: e.clientY - r.top });
+      },
+      { capture: true },
+    );
   let frame = 0;
   let textFrame = -1;
   const raf = window.requestAnimationFrame.bind(window);
@@ -515,6 +535,16 @@ const api = {
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     canvas.getContext('2d')?.putImageData(new ImageData(bytes, width, height), 0, 0);
     document.body.append(canvas);
+  },
+  /** g4d K3d: the pointer events delivered to the host so far (`?record=labels`); `reset` empties the log. */
+  pointerLog: (reset: boolean) => {
+    if (reset) pointerLog.length = 0;
+    return pointerLog.map((e) => ({ ...e }));
+  },
+  /** g4d K3d: resize the graph host (CSS px); null restores the size the page opened at. */
+  resize: (width: number | null, height: number | null) => {
+    host.style.width = `${width === null ? (params.get('w') ?? '343') : String(width)}px`;
+    host.style.height = `${height === null ? (params.get('h') ?? '440') : String(height)}px`;
   },
   /** g4d K3c: resolves two frames on, once a style or overlay change has reached the screen. */
   settled: () =>

@@ -3,14 +3,27 @@
 // live default framebuffer under a transparent Canvas 2D sibling on which the shipped renderer paints
 // its labels alone (K3c), both drawn in one callback. It must pass K3 as the Canvas 2D reference does:
 // what it proves is the two-layer capture path, the label checks and the grader's tolerance of other
-// AA, never a candidate's fidelity. `?fault=` plants one label defect (K3c's controls).
+// AA, never a candidate's fidelity. `?fault=` plants one label defect (K3c's controls) or one gesture
+// preview (K3d's): labels left at their touch-down frame, or the geometry at half resolution, while a
+// pointer is down.
 import type { NetworkCanvasView } from '../../src/network/canvas.ts';
 import { ANCHORS, METRICS } from '../../src/network/geometry.ts';
 import { mountFault } from './arm-faults.ts';
 import { expectLine } from './fidelity.mjs';
 
-/** K3c's label controls: a moved sheet, two labels painted in the other order, a label canvas composited 1 device px aside. */
-const LABEL_FAULTS = ['stale-labels', 'misordered-labels', 'shifted-labels'] as const;
+/**
+ * K3c's label controls: a moved sheet, two labels painted in the other order, a label canvas composited
+ * 1 device px aside. K3d's previews: `late-labels`, `half-res`.
+ */
+const GL_FAULTS = [
+  'stale-labels',
+  'misordered-labels',
+  'shifted-labels',
+  'late-labels',
+  'half-res',
+] as const;
+/** The plants the label painter itself takes (`arm-faults.ts`). */
+const PAINTER_FAULTS = ['stale-labels', 'misordered-labels'] as const;
 
 export { NETWORK_FONT } from '../../src/network/canvas.ts';
 
@@ -77,7 +90,7 @@ type Prim =
 
 export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
   const named = new URLSearchParams(location.search).get('fault');
-  const fault = LABEL_FAULTS.find((f) => f === named) ?? null;
+  const fault = GL_FAULTS.find((f) => f === named) ?? null;
   if (named !== null && fault === null)
     throw new Error(`arm glref: unknown fault ${JSON.stringify(named)}`);
   host.style.position = 'relative';
@@ -168,7 +181,7 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
     }
   };
   const painter = routed(() =>
-    mountFault(fault === 'shifted-labels' ? null : fault, true)(host, onSelect),
+    mountFault(PAINTER_FAULTS.find((f) => f === fault) ?? null, true)(host, onSelect),
   );
   const labelCanvas = host.lastElementChild;
   if (!(labelCanvas instanceof HTMLCanvasElement) || labelCanvas === geometryCanvas)
@@ -178,14 +191,48 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
   labelCanvas.style.inset = '0';
   if (fault === 'shifted-labels')
     labelCanvas.style.transform = `translate(${String(1 / devicePixelRatio)}px, 0)`;
+  // K3d's previews: the pointers down now (capture phase: counted before the painter's handlers run),
+  // and the label layer as it stood when the first one touched down.
+  let pointersHeld = 0;
+  const snapshot = document.createElement('canvas');
+  if (fault === 'late-labels' || fault === 'half-res') {
+    host.addEventListener(
+      'pointerdown',
+      () => {
+        if (pointersHeld === 0) {
+          snapshot.width = labelCanvas.width;
+          snapshot.height = labelCanvas.height;
+          snapshot.getContext('2d')?.drawImage(labelCanvas, 0, 0);
+        }
+        pointersHeld += 1;
+      },
+      { capture: true },
+    );
+    for (const type of ['pointerup', 'pointercancel'])
+      host.addEventListener(type, () => (pointersHeld = Math.max(0, pointersHeld - 1)), {
+        capture: true,
+      });
+  }
+  /** late-labels: the label layer keeps its touch-down frame while a pointer is down. */
+  const stale = () => {
+    const ctx = labelCanvas.getContext('2d');
+    if (fault !== 'late-labels' || pointersHeld === 0 || ctx === null) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'copy';
+    ctx.drawImage(snapshot, 0, 0);
+    ctx.restore();
+  };
 
   function draw(time: number) {
     pending = false;
     geometry();
     labelDraw?.(time);
+    stale();
   }
   const geometry = () => {
-    const ratio = devicePixelRatio;
+    // half-res: a preview at half the device resolution while a pointer is down, stretched to the box.
+    const ratio = devicePixelRatio / (fault === 'half-res' && pointersHeld > 0 ? 2 : 1);
     geometryCanvas.width = Math.round(width() * ratio);
     geometryCanvas.height = Math.round(height() * ratio);
     // The camera is the painter's own: one camera for both layers, graded against the harness's prediction.

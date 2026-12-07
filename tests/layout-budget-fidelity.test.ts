@@ -858,8 +858,12 @@ describe("g4d K3 the gold against the blind lane's reading of R6 (scientist-7 S3
     const FANNED = new Set(['fit', 'fan31-head', 'focus-acute', 'focus-opioid', 'focus-rule']);
     let graded = 0;
     let mixedSeen = 0;
+    // The static cameras: a gesture view's gold is the same gold at the camera its pointer log predicts (F24, F25).
+    const fixed = views(named).filter(
+      (v) => v.touch === undefined && v.resize === undefined && v.before === undefined,
+    );
     for (const canvas of CANVASES)
-      for (const view of views(named)) {
+      for (const view of fixed) {
         if (!canvas.every && !SPOT.has(view.key)) continue;
         const commanded =
           view.show === 'full'
@@ -1143,6 +1147,7 @@ describe('g4d K3 long lines and open fan slots (whole scenes)', () => {
               return Promise.resolve(
                 arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
               );
+            if (source.includes('__budgetPremises')) return Promise.resolve([]);
             if (source.includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...canvas });
             if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
             if (source.includes('camera()')) return Promise.resolve(camera);
@@ -1483,6 +1488,7 @@ describe('g4d K3c labels', () => {
               return Promise.resolve(
                 arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
               );
+            if (source.includes('__budgetPremises')) return Promise.resolve([]);
             if (source.includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...canvas });
             if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
             if (source.includes('camera()')) return Promise.resolve(camera);

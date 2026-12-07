@@ -95,7 +95,8 @@ const fixture = (dir, s, half) => {
  *   integrity: boolean,
  *   drawn: (gen: number) => Promise<void>,
  *   save: (name: string, bytes: Uint8Array, ext?: string) => void,
- * }} Harness
+ *   touch?: (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { id: number, x: number, y: number }[]) => Promise<void>,
+ * }} Harness  `touch` (K3d) dispatches one touch step, its points in client px
  */
 
 /**

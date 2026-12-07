@@ -56,6 +56,7 @@ import {
 } from './layout-budget/k3.mjs';
 import { beyondClean, faultKey } from './layout-budget/fidelity.mjs';
 import {
+  K3_GL_CONTROLS,
   K3_LABEL_CONTROLS,
   K3_SCENE_CONTROLS,
   loadAssets,
@@ -2348,6 +2349,13 @@ const fidelityCell = async (vp, theme) => {
             },
             integrity: arm === 'canvas',
             drawn: (gen) => drawn(page, gen),
+            // K3d: one trusted touch step; the page logs the pointer events it delivers.
+            touch: async (type, points) => {
+              await cdp.send('Input.dispatchTouchEvent', {
+                type,
+                touchPoints: points.map((p) => ({ x: p.x, y: p.y, id: p.id })),
+              });
+            },
             save: (name, bytes, ext = 'png') => {
               if (!flag('--shots')) return;
               const dir = join(
@@ -2461,9 +2469,10 @@ const fidelityCell = async (vp, theme) => {
             ),
           });
       }
-      // K3c: the label predicates are qualified on the GL positive, whose label layer takes the plants.
+      // K3c + K3d: the label predicates and the gesture previews are qualified on the GL positive, whose
+      // own layers take the plants.
       if (campaignArm === 'glref')
-        for (const [fault, spec] of Object.entries(K3_LABEL_CONTROLS))
+        for (const [fault, spec] of Object.entries({ ...K3_LABEL_CONTROLS, ...K3_GL_CONTROLS }))
           controls.push({
             fault,
             expect: spec.expect.source,
@@ -2572,7 +2581,11 @@ const fidelityCell = async (vp, theme) => {
           : Object.keys(K3_CONTROLS).length + Object.keys(K3_FAN_CONTROLS).length)
   )
     controlFailed = true;
-  if (campaignArm === 'glref' && unit.controls.length !== Object.keys(K3_LABEL_CONTROLS).length)
+  if (
+    campaignArm === 'glref' &&
+    unit.controls.length !==
+      Object.keys(K3_LABEL_CONTROLS).length + Object.keys(K3_GL_CONTROLS).length
+  )
     controlFailed = true;
   const summary = `${String(cases.length - failed.length)}/${String(cases.length)} cases within K3's bounds`;
   if (campaignArm === 'canvas') {
