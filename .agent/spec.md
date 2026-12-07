@@ -628,18 +628,21 @@ variant alike.
   the GPU, a stray framebuffer) are built and ran live at 375 light on both arms, every new control refused
   by name. The response frame `4e1f1c1` (red `a5c162b`: the frame drawn at the last pointer move must be the
   frame captured; the block pan to its last reading) ran live at 375 light on both arms: 0 px between response
-  and capture on every gesture view, its three controls refused by name. Plan, rulings, numbers +
-  next steps: `.scratch/g4c/g4h-plan.md` `SESSION 12-07`, `part 2`–`part 7` (read first; part 7 = the state
-  and the qualification run). The 12-07 session
+  and capture on every gesture view, its three controls refused by name. K4's C2 block runner (red `635789f`:
+  `pnpm layout:budget --c2 a,b[,c] --arm a`, `tools/layout-budget/c2.mjs`) is built and suite-green; its live
+  development run is owed once the display is free. Plan, rulings, numbers +
+  next steps: `.scratch/g4c/g4h-plan.md` `SESSION 12-07`, `part 2`–`part 8` (read first; parts 7 + 8 = the state,
+  the qualification run and the C2 runner). The 12-07 session
   runs under the `fable` launcher: teammates = one Haiku lane, no advisor ⇒ each fresh-context pass project
   law fixes (scientist, consultant, reviewer, tester, navigator, advisor) = MAIN's own pass, the independent
   one owed to a `claude` session and named in the final message. Spike branches, ungraded, never rerun by
   MAIN (their K2 tables = leads): `wt/builder-42` `73203c0` (own WebGL2 arm `gl2`, report
   `.scratch/agents/builder-42.md`), `wt/builder-43` `4ff4c3c` (sigma.js arm `sigma`, adds sigma + graphology
   to the lockfile; `.scratch/agents/builder-43.md`).
-  Next action: the Intel qualification on 3 canvases × 2 themes (canvas, then glref; full runs from the clean
-  worktree `.scratch/worktrees/g4h-qual`, logs + records under `.scratch/g4c/qual/`),
-  recorded in `g4d.md` with the rulings and the Canvas deviation, the C2 block runner, g4h's close
+  Next action: read the Intel qualification on 3 canvases × 2 themes (canvas, then glref; full runs started
+  12-07 10:24 EST from the clean worktree `.scratch/worktrees/g4h-qual` at `4da4646`, log
+  `.scratch/g4c/qual/run.log`, records under `.scratch/g4c/qual/<arm>/`; a rerun follows any fix),
+  record it in `g4d.md` with the rulings and the Canvas deviation, C2's live development run, g4h's close
   (inventory rows, Stryker, squash to main, `pnpm ci:gate g4h`, tick).
   Then g4d: grade the spikes (K2 + K3 C0 + K4
   C2 + K5), ≥ 3 `consultant`s + the advisor → `Decisions`, g4d's unit, g4c's pilot + campaign; then g5,

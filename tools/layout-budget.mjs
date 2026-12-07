@@ -34,7 +34,10 @@ import {
   missedFraction,
   quantile,
   quantileClaim,
+  slotCounts,
 } from './layout-budget/stats.mjs';
+import { BLOCKS, blockOrders, c2Reading, endpointFault } from './layout-budget/c2.mjs';
+import { selectArm } from './layout-budget/select.mjs';
 import {
   CLOCK_MAP,
   clockMap,
@@ -107,6 +110,8 @@ const PLAN = {
   controls: 10,
   pilotPairs: 6,
   overheadPairs: 10,
+  c2Blocks: BLOCKS,
+  c2Controls: 4,
 };
 const TARGETS = ['acute-pain', 'chronic-pain', 'opioid-therapy'];
 const LATIN = [
@@ -139,7 +144,8 @@ const PAN_SPEED = 40;
  * @typedef {{ late: LateUpdate[], applied: [number, number, boolean][],
  *   owners: [number, number | null, number][] }} Witness
  * @typedef {{ windows: GestureWindow[], drawMs: number[], levels: (number | null)[],
- *   witness: Witness }} GestureRun
+ *   ends: (Camera | null)[], workload: unknown, witness: Witness }} GestureRun  `ends` = the camera after
+ *   each leg; `workload` = what the view drew before its legs (C2: the arms end alike, on like content)
  * @typedef {{ key: string, ids: string[], lines: { id: string, source: string, target: string }[],
  *   digest?: string }} TraceSet
  * @typedef {Record<string, number | Refused>} FocusResults
@@ -236,6 +242,34 @@ if (flag('--pilot') && campaignArm === 'cytoscape')
   fatal('--pilot times a renderer against the frozen Cytoscape adapter; --arm names that renderer');
 /** The pilot's pair (g4c, kept by g4d K4): the timed renderer, then the frozen Cytoscape adapter. */
 const pilotArms = [campaignArm, 'cytoscape'];
+/**
+ * g4d K4: the arms C2 compares directly (`--c2 a,b[,c]`), each a timed renderer. The first runs the
+ * calibration every arm is then held to, so it is the timed arm: `--arm` names it.
+ */
+const c2Arms = flag('--c2')
+  ? list('--c2').map((name) => {
+      try {
+        const arm = resolveArm(name);
+        if (!(/** @type {readonly string[]} */ (RENDERERS).includes(arm)))
+          fatal(`arm ${arm} is an untimed fixture`);
+        return arm;
+      } catch (cause) {
+        return fatal(cause instanceof Error ? cause.message : String(cause));
+      }
+    })
+  : [];
+if (flag('--c2')) {
+  try {
+    blockOrders(c2Arms);
+  } catch (cause) {
+    fatal(cause instanceof Error ? cause.message : String(cause));
+  }
+  if (c2Arms[0] !== campaignArm)
+    fatal(`--c2 calibrates on its first arm: pass --arm ${String(c2Arms[0])}`);
+  for (const arm of [...list('--qualified'), ...list('--one-surface')])
+    if (!(/** @type {string[]} */ (c2Arms).includes(arm)))
+      fatal(`--qualified and --one-surface name arms of the comparison; ${arm} is not one`);
+}
 for (const v of viewports) if (!(v in VIEWPORTS)) fatal(`unknown viewport ${String(v)}`);
 
 // ---------------------------------------------------------------- environment
@@ -850,6 +884,7 @@ const b2Run = async (
         scenario,
       );
     await drawn(page, await reshow());
+    const workload = await page.evaluate(() => window.budget.workload());
     const centre = await page.evaluate(() => window.budget.centre());
     const legs =
       scenario === 'zoom' ? pinchLegs(centre, schedule) : panLegs(centre, scenario === 'focus');
@@ -966,6 +1001,8 @@ const b2Run = async (
         windows,
         drawMs,
         levels: cameras.map(({ after }) => (after === null ? null : level(after))),
+        ends: cameras.map(({ after }) => after),
+        workload,
         witness: { late, applied, owners: ownership.owners },
       };
     } catch (cause) {
@@ -1448,10 +1485,11 @@ const pilotSelection = async (browser, vp, arm, schedule, { control = {}, timeou
  * @param {Browser} browser
  * @param {Viewport} vp
  * @param {number} pairs
+ * @param {string} [arm]
  */
-const overheadPairs = async (browser, vp, pairs) => {
+const overheadPairs = async (browser, vp, pairs, arm = campaignArm) => {
   const target = 'opioid-therapy';
-  const { context, page, cdp } = await newPage(browser, vp);
+  const { context, page, cdp } = await newPage(browser, vp, { arm });
   try {
     await opened(page, cdp, vp);
     const at = await page.evaluate((i) => window.budget.fitPoint(i), target);
@@ -2271,7 +2309,7 @@ const layersControlled = async (vp, label) => {
 const writeRecord = () => {
   writeFileSync(
     join(out, 'run.json'),
-    `${JSON.stringify({ assumption: ASSUMPTION, arms: armRecord, fidelity: fidelityRecord, lock, schedules, refusedLocks, sets, overhead, stopRule, batches, claims }, (_k, v) => (v instanceof Map || v instanceof Set ? undefined : /** @type {unknown} */ (v)), 1)}\n`,
+    `${JSON.stringify({ assumption: ASSUMPTION, arms: armRecord, fidelity: fidelityRecord, c2: c2Record, lock, schedules, refusedLocks, sets, overhead, stopRule, batches, claims }, (_k, v) => (v instanceof Map || v instanceof Set ? undefined : /** @type {unknown} */ (v)), 1)}\n`,
   );
 };
 
@@ -2954,6 +2992,275 @@ const pilot = async () => {
   }
 };
 
+/**
+ * BM6's reading of one overhead unit: tracing costs too much when the selection's median paired
+ * difference passes max(2 ms, 5 % of the untraced median).
+ *
+ * @param {Awaited<ReturnType<typeof overheadPairs>>} unit
+ */
+const overheadOf = (unit) => {
+  /** @param {{ traced: number[], untraced: number[] }} p */
+  const paired = (p) => p.traced.map((t, i) => t - /** @type {number} */ (p.untraced[i]));
+  const diffs = paired(unit.selection);
+  const untraced = quantile(unit.selection.untraced, 0.5);
+  const median = quantile(diffs, 0.5);
+  return {
+    exceeded: median > Math.max(2, 0.05 * untraced),
+    untraced,
+    selection: {
+      ...unit.selection,
+      differences: diffs,
+      median,
+      iqr: [quantile(diffs, 0.25), quantile(diffs, 0.75)],
+    },
+    cadence: { ...unit.cadence, differences: paired(unit.cadence) },
+  };
+};
+
+/** g4d K4's record: the schedule, every block as run, the reading. @type {Record<string, unknown> | null} */
+let c2Record = null;
+
+/**
+ * g4d K4 C2 (`g4d-appraisal.md` Q4): the C0-eligible arms compared directly on one primary — 375,
+ * B2(a) full-fit pan, missed slots / total slots — in 30 complete balanced blocks (`c2.mjs`), each block
+ * one admitted batch: one warmed fresh context and one full run per arm, in the scheduled order. Before
+ * any block: the settled calibration (the first arm's lock), the clock and layer controls, each arm's
+ * scheduling paths and tracing overhead, the comparison's own control — the first arm against itself
+ * with a 40 ms busy span in every graph draw must read dominated — and the endpoint preflight: every
+ * arm shows the same content and ends each pan leg within 0.5 device px of the first arm's ends. The
+ * reading is `measured`, never a pass: K5 chooses among the arms that pass every budget
+ * (`--qualified`), and a short, unadmitted or development plan gives no speed conclusion.
+ */
+const c2 = async () => {
+  const vp = /** @type {Viewport} */ (375);
+  const label = c2Arms.join(' / ');
+  const first = /** @type {string} */ (c2Arms[0]);
+  /** @param {string} summary */
+  const noConclusion = (summary) => {
+    recordClaim(`C2 ${label}`, { verdict: 'inconclusive', summary });
+  };
+  const schedule = await pinchSchedule(vp);
+  if (schedule === null) {
+    noConclusion(
+      'no speed conclusion: the calibration was never admitted, or its lock failed the generator floor',
+    );
+    return;
+  }
+  schedules[vp] = schedule;
+  await clockControlled(vp, '375');
+  await layersControlled(vp, '375');
+  if (controlFailed) return;
+  for (const arm of c2Arms) await pathPreflight(vp, arm, schedule);
+  if (controlFailed) return;
+  /** A batch whose units may be read: admitted, or a development run's unadmitted one. @param {{ status: string }} b */
+  const usable = (b) =>
+    b.status === 'ok' || (noAdmission && b.status.startsWith('inconclusive: host'));
+  // BM6 per arm: tracing that costs too much, or was never read, leaves the comparison inconclusive.
+  /** @type {Record<string, ReturnType<typeof overheadOf> | null>} */
+  const overheads = {};
+  for (const arm of c2Arms) {
+    const b = await batch(`C2 overhead ${arm}`, vp, 1, (browser) =>
+      overheadPairs(browser, vp, n(PLAN.overheadPairs), arm),
+    );
+    const unit = b.units[0];
+    const read = usable(b) && unit !== undefined && !isRefused(unit) ? overheadOf(unit) : null;
+    overheads[arm] = read;
+    log(
+      read === null
+        ? `C2 overhead ${arm}: ${b.status} — not measured`
+        : `C2 overhead ${arm}: selection median paired difference ${read.selection.median.toFixed(2)} ms against ${read.untraced.toFixed(1)} ms untraced${read.exceeded ? ' — exceeded' : ''}`,
+    );
+  }
+  const unread = c2Arms.filter((arm) => overheads[arm] === null);
+  overhead = {
+    exceeded: Object.values(overheads).some((o) => o?.exceeded === true),
+    arms: overheads,
+  };
+
+  /** The common endpoints: the first arm's leg ends, set by the endpoint preflight. @type {Camera[] | null} */
+  let reference = null;
+  /**
+   * One arm's run: a full-fit pan in a fresh warmed context, graded like B2 and counted in display
+   * slots; a refusal keeps its arm.
+   *
+   * @param {Browser} browser @param {string} arm @param {number} period @param {number} [busy]
+   */
+  const run = async (browser, arm, period, busy = 0) => {
+    try {
+      const r = await b2Run(browser, vp, 'pan', schedule, { arm, period, busy });
+      const graded = intervalsOf(r, expectedInput('pan', schedule), period);
+      const fault = reference === null ? null : endpointFault(r.ends, reference, VIEWPORTS[vp].dpr);
+      if (fault !== null) throw new Refusal(`input: ${fault}`);
+      return {
+        arm,
+        ...slotCounts(graded.intervals, period),
+        worst: Math.max(-Infinity, ...graded.intervals, ...graded.stalls),
+        ends: r.ends,
+        workload: r.workload,
+      };
+    } catch (cause) {
+      if (!(cause instanceof Refusal)) throw cause;
+      log(`C2 ${arm}: refused — ${cause.message}`);
+      return { arm, refused: cause.message };
+    }
+  };
+  /**
+   * One block: its batch, every arm's run in the given order under the given names.
+   *
+   * @param {string} name @param {readonly string[]} order
+   * @param {(browser: Browser, who: string, period: number) => ReturnType<typeof run>} unit
+   */
+  const block = async (name, order, unit) => {
+    const b = await batch(name, vp, order.length, (browser, period, i) =>
+      unit(browser, /** @type {string} */ (order[i]), period),
+    );
+    /** @type {Record<string, { missed: number, slots: number, worst: number } | { refused: string }>} */
+    const runs = {};
+    // By index: the record's unit list reads as its element type only through an index.
+    for (let i = 0; i < b.units.length; i++) {
+      const u = b.units[i];
+      const who = order[i];
+      if (u === undefined || who === undefined) continue;
+      runs[who] =
+        'refused' in u
+          ? { refused: u.refused }
+          : { missed: u.missed, slots: u.slots, worst: u.worst };
+    }
+    return { order: [...order], status: b.status, admitted: usable(b), period: b.period, runs };
+  };
+
+  // The comparison's own control: one arm against itself slowed. A reading that cannot tell these two
+  // apart can tell no arms apart.
+  const controlBlocks = [];
+  for (let k = 0; k < PLAN.c2Controls; k++) {
+    const order = k % 2 === 0 ? ['clean', 'busy'] : ['busy', 'clean'];
+    controlBlocks.push(
+      await block(
+        `control C2 block ${String(k + 1)} ${order.join('→')}`,
+        order,
+        (browser, who, period) => run(browser, first, period, who === 'busy' ? 40 : 0),
+      ),
+    );
+  }
+  const control = c2Reading(controlBlocks, ['clean', 'busy'], {
+    planned: PLAN.c2Controls,
+    resamples: 1000,
+  });
+  const told = control.contrasts[0];
+  const fired = told?.dominant === 'clean';
+  recordClaim(`control C2 ${first}`, {
+    verdict: fired ? 'fail' : control.conclusion === null ? 'pass' : 'inconclusive',
+    control: true,
+    blocks: controlBlocks,
+    contrast: told ?? null,
+    summary:
+      told === undefined
+        ? (control.conclusion ?? 'no contrast')
+        : `clean − busy ${told.estimate.toFixed(2)} pp [${told.lower.toFixed(2)}, ${told.upper.toFixed(2)}] over ${String(control.whole)} blocks`,
+  });
+  if (!fired) {
+    controlFailed = true;
+    log(`CONTROL DID NOT FIRE: control C2 ${first}`);
+    return;
+  }
+
+  // Endpoint preflight, untimed in its reading: the first arm's ends are the common endpoints.
+  /** @param {unknown} w */
+  const shape = (w) => {
+    const x = /** @type {{ concepts?: number, lines?: number, block?: number } | null} */ (w);
+    return JSON.stringify([x?.concepts, x?.lines, x?.block]);
+  };
+  /** @type {Record<string, unknown>} */
+  const preflight = {};
+  /** @type {string | null} */
+  let content = null;
+  for (const arm of c2Arms) {
+    const b = await batch(`C2 preflight ${arm}`, vp, 1, (browser, period) =>
+      run(browser, arm, period),
+    );
+    const unit = b.units[0];
+    preflight[arm] = unit ?? b.status;
+    /** @param {string} why @returns {never} */
+    const stop = (why) => {
+      c2Record = { arms: c2Arms, preflight, refused: why };
+      writeRecord();
+      return fatal(`C2: ${why}`);
+    };
+    if (unit === undefined || isRefused(unit) || 'refused' in unit)
+      stop(`the ${arm} arm ran no valid pan (${JSON.stringify(unit ?? b.status)})`);
+    else {
+      const ends = unit.ends.flatMap((e) => (e === null ? [] : [e]));
+      if (ends.length !== unit.ends.length) stop(`the ${arm} arm reports no end camera`);
+      if (reference === null) {
+        reference = ends;
+        content = shape(unit.workload);
+        continue;
+      }
+      const fault = endpointFault(ends, reference, VIEWPORTS[vp].dpr);
+      if (fault !== null) stop(`the ${arm} arm's pan ${fault} (the first arm ${first} sets it)`);
+      if (shape(unit.workload) !== content)
+        stop(
+          `the arms draw different content (${first} ${String(content)}, ${arm} ${shape(unit.workload)})`,
+        );
+    }
+  }
+
+  const orders = blockOrders(c2Arms, SEED).slice(0, n(PLAN.c2Blocks));
+  const records = [];
+  for (const [k, order] of orders.entries())
+    records.push(
+      await block(`C2 block ${String(k + 1)} ${order.join('→')}`, order, (browser, arm, period) =>
+        run(browser, arm, period),
+      ),
+    );
+  const reading = c2Reading(records, c2Arms, { planned: orders.length });
+  const qualified = list('--qualified');
+  const choice =
+    reading.conclusion === null && qualified.length > 0
+      ? selectArm(reading.contrasts, qualified, {
+          prefer: c2Arms,
+          oneSurface: list('--one-surface'),
+        })
+      : null;
+  c2Record = {
+    arms: c2Arms,
+    seed: SEED,
+    orders,
+    reference,
+    content,
+    overheads,
+    control: { blocks: controlBlocks, reading: control },
+    blocks: records,
+    reading,
+    qualified,
+    choice,
+  };
+  const reasons = [
+    ...(reading.conclusion === null ? [] : [reading.conclusion]),
+    ...(develop ? ['a development plan'] : []),
+    ...(noAdmission ? ['host admission skipped'] : []),
+    ...(unread.length > 0 ? [`tracing overhead unread for ${unread.join(', ')}`] : []),
+  ];
+  /** @param {number} share */
+  const pct = (share) => `${(100 * share).toFixed(2)} %`;
+  recordClaim(`C2 ${label}`, {
+    verdict: reasons.length === 0 ? 'measured' : 'inconclusive',
+    whole: reading.whole,
+    planned: reading.planned,
+    ratios: reading.ratios,
+    contrasts: reading.contrasts,
+    positions: reading.positions,
+    halves: reading.halves,
+    choice,
+    summary:
+      (reading.ratios === null
+        ? `${String(reading.whole)}/${String(reading.planned)} whole blocks`
+        : `${String(reading.whole)}/${String(reading.planned)} whole blocks; missed slots ${c2Arms.map((a) => `${a} ${pct(reading.ratios?.[a] ?? NaN)}`).join(', ')}; ${reading.contrasts.map((c) => `${c.i} − ${c.j} ${c.estimate.toFixed(2)} pp [${c.lower.toFixed(2)}, ${c.upper.toFixed(2)}]${c.dominant === null ? '' : ` → ${c.dominant} dominates`}`).join('; ')}; by place ${c2Arms.map((a) => `${a} ${(reading.positions?.[a] ?? []).map(pct).join(' / ')}`).join(', ')}; by half ${c2Arms.map((a) => `${a} ${(reading.halves?.[a] ?? []).map(pct).join(' → ')}`).join(', ')}`) +
+      (choice === null ? '' : `; K5: ${choice.choice ?? 'no choice'} (${choice.reason})`) +
+      (reasons.length === 0 ? '' : ` — no speed conclusion: ${reasons.join('; ')}`),
+  });
+};
+
 /** The budgets of one viewport: controls first, then the real runs. @param {Viewport} vp */
 const campaign = async (vp) => {
   const label = String(vp);
@@ -3077,24 +3384,10 @@ const campaign = async (vp) => {
     );
     const unit = b.units[0];
     if (b.status === 'ok' && unit !== undefined && !isRefused(unit)) {
-      /** @param {{ traced: number[], untraced: number[] }} p */
-      const paired = (p) => p.traced.map((t, i) => t - /** @type {number} */ (p.untraced[i]));
-      const diffs = paired(unit.selection);
-      const untraced = quantile(unit.selection.untraced, 0.5);
-      const median = quantile(diffs, 0.5);
-      const exceeded = median > Math.max(2, 0.05 * untraced);
-      overhead = {
-        exceeded,
-        selection: {
-          ...unit.selection,
-          differences: diffs,
-          median,
-          iqr: [quantile(diffs, 0.25), quantile(diffs, 0.75)],
-        },
-        cadence: { ...unit.cadence, differences: paired(unit.cadence) },
-      };
+      const read = overheadOf(unit);
+      overhead = read;
       log(
-        `overhead: selection median paired difference ${median.toFixed(2)} ms against ${untraced.toFixed(1)} ms untraced${exceeded ? ' — every decisive claim reads inconclusive: overhead' : ''}`,
+        `overhead: selection median paired difference ${read.selection.median.toFixed(2)} ms against ${read.untraced.toFixed(1)} ms untraced${read.exceeded ? ' — every decisive claim reads inconclusive: overhead' : ''}`,
       );
     } else log(`overhead: ${b.status} — not measured`);
   }
@@ -3164,6 +3457,7 @@ const campaign = async (vp) => {
 
 try {
   if (flag('--fidelity')) await fidelity();
+  else if (flag('--c2')) await c2();
   else if (flag('--pilot')) await pilot();
   else for (const vp of viewports) if (!controlFailed) await campaign(vp);
 } catch (cause) {
@@ -3181,7 +3475,11 @@ if (overheadExceeded())
 writeRecord();
 server.close();
 clearTimeout(watchdog);
-const real = claims.filter((c) => c.control !== true && c.verdict !== 'pilot');
+// A measured reading stands beside the grades: it is no verdict, so it never decides the exit.
+const real = claims.filter(
+  (c) => c.control !== true && c.verdict !== 'pilot' && c.verdict !== 'measured',
+);
+const measured = claims.filter((c) => c.control !== true && c.verdict === 'measured').length;
 const exit = controlFailed
   ? 3
   : real.some((c) => c.verdict === 'fail')
@@ -3193,6 +3491,6 @@ const tally = ['pass', 'fail', 'inconclusive']
   .map((v) => `${String(real.filter((c) => c.verdict === v).length)} ${v}`)
   .join(', ');
 log(
-  `${String(real.length)} claims: ${tally}; controls ${controlFailed ? 'DID NOT ALL FIRE' : 'fired'}${overheadExceeded() ? '; inconclusive: overhead (BM6)' : ''}; ${ASSUMPTION}; record ${relative(ROOT, join(out, 'run.json'))}`,
+  `${String(real.length)} claims: ${tally}${measured === 0 ? '' : `; ${String(measured)} measured`}; controls ${controlFailed ? 'DID NOT ALL FIRE' : 'fired'}${overheadExceeded() ? '; inconclusive: overhead (BM6)' : ''}; ${ASSUMPTION}; record ${relative(ROOT, join(out, 'run.json'))}`,
 );
 process.exit(exit);

@@ -127,13 +127,24 @@ export const quantileClaim = (sample, p, threshold) => {
 };
 
 /**
- * The display slots a run's intervals span, and those that showed no new graph frame (C2's counts).
+ * The display slots a run's intervals span, and those that showed no new graph frame (C2's counts):
+ * an interval spans round(Δ/T) slots and misses all but its last.
  *
- * @param {readonly number[]} _intervals
- * @param {number} _period
+ * @param {readonly number[]} intervals
+ * @param {number} period
  * @returns {{ missed: number, slots: number }}
  */
-export const slotCounts = (_intervals, _period) => ({ missed: 0, slots: 0 });
+export const slotCounts = (intervals, period) => {
+  let slots = 0;
+  let missed = 0;
+  for (const delta of intervals) {
+    // An interval under half a period still occupies its own slot: a frame was presented.
+    const n = Math.max(1, Math.round(delta / period));
+    slots += n;
+    missed += n - 1;
+  }
+  return { missed, slots };
+};
 
 /**
  * Σ(round(Δ/T) − 1) / Σ round(Δ/T): the share of display periods that showed no new graph frame.
@@ -143,14 +154,7 @@ export const slotCounts = (_intervals, _period) => ({ missed: 0, slots: 0 });
  * @returns {number}
  */
 export const missedFraction = (intervals, period) => {
-  let slots = 0;
-  let missed = 0;
-  for (const delta of intervals) {
-    // An interval under half a period still occupies its own slot: a frame was presented.
-    const n = Math.max(1, Math.round(delta / period));
-    slots += n;
-    missed += n - 1;
-  }
+  const { missed, slots } = slotCounts(intervals, period);
   return slots === 0 ? 0 : missed / slots;
 };
 
