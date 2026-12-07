@@ -6,6 +6,7 @@ import { deflateSync } from 'node:zlib';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
+import type { NetworkScene } from '../src/network/asset.ts';
 import { focusSets } from '../src/network/focus.ts';
 import { METRICS, boxOf, frameFull } from '../src/network/geometry.ts';
 import {
@@ -28,6 +29,7 @@ import {
   solidsOf,
   standing,
   strokeFaults,
+  syntheticScene,
 } from '../tools/layout-budget/fidelity.mjs';
 import {
   expectScene,
@@ -499,6 +501,53 @@ describe('g4d K3 curve slabs', () => {
   );
 });
 
+describe('g4d K3 synthetic scenes', () => {
+  // The adapter's input (src/network/asset.ts NetworkScene) and K3's isolated primitives: nothing but the
+  // concepts and lines asked for, in the plain recommendation style, no label below the maximum zoom.
+  it('F35 a synthetic scene holds the given concepts and lines alone, as plain recommendation lines, with no label up to the maximum zoom and its two envelopes in agreement', () => {
+    const scene: NetworkScene = syntheticScene(
+      [
+        { id: 'a', x: 1, y: 2 },
+        { id: 'b', x: -3, y: 4.5 },
+      ],
+      [
+        ['a', 'b'],
+        ['b', 'a'],
+      ],
+    );
+    const { network, layout } = scene;
+    expect(layout.envelope.network).toEqual(network.envelope);
+    expect(network.classes).toEqual([]);
+    expect(network.loops).toEqual([]);
+    expect(network.concepts.map((c) => [c.id, c.class])).toEqual([
+      ['a', null],
+      ['b', null],
+    ]);
+    expect(network.lines.map((l) => [l.source, l.target])).toEqual([
+      ['a', 'b'],
+      ['b', 'a'],
+    ]);
+    expect(new Set(network.lines.map((l) => l.id)).size).toBe(2);
+    for (const line of network.lines)
+      expect([line.kind, line.superseded, line.guarded, line.occurrences]).toEqual([
+        'recommendation',
+        false,
+        false,
+        [],
+      ]);
+    expect(layout.nodes.map((n) => [n.id, n.x, n.y])).toEqual([
+      ['a', 1, 2],
+      ['b', -3, 4.5],
+    ]);
+    for (const node of layout.nodes) {
+      expect(node.label).toEqual([]);
+      expect(node.reveal).toBeGreaterThan(METRICS.maxZoom);
+    }
+    expect(layout.blocks).toEqual([]);
+    expect(layout.focus).toEqual({});
+  });
+});
+
 describe("g4d K3's predicates", () => {
   it('F5 alpha recovery: fg → 1, bg → 0, the midpoint → 0.5; equal endpoints refuse', () => {
     expect(alphaOf(FG, FG, BG)).toBe(1);
@@ -535,6 +584,19 @@ describe("g4d K3's predicates", () => {
     expect(strokeFaults(slabs(empty, { x: 0, y: 0 }, stroke, at))).toContain(
       'slab 0 width off 4.500 px',
     );
+  });
+
+  // K3's bounds are inclusive ("slab width ≤ 0.35 and centre ≤ 0.45 device px", g4d.md K3).
+  it('F34 slab bounds are inclusive: a slab exactly at 0.35 px width and 0.45 px centre passes, one past either is refused by name', () => {
+    expect(strokeFaults({ slabs: [{ width: 0.35, centre: 0.45 }] })).toEqual([]);
+    expect(
+      strokeFaults({
+        slabs: [
+          { width: 0.351, centre: 0 },
+          { width: 0, centre: 0.451 },
+        ],
+      }),
+    ).toEqual(['slab 0 width off 0.351 px', 'slab 1 centre off 0.451 px']);
   });
 
   // F30 + F31 paint with colours whose blue carries a third of the alpha, so a misread channel moves a reading.
