@@ -2343,7 +2343,7 @@ const fidelityCell = async (vp, theme) => {
             },
             integrity: arm === 'canvas',
             drawn: (gen) => drawn(page, gen),
-            save: (name, png) => {
+            save: (name, bytes, ext = 'png') => {
               if (!flag('--shots')) return;
               const dir = join(
                 out,
@@ -2351,7 +2351,7 @@ const fidelityCell = async (vp, theme) => {
                 `${String(vp)}-${theme}-${arm}${fault === undefined ? '' : `-${fault}`}`,
               );
               mkdirSync(dir, { recursive: true });
-              writeFileSync(join(dir, `${name}.png`), png);
+              writeFileSync(join(dir, `${name}.${ext}`), bytes);
             },
           };
           return await run(h);

@@ -253,7 +253,7 @@ export const views = (s) => {
  *   dpr: number,
  *   drawn: (gen: number) => Promise<void>,
  *   refuse: (message: string) => never,
- *   save: (name: string, png: Uint8Array) => void,
+ *   save: (name: string, bytes: Uint8Array, ext?: string) => void,
  * }} SceneHarness
  */
 
@@ -472,6 +472,8 @@ export const sheetOf = async (h, scene, view) => {
   const backing = await h.page.evaluate(() => window.budget.backing());
   if (backing === null) h.refuse('input: the labels-only arm holds no single 2D backing');
   const rgba = Buffer.from(backing, 'base64');
+  // Kept beside the captures (raw RGBA): a saved view replays through `sceneCase` with its sheet.
+  h.save(view.key, rgba, 'sheet.rgba');
   const box = await h.page.evaluate(() => window.budget.hostBox());
   return { width: Math.round(box.width * h.dpr), height: Math.round(box.height * h.dpr), rgba };
 };

@@ -94,7 +94,7 @@ const fixture = (dir, s, half) => {
  *   refuse: (message: string) => never,
  *   integrity: boolean,
  *   drawn: (gen: number) => Promise<void>,
- *   save: (name: string, png: Uint8Array) => void,
+ *   save: (name: string, bytes: Uint8Array, ext?: string) => void,
  * }} Harness
  */
 
