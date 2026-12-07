@@ -390,7 +390,7 @@ export const TEXT = {
   corpusSupersededSummary: (statements: number, documents: number) =>
     `知識ベースは、${String(documents)}件の文書で${String(statements)}件の置き換えられた記述を記録しています。`,
   corpusSupersededUnavailable: () =>
-    '知識ベースから置き換えの記録を読み取れませんでした。印のない記述も、置き換えられている可能性があります。',
+    '置き換えの印を表示できませんでした。印のない記述も、置き換えられている可能性があります。',
   passageHighlighted: (page: number) => `この一節をページ${String(page)}で強調表示しています。`,
   passageContinues: (page: number) =>
     `この一節はページ${String(page)}で始まり、ページ${String(page + 1)}に続きます。` +

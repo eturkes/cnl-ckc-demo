@@ -425,7 +425,7 @@ export const TEXT = {
   corpusSupersededSummary: (statements: number, documents: number) =>
     `The knowledge base records ${plural(statements, 'superseded statement')} in ${plural(documents, 'document')}.`,
   corpusSupersededUnavailable: () =>
-    'The superseded marks could not be read from the knowledge base. A statement without a mark can still be superseded.',
+    'The superseded marks could not be shown. A statement without a mark can still be superseded.',
   passageHighlighted: (page: number) => `The passage is highlighted on page ${String(page)}.`,
   passageContinues: (page: number) =>
     `The passage starts on page ${String(page)} and continues on page ${String(page + 1)}. ` +

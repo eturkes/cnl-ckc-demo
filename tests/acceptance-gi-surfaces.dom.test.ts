@@ -75,6 +75,11 @@ const one = <T extends Element = HTMLElement>(selector: string, within: ParentNo
   expect(nodes.length, selector).toBe(1);
   return nodes[0]!;
 };
+const click = (node: Element): void => {
+  if (!(node instanceof HTMLElement)) throw new Error('acceptance control is not an HTMLElement');
+  node.click();
+  flushSync();
+};
 const setDate = (value: string): void => {
   const input = one<HTMLInputElement>('[data-action="evaluation-date"]');
   input.value = value;
@@ -204,4 +209,34 @@ describe('gi acceptance A4 — answer scope and retained evaluation context', ()
       expect(one('[data-answer-date]').getAttribute('data-answer-date')).toBe(value);
     },
   );
+});
+
+describe('gi acceptance A6 — corpus supersession marks stay independent of evaluation date', () => {
+  it('A6.1 names all three statements, their law, URL and fixed date in the corpus', async () => {
+    click(one('[data-action="browse-corpus"]'));
+    let button: HTMLButtonElement | undefined;
+    await vi.waitFor(() => {
+      button = [...root.querySelectorAll<HTMLButtonElement>('[data-action="open-document"]')].find(
+        (node) => node.getAttribute('aria-label')?.includes('cdc2022-opioid-rec12-imp08'),
+      );
+      expect(button).toBeDefined();
+    });
+    click(button!);
+    await vi.waitFor(() =>
+      expect(root.querySelectorAll('[data-superseded-sentence]')).toHaveLength(3),
+    );
+    const marks = [...root.querySelectorAll('[data-superseded-sentence]')];
+    for (const record of supersessionRecords) {
+      const mark = marks.find((node) => text(node).includes(record.text));
+      expect(mark, record.text).toBeDefined();
+      expect(text(mark ?? null)).toContain(record.citation);
+      expect(text(mark ?? null)).toContain(record.date);
+      expect(mark?.querySelector(`a[href="${record.url}"]`)).not.toBeNull();
+    }
+    const reading = marks.map(text);
+    for (const date of ['2022-12-28', '2022-12-29', '2022-12-30', '']) {
+      setDate(date);
+      expect([...root.querySelectorAll('[data-superseded-sentence]')].map(text)).toEqual(reading);
+    }
+  });
 });
