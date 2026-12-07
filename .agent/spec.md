@@ -697,7 +697,7 @@ variant alike.
   60 views at 375 by one blended pixel each; revision 3 (`90669a2`, coverage union) is under C0. State, numbers
   and the steps after the campaign: `.scratch/g4c/g4h-plan.md` part 15.
   Next action: the region campaign's end → completeness against stage 1's 1,767 mutants, the survivor triage
-  (`mnt5-stryker.md` `## g4h`, review GI-4; missing cases on `wip/g4h-png-tests`, `8bb17d0` so far), the arms +
+  (`mnt5-stryker.md` `## g4h`, review GI-4; missing cases on `wip/g4h-png-tests`, `5e784cc` so far: F32–F36; triage rows in `.scratch/g4c/g4h-triage.md`), the arms +
   select Stryker reruns; g4h's close
   (claims seed, `waves.md`, cleanup, squash to main, `pnpm ci:gate g4h`, tick).
   Then g4d: grade the spikes (K2 + K3 C0 + K4
@@ -721,6 +721,12 @@ variant alike.
   published seed) + K5 statistics (`tools/layout-budget/stats.mjs`: paired block bootstrap, 10,000
   draws, seed 20261117, tails .025/m, −1.00 pp dominance), red-first tests; (5) its Intel panel
   qualification via `quiet-run.sh`. `pnpm ci:gate g4h`.
+- [ ] skf gate defect: `STRYKER_TESTNAME` switches off Stryker's per-mutant case filter — the config's
+  `testNamePattern` outranks the pattern Stryker's runner sets per mutant, so every mutant runs every
+  selected case against a timeout sized for its covering cases (g4h's staged run: 760 false timeouts, 17
+  survivors hidden among them). Fix built on `wip/skf-stryker-filter` `566b8c1` (red `c16f8af`): the
+  narrowing moves to a setup file that skips the cases left out. Accept: `tests/stryker-config.test.ts` SK1
+  (seen red) + SK2, its inventory row, the `pnpm stryker` rule text; lands right after g4h. `pnpm ci:gate skf`.
 - [ ] g4d `kernel` WebGL geometry layer (user ruling): orientation first — a `researcher` per candidate
   (an own WebGL2 layer, sigma.js), the budget check for spikes (each spike implements the adapter
   `src/network/canvas.ts` exports, timed through the harness's canvas arm) with a `scientist` on the
