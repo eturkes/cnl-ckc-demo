@@ -180,7 +180,8 @@ export const subjects = (scene) => {
  *   touch?: (canvas: CanvasSize, camera: Camera) => TouchStep[],
  *   subject?: SubjectName,
  *   tips?: number,
- * }} View  `tips` = how many of the subject's tips the view must hold on the image; `touch` takes the camera the view holds before it
+ *   slabs?: number,
+ * }} View  `tips` = how many of the subject's tips the view must hold on the image, `slabs` = how many of its slabs the view must measure at least (1 unless stated); `touch` takes the camera the view holds before it
  * @param {ReturnType<typeof subjects>} s
  * @returns {View[]}
  */
@@ -401,6 +402,8 @@ export const views = (s) => {
       at: landing(fan31.at.source, along(fan31.at, -1)),
       subject: 'fan31',
       tips: 1,
+      // The tail's hub leaves no free stretch of the pair on the smallest canvas: this view is the tip's.
+      slabs: 0,
     },
     {
       key: 'arrow',
@@ -1177,6 +1180,37 @@ export const sceneCase = async (
   );
   const marks = bandFaults(band);
   faults.push(...marks.keys());
+  // A line or background miss inside any drawn head's reach is named as the heads': at DPR 1 a head holds
+  // few solid pixels and a hub's other lines fill its tip window, so the subject's own tip can stay silent
+  // where the heads around it do not.
+  {
+    const reach = headReach(dpr);
+    /** Tips by cells of one reach. @type {Map<string, { x: number, y: number }[]>} */
+    const cells = new Map();
+    for (const x of geometry().placedAll) {
+      const cell = `${String(Math.floor(x.line.tip.x / reach))},${String(Math.floor(x.line.tip.y / reach))}`;
+      cells.set(cell, [...(cells.get(cell) ?? []), x.line.tip]);
+    }
+    const near = [...band.keys]
+      .filter(([key, want]) => {
+        if (want !== 'edge' && want !== 'background') return false;
+        const px = (key % image.width) + 0.5;
+        const py = Math.floor(key / image.width) + 0.5;
+        const cx = Math.floor(px / reach);
+        const cy = Math.floor(py / reach);
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++)
+            for (const tip of cells.get(`${String(cx + dx)},${String(cy + dy)}`) ?? [])
+              if (Math.hypot(px - tip.x, py - tip.y) <= reach) return true;
+        return false;
+      })
+      .map(([key]) => key);
+    if (near.length > 0) {
+      const fault = `heads: ${String(near.length)} solid pixels off within a head's reach`;
+      faults.push(fault);
+      marks.set(fault, near);
+    }
+  }
   // The named subject under the fans chosen; as on the isolated fans, the band's misses inside a
   // head's reach are that tip's.
   const read = subjectRead();
@@ -1202,7 +1236,7 @@ export const sceneCase = async (
       faults.push(
         `${subject}: ${String(read.tips.length)} of ${String(view.tips)} tips on the image`,
       );
-    if (read.measured === 0) faults.push(`${subject}: no measurable slab`);
+    if (read.measured < (view.slabs ?? 1)) faults.push(`${subject}: no measurable slab`);
   }
   // Legacy compatibility (K3, scientist-7 S2): raw bytes against the Canvas 2D reference's capture of
   // the same view — a measurement, never a bound.
@@ -1269,10 +1303,10 @@ export const K3_SCENE_CONTROLS = Object.freeze({
   'dot-colour': { expect: /^band dots /u, views: ['fit', 'focus-opioid'] },
   'edge-colour': { expect: /^band edge: /u, views: ['arrow', 'focus-rule'] },
   'no-head': {
-    expect: /^(?:arrow|fan26|fan31) tip: /u,
+    expect: /^(?:(?:arrow|fan26|fan31) tip|heads): /u,
     views: ['arrow', 'fan26-head', 'fan31-head', 'fan31-tail'],
   },
-  'wrong-tangent': { expect: /^fan26 tip: /u, views: ['fan26-head'] },
+  'wrong-tangent': { expect: /^(?:fan26 tip|heads): /u, views: ['fan26-head'] },
   'fan-chords': {
     expect: /^(?:fan26|fan31) line \d+ slab \d+ (?:centre|width) off|^band (?:edge|background): /u,
     views: ['fan26-mid', 'fan31-head'],

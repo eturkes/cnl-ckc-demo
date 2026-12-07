@@ -718,14 +718,14 @@ export const bandFaults = (band) => {
 
 /**
  * A fault's predicate and place without its measured value — `curve 0 slab 11 width`, `head: mass`,
- * `band edge: solid pixels`, `labels sheet`, `premise in motion` — so a control's faults compare with its
+ * `band edge: solid pixels`, `heads: solid pixels`, `labels sheet`, `premise in motion` — so a control's faults compare with its
  * clean case's.
  *
  * @param {string} fault
  */
 export const faultKey = (fault) =>
   (fault.split(' off ')[0] ?? fault)
-    .replace(/^(band [^:]+|[^:]*tip(?: [pq])?): \d+ solid pixels.*$/u, '$1: solid pixels')
+    .replace(/^(band [^:]+|[^:]*tip(?: [pq])?|heads): \d+ solid pixels.*$/u, '$1: solid pixels')
     .replace(/^(repeat|capture): \d+ .*$/u, '$1')
     .replace(/^(labels(?: (?:sheet|calls|composite|input))?|premise(?: in motion)?): .*$/u, '$1')
     .replace(/^(gesture: the frame drawn at the last pointer move (?:differs|is)) .*$/u, '$1');
