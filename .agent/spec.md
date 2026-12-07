@@ -684,7 +684,12 @@ variant alike.
   ran clean: control fired, both arms passed the endpoint preflight, 2/2 blocks, `inconclusive` by design
   (lead: missed slots canvas 54 %, gl2 0.4 %). The spikes' C0 runs follow on `:7` (log
   `.scratch/g4c/g4d/c0.log`, leads until g4h closes on the same harness bytes): gl2 read `fail` in all six
-  cells (54, 54, 46, 46, 38, 38 of 60 cases), sigma `pass` in all six (60 of 60 each).
+  cells (54, 54, 46, 46, 38, 38 of 60 cases), sigma `pass` in all six (60 of 60 each). Every gl2
+  failure = 1–11 faint solid pixels beside a head: its head fragment takes the minimum of three half-plane
+  coverages, which inks past each corner (`.scratch/g4c/g4h-plan.md` part 14); gl2 as built keeps that reading,
+  and revision 2 (`wip/g4d-spikes` `380767a`, the Euclidean distance to the triangle; unrun) goes through the
+  same check at g4d before the timed C2. g4h's closing commit body is drafted (`.scratch/g4c/g4h-commit.txt`);
+  `.scratch/g4c/stryker-chain.sh` runs stages 2 + 3 by itself once stage 1 ends (`stryker-chain.log`).
   Next action: Stryker stage 1 (`.scratch/g4c/stryker-fid1.log`, started 12:16), then stages 2 + 3 and the
   survivor triage (`mnt5-stryker.md` `## g4h`, review GI-4), the arms + select Stryker reruns; g4h's close
   (claims seed, `waves.md`, cleanup, squash to main, `pnpm ci:gate g4h`, tick).
