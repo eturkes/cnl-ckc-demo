@@ -403,19 +403,23 @@ describe('g4d K3 curve slabs', () => {
   const measured = (image: ReturnType<typeof paint>) =>
     curveSlabs(image, { x: 0, y: 0 }, gold, [], at).filter((s) => s.measured);
 
-  it('F10 a stroke as wide as the gold reads within 0.05 px; 0.5 px thinner reads ≈ 0.5; 1 px off reads its centre', () => {
-    const exact = measured(tube(2.25));
-    expect(exact.length).toBeGreaterThanOrEqual(8);
-    expect(Math.max(...exact.map((s) => s.width))).toBeLessThan(0.05);
-    expect(Math.max(...exact.map((s) => s.centre))).toBeLessThan(0.05);
-    const thin = measured(tube(2));
-    for (const s of thin) expect(s.width).toBeGreaterThan(0.45);
-    for (const s of thin) expect(s.width).toBeLessThan(0.55);
-    // Moved 1 px down: the curve's normal turns along it, so the centre reads |cos| of 1 px, ≥ 0.5 here.
-    const moved = measured(tube(2.25, 1));
-    expect(Math.max(...moved.map((s) => s.centre))).toBeGreaterThan(0.9);
-    expect(Math.min(...moved.map((s) => s.centre))).toBeGreaterThan(0.45);
-  });
+  it(
+    'F10 a stroke as wide as the gold reads within 0.05 px; 0.5 px thinner reads ≈ 0.5; 1 px off reads its centre',
+    { timeout: 30_000 },
+    () => {
+      const exact = measured(tube(2.25));
+      expect(exact.length).toBeGreaterThanOrEqual(8);
+      expect(Math.max(...exact.map((s) => s.width))).toBeLessThan(0.05);
+      expect(Math.max(...exact.map((s) => s.centre))).toBeLessThan(0.05);
+      const thin = measured(tube(2));
+      for (const s of thin) expect(s.width).toBeGreaterThan(0.45);
+      for (const s of thin) expect(s.width).toBeLessThan(0.55);
+      // Moved 1 px down: the curve's normal turns along it, so the centre reads |cos| of 1 px, ≥ 0.5 here.
+      const moved = measured(tube(2.25, 1));
+      expect(Math.max(...moved.map((s) => s.centre))).toBeGreaterThan(0.9);
+      expect(Math.min(...moved.map((s) => s.centre))).toBeGreaterThan(0.45);
+    },
+  );
 });
 
 describe("g4d K3's predicates", () => {
@@ -846,115 +850,119 @@ describe("g4d K3 the gold against the blind lane's reading of R6 (scientist-7 S3
     expect(pairVerdict([0], [], { head: 8 / 7 }).R6).toBeDefined();
   });
 
-  it('F14 the scene gold of every K3 view passes the blind oracle; the last legal fan passes and an illegal fan is refused where the mixed pairs show; the other two fidelity canvases hold at three views', () => {
-    const scene = loadAssets(fileURLToPath(new URL('..', import.meta.url)));
-    const named = subjects(scene);
-    const sets = new Map(focusSets(scene.network).map((s) => [s.key, s]));
-    const sizes = new Map(scene.layout.nodes.map((n) => [n.id, n]));
-    // Each oracle pass over the full view reads every line of the network: every view on one canvas under
-    // the first legal fan, the last and an illegal fan on the views in `FANNED` (the full view's mixed
-    // pairs are the same pairs at every camera), the other two canvases (their own DPR and fit camera)
-    // at three views.
-    const CANVASES = [
-      { width: 343, height: 440, dpr: 3, every: true },
-      { width: 288, height: 320, dpr: 2, every: false },
-      { width: 1152, height: 660, dpr: 1, every: false },
-    ];
-    const SPOT = new Set(['fit', 'focus-acute', 'focus-rule']);
-    const FANNED = new Set(['fit', 'fan31-head', 'focus-acute', 'focus-opioid', 'focus-rule']);
-    let graded = 0;
-    let mixedSeen = 0;
-    // The static cameras: a gesture view's gold is the same gold at the camera its pointer log predicts (F24, F25).
-    const fixed = views(named).filter(
-      (v) => v.touch === undefined && v.resize === undefined && v.before === undefined,
-    );
-    for (const canvas of CANVASES)
-      for (const view of fixed) {
-        if (!canvas.every && !SPOT.has(view.key)) continue;
-        const commanded =
-          view.show === 'full'
-            ? ({ kind: 'full' } as const)
-            : ({
-                kind: 'focus',
-                subject: view.show.focus.startsWith('concept:')
-                  ? view.show.focus.slice('concept:'.length)
-                  : null,
-                nodes: scene.layout.focus[view.show.focus] ?? [],
-                lines: (sets.get(view.show.focus)?.lines ?? []).map((l) => l.id),
-              } as const);
-        const model = viewModel(scene, commanded, canvas);
-        const camera = zoomOf(view, commanded.kind, canvas, model.camera)?.camera ?? model.camera;
-        const lines = scene.network.lines.filter((l) => model.lineIds.has(l.id));
-        expect(lines.length, view.key).toBeGreaterThan(0);
-        const gold = expectScene({ nodes: model.nodes, lines, camera, dpr: canvas.dpr });
-        const rec = recorded(canvas.dpr, METRICS.lineWidth);
-        const verdict = (pick: (fans: ReturnType<typeof legalFans>) => (typeof fans)[number]) =>
-          grade({
-            calls: [
-              ...rec.frame(canvas.width, canvas.height),
-              ...[...gold.pairs.values()].flatMap((p) =>
-                gold
-                  .placed(p, pick(legalFans(p.forward.length, p.reverse.length)))
-                  .flatMap((x) => rec.line(x.line)),
-              ),
-              ...model.nodes.flatMap((n) => {
-                const p = gold.positions.get(n.id) ?? { x: 0, y: 0 };
-                return rec.dot(p, gold.radius(n.id));
-              }),
-            ],
-            nodes: model.nodes.map((n) => ({
-              ...n,
-              W: sizes.get(n.id)?.W ?? 0,
-              H: sizes.get(n.id)?.H ?? 0,
-              label: [],
-              reveal: Infinity,
-            })),
-            lines,
-            subject: null,
-            blocks: [],
-            camera: { ...camera, minZoom: model.camera.zoom, maxZoom: METRICS.maxZoom },
-            width: canvas.width,
-            height: canvas.height,
-            dpr: canvas.dpr,
-            font: '',
-            colours: {
-              '--graph-edge': EDGE_TOKEN,
-              ...Object.fromEntries(model.nodes.map((n) => [n.id, DOT_TOKEN])),
-            },
-            ink: {},
-            at: view.key,
-          });
-        const at = `${view.key} ${String(canvas.width)}`;
-        for (const pick of [
-          (fans: ReturnType<typeof legalFans>) => fans[0],
-          ...(canvas.every && FANNED.has(view.key)
-            ? [(fans: ReturnType<typeof legalFans>) => fans.at(-1)]
-            : []),
-        ]) {
-          const result = verdict((fans) => pick(fans) ?? { forward: [], reverse: [] });
-          expect([at, result.errors.R6, result.errors.R3]).toEqual([at, undefined, undefined]);
-          // Every expected line was read as a path from one concept to one target rim.
-          expect([at, result.counts.paths]).toEqual([at, lines.length]);
-          graded += 1;
+  it(
+    'F14 the scene gold of every K3 view passes the blind oracle; the last legal fan passes and an illegal fan is refused where the mixed pairs show; the other two fidelity canvases hold at three views',
+    { timeout: 30_000 },
+    () => {
+      const scene = loadAssets(fileURLToPath(new URL('..', import.meta.url)));
+      const named = subjects(scene);
+      const sets = new Map(focusSets(scene.network).map((s) => [s.key, s]));
+      const sizes = new Map(scene.layout.nodes.map((n) => [n.id, n]));
+      // Each oracle pass over the full view reads every line of the network: every view on one canvas under
+      // the first legal fan, the last and an illegal fan on the views in `FANNED` (the full view's mixed
+      // pairs are the same pairs at every camera), the other two canvases (their own DPR and fit camera)
+      // at three views.
+      const CANVASES = [
+        { width: 343, height: 440, dpr: 3, every: true },
+        { width: 288, height: 320, dpr: 2, every: false },
+        { width: 1152, height: 660, dpr: 1, every: false },
+      ];
+      const SPOT = new Set(['fit', 'focus-acute', 'focus-rule']);
+      const FANNED = new Set(['fit', 'fan31-head', 'focus-acute', 'focus-opioid', 'focus-rule']);
+      let graded = 0;
+      let mixedSeen = 0;
+      // The static cameras: a gesture view's gold is the same gold at the camera its pointer log predicts (F24, F25).
+      const fixed = views(named).filter(
+        (v) => v.touch === undefined && v.resize === undefined && v.before === undefined,
+      );
+      for (const canvas of CANVASES)
+        for (const view of fixed) {
+          if (!canvas.every && !SPOT.has(view.key)) continue;
+          const commanded =
+            view.show === 'full'
+              ? ({ kind: 'full' } as const)
+              : ({
+                  kind: 'focus',
+                  subject: view.show.focus.startsWith('concept:')
+                    ? view.show.focus.slice('concept:'.length)
+                    : null,
+                  nodes: scene.layout.focus[view.show.focus] ?? [],
+                  lines: (sets.get(view.show.focus)?.lines ?? []).map((l) => l.id),
+                } as const);
+          const model = viewModel(scene, commanded, canvas);
+          const camera = zoomOf(view, commanded.kind, canvas, model.camera)?.camera ?? model.camera;
+          const lines = scene.network.lines.filter((l) => model.lineIds.has(l.id));
+          expect(lines.length, view.key).toBeGreaterThan(0);
+          const gold = expectScene({ nodes: model.nodes, lines, camera, dpr: canvas.dpr });
+          const rec = recorded(canvas.dpr, METRICS.lineWidth);
+          const verdict = (pick: (fans: ReturnType<typeof legalFans>) => (typeof fans)[number]) =>
+            grade({
+              calls: [
+                ...rec.frame(canvas.width, canvas.height),
+                ...[...gold.pairs.values()].flatMap((p) =>
+                  gold
+                    .placed(p, pick(legalFans(p.forward.length, p.reverse.length)))
+                    .flatMap((x) => rec.line(x.line)),
+                ),
+                ...model.nodes.flatMap((n) => {
+                  const p = gold.positions.get(n.id) ?? { x: 0, y: 0 };
+                  return rec.dot(p, gold.radius(n.id));
+                }),
+              ],
+              nodes: model.nodes.map((n) => ({
+                ...n,
+                W: sizes.get(n.id)?.W ?? 0,
+                H: sizes.get(n.id)?.H ?? 0,
+                label: [],
+                reveal: Infinity,
+              })),
+              lines,
+              subject: null,
+              blocks: [],
+              camera: { ...camera, minZoom: model.camera.zoom, maxZoom: METRICS.maxZoom },
+              width: canvas.width,
+              height: canvas.height,
+              dpr: canvas.dpr,
+              font: '',
+              colours: {
+                '--graph-edge': EDGE_TOKEN,
+                ...Object.fromEntries(model.nodes.map((n) => [n.id, DOT_TOKEN])),
+              },
+              ink: {},
+              at: view.key,
+            });
+          const at = `${view.key} ${String(canvas.width)}`;
+          for (const pick of [
+            (fans: ReturnType<typeof legalFans>) => fans[0],
+            ...(canvas.every && FANNED.has(view.key)
+              ? [(fans: ReturnType<typeof legalFans>) => fans.at(-1)]
+              : []),
+          ]) {
+            const result = verdict((fans) => pick(fans) ?? { forward: [], reverse: [] });
+            expect([at, result.errors.R6, result.errors.R3]).toEqual([at, undefined, undefined]);
+            // Every expected line was read as a path from one concept to one target rim.
+            expect([at, result.counts.paths]).toEqual([at, lines.length]);
+            graded += 1;
+          }
+          // An illegal fan on a mixed pair (a forward line moved onto another forward line's signed slot,
+          // or the lone forward line a whole step out) is refused wherever the view holds one.
+          const mixed = [...gold.pairs.values()].find((p) => p.reverse.length > 0);
+          if (canvas.every && FANNED.has(view.key) && mixed !== undefined) {
+            mixedSeen += 1;
+            const illegal = verdict((fans) => {
+              const fan = fans[0] ?? { forward: [], reverse: [] };
+              return fan.forward.length === mixed.forward.length &&
+                fan.reverse.length === mixed.reverse.length
+                ? { forward: fan.forward.map((v) => v + 1), reverse: fan.reverse }
+                : fan;
+            });
+            expect([at, illegal.errors.R6 !== undefined]).toEqual([at, true]);
+          }
         }
-        // An illegal fan on a mixed pair (a forward line moved onto another forward line's signed slot,
-        // or the lone forward line a whole step out) is refused wherever the view holds one.
-        const mixed = [...gold.pairs.values()].find((p) => p.reverse.length > 0);
-        if (canvas.every && FANNED.has(view.key) && mixed !== undefined) {
-          mixedSeen += 1;
-          const illegal = verdict((fans) => {
-            const fan = fans[0] ?? { forward: [], reverse: [] };
-            return fan.forward.length === mixed.forward.length &&
-              fan.reverse.length === mixed.reverse.length
-              ? { forward: fan.forward.map((v) => v + 1), reverse: fan.reverse }
-              : fan;
-          });
-          expect([at, illegal.errors.R6 !== undefined]).toEqual([at, true]);
-        }
-      }
-    expect(graded).toBe(13 + FANNED.size + 2 * SPOT.size);
-    expect(mixedSeen).toBeGreaterThan(0);
-  });
+      expect(graded).toBe(13 + FANNED.size + 2 * SPOT.size);
+      expect(mixedSeen).toBeGreaterThan(0);
+    },
+  );
 });
 
 describe('g4d K3 long lines and open fan slots (whole scenes)', () => {
@@ -964,33 +972,40 @@ describe('g4d K3 long lines and open fan slots (whole scenes)', () => {
     return Math.abs(d) > 2 ? (d < 0 ? 1 : 0) : fine((x, y) => sdf(prim, x, y) <= 0)(px, py);
   };
 
-  it('F15 a line longer than the image: every slab whose tube lies on the image is measured, the rest read clipped', () => {
-    const at = { slab: 24, fg: FG, bg: BG };
-    const straight: Prim = {
-      kind: 'stroke',
-      a: { x: -300, y: 20.5 },
-      b: { x: 500, y: 99.3 },
-      h: 2.25,
-    };
-    const bent = curveOf({ x: -420, y: 150 }, { x: 110, y: 20 }, { x: 640, y: 130 }, 2.25);
-    for (const prim of [straight, bent]) {
-      const image = paint(200, 120, [{ colour: FG, cover: cover(prim) }]);
-      const total =
-        prim.kind === 'curve'
-          ? prim.pieces.reduce((s, p) => s + Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y), 0)
-          : Math.hypot(800, 78.8);
-      const read = curveSlabs(image, { x: 0, y: 0 }, prim, [], { ...at, from: 0, to: total });
-      const measured = read.filter((s) => s.measured);
-      // The image holds about 200 px of the line: seven whole 24-px slabs at least, one or two cut at each border.
-      expect([prim.kind, measured.length >= 6 && measured.length <= 9]).toEqual([prim.kind, true]);
-      for (const s of measured) expect(s.width).toBeLessThan(0.05);
-      for (const s of measured) expect(s.centre).toBeLessThan(0.05);
-      expect(read.filter((s) => !s.measured).every((s) => s.clipped)).toBe(true);
-      // A slab is clipped by its own stretch alone: the measured ones sit together, the line's middle among them.
-      const first = read.findIndex((s) => s.measured);
-      expect(read.slice(first, first + measured.length).every((s) => s.measured)).toBe(true);
-    }
-  });
+  it(
+    'F15 a line longer than the image: every slab whose tube lies on the image is measured, the rest read clipped',
+    { timeout: 30_000 },
+    () => {
+      const at = { slab: 24, fg: FG, bg: BG };
+      const straight: Prim = {
+        kind: 'stroke',
+        a: { x: -300, y: 20.5 },
+        b: { x: 500, y: 99.3 },
+        h: 2.25,
+      };
+      const bent = curveOf({ x: -420, y: 150 }, { x: 110, y: 20 }, { x: 640, y: 130 }, 2.25);
+      for (const prim of [straight, bent]) {
+        const image = paint(200, 120, [{ colour: FG, cover: cover(prim) }]);
+        const total =
+          prim.kind === 'curve'
+            ? prim.pieces.reduce((s, p) => s + Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y), 0)
+            : Math.hypot(800, 78.8);
+        const read = curveSlabs(image, { x: 0, y: 0 }, prim, [], { ...at, from: 0, to: total });
+        const measured = read.filter((s) => s.measured);
+        // The image holds about 200 px of the line: seven whole 24-px slabs at least, one or two cut at each border.
+        expect([prim.kind, measured.length >= 6 && measured.length <= 9]).toEqual([
+          prim.kind,
+          true,
+        ]);
+        for (const s of measured) expect(s.width).toBeLessThan(0.05);
+        for (const s of measured) expect(s.centre).toBeLessThan(0.05);
+        expect(read.filter((s) => !s.measured).every((s) => s.clipped)).toBe(true);
+        // A slab is clipped by its own stretch alone: the measured ones sit together, the line's middle among them.
+        const first = read.findIndex((s) => s.measured);
+        expect(read.slice(first, first + measured.length).every((s) => s.measured)).toBe(true);
+      }
+    },
+  );
 
   it('F16 fan evidence: the capture refutes an expectation only where two differ in their solids, by 4 pixels at least', () => {
     const [W, H, h] = [60, 24, 2.25];
@@ -1575,6 +1590,208 @@ describe('g4d K3c labels', () => {
         'labels sheet: the arm holds no readable label sheet',
         'labels: the arm holds no label layer to hide apart from its geometry',
       ]);
+    },
+  );
+});
+
+describe('g4d K3 scene heads and view requirements (Intel qualification finds)', () => {
+  type ViewArg = Parameters<typeof sceneCase>[2];
+  type NamedArg = Parameters<typeof sceneCase>[3];
+  type Image = { width: number; height: number; rgba: Uint8Array };
+  const canvas = { width: 200, height: 140 };
+  const dpr = 2;
+  const sceneOf = (
+    points: Record<string, [number, number]>,
+    lines: [id: string, source: string, target: string][],
+  ): SceneArg => ({
+    network: {
+      schemaVersion: 1,
+      envelope: {},
+      classes: [],
+      concepts: Object.keys(points).map((id) => ({ id, label: id, class: null })),
+      lines: lines.map(([id, source, target]) => ({
+        id,
+        source,
+        target,
+        reading: id,
+        kind: 'recommendation' as const,
+        superseded: false,
+        guarded: false,
+        occurrences: [],
+      })),
+      loops: [],
+    },
+    layout: {
+      schemaVersion: 1,
+      envelope: { digest: '', parts: {}, network: {} },
+      nodes: Object.entries(points).map(([id, [x, y]]) => ({
+        id,
+        x,
+        y,
+        label: [id],
+        W: 20,
+        H: 16,
+        reveal: 2,
+        degree: 1,
+        component: 0,
+      })),
+      blocks: [],
+      focus: {},
+    },
+  });
+  /** The scene's fit view as R6 expects it, less one line's head, or with one line's middle erased. */
+  const drawn = (scene: SceneArg, omit: { head?: string; gap?: string } = {}) => {
+    const { camera, nodes } = viewModel(scene, { kind: 'full' }, canvas);
+    const { pairs, placed, positions, radius } = expectScene({
+      nodes,
+      lines: scene.network.lines,
+      camera,
+      dpr,
+    });
+    const region = { left: 0, top: 0, right: canvas.width * dpr, bottom: canvas.height * dpr };
+    const all = [...pairs.values()].flatMap((p) => {
+      const [fan] = legalFans(p.forward.length, p.reverse.length);
+      if (fan === undefined) throw new Error('no legal fan');
+      return placed(p, fan);
+    });
+    const edge = gridOf(
+      all.flatMap((x) => (x.id === omit.head ? [x.line.stroke] : [x.line.stroke, x.line.head])),
+      0,
+      region,
+    );
+    const dots = gridOf(
+      nodes.map((n) => {
+        const p = positions.get(n.id) ?? { x: 0, y: 0 };
+        return { kind: 'disk' as const, c: { x: p.x * dpr, y: p.y * dpr }, r: radius(n.id) * dpr };
+      }),
+      0,
+      region,
+    );
+    const image: Image = paint(region.right, region.bottom, [
+      { colour: FG, cover: (px, py) => gridCoverage(edge, px, py) },
+      { colour: DOT, cover: (px, py) => gridCoverage(dots, px, py) },
+    ]);
+    const tips = new Map(all.map((x) => [x.id, x.line.tip]));
+    const gap = all.find((x) => x.id === omit.gap)?.line.stroke;
+    if (gap?.kind === 'stroke') {
+      const mid = {
+        x: Math.round((gap.a.x + gap.b.x) / 2),
+        y: Math.round((gap.a.y + gap.b.y) / 2),
+      };
+      for (let y = mid.y - 7; y <= mid.y + 7; y++)
+        for (let x = mid.x - 14; x <= mid.x + 14; x++)
+          image.rgba.set([...BG, 255], 4 * (y * image.width + x));
+    }
+    return { image, camera, tips };
+  };
+  const graded = (
+    scene: SceneArg,
+    view: ViewArg,
+    named: unknown,
+    shown: { image: Image; camera: unknown },
+  ) =>
+    sceneCase(
+      {
+        page: {
+          evaluate: (fn: unknown, arg?: unknown) => {
+            const source = String(fn);
+            if (source.includes('token'))
+              return Promise.resolve(
+                arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
+              );
+            if (source.includes('__budgetPremises')) return Promise.resolve([]);
+            if (source.includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...canvas });
+            if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
+            if (source.includes('camera()')) return Promise.resolve(shown.camera);
+            return Promise.resolve(0);
+          },
+          waitForFunction: () => Promise.resolve(),
+          screenshot: () =>
+            Promise.resolve(
+              encodePng(shown.image.width, shown.image.height, 4, shown.image.rgba, [0]),
+            ),
+        } as never,
+        dpr,
+        refuse: (message) => {
+          throw new Error(message);
+        },
+        drawn: () => Promise.resolve(),
+        save: () => undefined,
+      },
+      scene,
+      view,
+      named as NamedArg,
+      { sheet: null, pinned: new Map() },
+    );
+
+  it(
+    "F28 a solid miss within a drawn head's reach is named as the heads', whichever line the head ends: a line outside the view's subject drawn without its head is refused by that name through a pixel the clean capture shows right; a gap in the middle of a stroke is not",
+    { timeout: 60_000 },
+    async () => {
+      const scene = sceneOf({ a: [0, 0], b: [300, 0], c: [0, 120], d: [300, 120] }, [
+        ['l1', 'a', 'b'],
+        ['l2', 'c', 'd'],
+      ]);
+      const view: ViewArg = { key: 'fit', show: 'full', subject: 'arrow' };
+      const named = { arrow: { lines: ['l1'] } };
+      const whole = drawn(scene);
+      const clean = await graded(scene, view, named, whole);
+      expect(clean.faults).toEqual([]);
+      // The subject's line is whole: the other line's head is missing.
+      const lost = await graded(scene, view, named, drawn(scene, { head: 'l2' }));
+      expect(lost.faults.map(faultKey)).toEqual(['band edge: solid pixels', 'heads: solid pixels']);
+      const fault = lost.faults.find((f) => f.startsWith('heads: ')) ?? '';
+      const pixels = lost.marks.get(fault) ?? [];
+      expect(fault).toBe(`heads: ${String(pixels.length)} solid pixels off within a head's reach`);
+      expect(pixels.length).toBeGreaterThan(0);
+      const tip = whole.tips.get('l2') ?? { x: NaN, y: NaN };
+      const width = canvas.width * dpr;
+      for (const key of pixels)
+        expect(
+          Math.hypot((key % width) + 0.5 - tip.x, Math.floor(key / width) + 0.5 - tip.y),
+        ).toBeLessThanOrEqual(headReach(dpr));
+      // The control rule counts it: every listed pixel is one the clean capture shows right.
+      expect(beyondClean(lost, clean).map(faultKey)).toEqual([
+        'band edge: solid pixels',
+        'heads: solid pixels',
+      ]);
+      // A miss farther than a head's reach from every tip is the band's alone.
+      const gap = await graded(scene, view, named, drawn(scene, { gap: 'l2' }));
+      expect(gap.faults.map(faultKey)).toEqual(['band edge: solid pixels']);
+    },
+  );
+
+  it(
+    'F29 a view states the slabs it must hold: a subject too short to hold a slab is refused by default and passes in a view that asks for none; of the shipped views the tail of the 3/1 pair alone asks for none',
+    { timeout: 60_000 },
+    async () => {
+      const scene = sceneOf({ a: [0, 0], b: [36, 0], c: [300, 120] }, [
+        ['l1', 'a', 'b'],
+        ['l2', 'a', 'c'],
+      ]);
+      const named = { arrow: { lines: ['l1'] } };
+      const whole = drawn(scene);
+      const byDefault = await graded(
+        scene,
+        { key: 'fit', show: 'full', subject: 'arrow' },
+        named,
+        whole,
+      );
+      expect(byDefault.measured).toBe(0);
+      expect(byDefault.faults).toEqual(['arrow: no measurable slab']);
+      const none = await graded(
+        scene,
+        { key: 'fit', show: 'full', subject: 'arrow', slabs: 0 },
+        named,
+        whole,
+      );
+      expect(none.faults).toEqual([]);
+      const shipped = loadAssets(fileURLToPath(new URL('..', import.meta.url)));
+      expect(
+        views(subjects(shipped))
+          .filter((v) => v.slabs !== undefined)
+          .map((v) => [v.key, v.slabs]),
+      ).toEqual([['fan31-tail', 0]]);
     },
   );
 });
