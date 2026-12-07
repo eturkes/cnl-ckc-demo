@@ -68,8 +68,10 @@ export const recordedArms = ({ campaign, pilot, c2, fidelity }) => [
  * @param {'pass' | 'fail' | 'inconclusive'} verdict
  * @returns {{ control: boolean, instrument: boolean }} `instrument` = the instrument itself failed
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the red stub: the runner's behaviour to date
-export const c0Counts = (arm, verdict) => ({ control: true, instrument: false });
+export const c0Counts = (arm, verdict) => {
+  const fixture = !(/** @type {readonly string[]} */ (RENDERERS).includes(arm));
+  return { control: fixture, instrument: fixture && verdict !== 'pass' };
+};
 
 /**
  * @param {string | null | undefined} name

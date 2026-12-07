@@ -192,6 +192,12 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   read moves it, is unmeasured. Accept: the probe reads through a copy that leaves the canvas as
   it was, or a measurement on the lane's shell shows a first and a later read of one unchanged
   view byte-equal to a copy's, recorded in `.agent/contracts/g4.md`. `pri` low.
+- **A fidelity control with no case reads as fired** — `tools/layout-budget.mjs` `fidelityCell` reads a
+  control as fired when none of its cases is missed, so a control-table row whose `views` name no scene
+  view grades `0/0 refused` and the run still ends `controls fired`. Every row of the g4h tables holds at
+  least one case in the qualification of record (`.agent/contracts/g4d.md`). Accept: a full
+  `pnpm layout:budget --fidelity` run whose control row names no existing view exits 3 naming that
+  control, seen red first on a planted row. `pri` low.
 - **The saved image's bytes follow the build host's timezone** — `tools/kb/produce.mjs` pins
   `Date.now` to 0 so two builds agree, but the WASM runtime writes each ZIP entry's DOS time as
   local time, so one tree builds a `kb.pvm` 12 bytes apart under two timezones: offsets 12–14,

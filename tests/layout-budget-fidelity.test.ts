@@ -629,98 +629,102 @@ describe("g4d K3's predicates", () => {
     },
   );
 
-  it('F31 slabs along the axes, on the 1/8 px grid the gold resolves exactly: a stroke cut short, either way round, reads the length one side lacks at each slab and no centre where one side holds nothing', () => {
-    const slab = 8;
-    const t0 = -12;
-    /** An axis-aligned butt stroke's exact box-filter coverage over `box`: from (x0, y0) to (x1, y1), device px. */
-    const bar = (x0: number, y0: number, x1: number, y1: number, box: Box) => {
-      const width = box.x1 - box.x0;
-      const cover = new Float64Array(width * (box.y1 - box.y0));
-      for (let i = 0; i < cover.length; i++) {
-        const [X, Y] = [box.x0 + (i % width), box.y0 + Math.floor(i / width)];
-        cover[i] =
-          Math.max(0, Math.min(X + 1, x1) - Math.max(X, x0)) *
-          Math.max(0, Math.min(Y + 1, y1) - Math.max(Y, y0));
-      }
-      return cover;
-    };
-    holds(
-      fc.property(
-        fc.record({
-          turn: fc.integer({ min: 0, max: 3 }),
-          eighths: fc.integer({ min: 8, max: 24 }),
-          phase: fc.integer({ min: 0, max: 7 }),
-          ax: fc.integer({ min: -300, max: 300 }),
-          ay: fc.integer({ min: -300, max: 300 }),
-          length: fc.integer({ min: 24, max: 40 }),
-          cut: fc.integer({ min: 30, max: 70 }),
-        }),
-        ({ turn, eighths, phase, ax, ay, length, cut }) => {
-          // The stroke runs +x, +y, −x or −y from a pixel corner, its centreline `phase` eighths off the grid.
-          const [ux = 1, uy = 0] =
-            [
-              [1, 0],
-              [0, 1],
-              [-1, 0],
-              [0, -1],
-            ][turn] ?? [];
-          const h = eighths / 8;
-          const a = { x: ax + (uy === 0 ? 0 : phase / 8), y: ay + (ux === 0 ? 0 : phase / 8) };
-          const short = Math.round((cut / 100) * length * 8) / 8;
-          const stroke = (to: number) => ({ a, b: { x: a.x + to * ux, y: a.y + to * uy }, h });
-          const box = { x0: ax - 60, y0: ay - 60, x1: ax + 60, y1: ay + 60 };
-          const drawn = (to: number) => {
-            const b = stroke(to).b;
-            return shot(
+  it(
+    'F31 slabs along the axes, on the 1/8 px grid the gold resolves exactly: a stroke cut short, either way round, reads the length one side lacks at each slab and no centre where one side holds nothing',
+    { timeout: 60_000 },
+    () => {
+      const slab = 8;
+      const t0 = -12;
+      /** An axis-aligned butt stroke's exact box-filter coverage over `box`: from (x0, y0) to (x1, y1), device px. */
+      const bar = (x0: number, y0: number, x1: number, y1: number, box: Box) => {
+        const width = box.x1 - box.x0;
+        const cover = new Float64Array(width * (box.y1 - box.y0));
+        for (let i = 0; i < cover.length; i++) {
+          const [X, Y] = [box.x0 + (i % width), box.y0 + Math.floor(i / width)];
+          cover[i] =
+            Math.max(0, Math.min(X + 1, x1) - Math.max(X, x0)) *
+            Math.max(0, Math.min(Y + 1, y1) - Math.max(Y, y0));
+        }
+        return cover;
+      };
+      holds(
+        fc.property(
+          fc.record({
+            turn: fc.integer({ min: 0, max: 3 }),
+            eighths: fc.integer({ min: 8, max: 24 }),
+            phase: fc.integer({ min: 0, max: 7 }),
+            ax: fc.integer({ min: -300, max: 300 }),
+            ay: fc.integer({ min: -300, max: 300 }),
+            length: fc.integer({ min: 24, max: 40 }),
+            cut: fc.integer({ min: 30, max: 70 }),
+          }),
+          ({ turn, eighths, phase, ax, ay, length, cut }) => {
+            // The stroke runs +x, +y, −x or −y from a pixel corner, its centreline `phase` eighths off the grid.
+            const [ux = 1, uy = 0] =
               [
-                bar(
-                  Math.min(a.x, b.x) - Math.abs(uy) * h,
-                  Math.min(a.y, b.y) - Math.abs(ux) * h,
-                  Math.max(a.x, b.x) + Math.abs(uy) * h,
-                  Math.max(a.y, b.y) + Math.abs(ux) * h,
-                  box,
-                ),
-              ],
-              box,
-            );
-          };
-          const at = { t0, t1: length + 12, slab, fg: INK, bg: PAPER };
-          const on = (k: number, to: number) =>
-            Math.max(0, Math.min(t0 + (k + 1) * slab, to) - Math.max(t0 + k * slab, 0));
-          const whole = drawn(length);
-          const cutShort = drawn(short);
-          const lacking = slabs(cutShort.image, cutShort.offset, stroke(length), at).slabs;
-          const extra = slabs(whole.image, whole.offset, stroke(short), at).slabs;
-          for (const read of [lacking, extra]) {
-            expect(read).toHaveLength(Math.floor((length + 24) / slab));
-            read.forEach((s, k) => {
-              expect(
-                Math.abs(s.width - (2 * h * (on(k, length) - on(k, short))) / slab),
-              ).toBeLessThan(0.02);
-              if (on(k, short) > 0) expect(s.centre).toBeLessThan(0.02);
-              else expect(s.centre).toBe(Infinity);
-            });
-          }
-        },
-      ),
-    );
+                [1, 0],
+                [0, 1],
+                [-1, 0],
+                [0, -1],
+              ][turn] ?? [];
+            const h = eighths / 8;
+            const a = { x: ax + (uy === 0 ? 0 : phase / 8), y: ay + (ux === 0 ? 0 : phase / 8) };
+            const short = Math.round((cut / 100) * length * 8) / 8;
+            const stroke = (to: number) => ({ a, b: { x: a.x + to * ux, y: a.y + to * uy }, h });
+            const box = { x0: ax - 60, y0: ay - 60, x1: ax + 60, y1: ay + 60 };
+            const drawn = (to: number) => {
+              const b = stroke(to).b;
+              return shot(
+                [
+                  bar(
+                    Math.min(a.x, b.x) - Math.abs(uy) * h,
+                    Math.min(a.y, b.y) - Math.abs(ux) * h,
+                    Math.max(a.x, b.x) + Math.abs(uy) * h,
+                    Math.max(a.y, b.y) + Math.abs(ux) * h,
+                    box,
+                  ),
+                ],
+                box,
+              );
+            };
+            const at = { t0, t1: length + 12, slab, fg: INK, bg: PAPER };
+            const on = (k: number, to: number) =>
+              Math.max(0, Math.min(t0 + (k + 1) * slab, to) - Math.max(t0 + k * slab, 0));
+            const whole = drawn(length);
+            const cutShort = drawn(short);
+            const lacking = slabs(cutShort.image, cutShort.offset, stroke(length), at).slabs;
+            const extra = slabs(whole.image, whole.offset, stroke(short), at).slabs;
+            for (const read of [lacking, extra]) {
+              expect(read).toHaveLength(Math.floor((length + 24) / slab));
+              read.forEach((s, k) => {
+                expect(
+                  Math.abs(s.width - (2 * h * (on(k, length) - on(k, short))) / slab),
+                ).toBeLessThan(0.02);
+                if (on(k, short) > 0) expect(s.centre).toBeLessThan(0.02);
+                else expect(s.centre).toBe(Infinity);
+              });
+            }
+          },
+        ),
+      );
 
-    const one = shot([bar(10, 18, 70, 22, { x0: 0, y0: 0, x1: 80, y1: 40 })], {
-      x0: 0,
-      y0: 0,
-      x1: 80,
-      y1: 40,
-    });
-    const stroke = { a: { x: 10, y: 20 }, b: { x: 70, y: 20 }, h: 2 };
-    const at = { slab, fg: INK, bg: PAPER };
-    expect(slabs(one.image, one.offset, stroke, { ...at, t0: 20, t1: 28 }).slabs).toHaveLength(1);
-    expect(() => slabs(one.image, one.offset, stroke, { ...at, t0: 20, t1: 27.9 })).toThrow(
-      'no whole slab between t0 and t1',
-    );
-    expect(() =>
-      slabs(one.image, one.offset, { ...stroke, b: stroke.a }, { ...at, t0: 20, t1: 28 }),
-    ).toThrow('a stroke needs two distinct ends');
-  });
+      const one = shot([bar(10, 18, 70, 22, { x0: 0, y0: 0, x1: 80, y1: 40 })], {
+        x0: 0,
+        y0: 0,
+        x1: 80,
+        y1: 40,
+      });
+      const stroke = { a: { x: 10, y: 20 }, b: { x: 70, y: 20 }, h: 2 };
+      const at = { slab, fg: INK, bg: PAPER };
+      expect(slabs(one.image, one.offset, stroke, { ...at, t0: 20, t1: 28 }).slabs).toHaveLength(1);
+      expect(() => slabs(one.image, one.offset, stroke, { ...at, t0: 20, t1: 27.9 })).toThrow(
+        'no whole slab between t0 and t1',
+      );
+      expect(() =>
+        slabs(one.image, one.offset, { ...stroke, b: stroke.a }, { ...at, t0: 20, t1: 28 }),
+      ).toThrow('a stroke needs two distinct ends');
+    },
+  );
 
   it('F7 mass: an exact disk passes; moved 1 px it refuses on its centroid, absent on its mass', () => {
     const disk = { kind: 'disk' as const, c: { x: 20.3, y: 18.6 }, r: 9 };

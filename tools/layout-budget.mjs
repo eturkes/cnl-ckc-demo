@@ -270,7 +270,6 @@ if (flag('--c2')) {
     if (!(/** @type {string[]} */ (c2Arms).includes(arm)))
       fatal(`--qualified and --one-surface name arms of the comparison; ${arm} is not one`);
 }
-for (const v of viewports) if (!(v in VIEWPORTS)) fatal(`unknown viewport ${String(v)}`);
 
 // ---------------------------------------------------------------- environment
 
@@ -2312,11 +2311,12 @@ const writeRecord = () => {
 };
 
 /**
- * g4d K3 C0's isolated primitives (untimed), at 375 (DPR 3): every direction × phase through the timed
- * arm, graded against the expectation; on the reference arm, then each planted fault (`arm-faults.ts`)
- * over every direction at the graded phases, which must be refused by its own predicate. A failed
- * positive is a fail (exit 1); a fault graded clean or refused by another predicate means the
- * instrument did not fire (exit 3).
+ * g4d K3 C0 (untimed), per canvas and theme: the arm's isolated primitives, fans and whole views of the
+ * shipped asset, each graded against the harness's own expectation; then each planted fault of the arm's
+ * campaign (`arm-faults.ts` under the Canvas reference, `arm-glref.ts` under the GL positive), which
+ * must be refused by its own predicate beyond its clean case. A timed renderer's failed cell is a fail
+ * (exit 1); a fixture off its bounds, a fault graded clean or one refused by another predicate means the
+ * instrument did not qualify (exit 3).
  */
 const fidelity = async () => {
   if (PARTIAL)
