@@ -3,7 +3,8 @@
 // exit 1 when any state overflows. Outside `pnpm gate`: it needs a real browser.
 // `browser:check` measures 320 px alone, in both locales; this walk adds the wider viewports,
 // every boot phase, a run mid-stream, every catalog question's answer, a cancelled run, the graph,
-// the corpus browser with one document open, a failed boot, and the chat answered and failed.
+// the corpus browser with one document open and with its superseded marks, a failed boot, and the
+// chat answered and failed.
 
 import { mkdirSync } from 'node:fs';
 import { cp } from 'node:fs/promises';
@@ -136,6 +137,13 @@ const walk = async (browser, url, width) => {
     timeout: TIMEOUT,
   });
   await measure(page, width, 'corpus document open');
+  // The superseded marks: their read rides the engine queue, so the summary lands after the list.
+  await page.waitForSelector('[data-superseded-summary]', { timeout: TIMEOUT });
+  await page.locator('[data-action="filter-superseded"]').click();
+  await measure(page, width, 'corpus superseded listed');
+  await page.locator('.corpus-browser [data-action="open-document"]').first().click();
+  await page.waitForSelector('[data-superseded-sentence]', { timeout: TIMEOUT });
+  await measure(page, width, 'corpus superseded document open');
   if (errors.length > 0) fail(`${String(width)}px raised ${errors.join('; ')}`);
 
   // Control: the same probe over a box planted past the viewport must report the overflow.
