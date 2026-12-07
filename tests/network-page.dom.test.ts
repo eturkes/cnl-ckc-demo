@@ -818,6 +818,22 @@ describe('P6 views', () => {
     ]);
   });
 
+  it('P6.12 a rule view offers no control to the rule already open, and keeps the others', async () => {
+    await open();
+    tap(one('[data-relation="line:4"] [data-rule-control="s1:1"]'));
+    expect(network().getAttribute('data-rule')).toBe('s1:1');
+    const item = one('[data-relation="line:4"]');
+    expect(all('[data-rule-control]', item).map((c) => c.dataset['ruleControl'])).toEqual(['s1:2']);
+    expect(all('[data-rule-text]', item).map((p) => p.dataset['ruleText'])).toEqual(['s1:2']);
+    tap(one('[data-rule-control="s1:2"]', item));
+    expect(network().getAttribute('data-rule')).toBe('s1:2');
+    expect(
+      all('[data-rule-control]', one('[data-relation="line:4"]')).map(
+        (c) => c.dataset['ruleControl'],
+      ),
+    ).toEqual(['s1:1']);
+  });
+
   it('P6.8 the full view counts the network and offers the most connected concepts', async () => {
     await open();
     view('full');
