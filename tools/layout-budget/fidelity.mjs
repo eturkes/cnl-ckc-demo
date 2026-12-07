@@ -161,7 +161,8 @@ export const R6 = Object.freeze({ rimGap: 1, step: 10, arrowLength: 7, arrowHalf
  *   | { kind: 'curve', a: Point, c: Point, b: Point, h: number, pieces: Piece[] }
  *   | { kind: 'polygon', p: Point[] }
  *   | { kind: 'disk', c: Point, r: number }} Primitive
- * @typedef {{ a: Point, b: Point, h: number, start: boolean, end: boolean }} Piece  a curve piece; start/end = a true (butt) end
+ * @typedef {{ x: number, y: number, ux: number, uy: number }} Cut  a curve's butt end: its point and the unit tangent out of the stroke there
+ * @typedef {{ a: Point, b: Point, h: number, start: Cut | null, end: Cut | null }} Piece  a curve piece; start/end = the curve's butt end, on the pieces within 2h of it along the curve
  * @typedef {{ colour: readonly number[], prims: Primitive[], name?: string }} Group  one paint colour, union of its primitives; `name` = what a band miss there is filed under (default `group <k>`)
  */
 
@@ -174,8 +175,12 @@ const bezier = (a, c, b, t) => ({
 /**
  * A quadratic stroke = the union of the normal segments ±h along the curve, butt-capped at its two ends.
  * Held as equal parametric pieces, each chord within ‖a − 2c + b‖ / (4N²) ≤ 0.01 device px of the
- * curve: round at the joints between pieces (a capsule), cut by the end tangent's half-plane at the two
- * ends — so a bend tighter than h leaves no wedge gap on its outer side.
+ * curve: round at the joints between pieces (a capsule) — so a bend tighter than h leaves no wedge gap
+ * on its outer side — and cut by an end's plane (through the end point, across the true end tangent)
+ * on every piece within 2h of that end along the curve: a joint's round reaches h, so on pieces shorter
+ * than h it would otherwise pass the cap. Limit: ink that folds back across an end's plane within 2h of
+ * that end (a curvature radius under h there) reads as outside; R6's lines hold none (radius ≥ 20 CSS px
+ * at both ends).
  *
  * @param {Point} a @param {Point} c @param {Point} b @param {number} h @returns {Primitive}
  */
@@ -183,20 +188,44 @@ export const curve = (a, c, b, h) => {
   const bend = Math.hypot(a.x - 2 * c.x + b.x, a.y - 2 * c.y + b.y);
   const n = Math.max(1, Math.ceil(Math.sqrt(bend / 0.04)));
   const at = Array.from({ length: n + 1 }, (_, k) => bezier(a, c, b, k / n));
+  const lengths = at.slice(1).map((q, k) => {
+    const p = /** @type {Point} */ (at[k]);
+    return Math.hypot(q.x - p.x, q.y - p.y);
+  });
+  const total = lengths.reduce((sum, l) => sum + l, 0);
+  let run = 0;
   return {
     kind: 'curve',
     a,
     c,
     b,
     h,
-    pieces: at.slice(1).map((q, k) => ({
-      a: /** @type {Point} */ (at[k]),
-      b: q,
-      h,
-      start: k === 0,
-      end: k === n - 1,
-    })),
+    pieces: at.slice(1).map((q, k) => {
+      const before = run;
+      run += lengths[k] ?? 0;
+      return {
+        a: /** @type {Point} */ (at[k]),
+        b: q,
+        h,
+        start: before < 2 * h ? cutAt(a, c, b) : null,
+        end: total - run < 2 * h ? cutAt(b, c, a) : null,
+      };
+    }),
   };
+};
+
+/**
+ * The butt end at `tip`: the tangent out of the stroke runs from the control point to the tip — from
+ * the far end where the control point sits on the tip. Null for a curve of no length.
+ *
+ * @param {Point} tip @param {Point} control @param {Point} far @returns {Cut | null}
+ */
+const cutAt = (tip, control, far) => {
+  const from = control.x === tip.x && control.y === tip.y ? far : control;
+  const length = Math.hypot(tip.x - from.x, tip.y - from.y);
+  return length === 0
+    ? null
+    : { x: tip.x, y: tip.y, ux: (tip.x - from.x) / length, uy: (tip.y - from.y) / length };
 };
 
 /**
@@ -296,8 +325,8 @@ const boxSdf = (s, x, y) => {
 };
 
 /**
- * A curve piece: a capsule (round at the joints), intersected with the end tangent's half-plane at a
- * true end. The intersection's max reads at most the true distance outside a corner, so the band only widens.
+ * A curve piece: a capsule (round at the joints), intersected with the half-plane behind each butt end it
+ * carries. The intersection's max reads at most the true distance outside a corner, so the band only widens.
  *
  * @param {Piece} s @param {number} x @param {number} y
  */
@@ -311,8 +340,8 @@ const pieceSdf = (s, x, y) => {
   const t = (x - s.a.x) * ux + (y - s.a.y) * uy;
   const clamped = Math.min(length, Math.max(0, t));
   let d = Math.hypot(x - s.a.x - ux * clamped, y - s.a.y - uy * clamped) - s.h;
-  if (s.start) d = Math.max(d, -t);
-  if (s.end) d = Math.max(d, t - length);
+  for (const cut of [s.start, s.end])
+    if (cut !== null) d = Math.max(d, (x - cut.x) * cut.ux + (y - cut.y) * cut.uy);
   return d;
 };
 
