@@ -614,20 +614,24 @@ variant alike.
   check + lint clean), then F13/F14 `4195e0c` (the gold against the blind lane's R6; red `b7a1cc8`) and
   the scene-grader repairs `46a030a` (per-slab clipping, fan slots by solid evidence, region grids; red
   `6d53a29`; budget suites 157/157), the fan reading `8fe7ef3` (a mixed pair read under the standing
-  fan its capture fits best; red F18 `6123148`) and K3c's red `a92be4a` (label predicates as stubs, F19–F21
-  red). Dev runs on `:7` (375, both themes): canvas — every scene control fires, A/A exact, the fan views
-  miss up to 2,150 solid px where same-paint strokes cross at shallow angles (a Canvas 2D deviation from
-  the ideal, a measured row); `glref`, the independent GL rasterizer — 13/13 scene views within K3's
-  bounds. Plan, rulings, numbers + next steps: `.scratch/g4c/g4h-plan.md` `SESSION 12-07`, `part 2` +
-  `part 3` (read first; part 3 = K3c's build plan). The 12-07 session
+  fan its capture fits best; red F18 `6123148`) and K3c, the label checks, `80a2b1a` (reds `a92be4a` +
+  `8dfcddd`; budget suites 162/162). Dev runs on `:7` (375, both themes): canvas — every scene control
+  fires, A/A exact, the fan views miss up to 2,150 solid px where same-paint strokes cross at shallow angles
+  (a Canvas 2D deviation from the ideal, a measured row); `glref`, the independent GL rasterizer with the
+  shipped label painter on its own layer — 13/13 scene views pass, geometry read without label exemption,
+  label sheet + calls equal, composite equal to the native overlay, 3/3 label controls refused by name.
+  Found + fixed: the page's own `getImageData` moved the reference canvas from GPU to CPU raster at its
+  second read ⇒ the Canvas primitive + fan rows and scientist-7 S1's thin-curve finding get measured again
+  at qualification. Plan, rulings, numbers + next steps: `.scratch/g4c/g4h-plan.md` `SESSION 12-07`,
+  `part 2`–`part 4` (read first; part 4 = the state + K3d's design). The 12-07 session
   runs under the `fable` launcher: teammates = one Haiku lane, no advisor ⇒ each fresh-context pass project
   law fixes (scientist, consultant, reviewer, tester, navigator, advisor) = MAIN's own pass, the independent
   one owed to a `claude` session and named in the final message. Spike branches, ungraded, never rerun by
   MAIN (their K2 tables = leads): `wt/builder-42` `73203c0` (own WebGL2 arm `gl2`, report
   `.scratch/agents/builder-42.md`), `wt/builder-43` `4ff4c3c` (sigma.js arm `sigma`, adds sigma + graphology
   to the lockfile; `.scratch/agents/builder-43.md`).
-  Next action: K3c labels per the plan's part 3 (`k3-labels.mjs` green, the page's sheet / call recorder /
-  overlay, the real label painter beside `glref`'s GL canvas, label controls), then gestures, K3e GL-only
+  Next action: K3d gesture states per the plan's part 4 (real touch drags + pinches, held + settled
+  captures, the camera predicted from the delivered pointer log, resize, view change), then K3e GL-only
   controls (a WebGL API wrapper, qualified on glref), the Intel qualification on 3 canvases × 2 themes
   recorded in `g4d.md` with the rulings and the Canvas deviation, the C2 block runner, g4h's close
   (inventory rows, Stryker, squash to main, `pnpm ci:gate g4h`, tick).
