@@ -284,6 +284,10 @@ const chat = async (browser, url, width) => {
     timeout: TIMEOUT,
   });
   await page.locator('details[data-chat-cards] > summary').click();
+  // A reply holding a KB part states the guideline's scope exclusions: measured open.
+  const exclusions = '[data-chat-role="assistant"] [data-scope-exclusions]';
+  await page.waitForSelector(exclusions, { timeout: TIMEOUT });
+  await page.locator(`${exclusions} summary`).click();
   for (const label of ['kb', 'web', 'model', 'unverified']) {
     if ((await page.locator(`[data-chat-segment="${label}"]`).count()) === 0) {
       fail(`${String(width)}px: the answered chat shows no ${label} segment`);
