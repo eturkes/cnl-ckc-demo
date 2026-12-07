@@ -599,6 +599,23 @@ describe("g4d K3's predicates", () => {
     ).toEqual(['slab 0 width off 0.351 px', 'slab 1 centre off 0.451 px']);
   });
 
+  it('F36 slab windows partition the span: a stroke whose pixel centres fall on every slab end still reads eight exact slabs', () => {
+    const y0 = 20.5;
+    const h = 2.25;
+    const image = paint(120, 40, [{ colour: FG, cover: hStroke(4.5, 115.5, y0, h) }]);
+    const stroke = { a: { x: 4.5, y: y0 }, b: { x: 115.5, y: y0 }, h };
+    const read = slabs(image, { x: 0, y: 0 }, stroke, {
+      t0: 12,
+      t1: 108,
+      slab: 12,
+      fg: FG,
+      bg: BG,
+    });
+    expect(read.slabs).toHaveLength(8);
+    expect(strokeFaults(read)).toEqual([]);
+    expect(Math.max(...read.slabs.map((s) => s.width))).toBeLessThan(0.05);
+  });
+
   // F30 + F31 paint with colours whose blue carries a third of the alpha, so a misread channel moves a reading.
   const INK = [30, 60, 220];
   const PAPER = [240, 230, 20];
