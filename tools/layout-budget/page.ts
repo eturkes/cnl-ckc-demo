@@ -8,6 +8,7 @@ import type { NetworkScene } from '../../src/network/asset.ts';
 import type { NetworkCamera, NetworkCanvasView } from '../../src/network/canvas.ts';
 import type { FocusSet } from '../../src/network/focus.ts';
 import { type Arm, resolveArm } from './arms.mjs';
+import type { TextCall } from './k3-labels.mjs';
 
 type Adapter = {
   show(view: NetworkCanvasView): void;
@@ -73,6 +74,62 @@ host.style.width = `${params.get('w') ?? '343'}px`;
 host.style.height = `${params.get('h') ?? '440'}px`;
 window.__budgetGen = 0;
 window.__budgetDrawBusyOnce = 0;
+
+/**
+ * g4d K3c (`?record=labels`, fidelity pages alone): the text calls of the last frame that drew text on
+ * a graph canvas, each with the context state that decides its ink. Patched before any arm loads, so a
+ * candidate's label painter and the reference's are recorded alike.
+ */
+let textCalls: TextCall[] = [];
+if (params.get('record') === 'labels') {
+  let frame = 0;
+  let textFrame = -1;
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (callback) =>
+    raf((time) => {
+      frame += 1;
+      callback(time);
+    });
+  const proto = CanvasRenderingContext2D.prototype;
+  for (const op of ['fillText', 'strokeText'] as const) {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its context below
+    const original = proto[op];
+    proto[op] = function (
+      this: CanvasRenderingContext2D,
+      text: string,
+      x: number,
+      y: number,
+      maxWidth?: number,
+    ) {
+      if (host.contains(this.canvas)) {
+        if (textFrame !== frame) {
+          textFrame = frame;
+          textCalls = [];
+        }
+        const m = this.getTransform();
+        textCalls.push({
+          op,
+          text,
+          x,
+          y,
+          font: this.font,
+          textRendering: this.textRendering,
+          // A gradient or pattern is no colour of the renderer's: it reads as itself, never as a token.
+          fillStyle: typeof this.fillStyle === 'string' ? this.fillStyle : 'object',
+          strokeStyle: typeof this.strokeStyle === 'string' ? this.strokeStyle : 'object',
+          lineWidth: this.lineWidth,
+          lineJoin: this.lineJoin,
+          textAlign: this.textAlign,
+          textBaseline: this.textBaseline,
+          globalAlpha: this.globalAlpha,
+          transform: [m.a, m.b, m.c, m.d, m.e, m.f],
+        });
+      }
+      if (maxWidth === undefined) original.call(this, text, x, y);
+      else original.call(this, text, x, y, maxWidth);
+    };
+  }
+}
 
 /** Controls (BM5): each plants one slowdown or one missing frame; all zero in a real run. */
 const control = {
@@ -347,6 +404,33 @@ button.addEventListener(
 const canvasSize = () => ({ width: host.clientWidth, height: host.clientHeight });
 const element = () => host.querySelector('canvas');
 
+/**
+ * A canvas's backing as base64 RGBA, read off a copy: `getImageData` on the live canvas moves Chromium's
+ * Canvas 2D from GPU to CPU raster at its second call (measured: every later frame rasters differently),
+ * so a read would change what the next capture shows.
+ */
+let scratch: CanvasRenderingContext2D | null = null;
+const readback = (canvas: HTMLCanvasElement) => {
+  scratch ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  if (scratch === null) throw new Error('no scratch context');
+  scratch.canvas.width = canvas.width;
+  scratch.canvas.height = canvas.height;
+  scratch.globalCompositeOperation = 'copy';
+  scratch.drawImage(canvas, 0, 0);
+  const bytes = scratch.getImageData(0, 0, canvas.width, canvas.height).data;
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(text);
+};
+/** g4d K3c: the label layer — the host's sole Canvas 2D canvas beside at least one other canvas. */
+const labelLayer = (): HTMLCanvasElement | null => {
+  const canvases = [...host.querySelectorAll('canvas')];
+  if (canvases.length < 2) return null;
+  const flat = canvases.filter((c) => c.getContext('2d') !== null);
+  return flat.length === 1 ? (flat[0] ?? null) : null;
+};
+
 const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a));
 const sameFrame = (c: NetworkCamera, f: { zoom: number; pan: { x: number; y: number } }) =>
   near(c.zoom, f.zoom) && near(c.pan.x, f.pan.x) && near(c.pan.y, f.pan.y);
@@ -395,14 +479,48 @@ const api = {
   backing: () => {
     const canvases = host.querySelectorAll('canvas');
     const only = canvases.length === 1 ? canvases[0] : undefined;
-    const ctx = only?.getContext('2d') ?? null;
-    if (only === undefined || ctx === null) return null;
-    const bytes = ctx.getImageData(0, 0, only.width, only.height).data;
-    let text = '';
-    for (let i = 0; i < bytes.length; i += 0x8000)
-      text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return btoa(text);
+    return only === undefined || only.getContext('2d') === null ? null : readback(only);
   },
+  /** g4d K3c: the label layer's backing (the candidate's transparent label sheet), else null. */
+  sheet: () => {
+    const layer = labelLayer();
+    return layer === null
+      ? null
+      : { width: layer.width, height: layer.height, data: readback(layer) };
+  },
+  /** g4d K3c: the text calls of the last frame that drew text (`?record=labels`). */
+  labelCalls: () => textCalls.map((c) => ({ ...c, transform: [...c.transform] })),
+  /** g4d K3c: hide or show the label layer; false when the host holds none apart from its geometry. */
+  hideLabels: (on: boolean) => {
+    const layer = labelLayer();
+    if (layer === null) return false;
+    layer.style.visibility = on ? 'hidden' : '';
+    return true;
+  },
+  /**
+   * g4d K3c: a native canvas holding the given sheet, laid over the host box above every layer (null
+   * removes it). It lives outside the host, so P1 counts it as no graph layer.
+   */
+  overlay: (data: string | null, width: number, height: number) => {
+    document.getElementById('k3-overlay')?.remove();
+    if (data === null) return;
+    const canvas = document.createElement('canvas');
+    canvas.id = 'k3-overlay';
+    canvas.width = width;
+    canvas.height = height;
+    const r = host.getBoundingClientRect();
+    canvas.style.cssText = `position:fixed;left:${String(r.left)}px;top:${String(r.top)}px;width:${String(r.width)}px;height:${String(r.height)}px;pointer-events:none;z-index:2147483647`;
+    const binary = atob(data);
+    const bytes = new Uint8ClampedArray(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    canvas.getContext('2d')?.putImageData(new ImageData(bytes, width, height), 0, 0);
+    document.body.append(canvas);
+  },
+  /** g4d K3c: resolves two frames on, once a style or overlay change has reached the screen. */
+  settled: () =>
+    new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    }),
   /** g4d K3: a CSS custom property's resolved colour as [r, g, b] (token values are the gold). */
   token: (name: string) => {
     const probe = document.createElement('div');

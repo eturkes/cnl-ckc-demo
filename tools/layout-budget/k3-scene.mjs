@@ -22,6 +22,7 @@ import {
   solidsOf,
   standing,
 } from './fidelity.mjs';
+import { callFaults, compositeFaults, sheetFaults } from './k3-labels.mjs';
 import { headReach } from './k3.mjs';
 import { decodePng } from './png.mjs';
 
@@ -464,7 +465,8 @@ const command = async (h, scene, view) => {
 
 /**
  * The reference label sheet of one view: the Canvas 2D renderer in `labels-only` mode (`arm-faults.ts`)
- * draws the labels alone on its transparent canvas; its backing is the sheet.
+ * draws the labels alone on its transparent canvas; its backing is the sheet, its recorded text calls
+ * the reference calls (K3c).
  *
  * @param {SceneHarness} h @param {NetworkScene} scene @param {View} view
  */
@@ -476,7 +478,13 @@ export const sheetOf = async (h, scene, view) => {
   // Kept beside the captures (raw RGBA): a saved view replays through `sceneCase` with its sheet.
   h.save(view.key, rgba, 'sheet.rgba');
   const box = await h.page.evaluate(() => window.budget.hostBox());
-  return { width: Math.round(box.width * h.dpr), height: Math.round(box.height * h.dpr), rgba };
+  const calls = await h.page.evaluate(() => window.budget.labelCalls());
+  return {
+    width: Math.round(box.width * h.dpr),
+    height: Math.round(box.height * h.dpr),
+    rgba,
+    calls,
+  };
 };
 
 /**
@@ -501,7 +509,7 @@ export const sceneCase = async (
   scene,
   view,
   named,
-  { sheet, pinned, legacy = null, labels: _labels = null },
+  { sheet, pinned, legacy = null, labels = null },
 ) => {
   const { page, dpr } = h;
   const { box, camera, nodes, lineIds } = await command(h, scene, view);
@@ -514,13 +522,73 @@ export const sceneCase = async (
     Math.abs(reported.pan.y - camera.pan.y),
   );
   const clip = { x: box.x, y: box.y, width: box.width, height: box.height };
-  const png = await page.screenshot({ type: 'png', scale: 'device', clip });
+  const capture = () => page.screenshot({ type: 'png', scale: 'device', clip });
+  const png = await capture();
   h.save(view.key, png);
-  const image = decodePng(png);
+  const composite = decodePng(png);
   // A/A: the settled frame captured again must read the same bytes.
-  const again = decodePng(await page.screenshot({ type: 'png', scale: 'device', clip }));
+  const again = decodePng(await capture());
   let repeat = 0;
-  for (let i = 0; i < image.rgba.length; i++) if (again.rgba[i] !== image.rgba[i]) repeat += 1;
+  for (let i = 0; i < composite.rgba.length; i++)
+    if (again.rgba[i] !== composite.rgba[i]) repeat += 1;
+  // K3c: a two-layer arm's labels are graded apart — its sheet and its text calls against the
+  // reference's, its composite against a native overlay of the reference sheet on its own geometry —
+  // and its geometry is then read with the label layer hidden, so no label ink exempts a pixel of it.
+  /** @type {string[]} */
+  const labelFaults = [];
+  /** @type {{ separable: boolean, sheet: string[], calls: string[], composite: { differ: number, over: number, worst: number } | null } | null} */
+  let labelRead = null;
+  let image = composite;
+  let inked = sheet;
+  if (labels !== null) {
+    if (sheet === null) h.refuse('input: a label check without its reference sheet');
+    const own = await page.evaluate(() => window.budget.sheet());
+    const sheetOff = sheetFaults(
+      own === null
+        ? null
+        : { width: own.width, height: own.height, rgba: Buffer.from(own.data, 'base64') },
+      sheet,
+    );
+    const callsOff = callFaults(
+      await page.evaluate(() => window.budget.labelCalls()),
+      labels.calls,
+    );
+    labelFaults.push(...sheetOff, ...callsOff);
+    const settle = async () => {
+      await page.evaluate(() => window.budget.settled());
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    };
+    const separable = await page.evaluate((on) => window.budget.hideLabels(on), true);
+    let overlaid = null;
+    if (!separable)
+      labelFaults.push('labels: the arm holds no label layer to hide apart from its geometry');
+    else {
+      await settle();
+      const bare = await capture();
+      h.save(view.key, bare, 'geometry.png');
+      image = decodePng(bare);
+      inked = null;
+      await page.evaluate(
+        ([data, w, hh]) => window.budget.overlay(data, w, hh),
+        /** @type {[string | null, number, number]} */ ([
+          Buffer.from(Uint8Array.from(sheet.rgba)).toString('base64'),
+          sheet.width,
+          sheet.height,
+        ]),
+      );
+      await settle();
+      const laid = compositeFaults(composite, decodePng(await capture()));
+      await page.evaluate(
+        ([data, w, hh]) => window.budget.overlay(data, w, hh),
+        /** @type {[string | null, number, number]} */ ([null, 0, 0]),
+      );
+      await page.evaluate((on) => window.budget.hideLabels(on), false);
+      await settle();
+      labelFaults.push(...laid.faults);
+      overlaid = { differ: laid.differ, over: laid.over, worst: laid.worst };
+    }
+    labelRead = { separable, sheet: sheetOff, calls: callsOff, composite: overlaid };
+  }
   const token = (/** @type {string} */ t) => page.evaluate((n) => window.budget.token(n), t);
   const edge = await token('--graph-edge');
   const surface = await token('--surface-sunken');
@@ -550,7 +618,7 @@ export const sceneCase = async (
   const disks = dots.map((d) => /** @type {Primitive} */ ({ kind: 'disk', c: d.c, r: d.r }));
   /** @typedef {ReturnType<typeof legalFans>[number]} Fan */
   const NONE = { forward: [], reverse: [] };
-  const exempt = exemptOf(sheet, image, dots);
+  const exempt = exemptOf(inked, image, dots);
   const dotGroups = [...fills.keys()].map((name) => ({
     name: `dots ${name.slice(2)}`,
     colour: /** @type {number[]} */ (fills.get(name)),
@@ -816,13 +884,14 @@ export const sceneCase = async (
   // the same view — a measurement, never a bound.
   let compatibility = null;
   if (legacy !== null) {
-    let differ = legacy.width === image.width && legacy.height === image.height ? 0 : Infinity;
+    let differ =
+      legacy.width === composite.width && legacy.height === composite.height ? 0 : Infinity;
     let worst = 0;
-    for (let k = 0; differ !== Infinity && k < image.rgba.length; k += 4) {
+    for (let k = 0; differ !== Infinity && k < composite.rgba.length; k += 4) {
       const d = Math.max(
-        Math.abs((image.rgba[k] ?? 0) - (legacy.rgba[k] ?? 0)),
-        Math.abs((image.rgba[k + 1] ?? 0) - (legacy.rgba[k + 1] ?? 0)),
-        Math.abs((image.rgba[k + 2] ?? 0) - (legacy.rgba[k + 2] ?? 0)),
+        Math.abs((composite.rgba[k] ?? 0) - (legacy.rgba[k] ?? 0)),
+        Math.abs((composite.rgba[k + 1] ?? 0) - (legacy.rgba[k + 1] ?? 0)),
+        Math.abs((composite.rgba[k + 2] ?? 0) - (legacy.rgba[k + 2] ?? 0)),
       );
       if (d > 0) differ += 1;
       worst = Math.max(worst, d);
@@ -831,7 +900,8 @@ export const sceneCase = async (
   }
   return {
     key: view.key,
-    image,
+    // The composite: A/A, the legacy bytes and the label overlay read it; the grade reads `image` above.
+    image: composite,
     camera,
     cameraOff,
     repeat,
@@ -842,8 +912,7 @@ export const sceneCase = async (
     tips: read.tips.length,
     fans: Object.fromEntries(fans),
     subjectFan,
-    /** @type {{ separable: boolean, sheet: string[], calls: string[], composite: { differ: number, over: number, worst: number } | null } | null} */
-    labels: null,
+    labels: labelRead,
     compatibility,
     exempted: exempt.reduce((n, v) => n + v, 0),
     faults: [
@@ -851,6 +920,7 @@ export const sceneCase = async (
       ...(cameraOff > 1e-6
         ? [`camera: reported off the predicted camera by ${cameraOff.toExponential(2)}`]
         : []),
+      ...labelFaults,
       ...faults,
     ],
   };
@@ -873,4 +943,16 @@ export const K3_SCENE_CONTROLS = Object.freeze({
     expect: /^(?:fan26|fan31) line \d+ slab \d+ (?:centre|width) off|^band (?:edge|background): /u,
     views: ['fan26-mid', 'fan31-head'],
   },
+});
+
+/**
+ * K3c's label controls, planted on the GL positive's label layer (`arm-glref.ts`): the views each runs
+ * on → the label predicate that must refuse it beyond the clean view. A moved sheet moves every reading;
+ * two labels painted in the other order may leave every pixel alike, so the calls alone must name it; a
+ * label canvas composited a device px aside holds the right sheet and calls, so the overlay alone must.
+ */
+export const K3_LABEL_CONTROLS = Object.freeze({
+  'stale-labels': { expect: /^labels sheet: /u, views: ['fit', 'focus-opioid'] },
+  'misordered-labels': { expect: /^labels calls: /u, views: ['fit', 'focus-acute'] },
+  'shifted-labels': { expect: /^labels composite: /u, views: ['zoom1.25', 'focus-opioid'] },
 });

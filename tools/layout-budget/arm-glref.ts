@@ -1,11 +1,16 @@
 // Arm `glref` (g4d K3's GL positive, untimed): an independent WebGL2 rasterizer of the harness's own R6
 // expectation — a 7 × 7 sample grid offset from the grader's 8 × 8, so its antialiasing differs — on a
-// live default framebuffer under an empty transparent Canvas 2D sibling, both drawn in one callback.
-// It must pass K3 as the Canvas 2D reference does: what it proves is the two-layer capture path and
-// the grader's tolerance of other AA, never a candidate's fidelity.
+// live default framebuffer under a transparent Canvas 2D sibling on which the shipped renderer paints
+// its labels alone (K3c), both drawn in one callback. It must pass K3 as the Canvas 2D reference does:
+// what it proves is the two-layer capture path, the label checks and the grader's tolerance of other
+// AA, never a candidate's fidelity. `?fault=` plants one label defect (K3c's controls).
 import type { NetworkCanvasView } from '../../src/network/canvas.ts';
-import { ANCHORS, METRICS, frameFocus, frameFull } from '../../src/network/geometry.ts';
+import { ANCHORS, METRICS } from '../../src/network/geometry.ts';
+import { mountFault } from './arm-faults.ts';
 import { expectLine } from './fidelity.mjs';
+
+/** K3c's label controls: a moved sheet, two labels painted in the other order, a label canvas composited 1 device px aside. */
+const LABEL_FAULTS = ['stale-labels', 'misordered-labels', 'shifted-labels'] as const;
 
 export { NETWORK_FONT } from '../../src/network/canvas.ts';
 
@@ -70,19 +75,17 @@ type Prim =
   | { kind: 'polygon'; p: P[] }
   | { kind: 'disk'; c: P; r: number };
 
-export const mount = (host: HTMLElement, _onSelect: (id: string) => void) => {
-  const layer = () => {
-    const canvas = document.createElement('canvas');
-    canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
-    return canvas;
-  };
+export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
+  const named = new URLSearchParams(location.search).get('fault');
+  const fault = LABEL_FAULTS.find((f) => f === named) ?? null;
+  if (named !== null && fault === null)
+    throw new Error(`arm glref: unknown fault ${JSON.stringify(named)}`);
   host.style.position = 'relative';
-  const geometryCanvas = layer();
-  const labelCanvas = layer();
-  host.append(geometryCanvas, labelCanvas);
+  const geometryCanvas = document.createElement('canvas');
+  geometryCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+  host.append(geometryCanvas);
   const gl = geometryCanvas.getContext('webgl2', { antialias: false, stencil: true });
-  const labels = labelCanvas.getContext('2d');
-  if (gl === null || labels === null) throw new Error('glref: a layer has no context');
+  if (gl === null) throw new Error('glref: the geometry layer has no context');
   const shader = (type: number, source: string) => {
     const s = gl.createShader(type);
     if (s === null) throw new Error('glref: no shader');
@@ -133,20 +136,60 @@ export const mount = (host: HTMLElement, _onSelect: (id: string) => void) => {
   };
 
   let view: NetworkCanvasView | null = null;
-  let camera = { zoom: 1, pan: { x: 0, y: 0 } };
-  let bounds = { min: 1, max: 1 };
   let pending = false;
   const width = () => host.clientWidth;
   const height = () => host.clientHeight;
 
-  const draw = () => {
-    pending = false;
-    const ratio = devicePixelRatio;
-    for (const canvas of [geometryCanvas, labelCanvas]) {
-      canvas.width = Math.round(width() * ratio);
-      canvas.height = Math.round(height() * ratio);
+  // The label layer: the shipped renderer through `mountFault`, labels alone, on its own canvas after
+  // the geometry canvas. Its frame requests are routed into this arm's one callback (P1 counts a graph
+  // draw only when both layers drew in it): a request made while this arm calls the painter, or for
+  // the draw callback learnt there, schedules the arm's frame, which draws the geometry and then calls it.
+  let labelDraw: FrameRequestCallback | null = null;
+  let routing = false;
+  const frame = window.requestAnimationFrame.bind(window);
+  const schedule = () => {
+    if (pending) return;
+    pending = true;
+    frame(draw);
+  };
+  window.requestAnimationFrame = (callback) => {
+    if (!routing && callback !== labelDraw) return frame(callback);
+    labelDraw = callback;
+    schedule();
+    // No frame of the page's own: the painter only tests its handle against 0, and cancelling this one cancels nothing.
+    return -1;
+  };
+  const routed = <T>(run: () => T): T => {
+    routing = true;
+    try {
+      return run();
+    } finally {
+      routing = false;
     }
-    labels.clearRect(0, 0, labelCanvas.width, labelCanvas.height);
+  };
+  const painter = routed(() =>
+    mountFault(fault === 'shifted-labels' ? null : fault, true)(host, onSelect),
+  );
+  const labelCanvas = host.lastElementChild;
+  if (!(labelCanvas instanceof HTMLCanvasElement) || labelCanvas === geometryCanvas)
+    throw new Error('glref: the label painter mounted no canvas');
+  // Beside the absolute geometry canvas a static label canvas would paint under it.
+  labelCanvas.style.position = 'absolute';
+  labelCanvas.style.inset = '0';
+  if (fault === 'shifted-labels')
+    labelCanvas.style.transform = `translate(${String(1 / devicePixelRatio)}px, 0)`;
+
+  function draw(time: number) {
+    pending = false;
+    geometry();
+    labelDraw?.(time);
+  }
+  const geometry = () => {
+    const ratio = devicePixelRatio;
+    geometryCanvas.width = Math.round(width() * ratio);
+    geometryCanvas.height = Math.round(height() * ratio);
+    // The camera is the painter's own: one camera for both layers, graded against the harness's prediction.
+    const camera = painter.camera();
     const background = token('--surface-sunken');
     gl.viewport(0, 0, geometryCanvas.width, geometryCanvas.height);
     gl.clearColor(background[0], background[1], background[2], 1);
@@ -262,54 +305,25 @@ export const mount = (host: HTMLElement, _onSelect: (id: string) => void) => {
       );
     }
   };
-  const schedule = () => {
-    if (pending) return;
-    pending = true;
-    requestAnimationFrame(draw);
-  };
   return {
     show: (next: NetworkCanvasView) => {
+      routed(() => {
+        painter.show(next);
+      });
       view = next;
-      const canvas = { width: width(), height: height() };
-      if (next.kind === 'full') {
-        camera = frameFull(next.scene.layout, canvas);
-        bounds = { min: camera.zoom, max: METRICS.maxZoom };
-      } else {
-        const sizes = new Map(next.scene.layout.nodes.map((n) => [n.id, { W: n.W, H: n.H }]));
-        const block =
-          next.subject === null
-            ? null
-            : (next.scene.layout.blocks.find((b) => b.id === next.subject) ?? null);
-        camera = frameFocus(
-          { subject: next.subject, nodes: next.nodes.map(([id, x, y]) => ({ id, x, y })) },
-          sizes,
-          block,
-          canvas,
-        );
-        bounds = { min: 1, max: 1 };
-      }
       schedule();
     },
-    camera: () => ({
-      ...camera,
-      pan: { ...camera.pan },
-      minZoom: camera.zoom,
-      maxZoom: METRICS.maxZoom,
-    }),
-    zoomTo: (next: number, at = { x: width() / 2, y: height() / 2 }) => {
-      const zoom = Math.min(bounds.max, Math.max(bounds.min, next));
-      camera = {
-        zoom,
-        pan: {
-          x: at.x - ((at.x - camera.pan.x) * zoom) / camera.zoom,
-          y: at.y - ((at.y - camera.pan.y) * zoom) / camera.zoom,
-        },
-      };
+    camera: () => painter.camera(),
+    zoomTo: (next: number, at?: { readonly x: number; readonly y: number }) => {
+      routed(() => {
+        painter.zoomTo(next, at);
+      });
       schedule();
     },
     destroy: () => {
+      window.requestAnimationFrame = frame;
       geometryCanvas.remove();
-      labelCanvas.remove();
+      painter.destroy();
     },
   };
 };

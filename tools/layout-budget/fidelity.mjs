@@ -718,14 +718,15 @@ export const bandFaults = (band) => {
 
 /**
  * A fault's predicate and place without its measured value — `curve 0 slab 11 width`, `head: mass`,
- * `band edge: solid pixels` — so a control's faults compare with its clean case's.
+ * `band edge: solid pixels`, `labels sheet` — so a control's faults compare with its clean case's.
  *
  * @param {string} fault
  */
 export const faultKey = (fault) =>
   (fault.split(' off ')[0] ?? fault)
     .replace(/^(band [^:]+|[^:]*tip(?: [pq])?): \d+ solid pixels.*$/u, '$1: solid pixels')
-    .replace(/^(repeat|capture): \d+ .*$/u, '$1');
+    .replace(/^(repeat|capture): \d+ .*$/u, '$1')
+    .replace(/^(labels(?: (?:sheet|calls|composite|input))?): .*$/u, '$1');
 
 /**
  * The faults a control case reports BEYOND its clean case (scientist-7 S4) — same fixture, phase and

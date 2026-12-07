@@ -56,6 +56,7 @@ import {
 } from './layout-budget/k3.mjs';
 import { beyondClean, faultKey } from './layout-budget/fidelity.mjs';
 import {
+  K3_LABEL_CONTROLS,
   K3_SCENE_CONTROLS,
   loadAssets,
   sceneCase,
@@ -367,14 +368,14 @@ const serve = () =>
 /**
  * @param {Browser} browser
  * @param {Viewport} vp
- * @param {{ arm?: string, cold?: boolean, fault?: string, throttle?: boolean, theme?: string }} [options]
+ * @param {{ arm?: string, cold?: boolean, fault?: string, throttle?: boolean, theme?: string, record?: boolean }} [options]
  *   `throttle` false = an untimed page (K3) at host CPU speed; `theme` = the shipped theme the page
- *   opens in (K3: before any token is read)
+ *   opens in (K3: before any token is read); `record` = the page keeps each frame's text calls (K3c)
  */
 const newPage = async (
   browser,
   vp,
-  { arm = campaignArm, cold = false, fault, throttle = true, theme } = {},
+  { arm = campaignArm, cold = false, fault, throttle = true, theme, record = false } = {},
 ) => {
   const v = VIEWPORTS[vp];
   const context = await browser.newContext({
@@ -394,7 +395,7 @@ const newPage = async (
   }
   armOfPage.set(page, arm);
   await page.goto(
-    `${origin}/index.html?arm=${arm}&w=${String(v.canvas.w)}&h=${String(v.canvas.h)}${fault === undefined ? '' : `&fault=${encodeURIComponent(fault)}`}${theme === undefined ? '' : `&theme=${theme}`}`,
+    `${origin}/index.html?arm=${arm}&w=${String(v.canvas.w)}&h=${String(v.canvas.h)}${fault === undefined ? '' : `&fault=${encodeURIComponent(fault)}`}${theme === undefined ? '' : `&theme=${theme}`}${record ? '&record=labels' : ''}`,
   );
   // A hidden page is throttled whatever the switches say (researcher-6 T8).
   if ((await page.evaluate(() => document.visibilityState)) !== 'visible')
@@ -2322,9 +2323,10 @@ const fidelityCell = async (vp, theme) => {
         const { context, page, cdp } = await newPage(
           browser,
           vp,
+          // Every fidelity page records its text calls (K3c): the reference's and a candidate's alike.
           fault === undefined
-            ? { arm, throttle: false, theme }
-            : { arm, fault, throttle: false, theme },
+            ? { arm, throttle: false, theme, record: true }
+            : { arm, fault, throttle: false, theme, record: true },
         );
         try {
           await opened(page, cdp, vp);
@@ -2400,8 +2402,9 @@ const fidelityCell = async (vp, theme) => {
       /**
        * @param {import('./layout-budget/k3.mjs').Harness} h @param {readonly string[]} keys
        * @param {readonly ({ width: number, height: number, rgba: ArrayLike<number> } | undefined)[]} [legacy] per view
+       * @param {boolean} [labelled] a two-layer arm: its labels graded apart, its geometry read without them (K3c)
        */
-      const scenes = async (h, keys, legacy = []) => {
+      const scenes = async (h, keys, legacy = [], labelled = false) => {
         /** @type {Map<string, Set<string>>} */
         const pinned = new Map();
         const out = [];
@@ -2412,10 +2415,13 @@ const fidelityCell = async (vp, theme) => {
                 sheet: sheets[i] ?? null,
                 pinned,
                 legacy: legacy[i] ?? null,
+                labels: labelled ? { calls: sheets[i]?.calls ?? [] } : null,
               }),
             );
         return out;
       };
+      // The Canvas 2D reference paints one canvas; every other arm holds its labels on a layer of their own.
+      const labelled = campaignArm !== 'canvas';
       const everyView = sceneViews.map((v) => v.key);
       // Legacy compatibility (scientist-7 S2): a candidate's raw bytes against the Canvas 2D reference's
       // capture of each view, measured apart from the grade.
@@ -2424,7 +2430,7 @@ const fidelityCell = async (vp, theme) => {
           ? []
           : (await cases('canvas', undefined, (h) => scenes(h, everyView))).map((c) => c.image);
       const scenePositives = await cases(campaignArm, undefined, (h) =>
-        scenes(h, everyView, legacy),
+        scenes(h, everyView, legacy, labelled),
       );
       /** @type {{ fault: string, expect: string | null, cases: { name: string, phase: number, faults: string[], marks: Map<string, number[]> }[] }[]} */
       const controls = [];
@@ -2455,6 +2461,16 @@ const fidelityCell = async (vp, theme) => {
             ),
           });
       }
+      // K3c: the label predicates are qualified on the GL positive, whose label layer takes the plants.
+      if (campaignArm === 'glref')
+        for (const [fault, spec] of Object.entries(K3_LABEL_CONTROLS))
+          controls.push({
+            fault,
+            expect: spec.expect.source,
+            cases: (await cases('glref', fault, (h) => scenes(h, spec.views, [], true))).map(
+              (c) => ({ name: c.key, phase: 0, faults: c.faults, marks: c.marks }),
+            ),
+          });
       return {
         positives,
         fanPositives,
@@ -2523,7 +2539,7 @@ const fidelityCell = async (vp, theme) => {
     );
   for (const c of unit.scenePositives)
     log(
-      `fidelity ${campaignArm} ${cell} scene ${c.key}: ${c.faults.length === 0 ? 'pass' : c.faults.slice(0, 6).join('; ')} (camera off ${c.cameraOff.toExponential(1)}; repeat ${String(c.repeat)}; band worst ${String(c.band.worst)} over ${String(c.band.solid)} solid px, ${String(c.exempted)} exempt; ${String(c.measured)} subject slabs, ${String(c.tips)} tips${c.subjectFan === null ? '' : `, read under fan ${c.subjectFan}`}${c.compatibility === null ? '' : `; legacy: ${String(c.compatibility.differ)} px differ from the Canvas 2D capture by up to ${String(c.compatibility.worst)} codes`})`,
+      `fidelity ${campaignArm} ${cell} scene ${c.key}: ${c.faults.length === 0 ? 'pass' : c.faults.slice(0, 6).join('; ')} (camera off ${c.cameraOff.toExponential(1)}; repeat ${String(c.repeat)}; band worst ${String(c.band.worst)} over ${String(c.band.solid)} solid px, ${String(c.exempted)} exempt; ${String(c.measured)} subject slabs, ${String(c.tips)} tips${c.subjectFan === null ? '' : `, read under fan ${c.subjectFan}`}${c.labels === null ? '' : `; labels: sheet ${c.labels.sheet.length === 0 ? 'equal' : 'OFF'}, calls ${c.labels.calls.length === 0 ? 'equal' : 'OFF'}, composite ${c.labels.composite === null ? 'unread' : `${String(c.labels.composite.differ)} px differ from the native overlay, ${String(c.labels.composite.over)} past 1 code (worst ${String(c.labels.composite.worst)})`}`}${c.compatibility === null ? '' : `; legacy: ${String(c.compatibility.differ)} px differ from the Canvas 2D capture by up to ${String(c.compatibility.worst)} codes`})`,
     );
   const cases = [...unit.positives, ...unit.fanPositives, ...unit.scenePositives];
   const failed = cases.filter((c) => c.faults.length > 0);
@@ -2555,6 +2571,8 @@ const fidelityCell = async (vp, theme) => {
           ? 0
           : Object.keys(K3_CONTROLS).length + Object.keys(K3_FAN_CONTROLS).length)
   )
+    controlFailed = true;
+  if (campaignArm === 'glref' && unit.controls.length !== Object.keys(K3_LABEL_CONTROLS).length)
     controlFailed = true;
   const summary = `${String(cases.length - failed.length)}/${String(cases.length)} cases within K3's bounds`;
   if (campaignArm === 'canvas') {

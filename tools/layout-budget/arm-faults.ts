@@ -2,7 +2,8 @@
 // `?fault=`, each a single delta to the real drawing that one K3 predicate must refuse by name. The 2D
 // context is wrapped while the adapter mounts: path calls are held until their stroke or fill, then
 // replayed with the delta — strokes = the lines, an arc-free fill = the heads, a fill holding arcs =
-// the dots.
+// the dots. `mountFault` also serves the GL positive's label layer (`arm-glref.ts`): the renderer
+// drawing its labels alone, with or without a label defect.
 import { mountNetworkCanvas } from '../../src/network/canvas.ts';
 
 export { NETWORK_FONT } from '../../src/network/canvas.ts';
@@ -26,12 +27,10 @@ export const FAULTS = [
   'misdirect',
   'reflect',
   'labels-only',
+  'stale-labels',
+  'misordered-labels',
 ] as const;
-type Fault = (typeof FAULTS)[number];
-
-const named = new URLSearchParams(location.search).get('fault');
-const fault = FAULTS.find((f) => f === named);
-if (fault === undefined) throw new Error(`arm faults: unknown fault ${JSON.stringify(named)}`);
+export type Fault = (typeof FAULTS)[number];
 
 interface Op {
   op: 'moveTo' | 'lineTo' | 'quadraticCurveTo' | 'arc';
@@ -144,7 +143,16 @@ const mirror = (
   return { x: 2 * fx - p.x, y: 2 * fy - p.y };
 };
 
-const planted = (real: CanvasRenderingContext2D, f: Fault): CanvasRenderingContext2D => {
+/**
+ * @param f the planted defect, null for none
+ * @param labelsOnly the labels alone on a transparent canvas (K3c): the reference label sheet, and a
+ *   two-layer arm's label layer
+ */
+const planted = (
+  real: CanvasRenderingContext2D,
+  f: Fault | null,
+  labelsOnly: boolean,
+): CanvasRenderingContext2D => {
   // The lines as drawn (after any fan fault), by index: heads are filled in the same order.
   let drawnLines: ReturnType<typeof lineOf>[] = [];
   let originalLines: ReturnType<typeof lineOf>[] = [];
@@ -196,6 +204,26 @@ const planted = (real: CanvasRenderingContext2D, f: Fault): CanvasRenderingConte
     return lines;
   };
   let path: Op[] = [];
+  /** misordered-labels: whether the frame has reached its labels, the label being painted (1-based), and the first label's calls held back. */
+  let labelling = false;
+  let group = 0;
+  let held: {
+    op: 'fillText' | 'strokeText';
+    text: string;
+    x: number;
+    y: number;
+    fill: string | CanvasGradient | CanvasPattern;
+  }[] = [];
+  /** Paints the held label under its own colour: when the third label starts, else as the frame's callback ends. */
+  const flush = () => {
+    const now = real.fillStyle;
+    for (const h of held) {
+      real.fillStyle = h.fill;
+      real[h.op](h.text, h.x, h.y);
+    }
+    real.fillStyle = now;
+    held = [];
+  };
   const replay = (ops: readonly Op[]) => {
     real.beginPath();
     for (const { op, args: a } of ops) {
@@ -211,11 +239,12 @@ const planted = (real: CanvasRenderingContext2D, f: Fault): CanvasRenderingConte
   const camera = (ops: readonly Op[]) =>
     f === 'stale-camera' ? moved(ops, -2.5 * px(), -1.5 * px()) : ops;
   const along = (head: boolean) => (ops: readonly Op[]) => {
-    const sign = f.endsWith('-') ? -1 : 1;
+    const name = f ?? '';
+    const sign = name.endsWith('-') ? -1 : 1;
     const u = direction(ops, head);
-    if (f.startsWith('stroke-normal') && !head)
+    if (name.startsWith('stroke-normal') && !head)
       return moved(ops, -u.y * sign * px(), u.x * sign * px());
-    if (f.startsWith('line-tangent')) return moved(ops, u.x * sign * px(), u.y * sign * px());
+    if (name.startsWith('line-tangent')) return moved(ops, u.x * sign * px(), u.y * sign * px());
     return [...ops];
   };
   const stroke = () => {
@@ -290,14 +319,33 @@ const planted = (real: CanvasRenderingContext2D, f: Fault): CanvasRenderingConte
           path.push({ op, args });
         };
       }
-      if (f === 'labels-only') {
-        // The reference label sheet (K3): the labels alone on a transparent canvas; the frame's opening
-        // fill becomes a clear, so a view without labels still marks a draw.
+      if (labelsOnly) {
+        // The labels alone on a transparent canvas (K3): the frame's opening fill becomes a clear, so a
+        // view without labels still marks a draw.
         if (prop === 'stroke' || prop === 'fill') return () => undefined;
         if (prop === 'fillRect')
           return (x: number, y: number, w: number, h: number) => {
             real.clearRect(x, y, w, h);
           };
+      }
+      if (prop === 'setTransform')
+        return (a: number, b: number, c: number, d: number, e: number, g: number) => {
+          // A frame opens: the labels follow the next font set.
+          labelling = false;
+          group = 0;
+          real.setTransform(a, b, c, d, e, g);
+        };
+      if (prop === 'fillText' || prop === 'strokeText') {
+        const op: 'fillText' | 'strokeText' = prop;
+        return (text: string, x: number, y: number) => {
+          // A stale camera's labels: every text call 2.5 device px left and 1.5 up.
+          if (f === 'stale-labels') real[op](text, x - 2.5 * px(), y - 1.5 * px());
+          else if (f === 'misordered-labels' && group === 1) {
+            // The first label waits for the second: painted after it, the same ink in another order.
+            if (held.length === 0) queueMicrotask(flush);
+            held.push({ op, text, x, y, fill: real.fillStyle });
+          } else real[op](text, x, y);
+        };
       }
       if (prop === 'stroke') return stroke;
       if (prop === 'fill') return fill;
@@ -307,23 +355,45 @@ const planted = (real: CanvasRenderingContext2D, f: Fault): CanvasRenderingConte
         : value;
     },
     set(target, prop, value) {
+      // The renderer sets the font once a frame, then one fill colour per label (or subject block).
+      if (prop === 'font') labelling = true;
+      if (prop === 'fillStyle' && labelling) {
+        group += 1;
+        if (group === 3) flush();
+      }
       return Reflect.set(target, prop, value, target);
     },
   });
 };
 
+/** The Canvas 2D renderer drawing through a planted context: `fault` (null = none), labels alone or the whole frame. */
+export const mountFault =
+  (fault: Fault | null, labelsOnly: boolean): typeof mountNetworkCanvas =>
+  (container, onSelect) => {
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- restored below; called with its canvas
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      ...args: unknown[]
+    ) {
+      const context: unknown = Reflect.apply(original, this, args);
+      return args[0] === '2d' && context instanceof CanvasRenderingContext2D
+        ? planted(context, fault, labelsOnly)
+        : context;
+    } as typeof original;
+    try {
+      return mountNetworkCanvas(container, onSelect);
+    } finally {
+      HTMLCanvasElement.prototype.getContext = original;
+    }
+  };
+
 export const mount: typeof mountNetworkCanvas = (container, onSelect) => {
-  // eslint-disable-next-line @typescript-eslint/unbound-method -- restored below; called with its canvas
-  const original = HTMLCanvasElement.prototype.getContext;
-  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
-    const context: unknown = Reflect.apply(original, this, args);
-    return args[0] === '2d' && context instanceof CanvasRenderingContext2D
-      ? planted(context, fault)
-      : context;
-  } as typeof original;
-  try {
-    return mountNetworkCanvas(container, onSelect);
-  } finally {
-    HTMLCanvasElement.prototype.getContext = original;
-  }
+  const named = new URLSearchParams(location.search).get('fault');
+  const fault = FAULTS.find((f) => f === named);
+  if (fault === undefined) throw new Error(`arm faults: unknown fault ${JSON.stringify(named)}`);
+  return mountFault(fault === 'labels-only' ? null : fault, fault === 'labels-only')(
+    container,
+    onSelect,
+  );
 };
