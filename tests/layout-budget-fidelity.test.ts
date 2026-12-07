@@ -432,6 +432,82 @@ describe('g4d K3 curve gold', () => {
       ),
     );
   });
+
+  // R6 strokes are butt-capped (Canvas 2D's default cap): past its end point's plane a curve holds no ink,
+  // however short its pieces are against its half width.
+  it('F37 a curve ends at its end planes: no ink past a tip, and the distance to the cap read there, when the pieces are shorter than the half width', () => {
+    // The 375 × 812 full view's line:3 at zoom 1.6 (device px, half width 2.25, pieces 1.68 px long).
+    const a = { x: 657.3807127872219, y: 840.6296020933282 };
+    const c = { x: 688.7129086744505, y: 828.740464060753 };
+    const b = { x: 679.3134600299281, y: 860.9073487008961 };
+    const pinned = curveOf(a, c, b, 2.25);
+    const reach = Math.hypot(b.x - c.x, b.y - c.y);
+    const out = { x: (b.x - c.x) / reach, y: (b.y - c.y) / reach };
+    for (const s of [-0.5, 0, 0.25, 0.5, 1])
+      expect([s, sdf(pinned, b.x + s * out.x, b.y + s * out.y)]).toEqual([s, expect.closeTo(s, 2)]);
+    // The property's shrunk counterexample: a start point itself read 0.4 px inside.
+    expect(sdf(curveOf({ x: 0, y: 0 }, { x: 4, y: 15 }, { x: 8, y: 0 }, 1.5), 0, 0)).toBeCloseTo(
+      0,
+      2,
+    );
+    holds(
+      fc.property(
+        fc.double({ min: 8, max: 60, noNaN: true }),
+        fc.double({ min: 15, max: 90, noNaN: true }),
+        fc.constantFrom(1, -1),
+        fc.constantFrom(1.5, 2.25),
+        fc.boolean(),
+        fc.double({ min: -1.5, max: 2.5, noNaN: true }),
+        fc.double({ min: -1, max: 1, noNaN: true }),
+        (chord, size, sign, h, atEnd, s, v) => {
+          const p0 = { x: 0, y: 0 };
+          const p2 = { x: chord, y: 0 };
+          const p1 = { x: chord / 2, y: sign * size };
+          const curve = curveOf(p0, p1, p2, h);
+          const B = (t: number) => ({
+            x: (1 - t) ** 2 * p0.x + 2 * (1 - t) * t * p1.x + t * t * p2.x,
+            y: (1 - t) ** 2 * p0.y + 2 * (1 - t) * t * p1.y + t * t * p2.y,
+          });
+          const D = (t: number) => ({
+            x: 2 * (1 - t) * (p1.x - p0.x) + 2 * t * (p2.x - p1.x),
+            y: 2 * (1 - t) * (p1.y - p0.y) + 2 * t * (p2.y - p1.y),
+          });
+          // A point beside one end: s along the tangent out of the stroke, w across it.
+          const tip = atEnd ? p2 : p0;
+          const from = D(atEnd ? 1 : 0);
+          const speed = Math.hypot(from.x, from.y) * (atEnd ? 1 : -1);
+          const u = { x: from.x / speed, y: from.y / speed };
+          const w = v * (h + 1);
+          const p = { x: tip.x + s * u.x - w * u.y, y: tip.y + s * u.y + w * u.x };
+          // Oracle (F9's): p lies on the normal segment at t iff (p − B(t))·B'(t) = 0 and |p − B(t)| ≤ h.
+          const f = (t: number) => {
+            const q = B(t);
+            const d = D(t);
+            return (p.x - q.x) * d.x + (p.y - q.y) * d.y;
+          };
+          let inside = false;
+          const steps = 4000;
+          for (let i = 0; i < steps && !inside; i++) {
+            let lo = i / steps;
+            let hi = (i + 1) / steps;
+            if (f(lo) === 0 || f(lo) * f(hi) < 0) {
+              for (let k = 0; k < 40 && f(lo) !== 0; k++) {
+                const mid = (lo + hi) / 2;
+                if (f(lo) * f(mid) <= 0) hi = mid;
+                else lo = mid;
+              }
+              const q = B(lo);
+              inside = Math.hypot(p.x - q.x, p.y - q.y) <= h;
+            }
+          }
+          const d = sdf(curve, p.x, p.y);
+          if (Math.abs(d) > 0.05) expect(d <= 0).toBe(inside);
+          // Past the cap, within the stroke's width, the nearest ink is the cap's own face.
+          if (s >= 0.05 && Math.abs(w) <= h - 0.25) expect(d).toBeCloseTo(s, 1);
+        },
+      ),
+    );
+  });
 });
 
 describe('g4d K3 curve slabs', () => {
