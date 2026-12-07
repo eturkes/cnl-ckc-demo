@@ -82,6 +82,51 @@ export const gestureCamera = (start, limits, events) => {
 };
 
 /**
+ * The frame drawn at the last pointer move against the captured one (Q3: the renderer's answer to the
+ * input, not a frame redrawn once the input rests). The page blends the same layers the compositor
+ * does: one code a channel is their rounding, counted and never refused.
+ *
+ * @param {{ width: number, height: number, rgba: ArrayLike<number> }} captured
+ * @param {{ width: number, height: number, rgba: ArrayLike<number> }} frame
+ * @returns {{ faults: string[], differ: number, over: number, worst: number }}
+ */
+export const responseFaults = (captured, frame) => {
+  const lead = 'gesture: the frame drawn at the last pointer move';
+  if (captured.width !== frame.width || captured.height !== frame.height)
+    return {
+      faults: [
+        `${lead} is ${String(frame.width)} × ${String(frame.height)} px for the captured ${String(captured.width)} × ${String(captured.height)}`,
+      ],
+      differ: 0,
+      over: 0,
+      worst: 0,
+    };
+  let [differ, over, worst, first] = [0, 0, 0, -1];
+  for (let p = 0; p < captured.width * captured.height; p++) {
+    let off = 0;
+    for (let c = 0; c < 4; c++)
+      off = Math.max(off, Math.abs((captured.rgba[4 * p + c] ?? 0) - (frame.rgba[4 * p + c] ?? 0)));
+    if (off === 0) continue;
+    differ += 1;
+    worst = Math.max(worst, off);
+    if (off <= 1) continue;
+    over += 1;
+    if (first < 0) first = p;
+  }
+  return {
+    faults:
+      over === 0
+        ? []
+        : [
+            `${lead} differs from the captured one in ${String(over)} px by up to ${String(worst)} codes, first at ${JSON.stringify({ x: first % captured.width, y: Math.floor(first / captured.width) })}`,
+          ],
+    differ,
+    over,
+    worst,
+  };
+};
+
+/**
  * The pointers still down after the events, by id.
  *
  * @param {readonly PointerSample[]} events

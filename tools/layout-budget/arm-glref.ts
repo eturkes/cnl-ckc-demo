@@ -5,7 +5,8 @@
 // what it proves is the two-layer capture path, the label checks and the grader's tolerance of other
 // AA, never a candidate's fidelity. `?fault=` plants one label defect (K3c's controls) or one gesture
 // preview (K3d's): labels left at their touch-down frame, or the geometry at half resolution, while a
-// pointer is down; or one GL-only defect (K3e's): a head never drawn, the geometry drawn into a
+// pointer is down, or a cheaper frame at each pointer move that a full redraw replaces 80 ms after the
+// last one; or one GL-only defect (K3e's): a head never drawn, the geometry drawn into a
 // framebuffer nothing composites, coincident instances dropped.
 import type { NetworkCanvasView } from '../../src/network/canvas.ts';
 import { ANCHORS, METRICS } from '../../src/network/geometry.ts';
@@ -14,7 +15,8 @@ import { expectLine } from './fidelity.mjs';
 
 /**
  * K3c's label controls: a moved sheet, two labels painted in the other order, a label canvas composited
- * 1 device px aside. K3d's previews: `late-labels`, `half-res`. K3e's GL-only defects: `gpu-no-head`
+ * 1 device px aside. K3d's previews: `late-labels`, `half-res` (while a pointer is down), `preview` (no
+ * heads) and `preview-res` (half resolution) at each pointer move. K3e's GL-only defects: `gpu-no-head`
  * (the head nearest the canvas centre is never drawn), `offscreen` (every primitive goes to a
  * framebuffer that is never resolved), `dedup` (an instance coinciding with an earlier one is dropped).
  */
@@ -24,6 +26,8 @@ const GL_FAULTS = [
   'shifted-labels',
   'late-labels',
   'half-res',
+  'preview',
+  'preview-res',
   'gpu-no-head',
   'offscreen',
   'dedup',
@@ -232,15 +236,33 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
     ctx.restore();
   };
 
+  // preview, preview-res: the first frame after a pointer move is the cheap one; 80 ms after the last
+  // move a full frame replaces it, pointers down or not.
+  let moved = false;
+  let refine = 0;
+  if (fault === 'preview' || fault === 'preview-res')
+    host.addEventListener(
+      'pointermove',
+      () => {
+        moved = true;
+        window.clearTimeout(refine);
+        refine = window.setTimeout(schedule, 80);
+      },
+      { capture: true },
+    );
+
   function draw(time: number) {
     pending = false;
-    geometry();
+    const cheap = moved;
+    moved = false;
+    geometry(cheap);
     labelDraw?.(time);
     stale();
   }
-  const geometry = () => {
-    // half-res: a preview at half the device resolution while a pointer is down, stretched to the box.
-    const ratio = devicePixelRatio / (fault === 'half-res' && pointersHeld > 0 ? 2 : 1);
+  const geometry = (cheap: boolean) => {
+    // half-res, preview-res: half the device resolution, stretched to the box.
+    const halved = (fault === 'half-res' && pointersHeld > 0) || (fault === 'preview-res' && cheap);
+    const ratio = devicePixelRatio / (halved ? 2 : 1);
     geometryCanvas.width = Math.round(width() * ratio);
     geometryCanvas.height = Math.round(height() * ratio);
     // The camera is the painter's own: one camera for both layers, graded against the harness's prediction.
@@ -312,6 +334,7 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
       const nearest = tips.reduce((best, q, k) => (far(q) < far(tips[best] ?? q) ? k : best), 0);
       heads.splice(nearest, 1);
     }
+    if (fault === 'preview' && cheap) heads.length = 0;
     gl.useProgram(program);
     gl.bindVertexArray(vao);
     gl.enable(gl.BLEND);

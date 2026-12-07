@@ -52,6 +52,8 @@ declare global {
     __budgetDrawBusyOnce: number;
     /** Called by P1 at each graph draw, with that draw's `seq`: whether the open leg owns it. */
     __budgetOnDraw?: (seq: number) => boolean;
+    /** P1's read of g4i W4's per-run premises (absent without P1). */
+    __budgetPremises?: () => string[];
     budget: typeof api;
   }
 }
@@ -93,6 +95,20 @@ const pointerLog: PointerSample[] = [];
  * object (ANGLE_instanced_arrays) are not read.
  */
 let glSubmitted: { frame: number; calls: number; vertices: number } | null = null;
+/**
+ * g4d K3d (fidelity pages alone): the response film. While it runs, the first frame callback that draws
+ * on a graph canvas at each pointer-log length is kept as the host shows it (`filmFrame`), with the
+ * premises unmet at that draw: what the renderer drew in answer to a pointer event, before any later
+ * redraw replaces it.
+ */
+let filming = false;
+const film = new Map<
+  number,
+  { width: number; height: number; bytes: Uint8ClampedArray; premises: string[] }
+>();
+/** Whether the frame callback now running drew on a graph canvas; how many callbacks have. */
+let painted = false;
+let paints = 0;
 if (params.get('record') === 'labels') {
   for (const [name, type] of [
     ['pointerdown', 'down'],
@@ -114,8 +130,44 @@ if (params.get('record') === 'labels') {
   window.requestAnimationFrame = (callback) =>
     raf((time) => {
       frame += 1;
+      painted = false;
       callback(time);
+      if (!painted) return;
+      paints += 1;
+      // Taken inside the callback's task: a WebGL drawing buffer is still the frame it just drew.
+      if (filming && !film.has(pointerLog.length)) film.set(pointerLog.length, filmFrame());
     });
+  /** A drawing call on a graph canvas marks the frame callback it runs in. */
+  const marking = (proto: object, names: readonly string[]) => {
+    const methods = proto as Record<string, unknown>;
+    for (const name of names) {
+      const original = methods[name];
+      if (typeof original !== 'function') continue;
+      methods[name] = function (this: { canvas: unknown }, ...args: unknown[]) {
+        if (this.canvas instanceof HTMLCanvasElement && host.contains(this.canvas)) painted = true;
+        return (original as (...a: unknown[]) => unknown).apply(this, args);
+      };
+    }
+  };
+  marking(CanvasRenderingContext2D.prototype, [
+    'clearRect',
+    'fillRect',
+    'fill',
+    'stroke',
+    'fillText',
+    'strokeText',
+    'drawImage',
+    'putImageData',
+  ]);
+  for (const ctor of [WebGLRenderingContext, WebGL2RenderingContext])
+    marking(ctor.prototype, [
+      'clear',
+      'drawArrays',
+      'drawElements',
+      'drawRangeElements',
+      'drawArraysInstanced',
+      'drawElementsInstanced',
+    ]);
   // [method, the index of its vertex count, the index of its instance count (-1: one instance)]
   const DRAWS = [
     ['drawArrays', 2, -1],
@@ -454,6 +506,12 @@ button.addEventListener(
 const canvasSize = () => ({ width: host.clientWidth, height: host.clientHeight });
 const element = () => host.querySelector('canvas');
 
+const base64 = (bytes: Uint8ClampedArray) => {
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(text);
+};
 /**
  * A canvas's backing as base64 RGBA, read off a copy: `getImageData` on the live canvas moves Chromium's
  * Canvas 2D from GPU to CPU raster at its second call (measured: every later frame rasters differently),
@@ -467,11 +525,40 @@ const readback = (canvas: HTMLCanvasElement) => {
   scratch.canvas.height = canvas.height;
   scratch.globalCompositeOperation = 'copy';
   scratch.drawImage(canvas, 0, 0);
-  const bytes = scratch.getImageData(0, 0, canvas.width, canvas.height).data;
-  let text = '';
-  for (let i = 0; i < bytes.length; i += 0x8000)
-    text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(text);
+  return base64(scratch.getImageData(0, 0, canvas.width, canvas.height).data);
+};
+/**
+ * g4d K3d: the host as it shows now — its background, then every visible graph canvas in document
+ * order, each on its own box — as device-px RGBA, with the premises unmet now.
+ */
+let reel: CanvasRenderingContext2D | null = null;
+const filmFrame = () => {
+  reel ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  if (reel === null) throw new Error('no film context');
+  const box = host.getBoundingClientRect();
+  const width = Math.round(box.width * devicePixelRatio);
+  const height = Math.round(box.height * devicePixelRatio);
+  reel.canvas.width = width;
+  reel.canvas.height = height;
+  reel.fillStyle = getComputedStyle(host).backgroundColor;
+  reel.fillRect(0, 0, width, height);
+  for (const canvas of host.querySelectorAll('canvas')) {
+    if (getComputedStyle(canvas).visibility === 'hidden') continue;
+    const r = canvas.getBoundingClientRect();
+    reel.drawImage(
+      canvas,
+      (r.left - box.left) * devicePixelRatio,
+      (r.top - box.top) * devicePixelRatio,
+      r.width * devicePixelRatio,
+      r.height * devicePixelRatio,
+    );
+  }
+  return {
+    width,
+    height,
+    bytes: reel.getImageData(0, 0, width, height).data,
+    premises: window.__budgetPremises?.() ?? [],
+  };
 };
 /** g4d K3c: the label layer — the host's sole Canvas 2D canvas beside at least one other canvas. */
 const labelLayer = (): HTMLCanvasElement | null => {
@@ -573,6 +660,22 @@ const api = {
     if (reset) pointerLog.length = 0;
     return pointerLog.map((e) => ({ ...e }));
   },
+  /** g4d K3d: start or stop the response film; either way it starts empty. */
+  film: (on: boolean) => {
+    filming = on;
+    film.clear();
+  },
+  /** g4d K3d: whether the film holds a frame drawn while the pointer log held `n` events. */
+  filmedAt: (n: number) => film.has(n),
+  /** g4d K3d: the first frame drawn while the pointer log held `n` events, with the premises unmet at that draw; else null. */
+  filmed: (n: number) => {
+    const f = film.get(n);
+    return f === undefined
+      ? null
+      : { width: f.width, height: f.height, data: base64(f.bytes), premises: f.premises };
+  },
+  /** g4d K3d: the frame callbacks that have drawn on a graph canvas so far (`?record=labels`). */
+  paints: () => paints,
   /** g4d K3d: resize the graph host (CSS px); null restores the size the page opened at. */
   resize: (width: number | null, height: number | null) => {
     host.style.width = `${width === null ? (params.get('w') ?? '343') : String(width)}px`;

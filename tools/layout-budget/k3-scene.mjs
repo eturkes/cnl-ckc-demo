@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { ANCHORS, METRICS, frameFocus, frameFull } from '../../src/network/geometry.ts';
+import { ANCHORS, METRICS, boxOf, frameFocus, frameFull } from '../../src/network/geometry.ts';
 import {
   BOUNDS,
   R6,
@@ -22,7 +22,7 @@ import {
   solidsOf,
   standing,
 } from './fidelity.mjs';
-import { gestureCamera, pointersDown } from './k3-gesture.mjs';
+import { gestureCamera, pointersDown, responseFaults } from './k3-gesture.mjs';
 import { callFaults, compositeFaults, sheetFaults } from './k3-labels.mjs';
 import { headReach } from './k3.mjs';
 import { decodePng } from './png.mjs';
@@ -47,7 +47,8 @@ const anchors = new Set(/** @type {readonly string[]} */ (ANCHORS));
 
 /**
  * Fixed in-situ subjects (Q3), derived from the assets: the widest one-way pair, the 3/1 mixed pair,
- * a lone line with no other concept or line near it at zoom 1, and a line longer than any canvas.
+ * a lone line with no other concept or line near it at zoom 1, a line longer than any canvas, and the
+ * tallest subject block with the place its last reading ends in its concept view.
  *
  * @param {NetworkScene} scene
  */
@@ -136,9 +137,19 @@ export const subjects = (scene) => {
     )
     .sort((a, b) => a.reveal - b.reveal)
     .map((n) => ({ id: n.id, x: n.x, y: n.y, reveal: n.reveal }));
+  // The tallest subject block (K3d): where it ends below its concept in that concept's view, model px.
+  const tall = [...scene.layout.blocks].sort((a, b) => b.H - a.H)[0];
+  const tallAt = tall === undefined ? undefined : at.get(tall.id);
+  const tallPlace =
+    tall === undefined
+      ? undefined
+      : (scene.layout.focus[`concept:${tall.id}`] ?? []).find(([id]) => id === tall.id);
+  if (tall === undefined || tallAt === undefined || tallPlace === undefined)
+    throw new Error('the assets lack a subject block in a concept view');
   return {
     rule,
     reveals,
+    block: { focus: `concept:${tall.id}`, bottom: tallPlace[2] + boxOf(tallAt, tall).bottom },
     anchor: { lines: [], at: { ...origin, length: 0, source: origin, target: origin } },
     fan26: { lines: widest.lines.map((l) => l.id), at: middle(widest) },
     fan31: { lines: mixed.lines.map((l) => l.id), at: middle(mixed) },
@@ -306,16 +317,21 @@ export const views = (s) => {
       ...(below ? glide(above, pair(m, (n.reveal * 0.999) / fit.zoom), 2) : []),
     ];
   };
-  /** The subject's block panned half the canvas up, and 13.5 px aside. @param {CanvasSize} c */
-  const blockPan = (c) => [
-    down(finger(0.5 * c.width, 0.8 * c.height)),
-    ...glide(
-      finger(0.5 * c.width, 0.8 * c.height),
-      finger(0.5 * c.width - 13.5, 0.3 * c.height),
-      5,
-    ),
-  ];
-  const opioid = { show: { focus: 'concept:opioid-therapy' } };
+  /**
+   * The tallest subject block panned to its last reading (Q3): one drag that lands the block's end
+   * three quarters down the canvas, 13.5 px aside. A focus view's zoom is fixed, so the pan is the
+   * pointer's own displacement.
+   *
+   * @type {NonNullable<View['touch']>}
+   */
+  const blockPan = (c, camera) => {
+    const dy = 0.75 * c.height - (s.block.bottom + camera.pan.y);
+    if (Math.abs(dy) > c.height - 16)
+      throw new Error("the subject block's last reading lies past one drag of the canvas");
+    const from = finger(0.5 * c.width, (c.height - dy) / 2);
+    return [down(from), ...glide(from, finger(0.5 * c.width - 13.5, (c.height + dy) / 2), 5)];
+  };
+  const block = { show: { focus: s.block.focus } };
   /** @type {View[]} */
   const gestures = [
     { key: 'drag-held', ...zoomed, touch: (c) => drag(c).out },
@@ -338,8 +354,8 @@ export const views = (s) => {
     },
     { key: 'reveal-above-held', show: 'full', touch: reveal(false) },
     { key: 'reveal-below-held', show: 'full', touch: reveal(true) },
-    { key: 'block-pan-held', ...opioid, touch: blockPan },
-    { key: 'block-pan-settled', ...opioid, touch: (c) => [...blockPan(c), END] },
+    { key: 'block-pan-held', ...block, touch: blockPan },
+    { key: 'block-pan-settled', ...block, touch: (c, camera) => [...blockPan(c, camera), END] },
     // The host 37 × 52 px smaller: the renderer refits; then the full view after a focus view.
     {
       key: 'resize',
@@ -601,15 +617,33 @@ const cameraGap = (a, b) =>
   );
 
 /**
+ * The page at rest: no frame callback has drawn on a graph canvas for 300 ms — a redraw that follows
+ * its input late belongs to the state captured — or 2 s have passed (an arm that redraws every frame).
+ *
+ * @param {import('playwright').Page} page
+ */
+const rest = async (page) => {
+  let paints = await page.evaluate(() => window.budget.paints());
+  for (let waited = 0; waited < 2000; waited += 300) {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const now = await page.evaluate(() => window.budget.paints());
+    if (now === paints) return;
+    paints = now;
+  }
+};
+
+/**
  * Command one view — show (after `before`), resize, at most one zoom about a point, then its touch
  * script — and predict its camera from what the page commanded and from the pointer events the page
  * logged as delivered (`gestureCamera`), never from the arm's report. A script whose last points are
  * not the pointers the log leaves down refuses. `release` lifts the pointers a held view leaves down
- * and restores a resized host.
+ * and restores a resized host. With `film`, `response` is the first frame the page drew on a graph
+ * canvas once the script's last move had arrived (null: none within half a second), with the premises
+ * unmet at that draw.
  *
- * @param {SceneHarness} h @param {NetworkScene} scene @param {View} view
+ * @param {SceneHarness} h @param {NetworkScene} scene @param {View} view @param {boolean} [film]
  */
-const command = async (h, scene, view) => {
+const command = async (h, scene, view, film = false) => {
   const { page } = h;
   if (view.before !== undefined)
     await h.drawn(await page.evaluate((key) => window.budget.showFocus(key), view.before.focus));
@@ -645,6 +679,8 @@ const command = async (h, scene, view) => {
     camera = zoomed.camera;
   }
   let held = false;
+  /** @type {{ width: number, height: number, data: string, premises: string[] } | null | undefined} */
+  let response;
   const touch = h.touch;
   if (view.touch !== undefined) {
     if (touch === undefined) h.refuse('input: the harness delivers no touch');
@@ -656,13 +692,26 @@ const command = async (h, scene, view) => {
       h.refuse(`input: ${cause instanceof Error ? cause.message : String(cause)}`);
     }
     await page.evaluate((reset) => window.budget.pointerLog(reset), true);
-    for (const step of steps) {
+    // The film runs over the script's last move alone (a closing lift is no move).
+    let last = -1;
+    for (const [i, step] of steps.entries()) if (step.type !== 'touchEnd') last = i;
+    for (const [i, step] of steps.entries()) {
+      const filmed = film && i === last;
+      if (filmed) await page.evaluate((on) => window.budget.film(on), true);
       await touch(
         step.type,
         step.points.map((p) => ({ id: p.id, x: box.x + p.x, y: box.y + p.y })),
       );
       // Each step is drawn before the next is sent: no two steps reach the page as one event.
       await page.evaluate(() => window.budget.settled());
+      if (!filmed) continue;
+      const moves = (await page.evaluate((reset) => window.budget.pointerLog(reset), false)).length;
+      // How soon a frame follows its move is a budget's question (B2), not this one's: half a second.
+      await page
+        .waitForFunction((n) => window.budget.filmedAt(n), moves, { timeout: 500 })
+        .catch(() => undefined);
+      response = await page.evaluate((n) => window.budget.filmed(n), moves);
+      await page.evaluate((on) => window.budget.film(on), false);
     }
     const log = await page.evaluate((reset) => window.budget.pointerLog(reset), false);
     // The browser names its pointers itself: the pointers left down are matched to the script's last
@@ -687,7 +736,7 @@ const command = async (h, scene, view) => {
     );
     held = want.length > 0;
   }
-  await new Promise((resolve) => setTimeout(resolve, 150));
+  await rest(page);
   const release = async () => {
     if (held && touch !== undefined) {
       await touch('touchEnd', []);
@@ -695,7 +744,16 @@ const command = async (h, scene, view) => {
     }
     if (view.resize !== undefined) await resize([null, null]);
   };
-  return { box, canvas, commanded, camera, nodes: model.nodes, lineIds: model.lineIds, release };
+  return {
+    box,
+    canvas,
+    commanded,
+    camera,
+    nodes: model.nodes,
+    lineIds: model.lineIds,
+    release,
+    response,
+  };
 };
 
 /**
@@ -752,7 +810,7 @@ export const sceneCase = async (
   { sheet, pinned, legacy = null, labels = null },
 ) => {
   const { page, dpr } = h;
-  const { box, camera, nodes, lineIds, release } = await command(h, scene, view);
+  const { box, camera, nodes, lineIds, release, response } = await command(h, scene, view, true);
   // Each page predicts from its own delivered log: a sheet read elsewhere is no reference for this view.
   if (sheet?.camera !== undefined && cameraGap(sheet.camera, camera) > 1e-6)
     h.refuse('input: the reference sheet was read at another camera');
@@ -770,6 +828,22 @@ export const sceneCase = async (
   let repeat = 0;
   for (let i = 0; i < composite.rgba.length; i++)
     if (again.rgba[i] !== composite.rgba[i]) repeat += 1;
+  // K3d, Q3: the frame drawn at the last pointer move must be the frame captured — a cheaper frame in
+  // motion, replaced once the input rests, passes every reading of the capture and shows here alone.
+  /** @type {string[]} */
+  const gestureFaults = [];
+  /** @type {{ differ: number, over: number, worst: number } | null} */
+  let responseRead = null;
+  if (response === null) gestureFaults.push('gesture: no frame drawn after the last pointer move');
+  else if (response !== undefined) {
+    const read = responseFaults(composite, {
+      width: response.width,
+      height: response.height,
+      rgba: Buffer.from(response.data, 'base64'),
+    });
+    gestureFaults.push(...read.faults);
+    responseRead = { differ: read.differ, over: read.over, worst: read.worst };
+  }
   // K3c: a two-layer arm's labels are graded apart — its sheet and its text calls against the
   // reference's, its composite against a native overlay of the reference sheet on its own geometry —
   // and its geometry is then read with the label layer hidden, so no label ink exempts a pixel of it.
@@ -1163,6 +1237,7 @@ export const sceneCase = async (
     fans: Object.fromEntries(fans),
     subjectFan,
     labels: labelRead,
+    response: responseRead,
     compatibility,
     exempted: exempt.reduce((n, v) => n + v, 0),
     faults: [
@@ -1171,6 +1246,8 @@ export const sceneCase = async (
         ? [`camera: reported off the predicted camera by ${cameraOff.toExponential(2)}`]
         : []),
       ...premises.map((p) => `premise: ${p}`),
+      ...(response?.premises ?? []).map((p) => `premise in motion: ${p}`),
+      ...gestureFaults,
       ...labelFaults,
       ...faults,
     ],
@@ -1184,8 +1261,11 @@ export const sceneCase = async (
 export const K3_SCENE_CONTROLS = Object.freeze({
   // On a settled gesture view: the content after release is the wrong one.
   'stale-camera': { expect: /^band /u, views: ['fit', 'arrow', 'focus-acute', 'drag-settled'] },
-  // K3d: nothing drawn while a pointer is down — a held view shows the frame from before the gesture.
-  'no-intermediate': { expect: /^band /u, views: ['drag-held', 'pinch-out-held'] },
+  // K3d: nothing drawn while a pointer is down — no frame answers the last move.
+  'no-intermediate': {
+    expect: /^gesture: no frame drawn /u,
+    views: ['drag-held', 'pinch-out-held'],
+  },
   'dot-colour': { expect: /^band dots /u, views: ['fit', 'focus-opioid'] },
   'edge-colour': { expect: /^band edge: /u, views: ['arrow', 'focus-rule'] },
   'no-head': {
@@ -1215,13 +1295,24 @@ export const K3_LABEL_CONTROLS = Object.freeze({
  * K3d's and K3e's controls on the GL positive's own layers (`arm-glref.ts`). Two gesture previews the
  * settled page hides: labels left at their touch-down frame while the geometry follows the pointers (the
  * text calls are the painter's and stay right: the sheet must name it), and a geometry layer backed at
- * half resolution while a pointer is down (g4i W4's premise, read while the view is held). Two defects
+ * half resolution while a pointer is down (g4i W4's premise, read while the view is held). Two previews
+ * the held page hides too, each replaced by a full redraw 80 ms after the last move: a frame without
+ * heads (the response frame alone can name it), and one at half resolution (the premises read at that
+ * draw). Two defects
  * of the GL path alone (`g4d-appraisal.md` Q1): the head nearest the canvas centre never drawn, and every
  * primitive drawn into a framebuffer that is never resolved.
  */
 export const K3_GL_CONTROLS = Object.freeze({
   'late-labels': { expect: /^labels sheet: /u, views: ['drag-held', 'pinch-out-held'] },
   'half-res': { expect: /^premise: the geometry canvas backs /u, views: ['drag-held'] },
+  preview: {
+    expect: /^gesture: the frame drawn at the last pointer move differs /u,
+    views: ['drag-held', 'pinch-out-held'],
+  },
+  'preview-res': {
+    expect: /^premise in motion: the geometry canvas backs /u,
+    views: ['drag-held'],
+  },
   // K3e: the page sees every draw call and the arm reports the right camera — the pixels alone can tell.
   'gpu-no-head': { expect: /^arrow tip: /u, views: ['arrow'] },
   offscreen: { expect: /^band (?:edge|dots)/u, views: ['fit', 'arrow'] },
