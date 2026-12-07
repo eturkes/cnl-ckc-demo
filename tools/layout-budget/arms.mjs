@@ -50,8 +50,13 @@ export const armChunks = (manifest, arm) => {
  * @param {{ campaign: string, pilot: readonly string[] | null, c2: readonly string[], fidelity: boolean }} run
  * @returns {string[]}
  */
-export const recordedArms = ({ campaign, pilot, fidelity }) => [
-  ...new Set([...(pilot ?? [campaign]), 'fixture2', ...(fidelity ? ['faults', 'canvas'] : [])]),
+export const recordedArms = ({ campaign, pilot, c2, fidelity }) => [
+  ...new Set([
+    ...(pilot ?? [campaign]),
+    ...c2,
+    'fixture2',
+    ...(fidelity ? ['faults', 'canvas'] : []),
+  ]),
 ];
 
 /**
