@@ -38,6 +38,7 @@ import {
   views,
   zoomOf,
 } from '../tools/layout-budget/k3-scene.mjs';
+import { TAP_SLOP, gestureCamera, pointersDown } from '../tools/layout-budget/k3-gesture.mjs';
 import {
   type TextCall,
   callFaults,
@@ -1558,4 +1559,109 @@ describe('g4d K3c labels', () => {
       ]);
     },
   );
+});
+
+describe('g4d K3d gestures', () => {
+  type Sample = Parameters<typeof gestureCamera>[2][number];
+  const limits = { minZoom: 0.2, maxZoom: 1 };
+  const coord = fc.double({ min: -400, max: 400, noNaN: true });
+  const point = fc.record({ x: coord, y: coord });
+  const start = fc.record({
+    zoom: fc.double({ min: 0.3, max: 0.6, noNaN: true }),
+    pan: point,
+  });
+
+  it('F23 a touch script lands on the camera the input clause states: a drag pans by its whole displacement once past the slop, a pinch keeps the model point under its first midpoint under its last and scales by the spread ratio, whatever the path between; the limits clamp', () => {
+    // One pointer: under the slop nothing moves; past it the pan is the displacement since touch-down,
+    // through any waypoints.
+    holds(
+      fc.property(
+        start,
+        point,
+        fc.array(point, { maxLength: 6 }),
+        point,
+        (from, down, way, end) => {
+          const events: Sample[] = [
+            { type: 'down', id: 7, ...down },
+            ...way.map((p) => ({ type: 'move' as const, id: 7, ...p })),
+            { type: 'move', id: 7, ...end },
+          ];
+          const moved = [...way, end].some(
+            (p) => Math.hypot(p.x - down.x, p.y - down.y) >= TAP_SLOP,
+          );
+          const camera = gestureCamera(from, limits, events);
+          expect(camera.zoom).toBe(from.zoom);
+          expect(camera.pan.x).toBeCloseTo(moved ? from.pan.x + end.x - down.x : from.pan.x, 6);
+          expect(camera.pan.y).toBeCloseTo(moved ? from.pan.y + end.y - down.y : from.pan.y, 6);
+          // A release changes nothing; no pointer stays down after it.
+          const released = [...events, { type: 'up' as const, id: 7, ...end }];
+          expect(gestureCamera(from, limits, released)).toEqual(camera);
+          expect(pointersDown(events)).toEqual(new Map([[7, end]]));
+          expect(pointersDown(released)).toEqual(new Map());
+        },
+      ),
+    );
+    // Two pointers, delivered one at a time in any interleaving: while no limit is met the camera is the
+    // one similarity that scales by the spread ratio and carries the first midpoint's model point to the
+    // last midpoint.
+    const spreadStep = fc.record({
+      m: fc.record({
+        x: fc.double({ min: 60, max: 280, noNaN: true }),
+        y: fc.double({ min: 60, max: 380, noNaN: true }),
+      }),
+      half: fc.double({ min: 30, max: 45, noNaN: true }),
+      angle: fc.double({ min: 0, max: Math.PI, noNaN: true }),
+      first: fc.boolean(),
+    });
+    holds(
+      fc.property(start, fc.array(spreadStep, { minLength: 2, maxLength: 6 }), (from, steps) => {
+        const ends = (s: (typeof steps)[number]) => [
+          { x: s.m.x - s.half * Math.cos(s.angle), y: s.m.y - s.half * Math.sin(s.angle) },
+          { x: s.m.x + s.half * Math.cos(s.angle), y: s.m.y + s.half * Math.sin(s.angle) },
+        ];
+        const [first, ...rest] = steps;
+        if (first === undefined) return;
+        const [a0, b0] = ends(first);
+        const events: Sample[] = [
+          { type: 'down', id: 1, ...(a0 ?? { x: 0, y: 0 }) },
+          { type: 'down', id: 2, ...(b0 ?? { x: 0, y: 0 }) },
+        ];
+        for (const s of rest) {
+          const [a, b] = ends(s);
+          const moves: Sample[] = [
+            { type: 'move', id: 1, ...(a ?? { x: 0, y: 0 }) },
+            { type: 'move', id: 2, ...(b ?? { x: 0, y: 0 }) },
+          ];
+          events.push(...(s.first ? moves : moves.reverse()));
+        }
+        const last = steps.at(-1) ?? first;
+        const k = last.half / first.half;
+        const camera = gestureCamera(from, limits, events);
+        // 0.3–0.6 scaled by at most 1.5: inside [0.2, 1] at every step.
+        expect(camera.zoom).toBeCloseTo(from.zoom * k, 9);
+        expect(camera.pan.x).toBeCloseTo(last.m.x - (first.m.x - from.pan.x) * k, 6);
+        expect(camera.pan.y).toBeCloseTo(last.m.y - (first.m.y - from.pan.y) * k, 6);
+      }),
+    );
+    // The limits clamp: a pinch far past either end stops at it, and the midpoint's motion still pans.
+    const pinch = (ratio: number): Sample[] => [
+      { type: 'down', id: 1, x: 100, y: 200 },
+      { type: 'down', id: 2, x: 200, y: 200 },
+      { type: 'move', id: 1, x: 150 - 50 * ratio, y: 200 },
+      { type: 'move', id: 2, x: 150 + 50 * ratio, y: 200 },
+    ];
+    const from = { zoom: 0.5, pan: { x: 10, y: -20 } };
+    expect(gestureCamera(from, limits, pinch(4)).zoom).toBe(1);
+    expect(gestureCamera(from, limits, pinch(0.1)).zoom).toBe(0.2);
+    // At a zoom fixed by its limits (a focus view) two pointers pan by their midpoint alone.
+    const fixed = gestureCamera({ zoom: 1, pan: { x: 0, y: 0 } }, { minZoom: 1, maxZoom: 1 }, [
+      { type: 'down', id: 1, x: 100, y: 200 },
+      { type: 'down', id: 2, x: 200, y: 200 },
+      { type: 'move', id: 1, x: 80, y: 230 },
+      { type: 'move', id: 2, x: 260, y: 250 },
+    ]);
+    expect(fixed.zoom).toBe(1);
+    expect(fixed.pan.x).toBeCloseTo(20, 9);
+    expect(fixed.pan.y).toBeCloseTo(40, 9);
+  });
 });
