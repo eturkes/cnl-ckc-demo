@@ -175,6 +175,7 @@ const KB_GOALS = [
   'clinical_passage(A,B)',
   'clinical_context(A,B,C)',
   'clinical_derive(A,B,C,D)',
+  'clinical_record_text(A,B,C)',
 ].map((goal) => `once(${goal})`);
 const RULE_DOCUMENTS = 'findall(D,clinical_rule(D,_,_),Ds),sort(Ds,U),length(U,N)';
 const BARE_SHOULD = 'guideline_operator(actual,C,should)';

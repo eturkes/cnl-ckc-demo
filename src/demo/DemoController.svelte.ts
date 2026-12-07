@@ -288,6 +288,16 @@ export class DemoController {
     return this.#exclusive(() => read(DEMO_BUDGET, signal));
   }
 
+  /**
+   * The guideline's scope exclusions under a caller's run context, through the same engine queue
+   * (`.agent/contracts/n4.md` C1). `undefined` = nothing ran, as for `runGoal`.
+   */
+  scope(context: RunContext, signal?: AbortSignal): Promise<ScopeOutcome> | undefined {
+    void context;
+    void signal;
+    return undefined;
+  }
+
   dispose(): void {
     this.#disposed = true;
     this.#active?.controller.abort();

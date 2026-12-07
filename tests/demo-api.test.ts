@@ -40,6 +40,7 @@ const DECLARED_MEMBERS = [
   'run',
   'runDate',
   'runGoal',
+  'scope',
   'select',
   'selectSolution',
   'selected',

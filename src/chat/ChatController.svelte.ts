@@ -5,6 +5,7 @@
 
 import type { QueryOutcome } from '../engine/client.js';
 import type { RunContext } from '../engine/context.js';
+import type { RecordRead, ScopeCondition, ScopeOutcome } from '../questions/records.js';
 
 import type { ChatClient, TurnEnd } from './client.js';
 import type { ChatErrorReason, ChatEvent, SearchResult } from './events.js';
@@ -20,6 +21,11 @@ export interface ChatHost {
     context: RunContext,
     signal?: AbortSignal,
   ): Promise<QueryOutcome> | undefined;
+  /**
+   * The guideline's scope exclusions under one turn's context: on the engine queue, outside the
+   * chat's own goals (`.agent/contracts/n4.md` X1). Absent, or `undefined` = nothing ran.
+   */
+  scope?(context: RunContext, signal?: AbortSignal): Promise<ScopeOutcome> | undefined;
 }
 
 export interface KbCard {
@@ -49,6 +55,8 @@ export interface AssistantMessage {
   cards: readonly KbCard[];
   searches: readonly WebSource[];
   segments: readonly ResolvedSegment[];
+  /** A reply holding a KB part: the scope exclusions read under its date; absent = none read. */
+  scope?: RecordRead<readonly ScopeCondition[]>;
   failure?: { reason: ChatFailure; message: string };
 }
 
