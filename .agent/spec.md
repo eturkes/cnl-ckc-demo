@@ -653,6 +653,10 @@ variant alike.
   (`cc199f3`), so the qualification restarted on that tree. Both spike arms are ported onto this harness on
   the holding branch `wip/g4d-spikes` `275ac46` (worktree `.scratch/worktrees/g4d-spikes`; `gl2` + `sigma`
   in the registry, sigma + graphology in its lockfile; lint, check and the registry suites clean; ungraded).
+  Side unit while the display is busy (out of `Tasks` order, lands after g4h): n5 on holding branch
+  `wip/n5-corpus-marks` `9c3e46b` (worktree `.scratch/worktrees/n5`, a sparse checkout without the
+  instruction files; contract `.agent/contracts/n5.md` + red stubs there; plan `.scratch/n5/plan.md`); its
+  controller API pin edit (`supersessions`) needs the user's approval at landing.
   Next action: read the qualification of record (`.scratch/g4c/qual2/run.log`, started 12-07 12:25 on
   `cc199f3` from the worktree `.scratch/worktrees/g4h-qual`: canvas, then glref, ~3 h; that tree's
   `tools/layout-budget.mjs` + `tools/layout-budget/` must equal the closing tree's, else it runs again)
