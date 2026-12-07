@@ -174,6 +174,83 @@ describe('g4d K3 PNG reader', () => {
     expect(() => decodePng(png.slice(0, 40))).toThrow('png: truncated before IEND');
     expect(() => decodePng(png.slice(0, 44))).toThrow('png: truncated IDAT chunk');
   });
+
+  /** A PNG file from its chunks, each CRC left zero as `encodePng` leaves it. */
+  const pngOf = (chunks: [type: string, body: Uint8Array][]) =>
+    new Uint8Array(
+      Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        ...chunks.map(([type, body]) => {
+          const head = Buffer.alloc(8);
+          head.writeUInt32BE(body.length);
+          head.write(type, 4, 'latin1');
+          return Buffer.concat([head, body, Buffer.alloc(4)]);
+        }),
+      ]),
+    );
+  /** The chunks of a PNG `encodePng` wrote: IHDR, IDAT, IEND. */
+  const chunksOf = (png: Uint8Array) => {
+    const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+    const chunks: [type: string, body: Uint8Array][] = [];
+    for (let at = 8; at < png.length; at += 12 + view.getUint32(at))
+      chunks.push([
+        String.fromCharCode(...png.subarray(at + 4, at + 8)),
+        png.slice(at + 8, at + 8 + view.getUint32(at)),
+      ]);
+    return chunks;
+  };
+
+  it('F32 refuses by name: a signature one byte off, a colour type or interlace it does not read, a missing IHDR, a wrong inflated size and an unknown row filter', () => {
+    const px = Uint8Array.from({ length: 12 }, (_, i) => 20 * i);
+    const png = encodePng(2, 2, 3, px, [0]);
+    // One byte of the signature wrong: the other seven still match.
+    const signed = png.slice();
+    signed[1] = 0x51;
+    expect(() => decodePng(signed)).toThrow('png: no PNG signature');
+    // IHDR byte 9 = colour type, byte 12 = interlace (file offsets 25 and 28).
+    for (const colour of [0, 3, 4]) {
+      const other = png.slice();
+      other[25] = colour;
+      expect(() => decodePng(other)).toThrow(
+        `png: depth 8, colour type ${String(colour)}, interlace 0 unsupported`,
+      );
+    }
+    const laced = png.slice();
+    laced[28] = 1;
+    expect(() => decodePng(laced)).toThrow('png: depth 8, colour type 2, interlace 1 unsupported');
+    const [ihdr, idat, iend] = chunksOf(png);
+    if (ihdr === undefined || idat === undefined || iend === undefined) throw new Error('chunks');
+    expect(() => decodePng(pngOf([idat, iend]))).toThrow('png: no IHDR');
+    // One row short: 7 inflated bytes where 2 rows of 1 + 6 are due.
+    const short = deflateSync(Buffer.from([0, 1, 2, 3, 4, 5, 6]));
+    expect(() => decodePng(pngOf([ihdr, ['IDAT', short], iend]))).toThrow(
+      'png: 7 inflated bytes for 2×2',
+    );
+    // Row 1 names filter 5: the standard defines 0–4.
+    const rows = Buffer.alloc(14);
+    rows[7] = 5;
+    expect(() => decodePng(pngOf([ihdr, ['IDAT', deflateSync(rows)], iend]))).toThrow(
+      'png: row 1 filter 5',
+    );
+  });
+
+  it('F33 reads past chunks it does not know and joins split IDAT chunks, to the bytes of the plain file', () => {
+    const px = Uint8Array.from({ length: 3 * 4 * 4 }, (_, i) => (37 * i + 11) & 0xff);
+    const png = encodePng(3, 4, 4, px, [4, 1, 2, 3]);
+    const plain = decodePng(png);
+    expect([...plain.rgba]).toEqual([...px]);
+    const [ihdr, idat, iend] = chunksOf(png);
+    if (ihdr === undefined || idat === undefined || iend === undefined) throw new Error('chunks');
+    const text: [string, Uint8Array] = ['tEXt', Uint8Array.from([65, 0, 66])];
+    const halves: [string, Uint8Array][] = [
+      ['IDAT', idat[1].slice(0, 5)],
+      ['IDAT', idat[1].slice(5)],
+    ];
+    const split = decodePng(
+      pngOf([ihdr, ['sRGB', Uint8Array.from([0])], text, ...halves, text, iend]),
+    );
+    expect([split.width, split.height, ...split.rgba]).toEqual([3, 4, ...px]);
+  });
 });
 
 describe("g4d K3 R6's expectation", () => {
