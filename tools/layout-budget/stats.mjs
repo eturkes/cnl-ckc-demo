@@ -127,6 +127,15 @@ export const quantileClaim = (sample, p, threshold) => {
 };
 
 /**
+ * The display slots a run's intervals span, and those that showed no new graph frame (C2's counts).
+ *
+ * @param {readonly number[]} _intervals
+ * @param {number} _period
+ * @returns {{ missed: number, slots: number }}
+ */
+export const slotCounts = (_intervals, _period) => ({ missed: 0, slots: 0 });
+
+/**
  * Σ(round(Δ/T) − 1) / Σ round(Δ/T): the share of display periods that showed no new graph frame.
  *
  * @param {readonly number[]} intervals
