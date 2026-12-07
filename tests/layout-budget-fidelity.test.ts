@@ -33,6 +33,7 @@ import {
   expectScene,
   loadAssets,
   sceneCase,
+  sheetOf,
   subjects,
   viewModel,
   views,
@@ -1025,7 +1026,6 @@ describe('g4d K3 long lines and open fan slots (whole scenes)', () => {
     'F18 a mixed pair is graded under the standing fan its capture fits best: a legal fan drawn exactly passes, whichever fans stand beside it',
     { timeout: 60_000 },
     async () => {
-      type SceneArg = Parameters<typeof sceneCase>[1];
       type ViewArg = Parameters<typeof sceneCase>[2];
       const node = (id: string, x: number, y: number) => ({
         id,
@@ -1219,6 +1219,56 @@ describe('g4d K3 long lines and open fan slots (whole scenes)', () => {
   });
 });
 
+type SceneArg = Parameters<typeof sceneCase>[1];
+/** The smallest whole scene: two concepts and one line, on a 200 × 140 canvas at DPR 2. */
+const TINY = (() => {
+  const canvas = { width: 200, height: 140 };
+  const dpr = 2;
+  const node = (id: string, x: number, y: number) => ({
+    id,
+    x,
+    y,
+    label: [id],
+    W: 20,
+    H: 16,
+    reveal: 2,
+    degree: 1,
+    component: 0,
+  });
+  const scene: SceneArg = {
+    network: {
+      schemaVersion: 1,
+      envelope: {},
+      classes: [],
+      concepts: [
+        { id: 'a', label: 'a', class: null },
+        { id: 'b', label: 'b', class: null },
+      ],
+      lines: [
+        {
+          id: 'l1',
+          source: 'a',
+          target: 'b',
+          reading: 'l1',
+          kind: 'recommendation' as const,
+          superseded: false,
+          guarded: false,
+          occurrences: [],
+        },
+      ],
+      loops: [],
+    },
+    layout: {
+      schemaVersion: 1,
+      envelope: { digest: '', parts: {}, network: {} },
+      nodes: [node('a', 0, 0), node('b', 300, 90)],
+      blocks: [],
+      focus: {},
+    },
+  };
+  return { canvas, dpr, scene };
+})();
+
 describe('g4d K3c labels', () => {
   /** A transparent sheet with one opaque 6 × 3 block of ink and a half-covered rim pixel. */
   const sheet = (width = 12, height = 8) => {
@@ -1358,53 +1408,9 @@ describe('g4d K3c labels', () => {
     'F22 a two-layer arm is graded on its geometry alone and on its labels apart: a clean arm passes; a gap under label ink, a moved sheet, a missing call and an arm without a label layer each refuse by name',
     { timeout: 60_000 },
     async () => {
-      type SceneArg = Parameters<typeof sceneCase>[1];
       type ViewArg = Parameters<typeof sceneCase>[2];
       type Image = { width: number; height: number; rgba: Uint8Array };
-      const canvas = { width: 200, height: 140 };
-      const dpr = 2;
-      const node = (id: string, x: number, y: number) => ({
-        id,
-        x,
-        y,
-        label: [id],
-        W: 20,
-        H: 16,
-        reveal: 2,
-        degree: 1,
-        component: 0,
-      });
-      const scene: SceneArg = {
-        network: {
-          schemaVersion: 1,
-          envelope: {},
-          classes: [],
-          concepts: [
-            { id: 'a', label: 'a', class: null },
-            { id: 'b', label: 'b', class: null },
-          ],
-          lines: [
-            {
-              id: 'l1',
-              source: 'a',
-              target: 'b',
-              reading: 'l1',
-              kind: 'recommendation' as const,
-              superseded: false,
-              guarded: false,
-              occurrences: [],
-            },
-          ],
-          loops: [],
-        },
-        layout: {
-          schemaVersion: 1,
-          envelope: { digest: '', parts: {}, network: {} },
-          nodes: [node('a', 0, 0), node('b', 300, 90)],
-          blocks: [],
-          focus: {},
-        },
-      };
+      const { canvas, dpr, scene } = TINY;
       const view: ViewArg = { key: 'fit', show: 'full' };
       const named = {} as unknown as Parameters<typeof sceneCase>[3];
       const { camera, nodes } = viewModel(scene, { kind: 'full' }, canvas);
@@ -1663,5 +1669,521 @@ describe('g4d K3d gestures', () => {
     expect(fixed.zoom).toBe(1);
     expect(fixed.pan.x).toBeCloseTo(20, 9);
     expect(fixed.pan.y).toBeCloseTo(40, 9);
+  });
+
+  type Camera = { zoom: number; pan: Point };
+  type Step = {
+    type: 'touchStart' | 'touchMove' | 'touchEnd';
+    points: { id: number; x: number; y: number }[];
+  };
+  type ViewArg = Parameters<typeof sceneCase>[2];
+  /**
+   * A touch script as a page receives it: one pointer event per changed point, in point order, under
+   * pointer ids of the browser's own; a touchEnd lifts every pointer.
+   */
+  const delivered = (steps: readonly Step[], origin: Point = { x: 0, y: 0 }): Sample[] => {
+    const active = new Map<number, Point>();
+    const log: Sample[] = [];
+    for (const step of steps) {
+      if (step.type === 'touchEnd') {
+        for (const [id, p] of active) log.push({ type: 'up', id: 100 + id, ...p });
+        active.clear();
+        continue;
+      }
+      for (const p of step.points) {
+        const at = { x: p.x - origin.x, y: p.y - origin.y };
+        const was = active.get(p.id);
+        if (was === undefined) log.push({ type: 'down', id: 100 + p.id, ...at });
+        else if (was.x !== at.x || was.y !== at.y)
+          log.push({ type: 'move', id: 100 + p.id, ...at });
+        active.set(p.id, at);
+      }
+    }
+    return log;
+  };
+
+  it(
+    'F24 a gesture view is graded at the camera its delivered pointer log predicts: a drag and a pinch drawn at the closed-form camera pass, held until the captures are read; the frame from before the gesture, a log short of the last move, a reference sheet read at another camera, a premise the page reports and a harness without touch each refuse by name; a resized host is graded at its own fit and restored',
+    { timeout: 120_000 },
+    async () => {
+      const { canvas, dpr, scene } = TINY;
+      const HOST = { x: 10, y: 20 };
+      const fitOf = (size: typeof canvas) => viewModel(scene, { kind: 'full' }, size);
+      const fit = fitOf(canvas).camera;
+      /** The tiny scene as the gold paints it at a camera, on a canvas of the given size. */
+      const imageAt = (camera: Camera, size: typeof canvas) => {
+        const { nodes } = fitOf(size);
+        const { pairs, placed, positions, radius } = expectScene({
+          nodes,
+          lines: scene.network.lines,
+          camera,
+          dpr,
+        });
+        const [pair] = [...pairs.values()];
+        const [line] = pair === undefined ? [] : placed(pair, { forward: [0], reverse: [] });
+        if (line === undefined) throw new Error('no line');
+        const region = { left: 0, top: 0, right: size.width * dpr, bottom: size.height * dpr };
+        const edge = gridOf([line.line.stroke, line.line.head], 0, region);
+        const dots = gridOf(
+          nodes.map((n) => {
+            const p = positions.get(n.id) ?? { x: 0, y: 0 };
+            return {
+              kind: 'disk' as const,
+              c: { x: p.x * dpr, y: p.y * dpr },
+              r: radius(n.id) * dpr,
+            };
+          }),
+          0,
+          region,
+        );
+        return paint(region.right, region.bottom, [
+          { colour: FG, cover: (px, py) => gridCoverage(edge, px, py) },
+          { colour: DOT, cover: (px, py) => gridCoverage(dots, px, py) },
+        ]);
+      };
+      const blank = (size: typeof canvas) => ({
+        width: size.width * dpr,
+        height: size.height * dpr,
+        rgba: new Uint8Array(size.width * dpr * size.height * dpr * 4),
+      });
+      /**
+       * A page whose arm paints the scene at the camera `paint` names and reports `report`; its pointer
+       * log holds what the harness's touches deliver, less `drop` events at its end.
+       */
+      const arm = (plant: {
+        paint: (size: typeof canvas) => Camera;
+        report?: (size: typeof canvas) => Camera;
+        drop?: number;
+        premises?: string[];
+        touchless?: boolean;
+      }) => {
+        const state = {
+          size: canvas,
+          steps: [] as Step[],
+          order: [] as string[],
+          resizes: [] as [number | null, number | null][],
+        };
+        let from = 0;
+        const page = {
+          evaluate: (fn: unknown, arg?: unknown) => {
+            const source = String(fn);
+            if (source.includes('pointerLog')) {
+              if (arg === true) from = state.steps.length;
+              const log = delivered(state.steps.slice(from), HOST);
+              return Promise.resolve(log.slice(0, log.length - (plant.drop ?? 0)));
+            }
+            if (source.includes('resize')) {
+              const [w, h] = arg as [number | null, number | null];
+              state.resizes.push([w, h]);
+              state.order.push('resize');
+              state.size = w === null || h === null ? canvas : { width: w, height: h };
+              return Promise.resolve(0);
+            }
+            if (source.includes('__budgetPremises')) return Promise.resolve(plant.premises ?? []);
+            if (source.includes('showFocus')) {
+              state.order.push(`show ${String(arg)}`);
+              return Promise.resolve(1);
+            }
+            if (source.includes('showReal')) {
+              state.order.push('show full');
+              return Promise.resolve(2);
+            }
+            if (source.includes('token'))
+              return Promise.resolve(
+                arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
+              );
+            if (source.includes('hostBox')) return Promise.resolve({ ...HOST, ...state.size });
+            if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
+            if (source.includes('camera()'))
+              return Promise.resolve((plant.report ?? plant.paint)(state.size));
+            if (source.includes('backing()'))
+              return Promise.resolve(Buffer.from(blank(state.size).rgba).toString('base64'));
+            if (source.includes('labelCalls()')) return Promise.resolve([]);
+            return Promise.resolve(0);
+          },
+          waitForFunction: () => Promise.resolve(),
+          screenshot: () => {
+            state.order.push('shot');
+            const shown = imageAt(plant.paint(state.size), state.size);
+            return Promise.resolve(encodePng(shown.width, shown.height, 4, shown.rgba, [0]));
+          },
+        };
+        const touch = (type: Step['type'], points: Step['points']) => {
+          state.steps.push({ type, points });
+          state.order.push(type);
+          return Promise.resolve();
+        };
+        return {
+          state,
+          h: {
+            page: page as never,
+            dpr,
+            refuse: (message: string): never => {
+              throw new Error(message);
+            },
+            drawn: () => Promise.resolve(),
+            save: () => undefined,
+            ...(plant.touchless === true ? {} : { touch }),
+          },
+        };
+      };
+      const named = {} as unknown as Parameters<typeof sceneCase>[3];
+      const graded = (
+        page: ReturnType<typeof arm>,
+        view: ViewArg,
+        read: Camera | null,
+        size = canvas,
+      ) =>
+        sceneCase(page.h, scene, view, named, {
+          sheet: { ...blank(size), ...(read === null ? {} : { camera: read }) },
+          pinned: new Map(),
+        });
+
+      // One pointer, 30.5 px left and 17.25 px down in four moves: the pan takes the whole displacement.
+      const P0 = { x: 120, y: 80 };
+      const P1 = { x: 89.5, y: 97.25 };
+      const drag: Step[] = [
+        { type: 'touchStart', points: [{ id: 0, ...P0 }] },
+        ...[1, 2, 3, 4].map((k) => ({
+          type: 'touchMove' as const,
+          points: [{ id: 0, x: P0.x + ((P1.x - P0.x) * k) / 4, y: P0.y + ((P1.y - P0.y) * k) / 4 }],
+        })),
+      ];
+      const dragged = {
+        zoom: fit.zoom,
+        pan: { x: fit.pan.x + P1.x - P0.x, y: fit.pan.y + P1.y - P0.y },
+      };
+      const held: ViewArg = { key: 'drag-held', show: 'full', touch: () => drag };
+      const clean = arm({ paint: () => dragged });
+      const result = await graded(clean, held, dragged);
+      expect(result.faults).toEqual([]);
+      expect(result.camera.zoom).toBe(fit.zoom);
+      expect(result.camera.pan.x).toBeCloseTo(dragged.pan.x, 9);
+      expect(result.camera.pan.y).toBeCloseTo(dragged.pan.y, 9);
+      // The touches go out in client px; the pointers stay down until the last capture, then lift.
+      expect(clean.state.steps[0]).toEqual({
+        type: 'touchStart',
+        points: [{ id: 0, x: HOST.x + P0.x, y: HOST.y + P0.y }],
+      });
+      expect(clean.state.order).toEqual([
+        'show full',
+        'touchStart',
+        'touchMove',
+        'touchMove',
+        'touchMove',
+        'touchMove',
+        'shot',
+        'shot',
+        'touchEnd',
+      ]);
+      expect(clean.state.steps.at(-1)).toEqual({ type: 'touchEnd', points: [] });
+
+      // The frame from before the gesture (no intermediate frame, or a stale one after release): the band.
+      const stale = await graded(arm({ paint: () => fit, report: () => dragged }), held, dragged);
+      expect(stale.faults.map(faultKey)).toContain('band edge: solid pixels');
+      expect(stale.faults.filter((f) => f.startsWith('camera: '))).toEqual([]);
+      // The arm's own report earns nothing: a camera reported where the script lands, under a stale
+      // frame, changes no verdict; a frame at the right camera under a wrong report is a camera fault.
+      const misreported = await graded(
+        arm({ paint: () => dragged, report: () => fit }),
+        held,
+        dragged,
+      );
+      expect(misreported.faults.map((f) => f.split(':')[0])).toEqual(['camera']);
+
+      await expect(graded(arm({ paint: () => dragged, drop: 1 }), held, dragged)).rejects.toThrow(
+        'input: the touch script was not delivered as commanded',
+      );
+      await expect(graded(arm({ paint: () => dragged }), held, fit)).rejects.toThrow(
+        'input: the reference sheet was read at another camera',
+      );
+      await expect(
+        graded(arm({ paint: () => dragged, touchless: true }), held, dragged),
+      ).rejects.toThrow('input: the harness delivers no touch');
+      const premise = 'the geometry canvas backs 200×140 for 400×280 device px';
+      const broken = await graded(
+        arm({ paint: () => dragged, premises: [premise] }),
+        held,
+        dragged,
+      );
+      expect(broken.faults).toEqual([`premise: ${premise}`]);
+      expect(broken.faults.map(faultKey)).toEqual(['premise']);
+
+      // A settled view lifts its pointers itself, before the captures; nothing is left to release.
+      const settled: ViewArg = {
+        key: 'drag-settled',
+        show: 'full',
+        touch: () => [...drag, { type: 'touchEnd', points: [] }],
+      };
+      const released = arm({ paint: () => dragged });
+      expect((await graded(released, settled, dragged)).faults).toEqual([]);
+      expect(released.state.order.slice(-3)).toEqual(['touchEnd', 'shot', 'shot']);
+
+      // Two pointers about (90, 70), delivered one at a time: ×1.3 with the midpoint moved to (99.5, 63.75).
+      const M0 = { x: 90, y: 70 };
+      const M1 = { x: 99.5, y: 63.75 };
+      const K = 1.3;
+      expect(fit.zoom * K).toBeLessThan(METRICS.maxZoom);
+      const two = (m: Point, s: number) => [
+        { id: 0, x: m.x - 22 * s, y: m.y - 12 * s },
+        { id: 1, x: m.x + 22 * s, y: m.y + 12 * s },
+      ];
+      const pinch: Step[] = [
+        { type: 'touchStart', points: two(M0, 1) },
+        ...[1, 2, 3].map((k) => ({
+          type: 'touchMove' as const,
+          points: two(
+            { x: M0.x + ((M1.x - M0.x) * k) / 3, y: M0.y + ((M1.y - M0.y) * k) / 3 },
+            1 + ((K - 1) * k) / 3,
+          ),
+        })),
+      ];
+      const pinched = {
+        zoom: fit.zoom * K,
+        pan: { x: M1.x - (M0.x - fit.pan.x) * K, y: M1.y - (M0.y - fit.pan.y) * K },
+      };
+      const spread = await graded(
+        arm({ paint: () => pinched }),
+        { key: 'pinch-out-held', show: 'full', touch: () => pinch },
+        pinched,
+      );
+      expect(spread.faults).toEqual([]);
+      expect(spread.camera.zoom).toBeCloseTo(pinched.zoom, 9);
+      expect(spread.camera.pan.x).toBeCloseTo(pinched.pan.x, 6);
+      expect(spread.camera.pan.y).toBeCloseTo(pinched.pan.y, 6);
+
+      // A resized host refits: the view is graded on the new box at its own fit, and the size restored.
+      const small = { width: canvas.width - 37, height: canvas.height - 52 };
+      const resized = arm({ paint: (size) => fitOf(size).camera });
+      const refit = await graded(
+        resized,
+        { key: 'resize', show: 'full', resize: () => small },
+        fitOf(small).camera,
+        small,
+      );
+      expect(refit.faults).toEqual([]);
+      expect(refit.camera).toEqual(fitOf(small).camera);
+      expect(refit.image.width).toBe(small.width * dpr);
+      expect(resized.state.resizes).toEqual([
+        [small.width, small.height],
+        [null, null],
+      ]);
+      expect(resized.state.order).toEqual(['show full', 'resize', 'shot', 'shot', 'resize']);
+
+      // A view shown after another: the focus view first, then the view itself.
+      const twice = arm({ paint: () => fit });
+      await graded(twice, { key: 'refocus', before: { focus: 'concept:a' }, show: 'full' }, fit);
+      expect(twice.state.order.slice(0, 2)).toEqual(['show concept:a', 'show full']);
+
+      // The reference sheet is read under the same script, at the camera the log predicts — never at
+      // one the reference renderer merely reports.
+      const reference = arm({ paint: () => dragged });
+      const sheet = await sheetOf(reference.h, scene, held);
+      expect(sheet.camera.pan.x).toBeCloseTo(dragged.pan.x, 9);
+      expect([sheet.width, sheet.height]).toEqual([canvas.width * dpr, canvas.height * dpr]);
+      expect(reference.state.order.at(-1)).toBe('touchEnd');
+      await expect(
+        sheetOf(arm({ paint: () => dragged, report: () => fit }).h, scene, held),
+      ).rejects.toThrow('input: the reference renderer sits off the predicted camera');
+    },
+  );
+
+  it('F25 the gesture views: each script stays on its canvas, a held view ends with its pointers down and a settled one lifted, and under whole delivery the drags, pinches, reveal crossings and the block pan land on the cameras their names state, on all three fidelity canvases', () => {
+    const scene = loadAssets(fileURLToPath(new URL('..', import.meta.url)));
+    const named = subjects(scene);
+    const sets = new Map(focusSets(scene.network).map((s) => [s.key, s]));
+    const list = views(named);
+    const byKey = new Map(list.map((v) => [v.key, v]));
+    const GESTURES = [
+      'drag-held',
+      'drag-back-held',
+      'drag-settled',
+      'pinch-out-held',
+      'pinch-in-held',
+      'pinch-settled',
+      'pinch-floor-settled',
+      'reveal-above-held',
+      'reveal-below-held',
+      'block-pan-held',
+      'block-pan-settled',
+      'resize',
+      'refocus',
+    ];
+    expect(list.slice(13).map((v) => v.key)).toEqual(GESTURES);
+    expect(byKey.get('refocus')).toEqual({
+      key: 'refocus',
+      before: { focus: 'concept:acute-pain' },
+      show: 'full',
+    });
+    for (const canvas of [
+      { width: 288, height: 320 },
+      { width: 343, height: 440 },
+      { width: 1152, height: 660 },
+    ]) {
+      const tag = String(canvas.width);
+      const land = (key: string) => {
+        const view = byKey.get(key);
+        if (view === undefined) throw new Error(`no view ${key}`);
+        const commanded =
+          view.show === 'full'
+            ? ({ kind: 'full' } as const)
+            : ({
+                kind: 'focus',
+                subject: view.show.focus.startsWith('concept:')
+                  ? view.show.focus.slice('concept:'.length)
+                  : null,
+                nodes: scene.layout.focus[view.show.focus] ?? [],
+                lines: (sets.get(view.show.focus)?.lines ?? []).map((l) => l.id),
+              } as const);
+        const model = viewModel(scene, commanded, canvas);
+        const start = zoomOf(view, commanded.kind, canvas, model.camera)?.camera ?? model.camera;
+        const steps: Step[] = view.touch?.(canvas, start) ?? [];
+        expect([tag, key, steps.length > 0]).toEqual([tag, key, true]);
+        for (const step of steps)
+          for (const p of step.points)
+            expect([
+              tag,
+              key,
+              p.x >= 1 && p.y >= 1 && p.x <= canvas.width - 1 && p.y <= canvas.height - 1,
+            ]).toEqual([tag, key, true]);
+        const log = delivered(steps);
+        const limits =
+          commanded.kind === 'full'
+            ? { minZoom: model.camera.zoom, maxZoom: METRICS.maxZoom }
+            : { minZoom: 1, maxZoom: 1 };
+        const down = pointersDown(log).size;
+        // The key names the state: pointers down on a held view, none on a settled one.
+        expect([tag, key, down > 0]).toEqual([tag, key, key.endsWith('-held')]);
+        expect([tag, key, steps.at(-1)?.type === 'touchEnd']).toEqual([
+          tag,
+          key,
+          key.endsWith('-settled'),
+        ]);
+        return {
+          fit: model.camera,
+          start,
+          steps,
+          log,
+          down,
+          camera: gestureCamera(start, limits, log),
+        };
+      };
+      const near = (got: Camera, zoom: number, pan: Point, at: string) => {
+        expect([at, got.zoom / zoom]).toEqual([at, expect.closeTo(1, 9)]);
+        expect([at, got.pan.x, got.pan.y]).toEqual([
+          at,
+          expect.closeTo(pan.x, 6),
+          expect.closeTo(pan.y, 6),
+        ]);
+      };
+      // Drags at ×1.6: the whole displacement since touch-down, fractional, there and back.
+      const drag = land('drag-held');
+      expect([tag, drag.start.zoom / drag.fit.zoom]).toEqual([tag, expect.closeTo(1.6, 9)]);
+      near(
+        drag.camera,
+        drag.start.zoom,
+        { x: drag.start.pan.x - 47.5, y: drag.start.pan.y + 31.25 },
+        `${tag} drag`,
+      );
+      const firstMove = drag.log[1];
+      const touchDown = drag.log[0];
+      expect(
+        Math.hypot(
+          (firstMove?.x ?? 0) - (touchDown?.x ?? 0),
+          (firstMove?.y ?? 0) - (touchDown?.y ?? 0),
+        ),
+      ).toBeGreaterThanOrEqual(TAP_SLOP);
+      const back = land('drag-back-held');
+      expect(back.steps.slice(0, drag.steps.length)).toEqual(drag.steps);
+      near(
+        back.camera,
+        drag.start.zoom,
+        { x: drag.start.pan.x + 12.25, y: drag.start.pan.y - 8.5 },
+        `${tag} drag back`,
+      );
+      const dragSettled = land('drag-settled');
+      expect(dragSettled.steps).toEqual([...drag.steps, { type: 'touchEnd', points: [] }]);
+      expect(dragSettled.camera).toEqual(drag.camera);
+      // Pinches from the fit about (0.4 w, 0.45 h): out to ×1.3, back in to ×1.1, the midpoint moving.
+      const m0 = { x: 0.4 * canvas.width, y: 0.45 * canvas.height };
+      const about = (fit: Camera, k: number, m: Point) => ({
+        x: m.x - (m0.x - fit.pan.x) * k,
+        y: m.y - (m0.y - fit.pan.y) * k,
+      });
+      const out = land('pinch-out-held');
+      expect(out.down).toBe(2);
+      near(
+        out.camera,
+        out.fit.zoom * 1.3,
+        about(out.fit, 1.3, { x: m0.x + 9.5, y: m0.y - 6.25 }),
+        `${tag} pinch out`,
+      );
+      const inward = land('pinch-in-held');
+      expect(inward.steps.slice(0, out.steps.length)).toEqual(out.steps);
+      near(
+        inward.camera,
+        out.fit.zoom * 1.1,
+        about(out.fit, 1.1, { x: m0.x - 4.25, y: m0.y + 3.5 }),
+        `${tag} pinch in`,
+      );
+      const pinchSettled = land('pinch-settled');
+      expect(pinchSettled.steps).toEqual([...inward.steps, { type: 'touchEnd', points: [] }]);
+      expect(pinchSettled.camera).toEqual(inward.camera);
+      // A pinch past the fit stops at it exactly; the midpoint's motion still pans.
+      const floor = land('pinch-floor-settled');
+      expect([tag, floor.camera.zoom]).toEqual([tag, floor.fit.zoom]);
+      expect(
+        Math.hypot(floor.camera.pan.x - floor.fit.pan.x, floor.camera.pan.y - floor.fit.pan.y),
+      ).toBeGreaterThan(1);
+      // Just above and just below one reveal zoom: exactly the concepts of that one reveal flip, and the
+      // subject stays under the pinch's fixed midpoint, in the canvas's central half.
+      const above = land('reveal-above-held');
+      const below = land('reveal-below-held');
+      expect(below.steps.slice(0, above.steps.length)).toEqual(above.steps);
+      const flipped = scene.layout.nodes.filter(
+        (n) => n.reveal <= above.camera.zoom && n.reveal > below.camera.zoom,
+      );
+      expect([tag, flipped.length > 0, new Set(flipped.map((n) => n.reveal)).size]).toEqual([
+        tag,
+        true,
+        1,
+      ]);
+      const r = flipped[0]?.reveal ?? 0;
+      expect([tag, above.camera.zoom / r]).toEqual([tag, expect.closeTo(1.001, 6)]);
+      expect([tag, below.camera.zoom / r]).toEqual([tag, expect.closeTo(0.999, 6)]);
+      expect(
+        flipped.some((n) => {
+          const fitAt = {
+            x: n.x * above.fit.zoom + above.fit.pan.x,
+            y: n.y * above.fit.zoom + above.fit.pan.y,
+          };
+          const now = {
+            x: n.x * above.camera.zoom + above.camera.pan.x,
+            y: n.y * above.camera.zoom + above.camera.pan.y,
+          };
+          return (
+            Math.hypot(now.x - fitAt.x, now.y - fitAt.y) < 1e-6 &&
+            now.x >= 0.25 * canvas.width &&
+            now.x <= 0.75 * canvas.width &&
+            now.y >= 0.25 * canvas.height &&
+            now.y <= 0.75 * canvas.height
+          );
+        }),
+      ).toBe(true);
+      // The subject's block panned half the canvas up, at the focus view's fixed zoom.
+      const block = land('block-pan-held');
+      near(
+        block.camera,
+        1,
+        { x: block.start.pan.x - 13.5, y: block.start.pan.y - 0.5 * canvas.height },
+        `${tag} block pan`,
+      );
+      const blockSettled = land('block-pan-settled');
+      expect(blockSettled.camera).toEqual(block.camera);
+      expect(byKey.get('resize')?.resize?.(canvas)).toEqual({
+        width: canvas.width - 37,
+        height: canvas.height - 52,
+      });
+    }
   });
 });
