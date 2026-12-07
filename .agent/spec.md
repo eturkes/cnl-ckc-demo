@@ -690,8 +690,15 @@ variant alike.
   and revision 2 (`wip/g4d-spikes` `380767a`, the Euclidean distance to the triangle; unrun) goes through the
   same check at g4d before the timed C2. g4h's closing commit body is drafted (`.scratch/g4c/g4h-commit.txt`);
   `.scratch/g4c/stryker-chain.sh` runs stages 2 + 3 by itself once stage 1 ends (`stryker-chain.log`).
-  Next action: Stryker stage 1 (`.scratch/g4c/stryker-fid1.log`, started 12:16), then stages 2 + 3 and the
-  survivor triage (`mnt5-stryker.md` `## g4h`, review GI-4), the arms + select Stryker reruns; g4h's close
+  The staged mutation run is void for its 760 timeouts: `STRYKER_TESTNAME` switches off Stryker's per-mutant
+  case filter (side unit skf: `wip/skf-stryker-filter` `566b8c1`, red `c16f8af`, lands after g4h); the campaign
+  runs again by source region over the whole suite (`.scratch/g4c/stryker-regions.mjs`, log
+  `stryker-regions.log`, reports `.scratch/g4c/reg/`). gl2 revision 2 passes C0 at 320 and 1152 and fails 7 of
+  60 views at 375 by one blended pixel each; revision 3 (`90669a2`, coverage union) is under C0. State, numbers
+  and the steps after the campaign: `.scratch/g4c/g4h-plan.md` part 15.
+  Next action: the region campaign's end → completeness against stage 1's 1,767 mutants, the survivor triage
+  (`mnt5-stryker.md` `## g4h`, review GI-4; missing cases on `wip/g4h-png-tests`, `8bb17d0` so far), the arms +
+  select Stryker reruns; g4h's close
   (claims seed, `waves.md`, cleanup, squash to main, `pnpm ci:gate g4h`, tick).
   Then g4d: grade the spikes (K2 + K3 C0 + K4
   C2 + K5), ≥ 3 `consultant`s + the advisor → `Decisions`, g4d's unit, g4c's pilot + campaign; then g5,
