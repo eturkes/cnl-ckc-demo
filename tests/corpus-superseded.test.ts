@@ -104,7 +104,7 @@ describe('superseded marks: the join', () => {
           });
         }
         // The reading never depends on the order the knowledge base returned its records in.
-        expect(supersededSentences(evidence, records.toReversed())).toEqual(marked);
+        expect(supersededSentences(evidence, [...records].reverse())).toEqual(marked);
       }),
     );
   });
@@ -132,13 +132,12 @@ describe('superseded marks: the join', () => {
         const expected = new Map(
           [...new Set(records.map((record) => record.document))].map((document) => [
             document,
-            new Set(
-              records.filter((record) => record.document === document).map((r) => r.sentence),
-            ).size,
+            new Set(records.filter((record) => record.document === document).map((r) => r.sentence))
+              .size,
           ]),
         );
         expect(new Map(supersededDocuments(records))).toEqual(expected);
-        expect(new Map(supersededDocuments(records.toReversed()))).toEqual(expected);
+        expect(new Map(supersededDocuments([...records].reverse()))).toEqual(expected);
       }),
     );
   });

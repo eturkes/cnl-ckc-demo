@@ -134,6 +134,10 @@ const CONTAINMENT = [
     file: 'src/provenance/ProvenanceLadder.svelte',
     selectors: ['.proof-steps li', '.premises li'],
   },
+  {
+    file: 'src/provenance/CorpusBrowser.svelte',
+    selectors: ['.statement', '.superseded-facts dd'],
+  },
 ];
 
 /**

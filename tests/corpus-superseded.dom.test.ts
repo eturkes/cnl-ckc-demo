@@ -84,13 +84,14 @@ const sourceOf = (read: Read, engine: SupersessionSource['engine'] = 'ready') =>
   engine,
   read: vi.fn(read),
 });
+type FakeSource = ReturnType<typeof sourceOf>;
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 interface Deferred<T> {
   promise: Promise<T>;
   resolve(value: T): void;
 }
-const deferred = <T,>(): Deferred<T> => {
+const deferred = <T>(): Deferred<T> => {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((accept) => {
     resolve = accept;
@@ -368,13 +369,23 @@ describe('corpus browser: superseded marks', () => {
     expect(source.read).toHaveBeenCalledTimes(1);
   });
 
-  const failure = (outcome: unknown): (() => SupersessionSource) =>
-    () => sourceOf(() => Promise.resolve(outcome as SupersessionsOutcome));
-  it.each<{ name: string; source?: () => SupersessionSource; reads?: number }>([
+  const failure =
+    (outcome: unknown): (() => FakeSource) =>
+    () =>
+      sourceOf(() => Promise.resolve(outcome as SupersessionsOutcome));
+  it.each<{ name: string; source?: () => FakeSource; reads?: number }>([
     { name: 'no source' },
-    { name: 'a failed engine', source: () => sourceOf(() => Promise.resolve(answered()), 'failed'), reads: 0 },
+    {
+      name: 'a failed engine',
+      source: () => sourceOf(() => Promise.resolve(answered()), 'failed'),
+      reads: 0,
+    },
     { name: 'a read that ran nothing', source: () => sourceOf(() => undefined), reads: 2 },
-    { name: 'a rejected read', source: () => sourceOf(() => Promise.reject(new Error('worker retired'))), reads: 2 },
+    {
+      name: 'a rejected read',
+      source: () => sourceOf(() => Promise.reject(new Error('worker retired'))),
+      reads: 2,
+    },
     {
       name: 'a read that throws',
       source: () =>
@@ -384,11 +395,22 @@ describe('corpus browser: superseded marks', () => {
       reads: 2,
     },
     { name: 'a failure outcome', source: failure({ kind: 'failure' }), reads: 2 },
-    { name: 'a limit outcome', source: failure({ kind: 'limit', limit: 'inference', solutions: [] }), reads: 2 },
-    { name: 'a cancelled outcome', source: failure({ kind: 'cancelled', solutions: [] }), reads: 2 },
+    {
+      name: 'a limit outcome',
+      source: failure({ kind: 'limit', limit: 'inference', solutions: [] }),
+      reads: 2,
+    },
+    {
+      name: 'a cancelled outcome',
+      source: failure({ kind: 'cancelled', solutions: [] }),
+      reads: 2,
+    },
     {
       name: 'an error outcome',
-      source: failure({ kind: 'error', error: { code: 'decode', message: 'unexpected record list' } }),
+      source: failure({
+        kind: 'error',
+        error: { code: 'decode', message: 'unexpected record list' },
+      }),
       reads: 2,
     },
   ])(
@@ -468,7 +490,9 @@ describe('corpus browser: superseded marks', () => {
 
     pending.resolve(answered());
     await items(root, 2);
-    expect(summary(root)).toBe('The knowledge base records 3 superseded statements in 2 documents.');
+    expect(summary(root)).toBe(
+      'The knowledge base records 3 superseded statements in 2 documents.',
+    );
     expect(source.read).toHaveBeenCalledTimes(1);
   });
 
@@ -532,7 +556,11 @@ describe('corpus browser: superseded marks', () => {
     expect(panel?.querySelector('h4')?.textContent).toBe('置き換えられた記述');
     expect(panel?.textContent).toContain(messages.current.DESCRIPTIONS.corpusSupersededNote);
     expect(messages.current.DESCRIPTIONS.corpusSupersededNote).toContain('評価日');
-    expect(texts(root, '[data-superseded-sentence] dt')).toEqual(['置き換え', '置き換え', '置き換え']);
+    expect(texts(root, '[data-superseded-sentence] dt')).toEqual([
+      '置き換え',
+      '置き換え',
+      '置き換え',
+    ]);
     expect(first?.querySelector('s')?.textContent).toBe(SENTENCES[0]?.text);
     expect(lines(first)).toEqual([RULE, ACT]);
   });
