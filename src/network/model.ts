@@ -120,6 +120,8 @@ export interface NetworkIndex {
   readonly byClauseLine: ReadonlyMap<number, readonly string[]>;
   readonly focusKeys: ReadonlySet<string>;
   readonly order: ReadonlyMap<object, number>;
+  /** M15: each document's grade sentences. */
+  readonly grades: ReadonlyMap<string, readonly RuleRef[]>;
 }
 
 export interface SearchResult {
@@ -372,6 +374,7 @@ export const indexNetwork = (asset: NetworkAsset): NetworkIndex => {
     byOccurrence,
     byClauseLine,
     focusKeys: new Set(sets.map((set) => set.key)),
+    grades: new Map(),
     order: new Map<object, number>(
       [
         ...relations,
@@ -451,6 +454,7 @@ export const canvasOf = (
   spec: ViewSpec,
   view: NetworkView,
   scene: NetworkScene,
+  _laidOut: readonly (readonly [string, number, number])[] | null = null,
 ): NetworkCanvasView | null => {
   if (spec.kind === 'full') return { kind: 'full', scene };
   if (view.focus === null || !Object.hasOwn(scene.layout.focus, view.focus)) return null;
@@ -502,3 +506,36 @@ export const isoDate = (date: number): string => {
   const digits = String(date).padStart(8, '0');
   return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
 };
+
+// STUBS (g5 component red): present and wrong.
+export const ALL_KINDS: ReadonlySet<DocumentKind> = new Set(DOCUMENT_KINDS);
+
+export interface TraceInput {
+  readonly subject: null;
+  readonly ids: readonly string[];
+  readonly lines: readonly { readonly source: string; readonly target: string }[];
+}
+export const focusInputOf = (_view: NetworkView): TraceInput => ({
+  subject: null,
+  ids: [],
+  lines: [],
+});
+export const sizesOf = (_layout: LayoutAsset): ReadonlyMap<string, { W: number; H: number }> =>
+  new Map();
+export interface RelationGroups {
+  readonly from: readonly Relation[];
+  readonly about: readonly Relation[];
+  readonly to: readonly Relation[];
+}
+export const groupsOf = (relations: readonly Relation[], _concept: string): RelationGroups => ({
+  from: relations,
+  about: [],
+  to: [],
+});
+export const topConcepts = (_index: NetworkIndex, _n: number): readonly NetworkConcept[] => [];
+export const fillOf = (_index: NetworkIndex, _concept: string): string => '--concept-other';
+export const supersededOf = (
+  _index: NetworkIndex,
+  _kinds: ReadonlySet<DocumentKind>,
+): readonly Relation[] => [];
+export const linkOf = (url: string): string | null => url;

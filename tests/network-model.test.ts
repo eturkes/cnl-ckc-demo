@@ -9,12 +9,7 @@ import { join } from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import type {
-  DocumentKind,
-  LayoutAsset,
-  NetworkAsset,
-  NetworkOccurrence,
-} from '../src/network/asset.ts';
+import type { DocumentKind, LayoutAsset, NetworkAsset } from '../src/network/asset.ts';
 import * as focus from '../src/network/focus.ts';
 import * as geometry from '../src/network/geometry.ts';
 import {
@@ -22,16 +17,24 @@ import {
   NetworkDataError,
   canvasOf,
   exampleLabel,
+  fillOf,
+  focusInputOf,
+  groupsOf,
   indexNetwork,
   isoDate,
+  linkOf,
   readLayout,
   readNetwork,
   sceneOf,
   searchNetwork,
+  sizesOf,
+  supersededOf,
+  topConcepts,
   viewOf,
   type ViewSpec,
 } from '../src/network/model.ts';
 
+import { LAW, O, TEXT, occurrence, tiny, tinyLayout } from './network-fixture.ts';
 import { holds } from './support/property.js';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -39,228 +42,6 @@ const ALL: ReadonlySet<DocumentKind> = new Set(DOCUMENT_KINDS);
 const only = (...kinds: DocumentKind[]): ReadonlySet<DocumentKind> => new Set(kinds);
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-const KIND: Record<string, DocumentKind> = {
-  r1: 'recommendation',
-  i1: 'implementation',
-  s1: 'supporting',
-};
-const LAW = { law: 'An Act', url: 'https://example.test/act', date: 20221229 };
-const occurrence = (
-  document: string,
-  sentence: number,
-  ref: number,
-  over: Partial<NetworkOccurrence> = {},
-): NetworkOccurrence => ({
-  key: `${document}:${String(sentence)}#1@ref(${String(ref)})`,
-  document,
-  sentence,
-  kind: KIND[document] ?? 'supporting',
-  bucket: 'line',
-  reading: 'should use',
-  sources: [],
-  lines: [],
-  guards: { scope: null, supersession: null },
-  superseded: null,
-  ...over,
-});
-const O = {
-  o1: occurrence('r1', 1, 1, {
-    reading: 'should not consider',
-    sources: ['acute-pain'],
-    lines: [10, 11],
-    guards: { scope: "'g'", supersession: null },
-  }),
-  o2: occurrence('r1', 2, 1, {
-    reading: 'should schedule',
-    sources: ['acute-pain', 'naloxone'],
-    lines: [20, 21, 22],
-  }),
-  o3: occurrence('i1', 1, 1, { bucket: 'loop', reading: 'should offer', lines: [30] }),
-  o4: occurrence('i1', 2, 1, { bucket: 'example', reading: 'include', lines: [40] }),
-  o5: occurrence('s1', 1, 1, { reading: 'can lead to', sources: ['acute-pain'], lines: [50] }),
-  o6: occurrence('s1', 2, 1, { reading: 'can lead to', sources: ['acute-pain'], lines: [60] }),
-  o7: occurrence('s1', 4, 1, { bucket: 'shared', reading: 'may replace', lines: [70, 71] }),
-  o8: occurrence('s1', 4, 2, { bucket: 'shared', reading: 'may delay', lines: [71, 72] }),
-  o9: occurrence('i1', 3, 1, {
-    bucket: 'loop',
-    reading: 'should obtain',
-    lines: [90],
-    guards: { scope: "'g'", supersession: '20221229' },
-    superseded: LAW,
-  }),
-};
-const TEXT: Record<string, string> = {
-  'r1:1': 'If a patient has an acute-pain then a clinician should not consider an opioid-therapy.',
-  'r1:2':
-    'If a patient has an acute-pain and receives a naloxone then a clinician should schedule a follow-up.',
-  'r1:3': 'A recommendation is a category-A-recommendation.',
-  'i1:1': 'A clinician should offer a naloxone.',
-  'i1:2': 'An overdose-sign-example includes a slow-breathing-example.',
-  'i1:3': 'A clinician should obtain an opioid-therapy.',
-  's1:1': 'An acute-pain can lead to an opioid-therapy.',
-  's1:2': 'An acute-pain can lead to an opioid-therapy.',
-  's1:3': 'There is no odd.',
-  's1:4': 'It is false that a naloxone may replace a follow-up and may delay a follow-up.',
-  's1:5':
-    'If a patient has an acute-pain then it is false that a recommendation applies to the patient.',
-};
-const FORM: Record<string, string> = { 'r1:3': 'grade', 's1:3': 'eventless', 's1:5': 'exclusion' };
-const tiny = (): NetworkAsset => ({
-  schemaVersion: 1,
-  envelope: { input: 'aa', producer: 'bb', tables: 'cc', codebook: 'dd' },
-  documents: Object.entries(KIND).map(([id, kind]) => ({ id, kind })),
-  coverage: Object.keys(TEXT).map((key) => {
-    const [document = '', n = ''] = key.split(':');
-    return {
-      document,
-      sentence: Number(n),
-      text: TEXT[key] ?? '',
-      form: (FORM[key] ?? 'advice') as NetworkAsset['coverage'][number]['form'],
-      occurrences: Object.values(O)
-        .filter((o) => o.document === document && o.sentence === Number(n))
-        .map((o) => o.key),
-    };
-  }),
-  occurrences: Object.values(O),
-  lines: [
-    {
-      id: 'line:1',
-      source: 'acute-pain',
-      target: 'opioid-therapy',
-      reading: 'should not consider',
-      kind: 'recommendation',
-      superseded: false,
-      guarded: false,
-      occurrences: [O.o1.key],
-    },
-    {
-      id: 'line:2',
-      source: 'acute-pain',
-      target: 'follow-up',
-      reading: 'should schedule',
-      kind: 'recommendation',
-      superseded: false,
-      guarded: false,
-      occurrences: [O.o2.key],
-    },
-    {
-      id: 'line:3',
-      source: 'naloxone',
-      target: 'follow-up',
-      reading: 'should schedule',
-      kind: 'recommendation',
-      superseded: false,
-      guarded: false,
-      occurrences: [O.o2.key],
-    },
-    {
-      id: 'line:4',
-      source: 'acute-pain',
-      target: 'opioid-therapy',
-      reading: 'can lead to',
-      kind: 'supporting',
-      superseded: false,
-      guarded: false,
-      occurrences: [O.o5.key, O.o6.key],
-    },
-  ],
-  loops: [
-    {
-      id: 'loop:1',
-      concept: 'naloxone',
-      reading: 'should offer',
-      kind: 'implementation',
-      superseded: false,
-      guarded: false,
-      occurrences: [O.o3.key],
-    },
-    {
-      id: 'loop:2',
-      concept: 'opioid-therapy',
-      reading: 'should obtain',
-      kind: 'implementation',
-      superseded: true,
-      guarded: true,
-      occurrences: [O.o9.key],
-    },
-  ],
-  statements: [
-    {
-      id: 'st:1',
-      form: 'eventless',
-      sentence: 's1:3',
-      occurrences: [],
-      concepts: ['odd'],
-      document: null,
-    },
-    {
-      id: 'st:2',
-      form: 'shared',
-      sentence: 's1:4',
-      occurrences: [O.o7.key, O.o8.key],
-      concepts: ['naloxone', 'follow-up'],
-      document: null,
-    },
-  ],
-  examples: [
-    {
-      occurrence: O.o4.key,
-      sentence: 'i1:2',
-      items: ['overdose-sign-example', 'slow-breathing-example'],
-    },
-  ],
-  concepts: [
-    { id: 'acute-pain', label: 'acute pain', class: 'condition' },
-    { id: 'follow-up', label: 'follow up', class: 'care' },
-    { id: 'naloxone', label: 'naloxone', class: 'safeguard' },
-    { id: 'odd', label: 'odd', class: null },
-    { id: 'opioid-therapy', label: 'opioid therapy', class: 'opioid' },
-    { id: 'recommendation', label: 'recommendation', class: 'guideline' },
-  ],
-  boundaries: {
-    concept: 'recommendation',
-    reading: 'recommendations do not apply',
-    conditions: [
-      { id: 's1:5', text: TEXT['s1:5'] ?? '', sources: [{ document: 's1', sentence: 5 }] },
-    ],
-    lines: [{ condition: 's1:5', source: 'acute-pain' }],
-  },
-  classes: [
-    { id: 'condition', filled: true },
-    { id: 'opioid', filled: true },
-    { id: 'safeguard', filled: true },
-    { id: 'care', filled: true },
-    { id: 'guideline', filled: false },
-  ],
-});
-const tinyLayout = (network: NetworkAsset): LayoutAsset => ({
-  schemaVersion: 1,
-  envelope: { digest: 'ee', parts: {}, network: { ...network.envelope } },
-  nodes: network.concepts.map((c, i) => ({
-    id: c.id,
-    x: i * 100,
-    y: 0,
-    label: [c.label],
-    W: 60,
-    H: 16,
-    reveal: 0,
-    degree: 0,
-    component: 0,
-  })),
-  blocks: [],
-  focus: {
-    'concept:acute-pain': [
-      ['acute-pain', 0, 0],
-      ['follow-up', 10, 80],
-      ['opioid-therapy', 90, 80],
-    ],
-    'rule:r1:2': [
-      ['acute-pain', 0, 0],
-      ['follow-up', 40, 80],
-      ['naloxone', 80, 0],
-    ],
-  },
-});
 const ids = (rows: readonly { readonly id: string }[]): string[] => rows.map((r) => r.id);
 const view = (spec: ViewSpec, kinds = ALL, asset = tiny()) => {
   const out = viewOf(indexNetwork(asset), spec, kinds);
@@ -800,6 +581,143 @@ describe('helpers', () => {
   });
 });
 
+describe('M11 trace drawing', () => {
+  it('M11.1 a trace lays out the ends of its lines and the concepts of its loops, sorted, without a subject', () => {
+    expect(focusInputOf(view({ kind: 'trace', lines: [10, 20, 30] }))).toEqual({
+      subject: null,
+      ids: ['acute-pain', 'follow-up', 'naloxone', 'opioid-therapy'],
+      lines: [
+        { source: 'acute-pain', target: 'opioid-therapy' },
+        { source: 'acute-pain', target: 'follow-up' },
+        { source: 'naloxone', target: 'follow-up' },
+      ],
+    });
+  });
+
+  it('M11.1 a loop alone gives its concept and no line, an empty trace nothing', () => {
+    expect(focusInputOf(view({ kind: 'trace', lines: [90] }))).toEqual({
+      subject: null,
+      ids: ['opioid-therapy'],
+      lines: [],
+    });
+    expect(focusInputOf(view({ kind: 'trace', lines: [999] }))).toEqual({
+      subject: null,
+      ids: [],
+      lines: [],
+    });
+  });
+
+  it('M11.2 gives each layout node its label box', () => {
+    const asset = tiny();
+    expect([...sizesOf(tinyLayout(asset))]).toEqual(
+      asset.concepts.map((c) => [c.id, { W: 60, H: 16 }]),
+    );
+  });
+
+  it('M11.3 a trace draws its laid-out nodes and its lines, and nothing before they exist', () => {
+    const asset = tiny();
+    const scene = sceneOf(asset, tinyLayout(asset));
+    if (scene === null) throw new Error('no scene');
+    const spec: ViewSpec = { kind: 'trace', lines: [10, 30] };
+    const traced = view(spec);
+    const nodes: (readonly [string, number, number])[] = [
+      ['acute-pain', 0, 0],
+      ['naloxone', 5, 5],
+      ['opioid-therapy', 9, 9],
+    ];
+    expect(canvasOf(spec, traced, scene, nodes)).toEqual({
+      kind: 'focus',
+      scene,
+      subject: null,
+      nodes,
+      lines: ['line:1'],
+    });
+    expect(canvasOf(spec, traced, scene)).toBeNull();
+    expect(canvasOf(spec, traced, scene, null)).toBeNull();
+  });
+
+  it('M11.3 laid-out nodes change no other view', () => {
+    const asset = tiny();
+    const scene = sceneOf(asset, tinyLayout(asset));
+    if (scene === null) throw new Error('no scene');
+    const nodes: (readonly [string, number, number])[] = [['odd', 1, 2]];
+    const spec: ViewSpec = { kind: 'concept', concept: 'acute-pain' };
+    expect(canvasOf(spec, view(spec), scene, nodes)).toEqual(canvasOf(spec, view(spec), scene));
+    expect(canvasOf({ kind: 'full' }, view({ kind: 'full' }), scene, nodes)).toEqual({
+      kind: 'full',
+      scene,
+    });
+    expect(canvasOf({ kind: 'boundaries' }, view({ kind: 'boundaries' }), scene, nodes)).toBeNull();
+  });
+});
+
+describe('M12 groups', () => {
+  it('M12.1 splits a concept view into lines from it, advice about it and lines to it', () => {
+    const of = (concept: string) => {
+      const groups = groupsOf(view({ kind: 'concept', concept }).relations, concept);
+      return { from: ids(groups.from), about: ids(groups.about), to: ids(groups.to) };
+    };
+    expect(of('acute-pain')).toEqual({ from: ['line:1', 'line:2', 'line:4'], about: [], to: [] });
+    expect(of('opioid-therapy')).toEqual({ from: [], about: ['loop:2'], to: ['line:1', 'line:4'] });
+    expect(of('naloxone')).toEqual({ from: ['line:3'], about: ['loop:1'], to: [] });
+    expect(of('follow-up')).toEqual({ from: [], about: [], to: ['line:2', 'line:3'] });
+  });
+});
+
+describe('M13 most connected', () => {
+  it('M13.1 ranks by line count, then label, and leaves out a concept without a line', () => {
+    const index = indexNetwork(tiny());
+    const top = (n: number): string[] => topConcepts(index, n).map((c) => c.id);
+    expect(top(3)).toEqual(['acute-pain', 'follow-up', 'opioid-therapy']);
+    expect(top(10)).toEqual(['acute-pain', 'follow-up', 'opioid-therapy', 'naloxone']);
+    expect(top(0)).toEqual([]);
+  });
+});
+
+describe('M14 law links', () => {
+  it('M14.4 a law address is a link only when it is a web address', () => {
+    expect(linkOf('https://example.test/act#s1')).toBe('https://example.test/act#s1');
+    expect(linkOf('http://example.test/act')).toBe('http://example.test/act');
+    for (const other of [
+      'javascript:alert(1)',
+      'data:text/html,x',
+      '/relative/path',
+      'act.html',
+      '',
+    ])
+      expect(linkOf(other), other).toBeNull();
+  });
+});
+
+describe('M15 grade sentences', () => {
+  it('M15.1 holds each document grade sentences, and none for a document without one', () => {
+    const index = indexNetwork(tiny());
+    expect(index.grades.get('r1')).toEqual([
+      { sentence: 'r1:3', document: 'r1', number: 3, text: TEXT['r1:3'], starts: [] },
+    ]);
+    expect(index.grades.get('i1') ?? []).toEqual([]);
+    expect(index.grades.get('s1') ?? []).toEqual([]);
+  });
+});
+
+describe('M14 fills and superseded relations', () => {
+  it('M14.1 a concept takes its class fill only when the asset marks the class filled', () => {
+    const index = indexNetwork(tiny());
+    expect(fillOf(index, 'acute-pain')).toBe('--concept-condition');
+    expect(fillOf(index, 'naloxone')).toBe('--concept-safeguard');
+    expect(fillOf(index, 'recommendation')).toBe('--concept-other');
+    expect(fillOf(index, 'odd')).toBe('--concept-other');
+    expect(fillOf(index, 'no-such-concept')).toBe('--concept-other');
+  });
+
+  it('M14.2 lists the superseded relations of the kinds switched on', () => {
+    const index = indexNetwork(tiny());
+    expect(ids(supersededOf(index, ALL))).toEqual(['loop:2']);
+    expect(ids(supersededOf(index, only('implementation')))).toEqual(['loop:2']);
+    expect(supersededOf(index, only('recommendation', 'supporting'))).toEqual([]);
+  });
+});
+
 const setsOf = (geometry as unknown as { focusSets?: typeof focus.focusSets }).focusSets;
 
 describe('M9 one set definition', () => {
@@ -1022,6 +940,83 @@ describe('the shipped asset', () => {
           searchNetwork(index, concept.label.toUpperCase(), 5).concepts[0]?.label.toLowerCase(),
         ).toBe(concept.label.toLowerCase());
       }),
+    );
+  });
+  it('M12.2 every relation of a concept view falls in exactly one group, by its own ends', () => {
+    holds(
+      fc.property(fc.constantFrom(...shipped.concepts), ({ id }) => {
+        const relations = viewOf(index, { kind: 'concept', concept: id }, ALL)?.relations ?? [];
+        const groups = groupsOf(relations, id);
+        expect([...groups.from, ...groups.about, ...groups.to].map((r) => r.id).sort()).toEqual(
+          ids(relations).sort(),
+        );
+        expect(groups.from.every((r) => r.form === 'line' && r.source === id)).toBe(true);
+        expect(groups.about.every((r) => r.form === 'loop' && r.target === id)).toBe(true);
+        expect(
+          groups.to.every((r) => r.form === 'line' && r.target === id && r.source !== id),
+        ).toBe(true);
+      }),
+    );
+  });
+
+  it('M13.2 the most connected concepts are a raw recount of the line ends', () => {
+    const count = new Map<string, number>();
+    for (const line of shipped.lines)
+      for (const end of new Set([line.source, line.target]))
+        count.set(end, (count.get(end) ?? 0) + 1);
+    const label = new Map(shipped.concepts.map((c) => [c.id, c.label]));
+    const want = [...count]
+      .sort(([a, n], [b, m]) => m - n || ((label.get(a) ?? '') < (label.get(b) ?? '') ? -1 : 1))
+      .map(([id]) => id);
+    expect(topConcepts(index, 12).map((c) => c.id)).toEqual(want.slice(0, 12));
+    expect(topConcepts(index, shipped.concepts.length)).toHaveLength(want.length);
+  });
+
+  it('M14.3 a shipped concept takes a declared fill, and the superseded relations are the flagged records', () => {
+    const filled = new Set(shipped.classes.filter((c) => c.filled).map((c) => c.id));
+    for (const concept of shipped.concepts)
+      expect(fillOf(index, concept.id), concept.id).toBe(
+        concept.class !== null && filled.has(concept.class)
+          ? `--concept-${concept.class}`
+          : '--concept-other',
+      );
+    expect(ids(supersededOf(index, ALL))).toEqual(
+      [...shipped.lines, ...shipped.loops].filter((l) => l.superseded).map((l) => l.id),
+    );
+  });
+
+  it('M15.2 every shipped grade sentence is held under its document', () => {
+    const rows = shipped.coverage.filter((row) => row.form === 'grade');
+    expect(rows.length).toBeGreaterThan(0);
+    expect(
+      [...index.grades].flatMap(([document, refs]) =>
+        refs.map((ref) => [document, ref.document, ref.number, ref.text]),
+      ),
+    ).toEqual(rows.map((row) => [row.document, row.document, row.sentence, row.text]));
+  });
+
+  it('M11.4 a trace of any occurrence lays out exactly the concepts its relations name', () => {
+    holds(
+      fc.property(
+        fc.constantFrom(...shipped.occurrences.filter((o) => o.lines.length > 0)),
+        (o) => {
+          const traced = viewOf(index, { kind: 'trace', lines: o.lines }, ALL);
+          if (traced === null) throw new Error('no trace view');
+          const input = focusInputOf(traced);
+          const named = new Set(
+            traced.relations.flatMap((r) =>
+              r.source === null ? [r.target] : [r.source, r.target],
+            ),
+          );
+          expect(input.subject).toBeNull();
+          expect(input.ids).toEqual([...named].sort());
+          expect(input.lines).toEqual(
+            traced.relations
+              .filter((r) => r.form === 'line')
+              .map((r) => ({ source: r.source, target: r.target })),
+          );
+        },
+      ),
     );
   });
 });
