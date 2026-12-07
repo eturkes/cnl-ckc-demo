@@ -52,9 +52,9 @@ import {
   K3_FAN_CONTROLS,
   PHASES,
   fanCase,
-  faultKey,
   primitiveCase,
 } from './layout-budget/k3.mjs';
+import { beyondClean } from './layout-budget/fidelity.mjs';
 import {
   K3_SCENE_CONTROLS,
   loadAssets,
@@ -2253,7 +2253,7 @@ const layersControlled = async (vp, label) => {
 const writeRecord = () => {
   writeFileSync(
     join(out, 'run.json'),
-    `${JSON.stringify({ assumption: ASSUMPTION, arms: armRecord, fidelity: fidelityRecord, lock, schedules, refusedLocks, sets, overhead, stopRule, batches, claims }, null, 1)}\n`,
+    `${JSON.stringify({ assumption: ASSUMPTION, arms: armRecord, fidelity: fidelityRecord, lock, schedules, refusedLocks, sets, overhead, stopRule, batches, claims }, (_k, v) => (v instanceof Map || v instanceof Set ? undefined : /** @type {unknown} */ (v)), 1)}\n`,
   );
 };
 
@@ -2383,7 +2383,7 @@ const fidelityCell = async (vp, theme) => {
         sceneViews.map((v) => v.key),
       ),
     );
-    /** @type {{ fault: string, expect: string | null, cases: { name: string, phase: number, faults: string[] }[] }[]} */
+    /** @type {{ fault: string, expect: string | null, cases: { name: string, phase: number, faults: string[], marks: Map<string, number[]> }[] }[]} */
     const controls = [];
     if (campaignArm === 'canvas') {
       for (const [fault, expect] of Object.entries(scenesOnly ? {} : K3_CONTROLS))
@@ -2481,21 +2481,17 @@ const fidelityCell = async (vp, theme) => {
     );
   const cases = [...unit.positives, ...unit.fanPositives, ...unit.scenePositives];
   const failed = cases.filter((c) => c.faults.length > 0);
-  // A control fires only on a fault its clean case (same fixture, phase and cell) does not report: a
-  // reference that already misses a predicate there cannot vouch for that predicate's firing.
-  /** @param {string} name @param {number} phase */
-  const cleanKeys = (name, phase) =>
-    new Set(
-      cases
-        .filter((c) => c.name === name && c.phase === phase)
-        .flatMap((c) => c.faults.map(faultKey)),
-    );
+  // A control fires only beyond its clean case (same fixture, phase and cell; `beyondClean`, scientist-7
+  // S4): a reference that already misses a predicate there cannot vouch for that predicate's firing.
   for (const control of unit.controls) {
     const expect = control.expect === null ? null : new RegExp(control.expect, 'u');
-    const graded = control.cases.map((c) => {
-      const clean = cleanKeys(c.name, c.phase);
-      return { c, fired: c.faults.filter((f) => !clean.has(faultKey(f))) };
-    });
+    const graded = control.cases.map((c) => ({
+      c,
+      fired: beyondClean(
+        c,
+        cases.find((clean) => clean.name === c.name && clean.phase === c.phase),
+      ),
+    }));
     // A null expectation is a legal-permutation positive: no case may add a fault.
     const missed = graded.filter(({ fired }) =>
       expect === null ? fired.length > 0 : !fired.some((f) => expect.test(f)),

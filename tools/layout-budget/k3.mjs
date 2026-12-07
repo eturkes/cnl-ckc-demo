@@ -7,6 +7,7 @@ import {
   BOUNDS,
   R6,
   bandCheck,
+  bandFaults,
   curveSlabs,
   expectLine,
   massFaults,
@@ -42,20 +43,18 @@ export const K3_CONTROLS = Object.freeze({
   narrow: /^slab \d+ width off/u,
   'no-head': /^head: mass off/u,
   'no-stroke': /^slab \d+ width off/u,
-  'edge-colour': /^band: /u,
-  'dot-colour': /^band: /u,
-  'stale-camera': /^band: /u,
+  'edge-colour': /^band edge: /u,
+  'dot-colour': /^band dots: /u,
+  'stale-camera': /^band (?:edge|dots|background): /u,
 });
 /**
- * A fault's predicate and place without its measured value — `curve 0 slab 11 width`, `head: mass`,
- * `band: solid pixels` — so a control's faults compare with its clean case's.
+ * A head's reach from its tip, device px: every 7 × 6 CSS px head at a tip, whatever its tangent, lies
+ * inside this radius (+ the 1 px band). A band miss counts as a tip's only within it (scientist-7 S4: a
+ * background pixel 26.8 px from a tip once earned `wrong-tangent` credit through a (7 + 3) px window).
  *
- * @param {string} fault
+ * @param {number} dpr
  */
-export const faultKey = (fault) =>
-  (fault.split(' off ')[0] ?? fault)
-    .replace(/^(band|tip [pq]): \d+ solid pixels.*$/u, '$1: solid pixels')
-    .replace(/^(repeat|capture): \d+ .*$/u, '$1');
+export const headReach = (dpr) => (R6.arrowLength + 3) * dpr; // RED-WITNESS old window
 /** Graded phases, then the held-out ones (K3b). */
 export const PHASES = Object.freeze([0, 0.5, 0.25, 0.75]);
 
@@ -243,11 +242,12 @@ export const primitiveCase = async (h, name, phase) => {
     image,
     origin,
     [
-      { colour: edge, prims: [line.stroke, line.head] },
-      { colour: dotFill, prims: dots },
+      { colour: edge, prims: [line.stroke, line.head], name: 'edge' },
+      { colour: dotFill, prims: dots, name: 'dots' },
     ],
     surface,
   );
+  const marks = bandFaults(band);
   if (line.stroke.kind !== 'stroke') throw new Error('a straight fixture drew a curve');
   const length = Math.hypot(line.stroke.b.x - line.stroke.a.x, line.stroke.b.y - line.stroke.a.y);
   const strokeMetrics = slabs(image, origin, line.stroke, {
@@ -321,11 +321,7 @@ export const primitiveCase = async (h, name, phase) => {
     ...(integrity !== null && integrity !== 0
       ? [`capture: ${String(integrity)} channels differ from the backing`]
       : []),
-    ...(band.over > 0
-      ? [
-          `band: ${String(band.over)} solid pixels off by up to ${String(band.worst)} codes, first at ${JSON.stringify(band.first)}`,
-        ]
-      : []),
+    ...marks.keys(),
     ...strokeFaults(strokeMetrics),
     ...massFaults('head', head),
     ...dotMass.flatMap((d) => massFaults(`dot ${d.id}`, d.m)),
@@ -333,6 +329,8 @@ export const primitiveCase = async (h, name, phase) => {
   return {
     name,
     phase,
+    marks,
+    off: new Set(band.keys.keys()),
     heldOut: phase === 0.25 || phase === 0.75,
     camera,
     cameraOff,
@@ -367,11 +365,11 @@ export const FANS = Object.freeze({
  */
 export const K3_FAN_CONTROLS = Object.freeze({
   'fan-flat': {
-    expect: /^(?:curve \d+ slab \d+ (?:centre|width) off|band: )/u,
+    expect: /^(?:curve \d+ slab \d+ (?:centre|width) off|band (?:edge|background): )/u,
     fans: ['one3', 'mixed31', 'wide26', 'tight26'],
   },
   'fan-chords': {
-    expect: /^(?:curve \d+ slab \d+ (?:centre|width) off|band: )/u,
+    expect: /^(?:curve \d+ slab \d+ (?:centre|width) off|band (?:edge|background): )/u,
     fans: ['one3', 'mixed31', 'wide26', 'tight26'],
   },
   'wrong-tangent': {
@@ -455,20 +453,17 @@ export const fanCase = async (h, kind, phase) => {
     );
     const strokes = lines.map((l) => l.stroke);
     const heads = lines.map((l) => l.head);
-    const faults = [];
     const band = bandCheck(
       image,
       origin,
       [
-        { colour: edge, prims: [...strokes, ...heads] },
-        { colour: dotFill, prims: dots },
+        { colour: edge, prims: [...strokes, ...heads], name: 'edge' },
+        { colour: dotFill, prims: dots, name: 'dots' },
       ],
       surface,
     );
-    if (band.over > 0)
-      faults.push(
-        `band: ${String(band.over)} solid pixels off by up to ${String(band.worst)} codes, first at ${JSON.stringify(band.first)}`,
-      );
+    const marks = bandFaults(band);
+    const faults = [...marks.keys()];
     let measured = 0;
     for (const [i, l] of lines.entries()) {
       const others = [...strokes.filter((_, j) => j !== i), ...heads, ...dots];
@@ -508,13 +503,22 @@ export const fanCase = async (h, kind, phase) => {
           bg: surface,
         });
         faults.push(...massFaults(`tip ${end}`, m));
-        // A wrong head shows first as solid pixels off inside its tip's window (at DPR 1 its mass can stay
-        // within 10 %): the band's misses there are this tip's.
-        const near = band.off.filter((q) => Math.hypot(q.x - tip.x, q.y - tip.y) <= r).length;
-        if (near > 0) faults.push(`tip ${end}: ${String(near)} solid pixels off in its window`);
+        // A wrong head shows first as solid pixels off inside its reach (at DPR 1 its mass can stay within
+        // 10 %): the band's misses there are this tip's.
+        const reach = headReach(dpr);
+        const near = [...band.keys.keys()].filter(
+          (key) =>
+            Math.hypot((key % image.width) + 0.5 - tip.x, Math.floor(key / image.width) + 0.5 - tip.y) <=
+            reach,
+        );
+        if (near.length > 0) {
+          const fault = `tip ${end}: ${String(near.length)} solid pixels off in its head's reach`;
+          faults.push(fault);
+          marks.set(fault, near);
+        }
         return { end, m };
       });
-    return { reversed: taken.map((k) => slots[k]), faults, measured, band, tips };
+    return { reversed: taken.map((k) => slots[k]), faults, measured, band, tips, marks };
   });
   const passing = golds.find((g) => g.faults.length === 0);
   const best = passing ?? [...golds].sort((a, b) => a.faults.length - b.faults.length)[0];
@@ -526,6 +530,8 @@ export const fanCase = async (h, kind, phase) => {
     assignment: passing === undefined ? null : passing.reversed,
     measured: best.measured,
     band: best.band,
+    marks: best.marks,
+    off: new Set(best.band.keys.keys()),
     tips: best.tips.map((t) => ({
       end: t.end,
       error: t.m.error,

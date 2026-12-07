@@ -162,7 +162,7 @@ export const R6 = Object.freeze({ rimGap: 1, step: 10, arrowLength: 7, arrowHalf
  *   | { kind: 'polygon', p: Point[] }
  *   | { kind: 'disk', c: Point, r: number }} Primitive
  * @typedef {{ a: Point, b: Point, h: number, start: boolean, end: boolean }} Piece  a curve piece; start/end = a true (butt) end
- * @typedef {{ colour: readonly number[], prims: Primitive[] }} Group  one paint colour, union of its primitives
+ * @typedef {{ colour: readonly number[], prims: Primitive[], name?: string }} Group  one paint colour, union of its primitives; `name` = what a band miss there is filed under (default `group <k>`)
  */
 
 /** @param {Point} a @param {Point} c @param {Point} b @param {number} t */
@@ -434,7 +434,9 @@ export const gridCoverage = (grid, px, py) => {
  * @param {Uint8Array} [exempt]  1 per image pixel graded elsewhere (label ink, unordered dot overlaps)
  */
 export const bandCheck = (image, offset, groups, bg, exempt) => {
-  const layers = [...groups].reverse().map((g) => ({ colour: g.colour, grid: gridOf(g.prims, 1) }));
+  const layers = [...groups]
+    .map((g, k) => ({ colour: g.colour, grid: gridOf(g.prims, 1), name: g.name ?? `group ${String(k)}` }))
+    .reverse();
   let worst = 0;
   /** @type {{ x: number, y: number, want: string } | null} */
   let worstAt = null;
@@ -444,6 +446,10 @@ export const bandCheck = (image, offset, groups, bg, exempt) => {
   let first = null;
   /** Pixel centres off their solid colour, device px (the first 4096), so a caller can localize them. @type {{ x: number, y: number }[]} */
   const off = [];
+  /** Every off pixel's image index (py × width + px) with what it should have shown: a control's misses compare with its clean case's pixel by pixel. @type {Map<number, string>} */
+  const keys = new Map();
+  /** Per expected solid (`background` or a group's name): its off pixels, their worst error, the first. @type {Record<string, { n: number, worst: number, first: { x: number, y: number } }>} */
+  const by = {};
   for (let py = 0; py < image.height; py++)
     for (let px = 0; px < image.width; px++) {
       if (exempt?.[py * image.width + px] === 1) continue;
@@ -452,7 +458,7 @@ export const bandCheck = (image, offset, groups, bg, exempt) => {
       /** @type {readonly number[] | null} */
       let want = bg;
       let label = 'background';
-      for (const [k, layer] of layers.entries()) {
+      for (const layer of layers) {
         const d = layer.grid.sdf(x, y);
         if (Math.abs(d) <= 1) {
           want = null;
@@ -460,7 +466,7 @@ export const bandCheck = (image, offset, groups, bg, exempt) => {
         }
         if (d < 0) {
           want = layer.colour;
-          label = `group ${String(layers.length - 1 - k)}`;
+          label = layer.name;
           break;
         }
       }
@@ -478,9 +484,61 @@ export const bandCheck = (image, offset, groups, bg, exempt) => {
         over += 1;
         first ??= { x: px + offset.x, y: py + offset.y, want: label };
         if (off.length < 4096) off.push({ x, y });
+        keys.set(py * image.width + px, label);
+        const row = (by[label] ??= { n: 0, worst: 0, first: { x: px + offset.x, y: py + offset.y } });
+        row.n += 1;
+        row.worst = Math.max(row.worst, error);
       }
     }
-  return { worst, worstAt, over, solid, first, off };
+  return { worst, worstAt, over, solid, first, off, keys, by };
+};
+
+/**
+ * A band reading's faults, one per expected solid — `band edge: …`, `band background: …` — each with
+ * the image indices of its off pixels (`marks`), so a control's misses compare with its clean case's
+ * pixel by pixel and a planted colour is refused where it was planted.
+ *
+ * @param {ReturnType<typeof bandCheck>} band
+ */
+export const bandFaults = (band) => {
+  /** @type {Map<string, number[]>} */
+  const marks = new Map();
+  for (const [label, row] of Object.entries(band.by))
+    marks.set(
+      `band ${label}: ${String(row.n)} solid pixels off by up to ${String(row.worst)} codes, first at ${JSON.stringify(row.first)}`,
+      [...band.keys].filter(([, want]) => want === label).map(([key]) => key),
+    );
+  return marks;
+};
+
+/**
+ * A fault's predicate and place without its measured value — `curve 0 slab 11 width`, `head: mass`,
+ * `band edge: solid pixels` — so a control's faults compare with its clean case's.
+ *
+ * @param {string} fault
+ */
+export const faultKey = (fault) =>
+  (fault.split(' off ')[0] ?? fault)
+    .replace(/^(band [^:]+|[^:]*tip(?: [pq])?): \d+ solid pixels.*$/u, '$1: solid pixels')
+    .replace(/^(repeat|capture): \d+ .*$/u, '$1');
+
+/**
+ * The faults a control case reports BEYOND its clean case (scientist-7 S4) — same fixture, phase and
+ * cell, the plant its only difference. A metric fault counts under a key the clean case lacks; a pixel
+ * fault (a band or tip-reach miss, listed in `marks`) counts only through an off pixel the clean
+ * capture shows right, so a miss the reference already makes, or one elsewhere in the image, vouches
+ * for nothing. A control without its clean case fires nothing.
+ *
+ * @param {{ faults: readonly string[], marks: ReadonlyMap<string, readonly number[]> }} control
+ * @param {{ faults: readonly string[], off: ReadonlySet<number> } | undefined} clean
+ */
+export const beyondClean = (control, clean) => {
+  if (clean === undefined) return [];
+  const keys = new Set(clean.faults.map(faultKey));
+  return control.faults.filter((f) => {
+    const pixels = control.marks.get(f);
+    return pixels === undefined ? !keys.has(faultKey(f)) : !keys.has(faultKey(f)); // RED-WITNESS old rule
+  });
 };
 
 /**

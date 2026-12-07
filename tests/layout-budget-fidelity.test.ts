@@ -5,19 +5,25 @@ import { deflateSync } from 'node:zlib';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
+import { METRICS, frameFull } from '../src/network/geometry.ts';
 import {
   BOUNDS,
+  R6,
   alphaOf,
   bandCheck,
+  beyondClean,
   curve as curveOf,
   curveSlabs,
   expectLine,
+  gridCoverage,
+  gridOf,
   massFaults,
   massOf,
   sdf,
   slabs,
   strokeFaults,
 } from '../tools/layout-budget/fidelity.mjs';
+import { K3_FAN_CONTROLS, fanCase, headReach } from '../tools/layout-budget/k3.mjs';
 import { decodePng } from '../tools/layout-budget/png.mjs';
 import { holds } from './support/property';
 
@@ -492,4 +498,136 @@ describe("g4d K3's predicates", () => {
     edge.rgba[4 * (17 * 80 + 10)] = 0;
     expect(bandCheck(edge, { x: 0, y: 0 }, groups, BG).over).toBe(0);
   });
+});
+
+describe("g4d K3's control rule (scientist-7 S4)", () => {
+  const CSS = { width: 200, height: 160 };
+  const DPR = 2;
+  type Scene = Parameters<Parameters<typeof fanCase>[0]['show']>[0];
+  /**
+   * The `one3` fan as a renderer would composite it, painted from R6 at the fit the scene's corners
+   * fix: three p → q lines at slots −1, 0, 1, their heads along the last tangent (or, planted, along
+   * the chord), the dots over them.
+   */
+  const paintFan = (scene: Scene, chordHeads: boolean) => {
+    const camera = frameFull(scene.layout, CSS);
+    const at = (id: string) => {
+      const n = scene.layout.nodes.find((m) => m.id === id);
+      if (n === undefined) throw new Error(`no ${id}`);
+      return { x: n.x * camera.zoom + camera.pan.x, y: n.y * camera.zoom + camera.pan.y };
+    };
+    const lines = [-1, 0, 1].map((bend) =>
+      expectLine({
+        a: at('p'),
+        b: at('q'),
+        radius: METRICS.dot / 2,
+        bend,
+        dpr: DPR,
+        lineWidth: METRICS.lineWidth,
+      }),
+    );
+    const tip = (lines[0] as (typeof lines)[number]).tip;
+    const p = { x: at('p').x * DPR, y: at('p').y * DPR };
+    const u = { x: (tip.x - p.x) / Math.hypot(tip.x - p.x, tip.y - p.y), y: 0 };
+    const L = R6.arrowLength * DPR;
+    const W = R6.arrowHalfWidth * DPR;
+    const chord: Prim = {
+      kind: 'polygon',
+      p: [tip, { x: tip.x - u.x * L, y: tip.y + W }, { x: tip.x - u.x * L, y: tip.y - W }],
+    };
+    const edge = gridOf(
+      lines.flatMap((l) => [l.stroke, chordHeads && l.stroke.kind === 'curve' ? chord : l.head]),
+      0,
+    );
+    const dots = gridOf(
+      scene.layout.nodes.map((n) => ({
+        kind: 'disk' as const,
+        c: { x: at(n.id).x * DPR, y: at(n.id).y * DPR },
+        r: (METRICS.dot / 2) * DPR,
+      })),
+      0,
+    );
+    const image = paint(CSS.width * DPR, CSS.height * DPR, [
+      { colour: FG, cover: (px, py) => gridCoverage(edge, px, py) },
+      { colour: DOT, cover: (px, py) => gridCoverage(dots, px, py) },
+    ]);
+    return { image, tip };
+  };
+  /** `fanCase` over a page that composites `paintFan`, with `plant` moving pixels afterwards. */
+  const graded = async (
+    chordHeads: boolean,
+    plant: (rgba: Uint8Array, key: (dx: number, dy: number) => number) => void = () => undefined,
+  ) => {
+    let shown: Scene | null = null;
+    const page = {
+      evaluate: (fn: unknown, arg?: string) => {
+        if (arg !== undefined)
+          return Promise.resolve(
+            arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
+          );
+        if (String(fn).includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...CSS });
+        return Promise.resolve(frameFull((shown as Scene).layout, CSS));
+      },
+      screenshot: () => {
+        const { image, tip } = paintFan(shown as Scene, chordHeads);
+        plant(
+          image.rgba,
+          (dx, dy) => 4 * (Math.floor(tip.y + dy) * image.width + Math.floor(tip.x + dx)),
+        );
+        return Promise.resolve(encodePng(image.width, image.height, 4, image.rgba, [0]));
+      },
+    };
+    return fanCase(
+      {
+        page: page as never,
+        dpr: DPR,
+        show: (scene) => {
+          shown = scene;
+          return Promise.resolve();
+        },
+        refuse: (message) => {
+          throw new Error(message);
+        },
+        integrity: false,
+        drawn: () => Promise.resolve(),
+        save: () => undefined,
+      },
+      'one3',
+      0,
+    );
+  };
+  const tipFault = K3_FAN_CONTROLS['wrong-tangent'].expect;
+  const off = (rgba: Uint8Array, i: number) => {
+    rgba[i] = (rgba[i] ?? 0) - 3;
+  };
+
+  it(
+    'F11 a tip control fires on a pixel the plant moved inside the head reach — never on a miss past it, nor on one the clean capture already makes',
+    { timeout: 30_000 },
+    async () => {
+      const clean = await graded(false);
+      expect(clean.faults).toEqual([]);
+      // Heads along the chord: the planted fault itself fires at its tip.
+      const wrong = await graded(true);
+      expect(beyondClean(wrong, clean).some((f) => tipFault.test(f))).toBe(true);
+      // One background pixel 18 px above the tip: past any head's reach (16.2 px at DPR 2), inside the
+      // old (7 + 3) px window. The band names it; the tip takes no credit for it.
+      const far = await graded(false, (rgba, key) => off(rgba, key(0, -18)));
+      expect(far.faults.some((f) => f.startsWith('band background: 1 solid pixels off'))).toBe(true);
+      expect.soft(beyondClean(far, clean).filter((f) => tipFault.test(f))).toEqual([]);
+      // A miss the clean capture already makes inside the reach vouches for nothing…
+      const stale = await graded(false, (rgba, key) => off(rgba, key(0, -13)));
+      expect(stale.faults.some((f) => tipFault.test(f))).toBe(true);
+      expect(beyondClean(stale, stale)).toEqual([]);
+      // …while a second, new miss beside it fires, whatever the clean capture misses elsewhere.
+      const both = await graded(false, (rgba, key) => {
+        off(rgba, key(0, -13));
+        off(rgba, key(0, 13));
+      });
+      expect.soft(beyondClean(both, stale).some((f) => tipFault.test(f))).toBe(true);
+      expect(headReach(DPR)).toBeLessThan(18);
+      // A control without its clean case fires nothing.
+      expect(beyondClean(wrong, undefined)).toEqual([]);
+    },
+  );
 });
