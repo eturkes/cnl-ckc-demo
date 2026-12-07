@@ -13,10 +13,10 @@
     relations: readonly Relation[];
     onconcept: (id: string) => void;
     onrule: (sentence: string) => void;
-    /** Off where the view already heads its panel with the one sentence its relations come from. */
-    sentences?: boolean;
+    /** The rule the view is open on: the panel heads with its sentence, so no item repeats it or links to it. */
+    current?: string | null;
   }
-  let { index, relations, onconcept, onrule, sentences = true }: Props = $props();
+  let { index, relations, onconcept, onrule, current = null }: Props = $props();
   const t = $derived(messages.current);
 
   const PAGE = 30;
@@ -35,6 +35,7 @@
             },
       rules: relation.rules.map((rule) => ({
         sentence: rule.sentence,
+        open: rule.sentence === current,
         text: rule.text,
         control: t.TEXT.networkOpenRule(rule.document, rule.number),
         starts:
@@ -86,17 +87,17 @@
         {/if}
       </ul>
       {#each rules as rule (rule.sentence)}
-        {#if sentences}
+        {#if !rule.open}
           <p class="sentence" data-rule-text={rule.sentence}>{rule.text}</p>
+          <button
+            type="button"
+            class="open"
+            data-rule-control={rule.sentence}
+            onclick={() => {
+              onrule(rule.sentence);
+            }}>{rule.control}</button
+          >
         {/if}
-        <button
-          type="button"
-          class="open"
-          data-rule-control={rule.sentence}
-          onclick={() => {
-            onrule(rule.sentence);
-          }}>{rule.control}</button
-        >
         {#if rule.starts !== null}
           <p class="starts" data-starts-note>{rule.starts}</p>
         {/if}

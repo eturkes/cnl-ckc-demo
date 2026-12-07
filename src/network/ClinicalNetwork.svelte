@@ -350,7 +350,7 @@
         relations={rows}
         onconcept={pick}
         onrule={openRule}
-        sentences={spec.kind !== 'rule'}
+        current={spec.kind === 'rule' ? spec.sentence : null}
       />
     </section>
   {/if}
