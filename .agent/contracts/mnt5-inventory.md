@@ -180,6 +180,7 @@ record is `.claude/rules/firing.md`.
 | `tests/layout-budget.test.ts` | off | a draw presenting at its first reporter whatever its state; an interval under half a period holding no frame; a gesture window running on into the next leg | mutate | `inv layout-budget: a draw presents at its first reporter, whatever its state` |
 | `tests/layout-budget-layers.dom.test.ts` | off | a frame counted once any graph layer drew; the premise read-back reporting nothing | mutate | `inv layout-budget: a frame counts once any graph layer drew` |
 | `tests/network-layout.test.ts` | off | a cache hit with its anchors off one row; a child holding a timer after its layout; a focus edge pointing up; a separation zoom without the pair gap | mutate | `inv network-layout: a cache hit with its anchors off one row passes` |
+| `tests/network-model.test.ts` | off | a page model that admits any asset, indexes nothing and returns empty views | commit | `89ae332 tests/network-model.test.ts -> 55 failed, 5 passed of 60` |
 | `tests/network-projection.test.ts` | off | a negated or negation-as-failure condition starting a line | mutate | `inv network-projection: a negated or negation-as-failure condition starts a line` |
 | `tests/page-viewer.dom.test.ts` | off | failed page draw leaves retry button disabled | mutate | `C3 a failed page draw keeps Load page viewer disabled` |
 | `tests/palette-check.test.ts` | off | protan simulated with the identity matrix | mutate | `inv palette-check: protan simulated with the identity matrix` |

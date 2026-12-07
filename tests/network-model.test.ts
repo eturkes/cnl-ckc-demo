@@ -21,7 +21,9 @@ import {
   DOCUMENT_KINDS,
   NetworkDataError,
   canvasOf,
+  exampleLabel,
   indexNetwork,
+  isoDate,
   readLayout,
   readNetwork,
   sceneOf,
@@ -332,7 +334,9 @@ describe('M1 asset gate', () => {
       };
       expect(sceneOf(network, other), key).toBeNull();
     }
-    const { input: _input, ...fewer } = network.envelope;
+    const fewer = Object.fromEntries(
+      Object.entries(network.envelope).filter(([key]) => key !== 'input'),
+    );
     expect(
       sceneOf(network, { ...layout, envelope: { ...layout.envelope, network: fewer } }),
     ).toBeNull();
@@ -737,6 +741,65 @@ describe('M8 canvas view', () => {
   });
 });
 
+describe('M10 boundaries', () => {
+  it('M10.1 gives each condition its text, its source sentences and its concepts', () => {
+    expect(indexNetwork(tiny()).boundaries).toEqual([
+      {
+        id: 's1:5',
+        text: TEXT['s1:5'],
+        sources: [{ document: 's1', sentence: 5 }],
+        concepts: ['acute-pain'],
+      },
+    ]);
+  });
+
+  it('M10.2 refuses a boundary line of an unknown condition or concept, and an unknown boundary concept', () => {
+    const asset = tiny();
+    const withLines = (lines: NetworkAsset['boundaries']['lines']): NetworkAsset => ({
+      ...asset,
+      boundaries: { ...asset.boundaries, lines },
+    });
+    expect(() => indexNetwork(withLines([{ condition: 'zz:1', source: 'acute-pain' }]))).toThrow(
+      /zz:1/u,
+    );
+    expect(() => indexNetwork(withLines([{ condition: 's1:5', source: 'ghost' }]))).toThrow(
+      /s1:5.*ghost/u,
+    );
+    expect(() =>
+      indexNetwork({ ...asset, boundaries: { ...asset.boundaries, concept: 'ghost' } }),
+    ).toThrow(NetworkDataError);
+  });
+
+  it('M10.3 names a concept once per condition and keeps a condition without concepts', () => {
+    const asset = tiny();
+    const next: NetworkAsset = {
+      ...asset,
+      boundaries: {
+        ...asset.boundaries,
+        conditions: [...asset.boundaries.conditions, { id: 's1:6', text: 'Another.', sources: [] }],
+        lines: [
+          { condition: 's1:5', source: 'acute-pain' },
+          { condition: 's1:5', source: 'naloxone' },
+          { condition: 's1:5', source: 'acute-pain' },
+        ],
+      },
+    };
+    expect(indexNetwork(next).boundaries.map((c) => [c.id, c.concepts])).toEqual([
+      ['s1:5', ['acute-pain', 'naloxone']],
+      ['s1:6', []],
+    ]);
+  });
+});
+
+describe('helpers', () => {
+  it('writes a supersession date as yyyy-mm-dd and an example item as the reader sees it', () => {
+    expect(isoDate(20221229)).toBe('2022-12-29');
+    expect(isoDate(20230105)).toBe('2023-01-05');
+    expect(exampleLabel('slow-breathing-example')).toBe('slow breathing');
+    expect(exampleLabel('example-based-care-example')).toBe('example based care');
+  });
+});
+
 const setsOf = (geometry as unknown as { focusSets?: typeof focus.focusSets }).focusSets;
 
 describe('M9 one set definition', () => {
@@ -891,11 +954,9 @@ describe('the shipped asset', () => {
         expect(ids(selected?.statements ?? [])).toEqual(
           ids(shipped.statements.filter((s) => s.occurrences.some((k) => owners.has(k)))),
         );
-        expect(selected?.examples.map((e) => e.sentence)).toEqual([
-          ...new Set(
-            shipped.examples.filter((e) => owners.has(e.occurrence)).map((e) => e.sentence),
-          ),
-        ]);
+        expect(selected?.examples.map((e) => [...e.items])).toEqual(
+          shipped.examples.filter((e) => owners.has(e.occurrence)).map((e) => [...e.items]),
+        );
       }),
     );
   });
@@ -935,6 +996,23 @@ describe('the shipped asset', () => {
       const lines = (viewOf(index, spec, ALL)?.relations ?? []).filter((r) => r.form === 'line');
       expect(ids(lines), set.key).toEqual(ids(set.lines));
     }
+  });
+
+  it('M10.4 the shipped boundaries are the asset conditions, each with the concepts its lines name', () => {
+    expect(index.boundaries.map((c) => c.id)).toEqual(
+      shipped.boundaries.conditions.map((c) => c.id),
+    );
+    for (const condition of index.boundaries)
+      expect([...condition.concepts].sort(), condition.id).toEqual(
+        [
+          ...new Set(
+            shipped.boundaries.lines
+              .filter((l) => l.condition === condition.id)
+              .map((l) => l.source),
+          ),
+        ].sort(),
+      );
+    expect(index.boundaries.every((c) => c.concepts.length > 0)).toBe(true);
   });
 
   it('M6.5 finds every concept by its own label, first', () => {

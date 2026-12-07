@@ -241,3 +241,65 @@ export const frameFocus = (
     pan: { x: canvas.width / 2 - anchor.n.x, y: margin - (anchor.n.y + anchor.box.top) },
   };
 };
+
+export interface SetLine {
+  readonly source: string;
+  readonly target: string;
+  readonly occurrences?: readonly string[];
+}
+
+export interface FocusSet<L extends SetLine> {
+  readonly key: string;
+  readonly subject: string | null;
+  readonly ids: string[];
+  readonly lines: L[];
+}
+
+/**
+ * Every focus set a reader can open from the network: each concept with its line neighbours
+ * (`concept:<id>`, the concept the subject) and each rule's concepts (`rule:<document>:<sentence>`,
+ * no subject). The build lays each out once (`tools/kb/layout.mjs`); the page draws a view's lines
+ * from the same sets.
+ */
+export const focusSets = <L extends SetLine>(network: {
+  readonly concepts: readonly { readonly id: string }[];
+  readonly lines: readonly L[];
+  readonly loops: readonly { readonly concept: string; readonly occurrences?: readonly string[] }[];
+}): FocusSet<L>[] => {
+  const incident = new Map<string, L[]>(network.concepts.map((c) => [c.id, []]));
+  const rules = new Map<string, { ids: Set<string>; lines: L[] }>();
+  const rule = (occurrence: string) => {
+    const key = `rule:${occurrence.slice(0, occurrence.indexOf('#'))}`;
+    const entry = rules.get(key) ?? { ids: new Set<string>(), lines: [] };
+    rules.set(key, entry);
+    return entry;
+  };
+  for (const line of network.lines) {
+    incident.get(line.source)?.push(line);
+    if (line.target !== line.source) incident.get(line.target)?.push(line);
+    // A line with several occurrences in one sentence (variants, several events) joins it once.
+    for (const occurrence of new Set(line.occurrences ?? [])) {
+      const entry = rule(occurrence);
+      entry.ids.add(line.source).add(line.target);
+      if (entry.lines.at(-1) !== line) entry.lines.push(line);
+    }
+  }
+  for (const loop of network.loops) {
+    for (const occurrence of new Set(loop.occurrences ?? []))
+      rule(occurrence).ids.add(loop.concept);
+  }
+  return [
+    ...[...incident].map(([id, lines]) => ({
+      key: `concept:${id}`,
+      subject: id,
+      ids: [...new Set([id, ...lines.flatMap((l) => [l.source, l.target])])].sort(),
+      lines,
+    })),
+    ...[...rules].map(([key, { ids, lines }]) => ({
+      key,
+      subject: null,
+      ids: [...ids].sort(),
+      lines,
+    })),
+  ].sort((a, b) => (a.key < b.key ? -1 : 1));
+};
