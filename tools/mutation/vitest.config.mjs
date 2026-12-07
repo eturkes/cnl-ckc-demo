@@ -14,12 +14,15 @@ export default defineConfig({
   plugins: [svelte()],
   resolve: { alias: { '@kb': fileURLToPath(new URL('../../kb/generated', import.meta.url)) } },
   // `STRYKER_SUITE` grades another base-green suite alone, and `STRYKER_TESTNAME` (a name
-  // pattern) one case inside it; the defaults stay u6's whole lane.
+  // pattern) one case inside it; the defaults stay u6's whole lane. The pattern narrows through a setup
+  // file that skips the other cases: `testNamePattern` belongs to Stryker's runner, which sets it per
+  // mutant, and a config value would outrank it (vitest copies it into its config override), so every
+  // mutant would run every selected case against a timeout sized for its covering cases alone.
   test: {
     environment: 'node',
     include: [process.env['STRYKER_SUITE'] ?? 'tests/legacy-export-lane.test.ts'],
     ...(process.env['STRYKER_TESTNAME'] === undefined
       ? {}
-      : { testNamePattern: process.env['STRYKER_TESTNAME'] }),
+      : { setupFiles: [fileURLToPath(new URL('narrow-setup.mjs', import.meta.url))] }),
   },
 });
