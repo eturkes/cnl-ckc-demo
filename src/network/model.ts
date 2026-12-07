@@ -496,6 +496,23 @@ const fold = (text: string): string =>
     .replace(/[-\s]+/gu, ' ')
     .trim();
 
+export interface ExampleGroup {
+  readonly sentence: string;
+  readonly document: string;
+  readonly number: number;
+  /** Each distinct list of the sentence, in the asset's order. */
+  readonly lists: readonly (readonly string[])[];
+}
+
+/** M16: a sentence's example lists as one group — the asset holds one list per occurrence. */
+export const exampleGroups = (examples: readonly ExampleView[]): ExampleGroup[] =>
+  examples.map((example) => ({
+    sentence: example.sentence,
+    document: example.document,
+    number: example.number,
+    lists: [example.items],
+  }));
+
 /** An example item as the reader sees it: the KB's noun less its `-example` suffix, hyphens as spaces. */
 export const exampleLabel = (item: string): string =>
   item.replace(/-example$/u, '').replaceAll('-', ' ');

@@ -18,7 +18,7 @@ import type { LayoutAsset, NetworkAsset } from '../src/network/asset.ts';
 import ClinicalNetwork from '../src/network/ClinicalNetwork.svelte';
 import { NETWORK_ASSET_URL, NETWORK_LAYOUT_URL, type NetworkTrace } from '../src/network/index.ts';
 
-import { LAW, TEXT, tiny, tinyLayout } from './network-fixture.ts';
+import { LAW, TEXT, occurrence, tiny, tinyLayout } from './network-fixture.ts';
 import { reactiveProps, type NetworkProps } from './support/network-props.svelte.ts';
 
 const canvas = vi.hoisted(() => ({
@@ -91,6 +91,8 @@ const json = (value: unknown, status = 200): Response =>
   });
 type Route = () => Promise<Response>;
 interface Served {
+  /** The asset both routes serve, when a case needs more than the constructed one. */
+  readonly asset?: NetworkAsset;
   readonly network?: Route;
   readonly layout?: Route;
 }
@@ -101,7 +103,7 @@ let fetched: string[];
 let props: NetworkProps;
 
 const serve = (routes: Served = {}): { asset: NetworkAsset; layout: LayoutAsset } => {
-  const asset = pageAsset();
+  const asset = routes.asset ?? pageAsset();
   const layout = tinyLayout(asset);
   const network = routes.network ?? (() => Promise.resolve(json(asset)));
   const drawn = routes.layout ?? (() => Promise.resolve(json(layout)));
@@ -719,6 +721,49 @@ describe('P6 views', () => {
     select('acute-pain');
     tap(one('[data-relation="line:4"] [data-rule-control="s1:1"]'));
     none('[data-rule-grade]');
+  });
+
+  it('P6.10 a sentence with several example lists shows one item, each distinct list once', async () => {
+    const base = pageAsset();
+    const second = occurrence('i1', 2, 2, { bucket: 'example', reading: 'include', lines: [41] });
+    const third = occurrence('i1', 2, 3, { bucket: 'example', reading: 'include', lines: [42] });
+    await open(
+      {},
+      {
+        asset: {
+          ...base,
+          occurrences: [...base.occurrences, second, third],
+          examples: [
+            ...base.examples,
+            {
+              occurrence: second.key,
+              sentence: 'i1:2',
+              items: ['overdose-sign-example', 'pinpoint-pupil-example'],
+            },
+            {
+              occurrence: third.key,
+              sentence: 'i1:2',
+              items: ['overdose-sign-example', 'slow-breathing-example'],
+            },
+          ],
+        },
+      },
+    );
+    const lists = [
+      t().TEXT.networkExamples(['overdose sign', 'slow breathing']),
+      t().TEXT.networkExamples(['overdose sign', 'pinpoint pupil']),
+    ];
+    const field = one<HTMLInputElement>('[data-network-search]');
+    field.value = 'overdose sign';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync();
+    const hit = one('[data-example-list="i1:2"]');
+    expect(all('p', hit).map(text)).toEqual(lists);
+    tap(one('[data-rule-control="i1:2"]', hit));
+    const group = one('[data-group="examples"]');
+    expect(group.getAttribute('data-count')).toBe('2');
+    expect(text(one('h4', group))).toBe(t().TEXT.networkExamplesHeading(2));
+    expect(all('p', one('[data-example-list="i1:2"]', group)).map(text)).toEqual(lists);
   });
 
   it('P6.8 the full view counts the network and offers the most connected concepts', async () => {

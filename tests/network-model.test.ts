@@ -16,6 +16,7 @@ import {
   DOCUMENT_KINDS,
   NetworkDataError,
   canvasOf,
+  exampleGroups,
   exampleLabel,
   fillOf,
   focusInputOf,
@@ -700,6 +701,39 @@ describe('M15 grade sentences', () => {
   });
 });
 
+describe('M16 example lists by sentence', () => {
+  const row = (sentence: string, number: number, items: string[]) => ({
+    sentence,
+    document: 'i1',
+    number,
+    text: TEXT[sentence] ?? '',
+    kind: 'implementation' as const,
+    items,
+  });
+  it('M16.1 holds one group per sentence in first-seen order, each distinct list once', () => {
+    expect(
+      exampleGroups([
+        row('i1:2', 2, ['a-example', 'b-example']),
+        row('i1:5', 5, ['c-example']),
+        row('i1:2', 2, ['a-example', 'd-example']),
+        row('i1:2', 2, ['a-example', 'b-example']),
+      ]),
+    ).toEqual([
+      {
+        sentence: 'i1:2',
+        document: 'i1',
+        number: 2,
+        lists: [
+          ['a-example', 'b-example'],
+          ['a-example', 'd-example'],
+        ],
+      },
+      { sentence: 'i1:5', document: 'i1', number: 5, lists: [['c-example']] },
+    ]);
+    expect(exampleGroups([])).toEqual([]);
+  });
+});
+
 describe('M14 fills and superseded relations', () => {
   it('M14.1 a concept takes its class fill only when the asset marks the class filled', () => {
     const index = indexNetwork(tiny());
@@ -993,6 +1027,20 @@ describe('the shipped asset', () => {
         refs.map((ref) => [document, ref.document, ref.number, ref.text]),
       ),
     ).toEqual(rows.map((row) => [row.document, row.document, row.sentence, row.text]));
+  });
+
+  it('M16.2 every shipped example list sits once in the one group of its sentence', () => {
+    const groups = exampleGroups(index.examples);
+    expect(new Set(groups.map((group) => group.sentence)).size).toBe(groups.length);
+    const want = new Map<string, Set<string>>();
+    for (const example of shipped.examples)
+      want.set(
+        example.sentence,
+        (want.get(example.sentence) ?? new Set<string>()).add(JSON.stringify(example.items)),
+      );
+    expect(
+      groups.map((group) => [group.sentence, group.lists.map((list) => JSON.stringify(list))]),
+    ).toEqual([...want].map(([sentence, lists]) => [sentence, [...lists]]));
   });
 
   it('M11.4 a trace of any occurrence lays out exactly the concepts its relations name', () => {
