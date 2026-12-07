@@ -404,7 +404,8 @@ export const expectScene = ({ nodes, lines, camera, dpr }) => {
       { x: n.x * camera.zoom + camera.pan.x, y: n.y * camera.zoom + camera.pan.y },
     ]),
   );
-  const radius = (/** @type {string} */ id) => (id === '' ? METRICS.anchorDot : METRICS.dot) / 2;
+  const radius = (/** @type {string} */ id) =>
+    (anchors.has(id) ? METRICS.anchorDot : METRICS.dot) / 2;
   const byId = new Map(lines.map((l) => [l.id, l]));
   /** @param {string} id @param {number} bend */
   const lineAt = (id, bend) => {
