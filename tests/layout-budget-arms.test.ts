@@ -122,6 +122,6 @@ describe('g4d K1 arm registry', () => {
     expect(harness).toMatch(/resolveArm\(value\('--arm'\) \?\? 'canvas'\)/u);
     expect(harness).not.toMatch(/arm = 'canvas'/u);
     expect(harness).not.toMatch(/\['canvas', 'cytoscape'\]/u);
-    expect(RENDERERS).toEqual(['canvas', 'cytoscape']);
+    expect(RENDERERS).toEqual(['canvas', 'cytoscape', 'gl2', 'sigma']);
   });
 });

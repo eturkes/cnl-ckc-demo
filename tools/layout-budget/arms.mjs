@@ -2,8 +2,12 @@
 // here: an unknown name refuses, never falls back to a default renderer, so a misnamed spike can never
 // be timed as another arm. A new arm = a name here + its loader in `page.ts` `LOADERS`.
 
-/** Timed renderers: the shipped Canvas 2D adapter and the frozen Cytoscape adapter (g4c's pilot). */
-export const RENDERERS = /** @type {const} */ (['canvas', 'cytoscape']);
+/**
+ * Timed renderers: the shipped Canvas 2D adapter, the frozen Cytoscape adapter (g4c's pilot) and g4d's
+ * two spikes — an own WebGL2 geometry layer (`gl2`) and sigma.js custom programs (`sigma`), each under
+ * the shipped Canvas 2D label painter.
+ */
+export const RENDERERS = /** @type {const} */ (['canvas', 'cytoscape', 'gl2', 'sigma']);
 /**
  * Every arm the page can load: the renderers plus three untimed fixtures — the two-layer page (g4i W3),
  * the Canvas 2D renderer with one planted defect (g4d K3's controls, `arm-faults.ts`) and an
