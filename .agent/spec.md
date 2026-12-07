@@ -661,14 +661,20 @@ variant alike.
   `72efa1c`; its suites, `visual-qa`, the copy checks and a real-browser run green there; what is left + the
   landing checklist: `.scratch/n4/plan.md` `STATE 12-07 13:45`). Three pin edits need the user's approval at
   landing, asked together: the controller members `supersessions` (n5) and `scope` (n4), and the read-only
-  allowlist entry `clinical_record_text/3` (n4: 31 → 32 entry points).
-  Next action: read the qualification of record (`.scratch/g4c/qual2/run.log`, started 12-07 12:25 on
-  `cc199f3` from the worktree `.scratch/worktrees/g4h-qual`: canvas, then glref, ~3 h; that tree's
-  `tools/layout-budget.mjs` + `tools/layout-budget/` must equal the closing tree's, else it runs again)
-  and Stryker stage 1 (`.scratch/g4c/stryker-fid1.log`, started 12:16), then stages 2 + 3 and the survivor triage
-  (`mnt5-stryker.md` `## g4h`, review GI-4), the arms + select Stryker reruns; write `g4d.md`'s
-  qualification state from `.scratch/g4c/g4d-state-draft.md`; g4h's close (claims seed, `waves.md`,
-  cleanup, squash to main, `pnpm ci:gate g4h`, tick).
+  allowlist entry `clinical_record_text/3` (n4: 31 → 32 entry points). g5's renderer-independent part 1
+  is IN FLIGHT on `wip/g5-page`, stacked on n4 in the same worktree: the page model is built (`9d31d47`,
+  red witness `89ae332`, contract `.agent/contracts/g5.md` M1–M10 there); the component (P1–P13) is next,
+  design + facts in `.scratch/g5/plan.md` `STATE 12-07 14:08`; part 2 (line styles, highlight, the rendered
+  campaign) waits for g4d's ruling.
+  The qualification of record PASSED (12-07 12:25–14:02, tree `cc199f3`: `--arm canvas` rc 0, `--arm glref`
+  rc 0, six cells 60/60, 204 control lines complete) and sits in `.agent/contracts/g4d.md` with K4's
+  development facts and `## Red witnesses (g4h)` (`9da2a7c`); it holds while `tools/layout-budget.mjs` +
+  `tools/layout-budget/` equal `cc199f3`'s. The first C2 development run with two panning arms
+  (`--c2 canvas,gl2 --n 2 --no-admission` from the spikes worktree, log `.scratch/g4c/g4d/c2dev-gl2.log`)
+  is to read: a runner defect it shows is a g4h fix, red first.
+  Next action: Stryker stage 1 (`.scratch/g4c/stryker-fid1.log`, started 12:16), then stages 2 + 3 and the
+  survivor triage (`mnt5-stryker.md` `## g4h`, review GI-4), the arms + select Stryker reruns; g4h's close
+  (claims seed, `waves.md`, cleanup, squash to main, `pnpm ci:gate g4h`, tick).
   Then g4d: grade the spikes (K2 + K3 C0 + K4
   C2 + K5), ≥ 3 `consultant`s + the advisor → `Decisions`, g4d's unit, g4c's pilot + campaign; then g5,
   n4, n5, g6, g7, r1, d1. Owed by the user: the g7 old-check → new-check mapping approval; the
