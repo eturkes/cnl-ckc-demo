@@ -45,7 +45,8 @@ void main() {
 }`;
 
 // kind 0 = butt box a → b (half width h), 1 = triangle a b c, 2 = disk at a (radius h),
-// 3 = quadratic a (control c) b as 64 equal parametric pieces, round inside, butt at both ends.
+// 3 = quadratic a (control c) b as 64 equal parametric pieces, round at the joints, butt at both ends:
+// within h of an end point nothing lies past that end's plane (a joint's round would, on pieces under h).
 const FRAGMENT = `#version 300 es
 precision highp float;
 uniform vec2 size;
@@ -68,6 +69,7 @@ bool box(vec2 p, vec2 s, vec2 e, float w, bool startCap, bool endCap) {
   return !endCap && length(p - e) <= w;
 }
 vec2 bez(float t) { return (1.0 - t) * (1.0 - t) * a + 2.0 * (1.0 - t) * t * c + t * t * b; }
+bool pastEnd(vec2 p, vec2 tip) { return length(p - tip) < h && dot(p - tip, tip - c) > 0.0; }
 bool inside(vec2 p) {
   if (kind == 0) return box(p, a, b, h, true, true);
   if (kind == 1) {
@@ -77,6 +79,7 @@ bool inside(vec2 p) {
     return !((d1 < 0.0 || d2 < 0.0 || d3 < 0.0) && (d1 > 0.0 || d2 > 0.0 || d3 > 0.0));
   }
   if (kind == 2) return length(p - a) <= h;
+  if (pastEnd(p, a) || pastEnd(p, b)) return false;
   for (int i = 0; i < 64; i++) {
     if (box(p, bez(float(i) / 64.0), bez(float(i + 1) / 64.0), h, i == 0, i == 63)) return true;
   }
