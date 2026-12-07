@@ -202,14 +202,25 @@ void main() {
     /* glsl */ `
 in vec2 local;
 flat in vec2 tangent;
+// Offset from the nearest point of segment a → b.
+vec2 off(vec2 p, vec2 a, vec2 b) {
+  vec2 e = b - a;
+  return p - a - e * clamp(dot(p - a, e) / dot(e, e), 0.0, 1.0);
+}
 void main() {
+  // Euclidean distance to the triangle, apex at the origin: a minimum of half-plane coverages reads
+  // short past a corner by the sine of its half-angle, which inks pixels up to 1.8 device px off the tip.
+  vec2 apex = vec2(0.0), port = vec2(-7.0, 3.0), star = vec2(-7.0, -3.0);
+  vec2 near = off(local, apex, port);
+  vec2 other = off(local, port, star);
+  if (dot(other, other) < dot(near, near)) near = other;
+  other = off(local, star, apex);
+  if (dot(other, other) < dot(near, near)) near = other;
+  float gap = length(near);
+  bool inside = local.x > -7.0 && 3.0 * local.x + 7.0 * abs(local.y) < 0.0;
+  vec2 unit = gap > 0.0 ? near / gap : vec2(1.0, 0.0);
   vec2 side = vec2(-tangent.y, tangent.x);
-  vec2 left = vec2(-3.0, -7.0) / sqrt(58.0);
-  vec2 right = vec2(-3.0, 7.0) / sqrt(58.0);
-  float a = coverage(dot(local, left), left.x * tangent + left.y * side);
-  float b = coverage(dot(local, right), right.x * tangent + right.y * side);
-  float c = coverage(local.x + 7.0, tangent);
-  pixel = vec4(colour, min(a, min(b, c)));
+  pixel = vec4(colour, coverage(inside ? gap : -gap, unit.x * tangent + unit.y * side));
 }
 `,
 };
