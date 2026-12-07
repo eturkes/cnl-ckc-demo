@@ -17,6 +17,7 @@ import {
   curve as curveOf,
   curveSlabs,
   expectLine,
+  faultKey,
   gridCoverage,
   gridOf,
   legalFans,
@@ -1351,4 +1352,210 @@ describe('g4d K3c labels', () => {
       "labels composite: 10 × 7 px for the overlay's 10 × 6",
     ]);
   });
+
+  it(
+    'F22 a two-layer arm is graded on its geometry alone and on its labels apart: a clean arm passes; a gap under label ink, a moved sheet, a missing call and an arm without a label layer each refuse by name',
+    { timeout: 60_000 },
+    async () => {
+      type SceneArg = Parameters<typeof sceneCase>[1];
+      type ViewArg = Parameters<typeof sceneCase>[2];
+      type Image = { width: number; height: number; rgba: Uint8Array };
+      const canvas = { width: 200, height: 140 };
+      const dpr = 2;
+      const node = (id: string, x: number, y: number) => ({
+        id,
+        x,
+        y,
+        label: [id],
+        W: 20,
+        H: 16,
+        reveal: 2,
+        degree: 1,
+        component: 0,
+      });
+      const scene: SceneArg = {
+        network: {
+          schemaVersion: 1,
+          envelope: {},
+          classes: [],
+          concepts: [
+            { id: 'a', label: 'a', class: null },
+            { id: 'b', label: 'b', class: null },
+          ],
+          lines: [
+            {
+              id: 'l1',
+              source: 'a',
+              target: 'b',
+              reading: 'l1',
+              kind: 'recommendation' as const,
+              superseded: false,
+              guarded: false,
+              occurrences: [],
+            },
+          ],
+          loops: [],
+        },
+        layout: {
+          schemaVersion: 1,
+          envelope: { digest: '', parts: {}, network: {} },
+          nodes: [node('a', 0, 0), node('b', 300, 90)],
+          blocks: [],
+          focus: {},
+        },
+      };
+      const view: ViewArg = { key: 'fit', show: 'full' };
+      const named = {} as unknown as Parameters<typeof sceneCase>[3];
+      const { camera, nodes } = viewModel(scene, { kind: 'full' }, canvas);
+      const { pairs, placed, positions, radius } = expectScene({
+        nodes,
+        lines: scene.network.lines,
+        camera,
+        dpr,
+      });
+      const [pair] = [...pairs.values()];
+      if (pair === undefined) throw new Error('no pair');
+      const [drawn] = placed(pair, { forward: [0], reverse: [] });
+      if (drawn === undefined || drawn.line.stroke.kind !== 'stroke') throw new Error('no stroke');
+      const region = { left: 0, top: 0, right: canvas.width * dpr, bottom: canvas.height * dpr };
+      const edge = gridOf([drawn.line.stroke, drawn.line.head], 0, region);
+      const dots = gridOf(
+        nodes.map((n) => {
+          const p = positions.get(n.id) ?? { x: 0, y: 0 };
+          return {
+            kind: 'disk' as const,
+            c: { x: p.x * dpr, y: p.y * dpr },
+            r: radius(n.id) * dpr,
+          };
+        }),
+        0,
+        region,
+      );
+      const geometry: Image = paint(region.right, region.bottom, [
+        { colour: FG, cover: (px, py) => gridCoverage(edge, px, py) },
+        { colour: DOT, cover: (px, py) => gridCoverage(dots, px, py) },
+      ]);
+      // One label's ink lies over the middle of the line: the composite shows no stroke there.
+      const { a, b } = drawn.line.stroke;
+      const mid = { x: Math.round((a.x + b.x) / 2), y: Math.round((a.y + b.y) / 2) };
+      const INK = [20, 24, 31, 255];
+      const sheetAt = (dx: number): Image => {
+        const rgba = new Uint8Array(geometry.width * geometry.height * 4);
+        for (let y = mid.y - 9; y <= mid.y + 9; y++)
+          for (let x = mid.x - 20 + dx; x <= mid.x + 20 + dx; x++)
+            rgba.set(INK, 4 * (y * geometry.width + x));
+        return { width: geometry.width, height: geometry.height, rgba };
+      };
+      const reference = sheetAt(0);
+      const over = (base: Image, top: Image | null): Image => {
+        const rgba = Uint8Array.from(base.rgba);
+        if (top !== null)
+          for (let p = 0; p < base.width * base.height; p++)
+            if (top.rgba[4 * p + 3] === 255) rgba.set(top.rgba.subarray(4 * p, 4 * p + 4), 4 * p);
+        return { width: base.width, height: base.height, rgba };
+      };
+      // The same geometry with the stroke cut where the label covers it.
+      const gapped: Image = { ...geometry, rgba: Uint8Array.from(geometry.rgba) };
+      for (let y = mid.y - 7; y <= mid.y + 7; y++)
+        for (let x = mid.x - 14; x <= mid.x + 14; x++)
+          gapped.rgba.set([...BG, 255], 4 * (y * gapped.width + x));
+      expect(over(gapped, reference).rgba).toEqual(over(geometry, reference).rgba);
+
+      const arm = (plant: {
+        geometry?: Image;
+        sheet?: Image | null;
+        calls?: TextCall[];
+        separable?: boolean;
+      }) => {
+        const state = { hidden: false, overlay: null as Image | null };
+        const own = plant.sheet === undefined ? reference : plant.sheet;
+        return {
+          evaluate: (fn: unknown, arg?: unknown) => {
+            const source = String(fn);
+            if (source.includes('token'))
+              return Promise.resolve(
+                arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
+              );
+            if (source.includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...canvas });
+            if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
+            if (source.includes('camera()')) return Promise.resolve(camera);
+            if (source.includes('sheet()'))
+              return Promise.resolve(
+                own === null
+                  ? null
+                  : {
+                      width: own.width,
+                      height: own.height,
+                      data: Buffer.from(own.rgba).toString('base64'),
+                    },
+              );
+            if (source.includes('labelCalls()')) return Promise.resolve(plant.calls ?? frame());
+            if (source.includes('hideLabels')) {
+              if (plant.separable === false) return Promise.resolve(false);
+              state.hidden = arg === true;
+              return Promise.resolve(true);
+            }
+            if (source.includes('overlay')) {
+              const [data, width, height] = arg as [string | null, number, number];
+              state.overlay =
+                data === null
+                  ? null
+                  : { width, height, rgba: Uint8Array.from(Buffer.from(data, 'base64')) };
+              return Promise.resolve(null);
+            }
+            return Promise.resolve(0);
+          },
+          waitForFunction: () => Promise.resolve(),
+          screenshot: () => {
+            const shown = over(
+              plant.geometry ?? geometry,
+              state.overlay ?? (state.hidden ? null : own),
+            );
+            return Promise.resolve(encodePng(shown.width, shown.height, 4, shown.rgba, [0]));
+          },
+        };
+      };
+      const graded = (plant: Parameters<typeof arm>[0], labelled = true) =>
+        sceneCase(
+          {
+            page: arm(plant) as never,
+            dpr,
+            refuse: (message) => {
+              throw new Error(message);
+            },
+            drawn: () => Promise.resolve(),
+            save: () => undefined,
+          },
+          scene,
+          view,
+          named,
+          {
+            sheet: reference,
+            pinned: new Map(),
+            labels: labelled ? { calls: frame() } : null,
+          },
+        );
+      const clean = await graded({});
+      expect(clean.faults).toEqual([]);
+      expect(clean.labels).toEqual({
+        separable: true,
+        sheet: [],
+        calls: [],
+        composite: { differ: 0, over: 0, worst: 0 },
+      });
+      // One layer read under the sheet's ink hides the gap; the geometry layer read alone shows it.
+      expect((await graded({ geometry: gapped }, false)).faults).toEqual([]);
+      const gap = await graded({ geometry: gapped });
+      expect(gap.faults.map(faultKey)).toEqual(['band edge: solid pixels']);
+      const moved = await graded({ sheet: sheetAt(3) });
+      expect(moved.faults.map(faultKey)).toEqual(['labels sheet', 'labels composite']);
+      expect((await graded({ calls: frame().slice(0, 3) })).faults).toEqual([
+        "labels calls: 3 text calls for the reference's 4",
+      ]);
+      expect((await graded({ separable: false, sheet: null })).faults).toEqual([
+        'labels sheet: the arm holds no readable label sheet',
+        'labels: the arm holds no label layer to hide apart from its geometry',
+      ]);
+    },
+  );
 });

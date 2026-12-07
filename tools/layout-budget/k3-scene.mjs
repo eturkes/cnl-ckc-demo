@@ -493,9 +493,16 @@ export const sheetOf = async (h, scene, view) => {
  *   sheet: { width: number, height: number, rgba: ArrayLike<number> } | null,
  *   pinned: Map<string, Set<string>>,
  *   legacy?: { width: number, height: number, rgba: ArrayLike<number> } | null,
+ *   labels?: { calls: readonly import('./k3-labels.mjs').TextCall[] } | null,
  * }} at  `legacy` = the Canvas 2D reference's capture of this view (compatibility, measured apart)
  */
-export const sceneCase = async (h, scene, view, named, { sheet, pinned, legacy = null }) => {
+export const sceneCase = async (
+  h,
+  scene,
+  view,
+  named,
+  { sheet, pinned, legacy = null, labels: _labels = null },
+) => {
   const { page, dpr } = h;
   const { box, camera, nodes, lineIds } = await command(h, scene, view);
 
@@ -835,6 +842,8 @@ export const sceneCase = async (h, scene, view, named, { sheet, pinned, legacy =
     tips: read.tips.length,
     fans: Object.fromEntries(fans),
     subjectFan,
+    /** @type {{ separable: boolean, sheet: string[], calls: string[], composite: { differ: number, over: number, worst: number } | null } | null} */
+    labels: null,
     compatibility,
     exempted: exempt.reduce((n, v) => n + v, 0),
     faults: [
