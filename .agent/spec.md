@@ -630,25 +630,32 @@ variant alike.
   frame captured; the block pan to its last reading) ran live at 375 light on both arms: 0 px between response
   and capture on every gesture view, its three controls refused by name. K4's C2 block runner (red `635789f`:
   `pnpm layout:budget --c2 a,b[,c] --arm a`, `tools/layout-budget/c2.mjs`) is built and suite-green; its live
-  development run is owed once the display is free. Plan, rulings, numbers +
-  next steps: `.scratch/g4c/g4h-plan.md` `SESSION 12-07`, `part 2`–`part 9` (read first; parts 7–9 = the state,
-  the C2 runner, the first qualification run and its fixes). The 12-07 session
+  development run ran (below). Plan, rulings, numbers +
+  next steps: `.scratch/g4c/g4h-plan.md` `SESSION 12-07`, `part 2`–`part 11` (read first: parts 9–11 = the
+  state). The 12-07 session
   runs under the `fable` launcher: teammates = one Haiku lane, no advisor ⇒ each fresh-context pass project
   law fixes (scientist, consultant, reviewer, tester, navigator, advisor) = MAIN's own pass, the independent
   one owed to a `claude` session and named in the final message. Spike branches, ungraded, never rerun by
   MAIN (their K2 tables = leads): `wt/builder-42` `73203c0` (own WebGL2 arm `gl2`, report
   `.scratch/agents/builder-42.md`), `wt/builder-43` `4ff4c3c` (sigma.js arm `sigma`, adds sigma + graphology
   to the lockfile; `.scratch/agents/builder-43.md`).
-  Qualification run 1 (12-07, tree `4da4646`): the Canvas arm repeats 56/56 in all six cells; three
-  finds, each a defect of the checker's own views and controls — at 1152 × 660 a missing head
-  (fan31-tail) and a head off its tangent (fan26-head) were refused by the band alone, and on 288 × 320
-  the tail view holds no measurable slab. Fixed after red `5a7fedd` (F28 + F29: a miss within any head's
-  reach is named `heads`; a view states its slab requirement). Plan `part 9` = the state.
-  Next action: read the glref scene dev cuts (`.scratch/g4c/dev/q1.log`), re-create the worktree
-  `.scratch/worktrees/g4h-qual` at the fix commit, C2's live development run, a canvas dev cut at 1152,
-  then the full qualification (canvas, then glref; ~3 h, a rerun follows any fix); record it in `g4d.md`
-  with the rulings and the Canvas deviation; Stryker in two stages (plan `part 9`); g4h's close
-  (claims seed, `waves.md`, cleanup, squash to main, `pnpm ci:gate g4h`, tick).
+  Qualification run 1 (12-07, tree `4da4646`) found three defects of the checker's own views and controls
+  (fixed after red `5a7fedd`: a miss within any head's reach is named `heads`; a view states its slab
+  requirement); on the fix tree the Canvas cut at 1152 × 660 fires `no-head` 4/4 and `wrong-tangent` 1/1,
+  and the `glref` scene cuts pass (1152 both themes, 320 dark). Since then: F30 + F31 `dba3ea5` (slab
+  readings at oblique angles and on the axes: base-green, Stryker credit owed); C2's first live development
+  runs — the run record lacked the arms it compares (red `cc5cc8e` K1.7, fix `36590cf`), the C2 control
+  fires (clean − busy −14.65 pp over 4 blocks), and the Cytoscape adapter is refused as a second arm
+  (`zoom changed in a pan`) ⇒ the 30-block loop's first live run = g4d's start, with a pan-capable second
+  arm, before any spike grades; the runner's self-review — a candidate's C0 verdict never decided the exit
+  (red `229c46b` K1.8, fix `93a5d3f`).
+  Next action: read the qualification of record (`.scratch/g4c/qual2/run.log`, started 12-07 12:16 on
+  `93a5d3f` from the worktree `.scratch/worktrees/g4h-qual`: canvas, then glref, ~3 h; that tree's
+  `tools/layout-budget.mjs` + `tools/layout-budget/` must equal the closing tree's, else it runs again)
+  and Stryker stage 1 (`.scratch/g4c/stryker-fid1.log`), then stages 2 + 3 and the survivor triage
+  (`mnt5-stryker.md` `## g4h`, review GI-4), the arms + select Stryker reruns; write `g4d.md`'s
+  qualification state from `.scratch/g4c/g4d-state-draft.md`; g4h's close (claims seed, `waves.md`,
+  cleanup, squash to main, `pnpm ci:gate g4h`, tick).
   Then g4d: grade the spikes (K2 + K3 C0 + K4
   C2 + K5), ≥ 3 `consultant`s + the advisor → `Decisions`, g4d's unit, g4c's pilot + campaign; then g5,
   n4, n5, g6, g7, r1, d1. Owed by the user: the g7 old-check → new-check mapping approval; the
