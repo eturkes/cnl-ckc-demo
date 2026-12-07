@@ -1,10 +1,12 @@
 // g4d K3 C0's pure grader (`.agent/contracts/g4d.md` K3, `g4d-appraisal.md` Q2 + K3b): the PNG reader, R6's
 // expectation, and the band / slab / mass predicates over images this suite rasterizes on its own grid.
+import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
+import { focusSets } from '../src/network/focus.ts';
 import { METRICS, frameFull } from '../src/network/geometry.ts';
 import {
   BOUNDS,
@@ -24,8 +26,18 @@ import {
   slabs,
   strokeFaults,
 } from '../tools/layout-budget/fidelity.mjs';
+import {
+  expectScene,
+  loadAssets,
+  subjects,
+  viewModel,
+  views,
+  zoomOf,
+} from '../tools/layout-budget/k3-scene.mjs';
 import { K3_FAN_CONTROLS, fanCase, headReach } from '../tools/layout-budget/k3.mjs';
 import { decodePng } from '../tools/layout-budget/png.mjs';
+import type { Call, State } from '../tools/layout-probe/observe.ts';
+import { grade } from '../tools/layout-probe/oracle.ts';
 import { holds } from './support/property';
 
 type Point = { x: number; y: number };
@@ -667,5 +679,258 @@ describe("g4d K3 R6's legal fans", () => {
         return true;
       }),
     );
+  });
+});
+
+/** One recorded Canvas 2D call as the blind lane's oracle reads it (`tools/layout-probe/observe.ts`), CSS px under the DPR transform. */
+const EDGE_TOKEN = 'edge';
+const DOT_TOKEN = 'dot';
+const recorded = (dpr: number, width: number) => {
+  const state: State = {
+    transform: [dpr, 0, 0, dpr, 0, 0],
+    font: '',
+    textRendering: 'auto',
+    align: 'start',
+    baseline: 'alphabetic',
+    width,
+    fill: EDGE_TOKEN,
+    stroke: EDGE_TOKEN,
+    alpha: 1,
+    join: 'miter',
+  };
+  const dot: State = { ...state, fill: DOT_TOKEN };
+  const css = (p: Point) => [p.x / dpr, p.y / dpr];
+  const call = (name: string, args: unknown[], s = state): Call => ({ name, args, state: s });
+  return {
+    frame: (w: number, h: number) => [call('setTransform', []), call('fillRect', [0, 0, w, h])],
+    /** A line as the renderer would draw the expectation: its path stroked, its head filled. */
+    line: (line: ReturnType<typeof expectLine>, headScale = 1): Call[] => {
+      const s = line.stroke;
+      if (s.kind !== 'stroke' && s.kind !== 'curve') throw new Error('a line strokes a path');
+      if (line.head.kind !== 'polygon') throw new Error('a head is a polygon');
+      const [tip = { x: 0, y: 0 }, ...base] = line.head.p;
+      const head = [
+        tip,
+        ...base.map((q) => ({
+          x: tip.x + (q.x - tip.x) * headScale,
+          y: tip.y + (q.y - tip.y) * headScale,
+        })),
+      ];
+      return [
+        call('beginPath', []),
+        call('moveTo', css(s.a)),
+        s.kind === 'curve'
+          ? call('quadraticCurveTo', [...css(s.c), ...css(s.b)])
+          : call('lineTo', css(s.b)),
+        call('stroke', []),
+        call('beginPath', []),
+        ...head.map((q, k) => call(k === 0 ? 'moveTo' : 'lineTo', css(q))),
+        call('closePath', []),
+        call('fill', []),
+      ];
+    },
+    dot: (c: Point, r: number): Call[] => [
+      call('beginPath', [], dot),
+      call('arc', [c.x, c.y, r, 0, 2 * Math.PI], dot),
+      call('fill', [], dot),
+    ],
+  };
+};
+
+describe("g4d K3 the gold against the blind lane's reading of R6 (scientist-7 S3a)", () => {
+  const WIDTH = 2 * (R6.arrowLength + 30);
+  /** The blind oracle's verdict on two concepts, `forward` lines a → b and `reverse` lines b → a, drawn at the given pair-frame offsets. */
+  const pairVerdict = (
+    forward: number[],
+    reverse: number[],
+    plant: { rim?: number; step?: number; head?: number } = {},
+  ) => {
+    const dpr = 2;
+    const a = { x: 60, y: 90 };
+    const b = { x: 60 + 4 * WIDTH, y: 90 + WIDTH };
+    const radius = METRICS.dot / 2;
+    const rec = recorded(dpr, METRICS.lineWidth);
+    const lines = [
+      ...forward.map((_, i) => ({ id: `f${String(i)}`, source: 'a', target: 'b' })),
+      ...reverse.map((_, i) => ({ id: `r${String(i)}`, source: 'b', target: 'a' })),
+    ];
+    const drawn = [
+      ...forward.map((bend) => ({ a, b, bend })),
+      ...reverse.map((bend) => ({ a: b, b: a, bend: -bend })),
+    ].map((l) =>
+      expectLine({
+        ...l,
+        bend: l.bend * (plant.step ?? 1),
+        radius: radius + (plant.rim ?? 0),
+        dpr,
+        lineWidth: METRICS.lineWidth,
+      }),
+    );
+    // No label is due (reveal past every zoom): the text rules stay out of R3.
+    const node = (id: string, p: Point) => ({ id, ...p, W: 0, H: 0, label: [], reveal: Infinity });
+    return grade({
+      calls: [
+        ...rec.frame(6 * WIDTH, 3 * WIDTH),
+        ...drawn.flatMap((l) => rec.line(l, plant.head ?? 1)),
+        ...rec.dot(a, radius),
+        ...rec.dot(b, radius),
+      ],
+      nodes: [node('a', a), node('b', b)],
+      lines,
+      subject: null,
+      blocks: [],
+      camera: { zoom: 1, pan: { x: 0, y: 0 }, minZoom: 1, maxZoom: 1 },
+      width: 6 * WIDTH,
+      height: 3 * WIDTH,
+      dpr,
+      font: '',
+      colours: { '--graph-edge': EDGE_TOKEN, a: DOT_TOKEN, b: DOT_TOKEN },
+      ink: {},
+      at: 'F13',
+    }).errors;
+  };
+
+  it('F13 legalFans is exactly the set of placements the blind oracle accepts, every placement of up to four lines; a rim, a step or a head off is refused', () => {
+    let accepted = 0;
+    for (let n = 1; n <= 4; n++) {
+      const offsets = [
+        ...new Set(
+          Array.from({ length: n }, (_, k) => Math.abs(k - (n - 1) / 2)).flatMap((m) => [-m, m]),
+        ),
+      ].sort((x, y) => x - y);
+      for (let f = 0; f <= n; f++) {
+        const legal = new Set(legalFans(f, n - f).map((fan) => JSON.stringify(fan)));
+        for (let code = 0; code < offsets.length ** n; code++) {
+          const picks = Array.from(
+            { length: n },
+            (_, k) => offsets[Math.floor(code / offsets.length ** k) % offsets.length] ?? 0,
+          );
+          const forward = picks.slice(0, f);
+          const reverse = picks.slice(f);
+          const errors = pairVerdict(forward, reverse);
+          const key = JSON.stringify({
+            forward: [...forward].sort((x, y) => x - y),
+            reverse: [...reverse].sort((x, y) => x - y),
+          });
+          const where = `${String(f)}/${String(n - f)} ${key}`;
+          expect([where, errors.R6 === undefined], where).toEqual([where, legal.has(key)]);
+          expect(errors.R3, where).toBeUndefined();
+          if (legal.has(key)) accepted += 1;
+        }
+      }
+    }
+    // Vacuity guard: the legal placements were reached (a one-way n-fan alone has n! orderings).
+    expect(accepted).toBeGreaterThan(100);
+    // The agreement discriminates: R6's numbers each one off are refused by the same oracle.
+    expect(pairVerdict([0], [], { rim: 1 }).R6).toBeDefined();
+    expect(pairVerdict([0], [], { rim: -1 }).R6).toBeDefined();
+    expect(pairVerdict([-0.5, 0.5], [], { step: 1.2 }).R6).toBeDefined();
+    expect(pairVerdict([0], [], { head: 8 / 7 }).R6).toBeDefined();
+  });
+
+  it('F14 the scene gold of every K3 view passes the blind oracle; the last legal fan passes and an illegal fan is refused where the mixed pairs show; the other two fidelity canvases hold at three views', () => {
+    const scene = loadAssets(fileURLToPath(new URL('..', import.meta.url)));
+    const named = subjects(scene);
+    const sets = new Map(focusSets(scene.network).map((s) => [s.key, s]));
+    const sizes = new Map(scene.layout.nodes.map((n) => [n.id, n]));
+    // Each oracle pass over the full view reads every line of the network: every view on one canvas under
+    // the first legal fan, the last and an illegal fan on the views in `FANNED` (the full view's mixed
+    // pairs are the same pairs at every camera), the other two canvases (their own DPR and fit camera)
+    // at three views.
+    const CANVASES = [
+      { width: 343, height: 440, dpr: 3, every: true },
+      { width: 288, height: 320, dpr: 2, every: false },
+      { width: 1152, height: 660, dpr: 1, every: false },
+    ];
+    const SPOT = new Set(['fit', 'focus-acute', 'focus-rule']);
+    const FANNED = new Set(['fit', 'fan31-head', 'focus-acute', 'focus-opioid', 'focus-rule']);
+    let graded = 0;
+    let mixedSeen = 0;
+    for (const canvas of CANVASES)
+      for (const view of views(named)) {
+        if (!canvas.every && !SPOT.has(view.key)) continue;
+        const commanded =
+          view.show === 'full'
+            ? ({ kind: 'full' } as const)
+            : ({
+                kind: 'focus',
+                subject: view.show.focus.startsWith('concept:')
+                  ? view.show.focus.slice('concept:'.length)
+                  : null,
+                nodes: scene.layout.focus[view.show.focus] ?? [],
+                lines: (sets.get(view.show.focus)?.lines ?? []).map((l) => l.id),
+              } as const);
+        const model = viewModel(scene, commanded, canvas);
+        const camera = zoomOf(view, commanded.kind, canvas, model.camera)?.camera ?? model.camera;
+        const lines = scene.network.lines.filter((l) => model.lineIds.has(l.id));
+        expect(lines.length, view.key).toBeGreaterThan(0);
+        const gold = expectScene({ nodes: model.nodes, lines, camera, dpr: canvas.dpr });
+        const rec = recorded(canvas.dpr, METRICS.lineWidth);
+        const verdict = (pick: (fans: ReturnType<typeof legalFans>) => (typeof fans)[number]) =>
+          grade({
+            calls: [
+              ...rec.frame(canvas.width, canvas.height),
+              ...[...gold.pairs.values()].flatMap((p) =>
+                gold
+                  .placed(p, pick(legalFans(p.forward.length, p.reverse.length)))
+                  .flatMap((x) => rec.line(x.line)),
+              ),
+              ...model.nodes.flatMap((n) => {
+                const p = gold.positions.get(n.id) ?? { x: 0, y: 0 };
+                return rec.dot(p, gold.radius(n.id));
+              }),
+            ],
+            nodes: model.nodes.map((n) => ({
+              ...n,
+              W: sizes.get(n.id)?.W ?? 0,
+              H: sizes.get(n.id)?.H ?? 0,
+              label: [],
+              reveal: Infinity,
+            })),
+            lines,
+            subject: null,
+            blocks: [],
+            camera: { ...camera, minZoom: model.camera.zoom, maxZoom: METRICS.maxZoom },
+            width: canvas.width,
+            height: canvas.height,
+            dpr: canvas.dpr,
+            font: '',
+            colours: {
+              '--graph-edge': EDGE_TOKEN,
+              ...Object.fromEntries(model.nodes.map((n) => [n.id, DOT_TOKEN])),
+            },
+            ink: {},
+            at: view.key,
+          });
+        const at = `${view.key} ${String(canvas.width)}`;
+        for (const pick of [
+          (fans: ReturnType<typeof legalFans>) => fans[0],
+          ...(canvas.every && FANNED.has(view.key)
+            ? [(fans: ReturnType<typeof legalFans>) => fans.at(-1)]
+            : []),
+        ]) {
+          const result = verdict((fans) => pick(fans) ?? { forward: [], reverse: [] });
+          expect([at, result.errors.R6, result.errors.R3]).toEqual([at, undefined, undefined]);
+          // Every expected line was read as a path from one concept to one target rim.
+          expect([at, result.counts.paths]).toEqual([at, lines.length]);
+          graded += 1;
+        }
+        // An illegal fan on a mixed pair (a forward line moved onto another forward line's signed slot,
+        // or the lone forward line a whole step out) is refused wherever the view holds one.
+        const mixed = [...gold.pairs.values()].find((p) => p.reverse.length > 0);
+        if (canvas.every && FANNED.has(view.key) && mixed !== undefined) {
+          mixedSeen += 1;
+          const illegal = verdict((fans) => {
+            const fan = fans[0] ?? { forward: [], reverse: [] };
+            return fan.forward.length === mixed.forward.length &&
+              fan.reverse.length === mixed.reverse.length
+              ? { forward: fan.forward.map((v) => v + 1), reverse: fan.reverse }
+              : fan;
+          });
+          expect([at, illegal.errors.R6 !== undefined]).toEqual([at, true]);
+        }
+      }
+    expect(graded).toBe(13 + FANNED.size + 2 * SPOT.size);
+    expect(mixedSeen).toBeGreaterThan(0);
   });
 });

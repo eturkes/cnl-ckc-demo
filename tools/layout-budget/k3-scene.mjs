@@ -330,6 +330,103 @@ const exemptOf = (sheet, image, dots) => {
 };
 
 /**
+ * The pure half of a commanded view: its concepts, its lines and the fit camera the harness predicts
+ * from the page's own view model (`frameFull`, `frameFocus`) — never the arm's report.
+ *
+ * @param {NetworkScene} scene
+ * @param {{ kind: 'full' } | { kind: 'focus', subject: string | null, nodes: readonly (readonly [string, number, number])[], lines: readonly string[] }} commanded
+ * @param {{ width: number, height: number }} canvas
+ * @returns {{ camera: Camera, nodes: { id: string, x: number, y: number }[], lineIds: Set<string> }}
+ */
+export const viewModel = (scene, commanded, canvas) => {
+  if (commanded.kind === 'full')
+    return {
+      camera: frameFull(scene.layout, canvas),
+      nodes: scene.layout.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y })),
+      lineIds: new Set(scene.network.lines.map((l) => l.id)),
+    };
+  const sizes = new Map(scene.layout.nodes.map((n) => [n.id, { W: n.W, H: n.H }]));
+  const block =
+    commanded.subject === null
+      ? null
+      : (scene.layout.blocks.find((b) => b.id === commanded.subject) ?? null);
+  const nodes = commanded.nodes.map(([id, x, y]) => ({ id, x, y }));
+  return {
+    camera: frameFocus({ subject: commanded.subject, nodes }, sizes, block, canvas),
+    nodes,
+    lineIds: new Set(commanded.lines),
+  };
+};
+
+/**
+ * A view's zoom command and the camera it lands on, by the renderer's own arithmetic (`zoomAt`): the
+ * commanded zoom (clamped to the view's range) about the commanded canvas point. Null = the view stays at fit.
+ *
+ * @param {View} view @param {'full' | 'focus'} kind @param {{ width: number, height: number }} canvas @param {Camera} fit
+ * @returns {{ zoom: number, point: { x: number, y: number }, camera: Camera } | null}
+ */
+export const zoomOf = (view, kind, canvas, fit) => {
+  if (view.zoom === undefined || view.at === undefined) return null;
+  const zoom = Math.min(
+    METRICS.maxZoom,
+    Math.max(kind === 'full' ? fit.zoom : 1, view.zoom(fit.zoom)),
+  );
+  const point = view.at(canvas, fit, zoom);
+  return {
+    zoom,
+    point,
+    camera: {
+      zoom,
+      pan: {
+        x: point.x - ((point.x - fit.pan.x) * zoom) / fit.zoom,
+        y: point.y - ((point.y - fit.pan.y) * zoom) / fit.zoom,
+      },
+    },
+  };
+};
+
+/**
+ * R6's expectation for a view's lines at a camera, device px: each concept's screen point and dot radius,
+ * the unordered pairs, and each pair's lines under one legal fan (a reverse line's bend is its pair-frame
+ * offset, negated).
+ *
+ * @param {{
+ *   nodes: readonly { id: string, x: number, y: number }[],
+ *   lines: readonly { id: string, source: string, target: string }[],
+ *   camera: Camera,
+ *   dpr: number,
+ * }} view
+ */
+export const expectScene = ({ nodes, lines, camera, dpr }) => {
+  const positions = new Map(
+    nodes.map((n) => [
+      n.id,
+      { x: n.x * camera.zoom + camera.pan.x, y: n.y * camera.zoom + camera.pan.y },
+    ]),
+  );
+  const radius = (/** @type {string} */ id) => (id === '' ? METRICS.anchorDot : METRICS.dot) / 2;
+  const byId = new Map(lines.map((l) => [l.id, l]));
+  /** @param {string} id @param {number} bend */
+  const lineAt = (id, bend) => {
+    const l = /** @type {{ source: string, target: string }} */ (byId.get(id));
+    return expectLine({
+      a: /** @type {{ x: number, y: number }} */ (positions.get(l.source)),
+      b: /** @type {{ x: number, y: number }} */ (positions.get(l.target)),
+      radius: radius(l.target),
+      bend,
+      dpr,
+      lineWidth: METRICS.lineWidth,
+    });
+  };
+  /** @param {{ forward: string[], reverse: string[] }} p @param {ReturnType<typeof legalFans>[number]} fan */
+  const placed = (p, fan) => [
+    ...p.forward.map((id, i) => ({ id, line: lineAt(id, fan.forward[i] ?? 0) })),
+    ...p.reverse.map((id, i) => ({ id, line: lineAt(id, -(fan.reverse[i] ?? 0)) })),
+  ];
+  return { positions, radius, pairs: pairsOf(lines), placed };
+};
+
+/**
  * Command one view (show, then at most one zoom about a point) and predict its camera from what the
  * page commanded; waits for the draw that follows.
  *
@@ -346,48 +443,19 @@ const command = async (h, scene, view) => {
   await h.drawn(gen);
   const commanded = await page.evaluate(() => window.budget.view());
   if (commanded === null) h.refuse('content: the page commanded no view');
-  /** @type {Camera} */
-  let camera;
-  let nodes;
-  /** @type {Set<string>} */
-  let lineIds;
-  if (commanded.kind === 'full') {
-    camera = frameFull(scene.layout, canvas);
-    nodes = scene.layout.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y }));
-    lineIds = new Set(scene.network.lines.map((l) => l.id));
-  } else {
-    const sizes = new Map(scene.layout.nodes.map((n) => [n.id, { W: n.W, H: n.H }]));
-    const block =
-      commanded.subject === null
-        ? null
-        : (scene.layout.blocks.find((b) => b.id === commanded.subject) ?? null);
-    nodes = commanded.nodes.map(([id, x, y]) => ({ id, x, y }));
-    camera = frameFocus({ subject: commanded.subject, nodes }, sizes, block, canvas);
-    lineIds = new Set(commanded.lines);
-  }
-  if (view.zoom !== undefined && view.at !== undefined) {
-    const fit = camera;
-    const target = Math.min(
-      METRICS.maxZoom,
-      Math.max(commanded.kind === 'full' ? fit.zoom : 1, view.zoom(fit.zoom)),
-    );
-    const point = view.at(canvas, fit, target);
+  const model = viewModel(scene, commanded, canvas);
+  let camera = model.camera;
+  const zoomed = zoomOf(view, commanded.kind, canvas, camera);
+  if (zoomed !== null) {
     const before = await page.evaluate(
       ([z, x, y]) => window.budget.zoomTo(z, x, y),
-      /** @type {[number, number, number]} */ ([target, point.x, point.y]),
+      /** @type {[number, number, number]} */ ([zoomed.zoom, zoomed.point.x, zoomed.point.y]),
     );
     await page.waitForFunction((n) => window.budget.drawMarks() > n, before);
-    // The renderer's own arithmetic (`zoomAt`), from the commanded zoom and point.
-    camera = {
-      zoom: target,
-      pan: {
-        x: point.x - ((point.x - fit.pan.x) * target) / fit.zoom,
-        y: point.y - ((point.y - fit.pan.y) * target) / fit.zoom,
-      },
-    };
+    camera = zoomed.camera;
   }
   await new Promise((resolve) => setTimeout(resolve, 150));
-  return { box, canvas, commanded, camera, nodes, lineIds };
+  return { box, canvas, commanded, camera, nodes: model.nodes, lineIds: model.lineIds };
 };
 
 /**
@@ -453,14 +521,8 @@ export const sceneCase = async (h, scene, view, named, { sheet, pinned, legacy =
     if (!fills.has(name)) fills.set(name, await token(name));
     return name;
   };
-  /** @param {{ x: number, y: number }} p */
-  const screen = (p) => ({
-    x: p.x * camera.zoom + camera.pan.x,
-    y: p.y * camera.zoom + camera.pan.y,
-  });
-  const positions = new Map(nodes.map((n) => [n.id, screen(n)]));
-  const radius = (/** @type {string} */ id) =>
-    (anchors.has(id) ? METRICS.anchorDot : METRICS.dot) / 2;
+  const lines = scene.network.lines.filter((l) => lineIds.has(l.id));
+  const { positions, radius, pairs, placed } = expectScene({ nodes, lines, camera, dpr });
   /** @type {{ id: string, c: { x: number, y: number }, r: number, fill: string }[]} */
   const dots = [];
   for (const n of nodes) {
@@ -473,27 +535,7 @@ export const sceneCase = async (h, scene, view, named, { sheet, pinned, legacy =
     });
   }
   const disks = dots.map((d) => /** @type {Primitive} */ ({ kind: 'disk', c: d.c, r: d.r }));
-  const lines = scene.network.lines.filter((l) => lineIds.has(l.id));
-  const pairs = pairsOf(lines);
-  const byId = new Map(lines.map((l) => [l.id, l]));
-  /** @param {string} id @param {number} bend */
-  const lineAt = (id, bend) => {
-    const l = /** @type {{ source: string, target: string }} */ (byId.get(id));
-    return expectLine({
-      a: /** @type {{ x: number, y: number }} */ (positions.get(l.source)),
-      b: /** @type {{ x: number, y: number }} */ (positions.get(l.target)),
-      radius: radius(l.target),
-      bend,
-      dpr,
-      lineWidth: METRICS.lineWidth,
-    });
-  };
   /** @typedef {ReturnType<typeof legalFans>[number]} Fan */
-  /** Each pair's lines under one legal fan (a reverse line's bend is its pair-frame offset, negated). @param {{ forward: string[], reverse: string[] }} p @param {Fan} fan */
-  const placed = (p, fan) => [
-    ...p.forward.map((id, i) => ({ id, line: lineAt(id, fan.forward[i] ?? 0) })),
-    ...p.reverse.map((id, i) => ({ id, line: lineAt(id, -(fan.reverse[i] ?? 0)) })),
-  ];
   const NONE = { forward: [], reverse: [] };
   const exempt = exemptOf(sheet, image, dots);
   const dotGroups = [...fills.keys()].map((name) => ({

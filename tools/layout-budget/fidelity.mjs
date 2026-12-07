@@ -280,7 +280,7 @@ export const legalFans = (forward, reverse) => {
     }
     return out;
   };
-  return walk(0, [], []);
+  return walk(0, [], []).filter((fan) => fan.forward.every((v) => !fan.reverse.includes(v)));
 };
 
 /** Signed distance to a butt-capped box from a to b, half width h. @param {{ a: Point, b: Point, h: number }} s @param {number} x @param {number} y */
