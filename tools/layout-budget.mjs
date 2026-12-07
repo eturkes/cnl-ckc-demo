@@ -2020,9 +2020,12 @@ const manifest = /** @type {Record<string, { file: string, imports?: string[] }>
 );
 const armRecord = Object.fromEntries(
   [
-    ...(flag('--pilot') ? pilotArms : [campaignArm]),
-    'fixture2',
-    ...(flag('--fidelity') ? ['faults'] : []),
+    ...new Set([
+      ...(flag('--pilot') ? pilotArms : [campaignArm]),
+      'fixture2',
+      // Fidelity opens the fault proxy (label sheets, controls) and the Canvas 2D reference (legacy bytes).
+      ...(flag('--fidelity') ? ['faults', 'canvas'] : []),
+    ]),
   ].map((a) => [
     a,
     armChunks(manifest, resolveArm(a)).map((file) => ({
