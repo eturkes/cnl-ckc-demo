@@ -622,18 +622,22 @@ variant alike.
   label sheet + calls equal, composite equal to the native overlay, 3/3 label controls refused by name.
   Found + fixed: the page's own `getImageData` moved the reference canvas from GPU to CPU raster at its
   second read ⇒ the Canvas primitive + fan rows and scientist-7 S1's thin-curve finding get measured again
-  at qualification. Plan, rulings, numbers + next steps: `.scratch/g4c/g4h-plan.md` `SESSION 12-07`,
-  `part 2`–`part 5` (read first; part 4 = the state, part 5 = K3d's build plan; its first step, the
-  gesture camera, is in: F23). The 12-07 session
+  at qualification. K3d gesture states `7456503` (reds `59b4564`, `dc34f3c`: real touch drags + pinches,
+  the camera predicted from the page's delivered pointer log, held + settled captures, resize, view change;
+  13 more views) and K3e GL-only controls `1fe0bbe` (red `b6f17fe`: the submission inventory, a head lost on
+  the GPU, a stray framebuffer) are built and ran live at 375 light on both arms, every new control refused
+  by name. In flight, red committed `a5c162b` (F27 + F25): the response frame — the frame drawn at the last
+  pointer move must be the frame captured — and the block pan to its last reading. Plan, rulings, numbers +
+  next steps: `.scratch/g4c/g4h-plan.md` `SESSION 12-07`, `part 2`–`part 6` (read first; part 6 = the state
+  and the response frame's build plan). The 12-07 session
   runs under the `fable` launcher: teammates = one Haiku lane, no advisor ⇒ each fresh-context pass project
   law fixes (scientist, consultant, reviewer, tester, navigator, advisor) = MAIN's own pass, the independent
   one owed to a `claude` session and named in the final message. Spike branches, ungraded, never rerun by
   MAIN (their K2 tables = leads): `wt/builder-42` `73203c0` (own WebGL2 arm `gl2`, report
   `.scratch/agents/builder-42.md`), `wt/builder-43` `4ff4c3c` (sigma.js arm `sigma`, adds sigma + graphology
   to the lockfile; `.scratch/agents/builder-43.md`).
-  Next action: K3d gesture states per the plan's part 4 (real touch drags + pinches, held + settled
-  captures, the camera predicted from the delivered pointer log, resize, view change), then K3e GL-only
-  controls (a WebGL API wrapper, qualified on glref), the Intel qualification on 3 canvases × 2 themes
+  Next action: build the response frame per the plan's part 6 (F27 + F25 green, dev runs on both arms),
+  then the Intel qualification on 3 canvases × 2 themes
   recorded in `g4d.md` with the rulings and the Canvas deviation, the C2 block runner, g4h's close
   (inventory rows, Stryker, squash to main, `pnpm ci:gate g4h`, tick).
   Then g4d: grade the spikes (K2 + K3 C0 + K4
