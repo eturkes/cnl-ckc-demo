@@ -659,9 +659,10 @@ variant alike.
   copy checks green there; what is left + the landing checklist: `.scratch/n5/plan.md`); n4 is BUILT on
   `wip/n4-chat` `89c8d39`, stacked on n5 in the same worktree (contract `.agent/contracts/n4.md`; red witness
   `72efa1c`; its suites, `visual-qa`, the copy checks and a real-browser run green there; what is left + the
-  landing checklist: `.scratch/n4/plan.md` `STATE 12-07 13:45`). Three pin edits need the user's approval at
-  landing, asked together: the controller members `supersessions` (n5) and `scope` (n4), and the read-only
-  allowlist entry `clinical_record_text/3` (n4: 31 → 32 entry points). g5's renderer-independent part 1
+  landing checklist: `.scratch/n4/plan.md` `STATE 12-07 13:45`). The user approved their three pin
+  edits (12-07, each to enter `Decisions` as an approved edit with its unit's landing): the controller
+  members `supersessions` (n5) and `scope` (n4), and the read-only allowlist entry
+  `clinical_record_text/3` (n4: 31 → 32 entry points). g5's renderer-independent part 1
   is IN FLIGHT on `wip/g5-page`, stacked on n4 in the same worktree: the page model (`9d31d47`,
   red witness `89ae332`) and the component (`62a79e5`, red witness `a979a19`) are built there, and the
   page ran in a real browser (16 states, three widths and a tablet, both themes, both locales; tip `13f8101`,
