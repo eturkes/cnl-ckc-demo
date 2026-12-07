@@ -805,6 +805,19 @@ describe('P6 views', () => {
     expect(all('p', one('[data-example-list="i1:2"]', group)).map(text)).toEqual(lists);
   });
 
+  it('P6.11 a rule view shows its sentence once: its relation items repeat no sentence', async () => {
+    await open();
+    tap(one('[data-relation="line:1"] [data-rule-control="r1:1"]'));
+    expect(network().getAttribute('data-rule')).toBe('r1:1');
+    expect(text(one('[data-rule-sentence]'))).toBe(TEXT['r1:1']);
+    expect(relations()).toEqual(['line:1']);
+    none('[data-rule-text]');
+    view('acute-pain');
+    expect(all('[data-rule-text]', one('[data-relation="line:1"]')).map(text)).toEqual([
+      TEXT['r1:1'],
+    ]);
+  });
+
   it('P6.8 the full view counts the network and offers the most connected concepts', async () => {
     await open();
     view('full');
