@@ -1,0 +1,949 @@
+// g5 (.agent/contracts/g5.md): the network page's model — the asset gate (M1), the index (M2), a
+// relation's own values (M3), the view sets (M4), nothing disappearing (M5), search (M6), the canvas
+// view (M8) and the one set definition (M9). Expectations come from the contract and from a raw walk
+// of the asset, never from the model's own index.
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+
+import type {
+  DocumentKind,
+  LayoutAsset,
+  NetworkAsset,
+  NetworkOccurrence,
+} from '../src/network/asset.ts';
+import * as focus from '../src/network/focus.ts';
+import * as geometry from '../src/network/geometry.ts';
+import {
+  DOCUMENT_KINDS,
+  NetworkDataError,
+  canvasOf,
+  indexNetwork,
+  readLayout,
+  readNetwork,
+  sceneOf,
+  searchNetwork,
+  viewOf,
+  type ViewSpec,
+} from '../src/network/model.ts';
+
+import { holds } from './support/property.js';
+
+const ROOT = join(import.meta.dirname, '..');
+const ALL: ReadonlySet<DocumentKind> = new Set(DOCUMENT_KINDS);
+const only = (...kinds: DocumentKind[]): ReadonlySet<DocumentKind> => new Set(kinds);
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+const KIND: Record<string, DocumentKind> = {
+  r1: 'recommendation',
+  i1: 'implementation',
+  s1: 'supporting',
+};
+const LAW = { law: 'An Act', url: 'https://example.test/act', date: 20221229 };
+const occurrence = (
+  document: string,
+  sentence: number,
+  ref: number,
+  over: Partial<NetworkOccurrence> = {},
+): NetworkOccurrence => ({
+  key: `${document}:${String(sentence)}#1@ref(${String(ref)})`,
+  document,
+  sentence,
+  kind: KIND[document] ?? 'supporting',
+  bucket: 'line',
+  reading: 'should use',
+  sources: [],
+  lines: [],
+  guards: { scope: null, supersession: null },
+  superseded: null,
+  ...over,
+});
+const O = {
+  o1: occurrence('r1', 1, 1, {
+    reading: 'should not consider',
+    sources: ['acute-pain'],
+    lines: [10, 11],
+    guards: { scope: "'g'", supersession: null },
+  }),
+  o2: occurrence('r1', 2, 1, {
+    reading: 'should schedule',
+    sources: ['acute-pain', 'naloxone'],
+    lines: [20, 21, 22],
+  }),
+  o3: occurrence('i1', 1, 1, { bucket: 'loop', reading: 'should offer', lines: [30] }),
+  o4: occurrence('i1', 2, 1, { bucket: 'example', reading: 'include', lines: [40] }),
+  o5: occurrence('s1', 1, 1, { reading: 'can lead to', sources: ['acute-pain'], lines: [50] }),
+  o6: occurrence('s1', 2, 1, { reading: 'can lead to', sources: ['acute-pain'], lines: [60] }),
+  o7: occurrence('s1', 4, 1, { bucket: 'shared', reading: 'may replace', lines: [70, 71] }),
+  o8: occurrence('s1', 4, 2, { bucket: 'shared', reading: 'may delay', lines: [71, 72] }),
+  o9: occurrence('i1', 3, 1, {
+    bucket: 'loop',
+    reading: 'should obtain',
+    lines: [90],
+    guards: { scope: "'g'", supersession: '20221229' },
+    superseded: LAW,
+  }),
+};
+const TEXT: Record<string, string> = {
+  'r1:1': 'If a patient has an acute-pain then a clinician should not consider an opioid-therapy.',
+  'r1:2':
+    'If a patient has an acute-pain and receives a naloxone then a clinician should schedule a follow-up.',
+  'r1:3': 'A recommendation is a category-A-recommendation.',
+  'i1:1': 'A clinician should offer a naloxone.',
+  'i1:2': 'An overdose-sign-example includes a slow-breathing-example.',
+  'i1:3': 'A clinician should obtain an opioid-therapy.',
+  's1:1': 'An acute-pain can lead to an opioid-therapy.',
+  's1:2': 'An acute-pain can lead to an opioid-therapy.',
+  's1:3': 'There is no odd.',
+  's1:4': 'It is false that a naloxone may replace a follow-up and may delay a follow-up.',
+  's1:5':
+    'If a patient has an acute-pain then it is false that a recommendation applies to the patient.',
+};
+const FORM: Record<string, string> = { 'r1:3': 'grade', 's1:3': 'eventless', 's1:5': 'exclusion' };
+const tiny = (): NetworkAsset => ({
+  schemaVersion: 1,
+  envelope: { input: 'aa', producer: 'bb', tables: 'cc', codebook: 'dd' },
+  documents: Object.entries(KIND).map(([id, kind]) => ({ id, kind })),
+  coverage: Object.keys(TEXT).map((key) => {
+    const [document = '', n = ''] = key.split(':');
+    return {
+      document,
+      sentence: Number(n),
+      text: TEXT[key] ?? '',
+      form: (FORM[key] ?? 'advice') as NetworkAsset['coverage'][number]['form'],
+      occurrences: Object.values(O)
+        .filter((o) => o.document === document && o.sentence === Number(n))
+        .map((o) => o.key),
+    };
+  }),
+  occurrences: Object.values(O),
+  lines: [
+    {
+      id: 'line:1',
+      source: 'acute-pain',
+      target: 'opioid-therapy',
+      reading: 'should not consider',
+      kind: 'recommendation',
+      superseded: false,
+      guarded: false,
+      occurrences: [O.o1.key],
+    },
+    {
+      id: 'line:2',
+      source: 'acute-pain',
+      target: 'follow-up',
+      reading: 'should schedule',
+      kind: 'recommendation',
+      superseded: false,
+      guarded: false,
+      occurrences: [O.o2.key],
+    },
+    {
+      id: 'line:3',
+      source: 'naloxone',
+      target: 'follow-up',
+      reading: 'should schedule',
+      kind: 'recommendation',
+      superseded: false,
+      guarded: false,
+      occurrences: [O.o2.key],
+    },
+    {
+      id: 'line:4',
+      source: 'acute-pain',
+      target: 'opioid-therapy',
+      reading: 'can lead to',
+      kind: 'supporting',
+      superseded: false,
+      guarded: false,
+      occurrences: [O.o5.key, O.o6.key],
+    },
+  ],
+  loops: [
+    {
+      id: 'loop:1',
+      concept: 'naloxone',
+      reading: 'should offer',
+      kind: 'implementation',
+      superseded: false,
+      guarded: false,
+      occurrences: [O.o3.key],
+    },
+    {
+      id: 'loop:2',
+      concept: 'opioid-therapy',
+      reading: 'should obtain',
+      kind: 'implementation',
+      superseded: true,
+      guarded: true,
+      occurrences: [O.o9.key],
+    },
+  ],
+  statements: [
+    {
+      id: 'st:1',
+      form: 'eventless',
+      sentence: 's1:3',
+      occurrences: [],
+      concepts: ['odd'],
+      document: null,
+    },
+    {
+      id: 'st:2',
+      form: 'shared',
+      sentence: 's1:4',
+      occurrences: [O.o7.key, O.o8.key],
+      concepts: ['naloxone', 'follow-up'],
+      document: null,
+    },
+  ],
+  examples: [
+    {
+      occurrence: O.o4.key,
+      sentence: 'i1:2',
+      items: ['overdose-sign-example', 'slow-breathing-example'],
+    },
+  ],
+  concepts: [
+    { id: 'acute-pain', label: 'acute pain', class: 'condition' },
+    { id: 'follow-up', label: 'follow up', class: 'care' },
+    { id: 'naloxone', label: 'naloxone', class: 'safeguard' },
+    { id: 'odd', label: 'odd', class: null },
+    { id: 'opioid-therapy', label: 'opioid therapy', class: 'opioid' },
+    { id: 'recommendation', label: 'recommendation', class: 'guideline' },
+  ],
+  boundaries: {
+    concept: 'recommendation',
+    reading: 'recommendations do not apply',
+    conditions: [
+      { id: 's1:5', text: TEXT['s1:5'] ?? '', sources: [{ document: 's1', sentence: 5 }] },
+    ],
+    lines: [{ condition: 's1:5', source: 'acute-pain' }],
+  },
+  classes: [
+    { id: 'condition', filled: true },
+    { id: 'opioid', filled: true },
+    { id: 'safeguard', filled: true },
+    { id: 'care', filled: true },
+    { id: 'guideline', filled: false },
+  ],
+});
+const tinyLayout = (network: NetworkAsset): LayoutAsset => ({
+  schemaVersion: 1,
+  envelope: { digest: 'ee', parts: {}, network: { ...network.envelope } },
+  nodes: network.concepts.map((c, i) => ({
+    id: c.id,
+    x: i * 100,
+    y: 0,
+    label: [c.label],
+    W: 60,
+    H: 16,
+    reveal: 0,
+    degree: 0,
+    component: 0,
+  })),
+  blocks: [],
+  focus: {
+    'concept:acute-pain': [
+      ['acute-pain', 0, 0],
+      ['follow-up', 10, 80],
+      ['opioid-therapy', 90, 80],
+    ],
+    'rule:r1:2': [
+      ['acute-pain', 0, 0],
+      ['follow-up', 40, 80],
+      ['naloxone', 80, 0],
+    ],
+  },
+});
+const ids = (rows: readonly { readonly id: string }[]): string[] => rows.map((r) => r.id);
+const view = (spec: ViewSpec, kinds = ALL, asset = tiny()) => {
+  const out = viewOf(indexNetwork(asset), spec, kinds);
+  if (out === null) throw new Error('no view');
+  return out;
+};
+
+describe('M1 asset gate', () => {
+  it('M1.1 returns a version-1 network as it is', () => {
+    const asset = tiny();
+    expect(readNetwork(asset)).toBe(asset);
+  });
+
+  it.each([
+    'schemaVersion',
+    'envelope',
+    'documents',
+    'coverage',
+    'occurrences',
+    'lines',
+    'loops',
+    'statements',
+    'examples',
+    'concepts',
+    'classes',
+    'boundaries',
+  ])('M1.2 refuses a network without %s, by that name', (field) => {
+    const asset = clone(tiny()) as unknown as Record<string, unknown>;
+    delete asset[field];
+    expect(() => readNetwork(asset)).toThrow(NetworkDataError);
+    expect(() => readNetwork(asset)).toThrow(field);
+  });
+
+  it('M1.2 refuses another schema version, a non-array collection and boundaries without conditions', () => {
+    expect(() => readNetwork({ ...tiny(), schemaVersion: 2 })).toThrow(/schemaVersion/u);
+    expect(() => readNetwork({ ...tiny(), lines: {} })).toThrow(/lines/u);
+    expect(() => readNetwork({ ...tiny(), boundaries: { concept: 'x', reading: 'y' } })).toThrow(
+      /boundaries\.conditions/u,
+    );
+    expect(() => readNetwork(null)).toThrow(NetworkDataError);
+    expect(() => readNetwork('{}')).toThrow(NetworkDataError);
+  });
+
+  it('M1.3 reads a version-1 layout and refuses another by the field', () => {
+    const layout = tinyLayout(tiny());
+    expect(readLayout(layout)).toBe(layout);
+    expect(() => readLayout({ ...layout, schemaVersion: 3 })).toThrow(/schemaVersion/u);
+    expect(() => readLayout({ ...layout, nodes: undefined })).toThrow(/nodes/u);
+    expect(() => readLayout({ ...layout, focus: [] })).toThrow(/focus/u);
+    expect(() => readLayout({ ...layout, envelope: { digest: 'x', parts: {} } })).toThrow(
+      /envelope\.network/u,
+    );
+  });
+
+  it('M1.4 makes a scene only when the layout names this network', () => {
+    const network = tiny();
+    const layout = tinyLayout(network);
+    expect(sceneOf(network, layout)).toEqual({ network, layout });
+    const reordered = {
+      ...layout,
+      envelope: {
+        ...layout.envelope,
+        network: Object.fromEntries(Object.entries(network.envelope).reverse()),
+      },
+    };
+    expect(sceneOf(network, reordered)).not.toBeNull();
+    for (const key of Object.keys(network.envelope)) {
+      const other = {
+        ...layout,
+        envelope: { ...layout.envelope, network: { ...network.envelope, [key]: 'zz' } },
+      };
+      expect(sceneOf(network, other), key).toBeNull();
+    }
+    const { input: _input, ...fewer } = network.envelope;
+    expect(
+      sceneOf(network, { ...layout, envelope: { ...layout.envelope, network: fewer } }),
+    ).toBeNull();
+    expect(
+      sceneOf(network, {
+        ...layout,
+        envelope: { ...layout.envelope, network: { ...network.envelope, extra: 'x' } },
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('M2 index', () => {
+  it.each([
+    [
+      'a line end',
+      (a: NetworkAsset) => ({ ...a, lines: [{ ...a.lines[0]!, target: 'ghost' }] }),
+      /line:1.*ghost/u,
+    ],
+    [
+      'a line occurrence',
+      (a: NetworkAsset) => ({ ...a, lines: [{ ...a.lines[0]!, occurrences: ['x:1#1@ref(1)'] }] }),
+      /line:1.*x:1#1@ref\(1\)/u,
+    ],
+    [
+      'a line without occurrences',
+      (a: NetworkAsset) => ({ ...a, lines: [{ ...a.lines[0]!, occurrences: [] }] }),
+      /line:1/u,
+    ],
+    [
+      'a loop concept',
+      (a: NetworkAsset) => ({ ...a, loops: [{ ...a.loops[0]!, concept: 'ghost' }] }),
+      /loop:1.*ghost/u,
+    ],
+    [
+      'a loop occurrence',
+      (a: NetworkAsset) => ({ ...a, loops: [{ ...a.loops[0]!, occurrences: ['y:2#1@ref(1)'] }] }),
+      /loop:1.*y:2#1@ref\(1\)/u,
+    ],
+    [
+      'a statement sentence',
+      (a: NetworkAsset) => ({ ...a, statements: [{ ...a.statements[0]!, sentence: 'zz:9' }] }),
+      /st:1.*zz:9/u,
+    ],
+    [
+      'a statement concept',
+      (a: NetworkAsset) => ({ ...a, statements: [{ ...a.statements[0]!, concepts: ['ghost'] }] }),
+      /st:1.*ghost/u,
+    ],
+    [
+      'an example sentence',
+      (a: NetworkAsset) => ({ ...a, examples: [{ ...a.examples[0]!, sentence: 'zz:9' }] }),
+      /zz:9/u,
+    ],
+    [
+      'an occurrence sentence',
+      (a: NetworkAsset) => ({
+        ...a,
+        coverage: a.coverage.filter((c) => !(c.document === 'r1' && c.sentence === 1)),
+      }),
+      /r1:1/u,
+    ],
+    [
+      'an occurrence document',
+      (a: NetworkAsset) => ({ ...a, documents: a.documents.filter((d) => d.id !== 's1') }),
+      /s1/u,
+    ],
+  ] as const)('M2.1 refuses a dangling reference: %s', (_name, breakIt, message) => {
+    expect(() => indexNetwork(breakIt(tiny()))).toThrow(NetworkDataError);
+    expect(() => indexNetwork(breakIt(tiny()))).toThrow(message);
+  });
+
+  it('M2.2 indexes the sound asset', () => {
+    expect(() => indexNetwork(tiny())).not.toThrow();
+  });
+});
+
+describe('M3 relation', () => {
+  it('M3.1 carries a line as the asset holds it', () => {
+    const [first] = view({ kind: 'concept', concept: 'acute-pain' }).relations;
+    expect(first).toEqual({
+      id: 'line:1',
+      form: 'line',
+      source: 'acute-pain',
+      target: 'opioid-therapy',
+      reading: 'should not consider',
+      kind: 'recommendation',
+      superseded: null,
+      scope: true,
+      rules: [{ sentence: 'r1:1', document: 'r1', number: 1, text: TEXT['r1:1'], starts: [] }],
+    });
+  });
+
+  it('M3.1 carries a loop on its concept, superseded with its law', () => {
+    const relations = view({ kind: 'concept', concept: 'opioid-therapy' }).relations;
+    expect(relations.at(-1)).toEqual({
+      id: 'loop:2',
+      form: 'loop',
+      source: null,
+      target: 'opioid-therapy',
+      reading: 'should obtain',
+      kind: 'implementation',
+      superseded: LAW,
+      scope: true,
+      rules: [{ sentence: 'i1:3', document: 'i1', number: 3, text: TEXT['i1:3'], starts: [] }],
+    });
+  });
+
+  it('M3.2 names one rule per sentence in occurrence order, and several starts as they stand', () => {
+    const relations = view({ kind: 'concept', concept: 'acute-pain' }).relations;
+    const merged = relations.find((r) => r.id === 'line:4');
+    expect(merged?.rules.map((r) => r.sentence)).toEqual(['s1:1', 's1:2']);
+    expect(merged?.scope).toBe(false);
+    const twoStarts = relations.find((r) => r.id === 'line:2');
+    expect(twoStarts?.rules).toEqual([
+      {
+        sentence: 'r1:2',
+        document: 'r1',
+        number: 2,
+        text: TEXT['r1:2'],
+        starts: ['acute-pain', 'naloxone'],
+      },
+    ]);
+  });
+
+  it('M3.2 names a sentence once when a line holds two of its occurrences', () => {
+    const asset = tiny();
+    const twin = occurrence('s1', 1, 7, {
+      reading: 'can lead to',
+      sources: ['acute-pain'],
+      lines: [51],
+    });
+    const next: NetworkAsset = {
+      ...asset,
+      occurrences: [...asset.occurrences, twin],
+      coverage: asset.coverage.map((c) =>
+        c.document === 's1' && c.sentence === 1
+          ? { ...c, occurrences: [...c.occurrences, twin.key] }
+          : c,
+      ),
+      lines: asset.lines.map((l) =>
+        l.id === 'line:4' ? { ...l, occurrences: [O.o5.key, twin.key, O.o6.key] } : l,
+      ),
+    };
+    const merged = view({ kind: 'concept', concept: 'acute-pain' }, ALL, next).relations.find(
+      (r) => r.id === 'line:4',
+    );
+    expect(merged?.rules.map((r) => r.sentence)).toEqual(['s1:1', 's1:2']);
+  });
+
+  it.each([
+    ['the scope guard', { guards: { scope: "'g'", supersession: null } }],
+    ['the supersession record', { superseded: LAW }],
+    ['the document kind', { kind: 'recommendation' as const }],
+  ])('M3.3 refuses a line whose occurrences disagree on %s', (_name, over) => {
+    const asset = tiny();
+    const next: NetworkAsset = {
+      ...asset,
+      occurrences: asset.occurrences.map((o) => (o.key === O.o6.key ? { ...o, ...over } : o)),
+    };
+    expect(() => indexNetwork(next)).toThrow(NetworkDataError);
+    expect(() => indexNetwork(next)).toThrow(/line:4/u);
+  });
+
+  it('M3.3 refuses a line whose kind or superseded flag differs from its occurrences', () => {
+    const asset = tiny();
+    expect(() =>
+      indexNetwork({
+        ...asset,
+        lines: asset.lines.map((l) =>
+          l.id === 'line:1' ? { ...l, kind: 'supporting' as const } : l,
+        ),
+      }),
+    ).toThrow(/line:1/u);
+    expect(() =>
+      indexNetwork({
+        ...asset,
+        loops: asset.loops.map((l) => (l.id === 'loop:2' ? { ...l, superseded: false } : l)),
+      }),
+    ).toThrow(/loop:2/u);
+  });
+});
+
+describe('M4 view sets', () => {
+  it('M4.1 a concept view holds its incident lines, then its loops, and its statements', () => {
+    const acute = view({ kind: 'concept', concept: 'acute-pain' });
+    expect(ids(acute.relations)).toEqual(['line:1', 'line:2', 'line:4']);
+    expect(acute.statements).toEqual([]);
+    expect(acute.examples).toEqual([]);
+    expect(acute.focus).toBe('concept:acute-pain');
+    expect(acute.subject).toBe('acute-pain');
+    const naloxone = view({ kind: 'concept', concept: 'naloxone' });
+    expect(ids(naloxone.relations)).toEqual(['line:3', 'loop:1']);
+    expect(naloxone.statements).toEqual([
+      {
+        id: 'st:2',
+        form: 'shared',
+        sentence: 's1:4',
+        document: 's1',
+        number: 4,
+        text: TEXT['s1:4'],
+        kind: 'supporting',
+        concepts: ['naloxone', 'follow-up'],
+      },
+    ]);
+    const target = view({ kind: 'concept', concept: 'follow-up' });
+    expect(ids(target.relations)).toEqual(['line:2', 'line:3']);
+    expect(ids(view({ kind: 'concept', concept: 'odd' }).statements)).toEqual(['st:1']);
+    expect(view({ kind: 'concept', concept: 'recommendation' }).relations).toEqual([]);
+  });
+
+  it('M4.2 a pain view is the concept view of its pain', () => {
+    expect(view({ kind: 'pain', pain: 'acute-pain' })).toEqual(
+      view({ kind: 'concept', concept: 'acute-pain' }),
+    );
+  });
+
+  it('M4.3 a rule view holds the sentence: its relations, statements and example lists', () => {
+    const rule = view({ kind: 'rule', sentence: 'r1:2' });
+    expect(ids(rule.relations)).toEqual(['line:2', 'line:3']);
+    expect(rule.focus).toBe('rule:r1:2');
+    expect(rule.subject).toBeNull();
+    const merged = view({ kind: 'rule', sentence: 's1:2' });
+    expect(ids(merged.relations)).toEqual(['line:4']);
+    const loop = view({ kind: 'rule', sentence: 'i1:1' });
+    expect(ids(loop.relations)).toEqual(['loop:1']);
+    expect(loop.focus).toBe('rule:i1:1');
+    const example = view({ kind: 'rule', sentence: 'i1:2' });
+    expect(example.relations).toEqual([]);
+    expect(example.examples).toEqual([
+      {
+        sentence: 'i1:2',
+        document: 'i1',
+        number: 2,
+        text: TEXT['i1:2'],
+        kind: 'implementation',
+        items: ['overdose-sign-example', 'slow-breathing-example'],
+      },
+    ]);
+    expect(example.focus).toBeNull();
+    const shared = view({ kind: 'rule', sentence: 's1:4' });
+    expect(ids(shared.statements)).toEqual(['st:2']);
+    expect(ids(view({ kind: 'rule', sentence: 's1:3' }).statements)).toEqual(['st:1']);
+    const grade = view({ kind: 'rule', sentence: 'r1:3' });
+    expect([grade.relations, grade.statements, grade.examples, grade.focus]).toEqual([
+      [],
+      [],
+      [],
+      null,
+    ]);
+  });
+
+  it('M4.4 a trace view holds what the clause lines select', () => {
+    const trace = view({ kind: 'trace', lines: [11, 71, 40, 9999] });
+    expect(ids(trace.relations)).toEqual(['line:1']);
+    expect(ids(trace.statements)).toEqual(['st:2']);
+    expect(trace.examples.map((e) => e.sentence)).toEqual(['i1:2']);
+    expect(trace.focus).toBeNull();
+    expect(ids(view({ kind: 'trace', lines: [22, 90, 60] }).relations)).toEqual([
+      'line:2',
+      'line:3',
+      'line:4',
+      'loop:2',
+    ]);
+    const none = view({ kind: 'trace', lines: [] });
+    expect([none.relations, none.statements, none.examples]).toEqual([[], [], []]);
+  });
+
+  it('M4.5 the full view holds every line and loop, the boundaries view none', () => {
+    const full = view({ kind: 'full' });
+    expect(ids(full.relations)).toEqual([
+      'line:1',
+      'line:2',
+      'line:3',
+      'line:4',
+      'loop:1',
+      'loop:2',
+    ]);
+    expect([full.statements, full.examples, full.focus]).toEqual([[], [], null]);
+    const boundaries = view({ kind: 'boundaries' });
+    expect([
+      boundaries.relations,
+      boundaries.statements,
+      boundaries.examples,
+      boundaries.focus,
+    ]).toEqual([[], [], [], null]);
+  });
+
+  it('M4.6 a kind switched off leaves the view without its relations, statements and examples', () => {
+    expect(
+      ids(view({ kind: 'concept', concept: 'acute-pain' }, only('recommendation')).relations),
+    ).toEqual(['line:1', 'line:2']);
+    expect(
+      ids(
+        view({ kind: 'concept', concept: 'acute-pain' }, only('supporting', 'implementation'))
+          .relations,
+      ),
+    ).toEqual(['line:4']);
+    expect(
+      view({ kind: 'concept', concept: 'naloxone' }, only('recommendation')).statements,
+    ).toEqual([]);
+    expect(view({ kind: 'rule', sentence: 'i1:2' }, only('supporting')).examples).toEqual([]);
+    expect(view({ kind: 'full' }, only()).relations).toEqual([]);
+    expect(view({ kind: 'concept', concept: 'acute-pain' }, only()).focus).toBe(
+      'concept:acute-pain',
+    );
+  });
+
+  it('M4.7 an unknown concept or sentence is no view', () => {
+    const index = indexNetwork(tiny());
+    expect(viewOf(index, { kind: 'concept', concept: 'ghost' }, ALL)).toBeNull();
+    expect(viewOf(index, { kind: 'rule', sentence: 'r1:99' }, ALL)).toBeNull();
+    expect(viewOf(index, { kind: 'rule', sentence: 'toString' }, ALL)).toBeNull();
+    expect(viewOf(index, { kind: 'concept', concept: 'constructor' }, ALL)).toBeNull();
+  });
+});
+
+describe('M6 search', () => {
+  const find = (query: string, limit = 10) => searchNetwork(indexNetwork(tiny()), query, limit);
+
+  it('M6.1 finds concepts by label, case and hyphens aside', () => {
+    expect(find('PAIN').concepts.map((c) => c.id)).toEqual(['acute-pain']);
+    expect(find('follow-up').concepts.map((c) => c.id)).toEqual(['follow-up']);
+    expect(find('  opioid   therapy ').concepts.map((c) => c.id)).toEqual(['opioid-therapy']);
+    expect(find('zzz')).toEqual({ concepts: [], total: 0, examples: [] });
+  });
+
+  it('M6.2 puts an exact label first, then the most connected', () => {
+    const asset = tiny();
+    const next: NetworkAsset = {
+      ...asset,
+      concepts: [
+        ...asset.concepts,
+        { id: 'pain', label: 'pain', class: 'condition' },
+        { id: 'pain-goal', label: 'pain goal', class: 'weighing' },
+      ],
+    };
+    const found = searchNetwork(indexNetwork(next), 'pain', 10);
+    expect(found.concepts.map((c) => c.id)).toEqual(['pain', 'acute-pain', 'pain-goal']);
+    expect(found.total).toBe(3);
+    const capped = searchNetwork(indexNetwork(next), 'pain', 2);
+    expect(capped.concepts.map((c) => c.id)).toEqual(['pain', 'acute-pain']);
+    expect(capped.total).toBe(3);
+  });
+
+  it('M6.3 finds an example list by an item', () => {
+    const found = find('slow breathing');
+    expect(found.concepts).toEqual([]);
+    expect(found.examples.map((e) => e.sentence)).toEqual(['i1:2']);
+  });
+
+  it('M6.4 an empty query finds nothing', () => {
+    expect(find('')).toEqual({ concepts: [], total: 0, examples: [] });
+    expect(find('   ')).toEqual({ concepts: [], total: 0, examples: [] });
+    expect(find('-')).toEqual({ concepts: [], total: 0, examples: [] });
+  });
+});
+
+describe('M8 canvas view', () => {
+  const network = tiny();
+  const scene = sceneOf(network, tinyLayout(network));
+  if (scene === null) throw new Error('fixture scene');
+  const index = indexNetwork(network);
+  const canvas = (spec: ViewSpec, kinds = ALL) => {
+    const v = viewOf(index, spec, kinds);
+    if (v === null) throw new Error('no view');
+    return canvasOf(spec, v, scene);
+  };
+
+  it('M8.1 the full view draws the scene', () => {
+    expect(canvas({ kind: 'full' })).toEqual({ kind: 'full', scene });
+  });
+
+  it('M8.2 a concept view draws its layout entry and its lines', () => {
+    expect(canvas({ kind: 'pain', pain: 'acute-pain' })).toEqual({
+      kind: 'focus',
+      scene,
+      subject: 'acute-pain',
+      nodes: scene.layout.focus['concept:acute-pain'],
+      lines: ['line:1', 'line:2', 'line:4'],
+    });
+    expect(canvas({ kind: 'concept', concept: 'acute-pain' }, only('supporting'))).toMatchObject({
+      lines: ['line:4'],
+    });
+  });
+
+  it('M8.3 a rule view draws without a subject', () => {
+    expect(canvas({ kind: 'rule', sentence: 'r1:2' })).toEqual({
+      kind: 'focus',
+      scene,
+      subject: null,
+      nodes: scene.layout.focus['rule:r1:2'],
+      lines: ['line:2', 'line:3'],
+    });
+  });
+
+  it('M8.4 a view without a layout entry, a trace and the boundaries draw nothing here', () => {
+    expect(canvas({ kind: 'concept', concept: 'naloxone' })).toBeNull();
+    expect(canvas({ kind: 'rule', sentence: 'i1:2' })).toBeNull();
+    expect(canvas({ kind: 'trace', lines: [11] })).toBeNull();
+    expect(canvas({ kind: 'boundaries' })).toBeNull();
+  });
+});
+
+const setsOf = (geometry as unknown as { focusSets?: typeof focus.focusSets }).focusSets;
+
+describe('M9 one set definition', () => {
+  it('M9.1 the focus sets live in the geometry module, re-exported for the build', () => {
+    expect(typeof setsOf).toBe('function');
+    expect(focus.focusSets).toBe(setsOf);
+  });
+});
+
+// The shipped asset: the whole input domain the page meets, walked raw.
+const shipped = JSON.parse(
+  readFileSync(join(ROOT, 'kb/generated/graph/clinical-network.json'), 'utf8'),
+) as NetworkAsset;
+const shippedLayout = JSON.parse(
+  readFileSync(join(ROOT, 'kb/generated/graph/clinical-network-layout.json'), 'utf8'),
+) as LayoutAsset;
+const sentenceOf = (key: string): string => key.slice(0, key.indexOf('#'));
+
+describe('the shipped asset', () => {
+  const index = indexNetwork(readNetwork(shipped));
+  const occurrences = new Map(shipped.occurrences.map((o) => [o.key, o]));
+
+  it('M3.4 every relation shows its occurrences own reading, kind, scope guard and supersession', () => {
+    const full = viewOf(index, { kind: 'full' }, ALL);
+    expect(full?.relations).toHaveLength(shipped.lines.length + shipped.loops.length);
+    const raw = new Map<string, { reading: string; occurrences: readonly string[] }>(
+      [...shipped.lines, ...shipped.loops].map((l) => [l.id, l]),
+    );
+    for (const relation of full?.relations ?? []) {
+      const record = raw.get(relation.id);
+      const first = occurrences.get(record?.occurrences[0] ?? '');
+      expect(relation.reading, relation.id).toBe(record?.reading);
+      expect(relation.kind, relation.id).toBe(first?.kind);
+      expect(relation.scope, relation.id).toBe(first?.guards.scope !== null);
+      expect(relation.superseded, relation.id).toEqual(first?.superseded ?? null);
+      expect(
+        relation.rules.map((r) => r.sentence),
+        relation.id,
+      ).toEqual([...new Set(record?.occurrences.map(sentenceOf))]);
+    }
+    expect((full?.relations ?? []).filter((r) => r.superseded !== null).map((r) => r.id)).toEqual(
+      [...shipped.lines, ...shipped.loops].filter((l) => l.superseded).map((l) => l.id),
+    );
+  });
+
+  it('M5.1 every line and loop is in the view of each concept it names and of each sentence it carries', () => {
+    const conceptViews = new Map(
+      shipped.concepts.map((c) => [
+        c.id,
+        new Set(ids(viewOf(index, { kind: 'concept', concept: c.id }, ALL)?.relations ?? [])),
+      ]),
+    );
+    const ruleViews = new Map<string, Set<string>>();
+    const ruleIds = (sentence: string): Set<string> => {
+      const known = ruleViews.get(sentence);
+      if (known !== undefined) return known;
+      const made = new Set(ids(viewOf(index, { kind: 'rule', sentence }, ALL)?.relations ?? []));
+      ruleViews.set(sentence, made);
+      return made;
+    };
+    for (const line of shipped.lines) {
+      expect(conceptViews.get(line.source)?.has(line.id), line.id).toBe(true);
+      expect(conceptViews.get(line.target)?.has(line.id), line.id).toBe(true);
+      for (const key of line.occurrences)
+        expect(ruleIds(sentenceOf(key)).has(line.id), line.id).toBe(true);
+    }
+    for (const loop of shipped.loops) {
+      expect(conceptViews.get(loop.concept)?.has(loop.id), loop.id).toBe(true);
+      for (const key of loop.occurrences)
+        expect(ruleIds(sentenceOf(key)).has(loop.id), loop.id).toBe(true);
+    }
+    // And nothing else: a concept view holds no relation that does not name the concept.
+    const names = new Map<string, Set<string>>([
+      ...shipped.lines.map((l) => [l.id, new Set([l.source, l.target])] as const),
+      ...shipped.loops.map((l) => [l.id, new Set([l.concept])] as const),
+    ]);
+    for (const [concept, held] of conceptViews)
+      for (const id of held) expect(names.get(id)?.has(concept), id).toBe(true);
+    expect(new Set([...conceptViews.values()].flatMap((s) => [...s])).size).toBe(
+      shipped.lines.length + shipped.loops.length,
+    );
+  });
+
+  it('M5.2 every statement is on each concept it names and in its sentence, every example list in its sentence', () => {
+    for (const statement of shipped.statements) {
+      for (const concept of statement.concepts)
+        expect(
+          ids(viewOf(index, { kind: 'concept', concept }, ALL)?.statements ?? []),
+          statement.id,
+        ).toContain(statement.id);
+      expect(
+        ids(viewOf(index, { kind: 'rule', sentence: statement.sentence }, ALL)?.statements ?? []),
+        statement.id,
+      ).toContain(statement.id);
+    }
+    const bySentence = new Map<string, string[][]>();
+    for (const example of shipped.examples)
+      bySentence.set(example.sentence, [
+        ...(bySentence.get(example.sentence) ?? []),
+        [...example.items],
+      ]);
+    for (const [sentence, lists] of bySentence)
+      expect(
+        viewOf(index, { kind: 'rule', sentence }, ALL)?.examples.map((e) => [...e.items]),
+        sentence,
+      ).toEqual(lists);
+  });
+
+  it('M5.3 every advice and eventless sentence reaches a relation, a statement or an example list', () => {
+    const empty = shipped.coverage
+      .filter((row) => row.form === 'advice' || row.form === 'eventless')
+      .filter((row) => {
+        const v = viewOf(
+          index,
+          { kind: 'rule', sentence: `${row.document}:${String(row.sentence)}` },
+          ALL,
+        );
+        return v === null || v.relations.length + v.statements.length + v.examples.length === 0;
+      })
+      .map((row) => `${row.document}:${String(row.sentence)}`);
+    expect(empty).toEqual([]);
+    for (const row of shipped.coverage)
+      expect(
+        viewOf(index, { kind: 'rule', sentence: `${row.document}:${String(row.sentence)}` }, ALL),
+        row.document,
+      ).not.toBeNull();
+  });
+
+  it('M4.6 a kind filter keeps exactly the relations of documents of that kind', () => {
+    for (const kind of DOCUMENT_KINDS) {
+      const kept = viewOf(index, { kind: 'full' }, only(kind))?.relations ?? [];
+      const raw = [...shipped.lines, ...shipped.loops].filter(
+        (l) => occurrences.get(l.occurrences[0] ?? '')?.kind === kind,
+      );
+      expect(ids(kept), kind).toEqual(ids(raw));
+    }
+  });
+
+  it('M4.4 a trace of one occurrence clause line selects that occurrence relations', () => {
+    holds(
+      fc.property(fc.constantFrom(...shipped.occurrences), fc.nat(), (occ, pick) => {
+        const line = occ.lines[pick % occ.lines.length];
+        if (line === undefined) return;
+        const selected = viewOf(index, { kind: 'trace', lines: [line] }, ALL);
+        const owners = new Set(
+          shipped.occurrences.filter((o) => o.lines.includes(line)).map((o) => o.key),
+        );
+        const raw = [...shipped.lines, ...shipped.loops].filter((l) =>
+          l.occurrences.some((k) => owners.has(k)),
+        );
+        expect(ids(selected?.relations ?? [])).toEqual(ids(raw));
+        expect(ids(selected?.statements ?? [])).toEqual(
+          ids(shipped.statements.filter((s) => s.occurrences.some((k) => owners.has(k)))),
+        );
+        expect(selected?.examples.map((e) => e.sentence)).toEqual([
+          ...new Set(
+            shipped.examples.filter((e) => owners.has(e.occurrence)).map((e) => e.sentence),
+          ),
+        ]);
+      }),
+    );
+  });
+
+  it('M8.5 every concept and rule view hands the canvas ids its layout entry holds', () => {
+    const scene = sceneOf(shipped, readLayout(shippedLayout));
+    expect(scene).not.toBeNull();
+    if (scene === null) return;
+    const ends = new Map(shipped.lines.map((l) => [l.id, [l.source, l.target]]));
+    let drawn = 0;
+    for (const key of Object.keys(shippedLayout.focus)) {
+      const spec: ViewSpec = key.startsWith('concept:')
+        ? { kind: 'concept', concept: key.slice('concept:'.length) }
+        : { kind: 'rule', sentence: key.slice('rule:'.length) };
+      const v = viewOf(index, spec, ALL);
+      expect(v?.focus, key).toBe(key);
+      if (v === null || v === undefined) continue;
+      const canvas = canvasOf(spec, v, scene);
+      expect(canvas?.kind, key).toBe('focus');
+      if (canvas?.kind !== 'focus') continue;
+      drawn += 1;
+      const nodes = new Set(canvas.nodes.map(([id]) => id));
+      for (const id of canvas.lines)
+        for (const end of ends.get(id) ?? ['?']) expect(nodes.has(end), `${key} ${id}`).toBe(true);
+      if (canvas.subject !== null) expect(nodes.has(canvas.subject), key).toBe(true);
+    }
+    expect(drawn).toBe(Object.keys(shippedLayout.focus).length);
+  });
+
+  it('M9.2 a concept or rule view draws the lines of its focus set', () => {
+    expect(typeof setsOf).toBe('function');
+    for (const set of (setsOf ?? (() => []))(shipped)) {
+      const spec: ViewSpec =
+        set.subject === null
+          ? { kind: 'rule', sentence: set.key.slice('rule:'.length) }
+          : { kind: 'concept', concept: set.subject };
+      const lines = (viewOf(index, spec, ALL)?.relations ?? []).filter((r) => r.form === 'line');
+      expect(ids(lines), set.key).toEqual(ids(set.lines));
+    }
+  });
+
+  it('M6.5 finds every concept by its own label, first', () => {
+    holds(
+      fc.property(fc.constantFrom(...shipped.concepts), (concept) => {
+        expect(
+          searchNetwork(index, concept.label.toUpperCase(), 5).concepts[0]?.label.toLowerCase(),
+        ).toBe(concept.label.toLowerCase());
+      }),
+    );
+  });
+});
