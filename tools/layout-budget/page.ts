@@ -87,6 +87,12 @@ let textCalls: TextCall[] = [];
  * host CSS px — what the renderer's own handlers were given, read before any of them runs.
  */
 const pointerLog: PointerSample[] = [];
+/**
+ * g4d K3e (fidelity pages alone): what the last frame that drew on a graph WebGL context submitted —
+ * its draw calls and their vertices × instances, whatever their target. Draws through an extension
+ * object (ANGLE_instanced_arrays) are not read.
+ */
+let glSubmitted: { frame: number; calls: number; vertices: number } | null = null;
 if (params.get('record') === 'labels') {
   for (const [name, type] of [
     ['pointerdown', 'down'],
@@ -110,6 +116,30 @@ if (params.get('record') === 'labels') {
       frame += 1;
       callback(time);
     });
+  // [method, the index of its vertex count, the index of its instance count (-1: one instance)]
+  const DRAWS = [
+    ['drawArrays', 2, -1],
+    ['drawElements', 1, -1],
+    ['drawRangeElements', 3, -1],
+    ['drawArraysInstanced', 2, 3],
+    ['drawElementsInstanced', 1, 4],
+  ] as const;
+  for (const ctor of [WebGLRenderingContext, WebGL2RenderingContext]) {
+    const gl = ctor.prototype as unknown as Record<string, unknown>;
+    for (const [name, vertices, instances] of DRAWS) {
+      const original = gl[name];
+      if (typeof original !== 'function') continue;
+      gl[name] = function (this: { canvas: unknown }, ...args: number[]) {
+        if (this.canvas instanceof HTMLCanvasElement && host.contains(this.canvas)) {
+          if (glSubmitted?.frame !== frame) glSubmitted = { frame, calls: 0, vertices: 0 };
+          glSubmitted.calls += 1;
+          glSubmitted.vertices +=
+            (args[vertices] ?? 0) * (instances < 0 ? 1 : (args[instances] ?? 0));
+        }
+        return (original as (...a: number[]) => unknown).apply(this, args);
+      };
+    }
+  }
   const proto = CanvasRenderingContext2D.prototype;
   for (const op of ['fillText', 'strokeText'] as const) {
     // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its context below
@@ -536,6 +566,8 @@ const api = {
     canvas.getContext('2d')?.putImageData(new ImageData(bytes, width, height), 0, 0);
     document.body.append(canvas);
   },
+  /** g4d K3e: the draw calls and vertices × instances of the last frame that drew on a graph WebGL context, else null. */
+  glSubmitted: () => (glSubmitted === null ? null : { ...glSubmitted }),
   /** g4d K3d: the pointer events delivered to the host so far (`?record=labels`); `reset` empties the log. */
   pointerLog: (reset: boolean) => {
     if (reset) pointerLog.length = 0;

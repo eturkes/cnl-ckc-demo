@@ -1212,12 +1212,17 @@ export const K3_LABEL_CONTROLS = Object.freeze({
 });
 
 /**
- * K3d's controls on the GL positive's own layers (`arm-glref.ts`), each a gesture preview the settled
- * page hides: labels left at their touch-down frame while the geometry follows the pointers (the text
- * calls are the painter's and stay right: the sheet must name it), and a geometry layer backed at half
- * resolution while a pointer is down (g4i W4's premise, read while the view is held).
+ * K3d's and K3e's controls on the GL positive's own layers (`arm-glref.ts`). Two gesture previews the
+ * settled page hides: labels left at their touch-down frame while the geometry follows the pointers (the
+ * text calls are the painter's and stay right: the sheet must name it), and a geometry layer backed at
+ * half resolution while a pointer is down (g4i W4's premise, read while the view is held). Two defects
+ * of the GL path alone (`g4d-appraisal.md` Q1): the head nearest the canvas centre never drawn, and every
+ * primitive drawn into a framebuffer that is never resolved.
  */
 export const K3_GL_CONTROLS = Object.freeze({
   'late-labels': { expect: /^labels sheet: /u, views: ['drag-held', 'pinch-out-held'] },
   'half-res': { expect: /^premise: the geometry canvas backs /u, views: ['drag-held'] },
+  // K3e: the page sees every draw call and the arm reports the right camera — the pixels alone can tell.
+  'gpu-no-head': { expect: /^arrow tip: /u, views: ['arrow'] },
+  offscreen: { expect: /^band (?:edge|dots)/u, views: ['fit', 'arrow'] },
 });

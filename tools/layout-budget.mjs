@@ -48,10 +48,13 @@ import { armChunks, RENDERERS, resolveArm } from './layout-budget/arms.mjs';
 import {
   DIRECTIONS,
   FANS,
+  INVENTORY,
   K3_CONTROLS,
   K3_FAN_CONTROLS,
+  K3_INVENTORY_CONTROLS,
   PHASES,
   fanCase,
+  inventoryCase,
   primitiveCase,
 } from './layout-budget/k3.mjs';
 import { beyondClean, faultKey } from './layout-budget/fidelity.mjs';
@@ -2440,6 +2443,15 @@ const fidelityCell = async (vp, theme) => {
       const scenePositives = await cases(campaignArm, undefined, (h) =>
         scenes(h, everyView, legacy, labelled),
       );
+      // K3e: a GL arm's submissions follow its instances (the Canvas 2D reference submits none).
+      /** @param {import('./layout-budget/k3.mjs').Harness} h */
+      const inventories = async (h) => {
+        const results = [];
+        for (const kind of INVENTORY) results.push(await inventoryCase(h, kind));
+        return results;
+      };
+      const inventory =
+        campaignArm === 'canvas' ? [] : await cases(campaignArm, undefined, inventories);
       /** @type {{ fault: string, expect: string | null, cases: { name: string, phase: number, faults: string[], marks: Map<string, number[]> }[] }[]} */
       const controls = [];
       if (campaignArm === 'canvas') {
@@ -2469,9 +2481,9 @@ const fidelityCell = async (vp, theme) => {
             ),
           });
       }
-      // K3c + K3d: the label predicates and the gesture previews are qualified on the GL positive, whose
-      // own layers take the plants.
-      if (campaignArm === 'glref')
+      // K3c–K3e: the label predicates, the gesture previews and the GL-only defects are qualified on the GL
+      // positive, whose own layers take the plants.
+      if (campaignArm === 'glref') {
         for (const [fault, spec] of Object.entries({ ...K3_LABEL_CONTROLS, ...K3_GL_CONTROLS }))
           controls.push({
             fault,
@@ -2480,9 +2492,22 @@ const fidelityCell = async (vp, theme) => {
               (c) => ({ name: c.key, phase: 0, faults: c.faults, marks: c.marks }),
             ),
           });
+        for (const [fault, expect] of Object.entries(K3_INVENTORY_CONTROLS))
+          controls.push({
+            fault,
+            expect: expect.source,
+            cases: (await cases('glref', fault, inventories)).map((c) => ({
+              name: c.name,
+              phase: 0,
+              faults: c.faults,
+              marks: c.marks,
+            })),
+          });
+      }
       return {
         positives,
         fanPositives,
+        inventory,
         scenePositives: scenePositives.map(({ image: _image, ...c }) => ({
           ...c,
           name: c.key,
@@ -2550,7 +2575,13 @@ const fidelityCell = async (vp, theme) => {
     log(
       `fidelity ${campaignArm} ${cell} scene ${c.key}: ${c.faults.length === 0 ? 'pass' : c.faults.slice(0, 6).join('; ')} (camera off ${c.cameraOff.toExponential(1)}; repeat ${String(c.repeat)}; band worst ${String(c.band.worst)} over ${String(c.band.solid)} solid px, ${String(c.exempted)} exempt; ${String(c.measured)} subject slabs, ${String(c.tips)} tips${c.subjectFan === null ? '' : `, read under fan ${c.subjectFan}`}${c.labels === null ? '' : `; labels: sheet ${c.labels.sheet.length === 0 ? 'equal' : 'OFF'}, calls ${c.labels.calls.length === 0 ? 'equal' : 'OFF'}, composite ${c.labels.composite === null ? 'unread' : `${String(c.labels.composite.differ)} px differ from the native overlay, ${String(c.labels.composite.over)} past 1 code (worst ${String(c.labels.composite.worst)})`}`}${c.compatibility === null ? '' : `; legacy: ${String(c.compatibility.differ)} px differ from the Canvas 2D capture by up to ${String(c.compatibility.worst)} codes`})`,
     );
-  const cases = [...unit.positives, ...unit.fanPositives, ...unit.scenePositives];
+  for (const c of unit.inventory)
+    log(
+      `fidelity ${campaignArm} ${cell} ${c.name}: ${c.faults.length === 0 ? 'pass' : c.faults.join('; ')} (submitted vertices without, with, with its twin: ${c.counts.map(String).join(', ')})`,
+    );
+  const pixelCases = [...unit.positives, ...unit.fanPositives, ...unit.scenePositives];
+  /** Every graded case: the captures, then the inventory (no capture). @type {{ name: string, phase: number, faults: string[], off: ReadonlySet<number> }[]} */
+  const cases = [...pixelCases, ...unit.inventory];
   const failed = cases.filter((c) => c.faults.length > 0);
   // A control fires only beyond its clean case (same fixture, phase and cell; `beyondClean`, scientist-7
   // S4): a reference that already misses a predicate there cannot vouch for that predicate's firing.
@@ -2584,7 +2615,9 @@ const fidelityCell = async (vp, theme) => {
   if (
     campaignArm === 'glref' &&
     unit.controls.length !==
-      Object.keys(K3_LABEL_CONTROLS).length + Object.keys(K3_GL_CONTROLS).length
+      Object.keys(K3_LABEL_CONTROLS).length +
+        Object.keys(K3_GL_CONTROLS).length +
+        Object.keys(K3_INVENTORY_CONTROLS).length
   )
     controlFailed = true;
   const summary = `${String(cases.length - failed.length)}/${String(cases.length)} cases within K3's bounds`;
@@ -2594,7 +2627,9 @@ const fidelityCell = async (vp, theme) => {
     // is measured and never read as a pass: K3's positives are A/A + an independent GL rasterizer
     // (`glref`), and the same ideal + bounds grade every candidate (S5). Legacy compatibility is each
     // candidate's own row, measured against this arm's captures.
-    const path = cases.filter((c) => c.repeat !== 0 || (c.integrity !== null && c.integrity !== 0));
+    const path = pixelCases.filter(
+      (c) => c.repeat !== 0 || (c.integrity !== null && c.integrity !== 0),
+    );
     if (path.length > 0) controlFailed = true;
     recordClaim(
       `C0 canvas repeatability ${cell}`,

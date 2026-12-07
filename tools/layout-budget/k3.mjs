@@ -559,16 +559,81 @@ export const INVENTORY = Object.freeze(
 );
 
 /**
- * @param {Harness} _h
+ * K3e's inventory (`g4d-appraisal.md` Q1: overdraw can hide an omitted instance, so the final image
+ * cannot vouch for it): what the arm's last frame submitted on its graph WebGL contexts — vertices ×
+ * instances over its draw calls (`page.ts` `glSubmitted`) — for three scenes of the same concepts: one
+ * without the subject, one with it, one with a coincident twin of it (twin concepts at the same places,
+ * the same lines between them, so every twin line takes its original's slot). The twin must add exactly
+ * what the subject added. The check assumes an arm's submission follows its instances one for one; an
+ * arm that batches otherwise (join vertices, fixed-capacity draws) reads as a mismatch, ruled then.
+ *
+ * @param {Harness} h
  * @param {(typeof INVENTORY)[number]} kind
  * @returns {Promise<{ name: string, phase: number, faults: string[], marks: Map<string, number[]>, off: Set<number>, counts: (number | null)[] }>}
  */
-export const inventoryCase = (_h, kind) =>
-  Promise.resolve({
-    name: `inventory-${kind}`,
-    phase: 0,
-    faults: [],
-    marks: new Map(),
-    off: new Set(),
-    counts: [],
-  });
+export const inventoryCase = async (h, kind) => {
+  const corners = [
+    { id: 'c1', x: -600, y: -600 },
+    { id: 'c2', x: 600, y: 600 },
+  ];
+  const ends = (/** @type {string} */ suffix) => [
+    { id: `p${suffix}`, x: -55, y: 0 },
+    { id: `q${suffix}`, x: 55, y: 0 },
+  ];
+  const fan = kind === 'dot' ? null : kind === 'single' ? { forward: 1, reverse: 0 } : FANS[kind];
+  /** The subject's lines between the pair named by `suffix`. @param {string} suffix @returns {(readonly [string, string])[]} */
+  const linesOf = (suffix) =>
+    fan === null
+      ? []
+      : [
+          ...Array.from(
+            { length: fan.forward },
+            () => /** @type {const} */ ([`p${suffix}`, `q${suffix}`]),
+          ),
+          ...Array.from(
+            { length: fan.reverse },
+            () => /** @type {const} */ ([`q${suffix}`, `p${suffix}`]),
+          ),
+        ];
+  const lone = (/** @type {string} */ id) => ({ id, x: 0, y: 300 });
+  // A line subject: both pairs of concepts stand in all three scenes, the lines alone come and go. The
+  // dot subject: the dot, then its twin.
+  const scenes =
+    fan === null
+      ? [
+          syntheticScene([...corners, ...ends('')], []),
+          syntheticScene([...corners, ...ends(''), lone('e')], []),
+          syntheticScene([...corners, ...ends(''), lone('e'), lone('e2')], []),
+        ]
+      : [
+          syntheticScene([...corners, ...ends(''), ...ends('2')], []),
+          syntheticScene([...corners, ...ends(''), ...ends('2')], linesOf('')),
+          syntheticScene(
+            [...corners, ...ends(''), ...ends('2')],
+            [...linesOf(''), ...linesOf('2')],
+          ),
+        ];
+  /** @type {(number | null)[]} */
+  const counts = [];
+  for (const scene of scenes) {
+    await h.show(scene);
+    const read = await h.page.evaluate(() => window.budget.glSubmitted());
+    counts.push(read === null ? null : read.vertices);
+  }
+  const [none = null, one = null, two = null] = counts;
+  /** @type {string[]} */
+  const faults = [];
+  if (none === null || one === null || two === null)
+    faults.push('inventory: no submission read on a graph WebGL context');
+  else if (one - none <= 0) faults.push(`inventory: ${kind} adds no submitted vertex`);
+  else if (two - one !== one - none)
+    faults.push(
+      `inventory: the coincident twin of ${kind} adds ${String(two - one)} submitted vertices for its ${String(one - none)}`,
+    );
+  return { name: `inventory-${kind}`, phase: 0, faults, marks: new Map(), off: new Set(), counts };
+};
+
+/** K3e's inventory control on the GL positive (`arm-glref.ts`): an arm dropping every instance that coincides with an earlier one. */
+export const K3_INVENTORY_CONTROLS = Object.freeze({
+  dedup: /^inventory: the coincident twin of /u,
+});

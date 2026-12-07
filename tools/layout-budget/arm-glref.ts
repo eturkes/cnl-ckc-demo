@@ -5,7 +5,8 @@
 // what it proves is the two-layer capture path, the label checks and the grader's tolerance of other
 // AA, never a candidate's fidelity. `?fault=` plants one label defect (K3c's controls) or one gesture
 // preview (K3d's): labels left at their touch-down frame, or the geometry at half resolution, while a
-// pointer is down.
+// pointer is down; or one GL-only defect (K3e's): a head never drawn, the geometry drawn into a
+// framebuffer nothing composites, coincident instances dropped.
 import type { NetworkCanvasView } from '../../src/network/canvas.ts';
 import { ANCHORS, METRICS } from '../../src/network/geometry.ts';
 import { mountFault } from './arm-faults.ts';
@@ -13,7 +14,9 @@ import { expectLine } from './fidelity.mjs';
 
 /**
  * K3c's label controls: a moved sheet, two labels painted in the other order, a label canvas composited
- * 1 device px aside. K3d's previews: `late-labels`, `half-res`.
+ * 1 device px aside. K3d's previews: `late-labels`, `half-res`. K3e's GL-only defects: `gpu-no-head`
+ * (the head nearest the canvas centre is never drawn), `offscreen` (every primitive goes to a
+ * framebuffer that is never resolved), `dedup` (an instance coinciding with an earlier one is dropped).
  */
 const GL_FAULTS = [
   'stale-labels',
@@ -21,6 +24,9 @@ const GL_FAULTS = [
   'shifted-labels',
   'late-labels',
   'half-res',
+  'gpu-no-head',
+  'offscreen',
+  'dedup',
 ] as const;
 /** The plants the label painter itself takes (`arm-faults.ts`). */
 const PAINTER_FAULTS = ['stale-labels', 'misordered-labels'] as const;
@@ -150,6 +156,8 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
 
   let view: NetworkCanvasView | null = null;
   let pending = false;
+  /** offscreen: the framebuffer the geometry is lost in. */
+  let stray: { framebuffer: WebGLFramebuffer; width: number; height: number } | null = null;
   const width = () => host.clientWidth;
   const height = () => host.clientHeight;
 
@@ -271,11 +279,21 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
     });
     const strokes: Prim[] = [];
     const heads: Prim[] = [];
+    const tips: P[] = [];
+    // dedup: the places and paths already drawn.
+    const taken = new Set<string>();
+    const coincident = (key: string) => {
+      if (fault !== 'dedup') return false;
+      if (taken.has(key)) return true;
+      taken.add(key);
+      return false;
+    };
     for (const [i, l] of lines.entries()) {
       const slot = slots[i];
       const pair = slot === undefined ? undefined : pairs.get(slot.key);
       if (slot === undefined || pair === undefined) continue;
       const bend = (slot.k - (pair.count - 1) / 2) * (slot.flip ? -1 : 1);
+      if (coincident(JSON.stringify([point(l.source), point(l.target), bend]))) continue;
       const line = expectLine({
         a: point(l.source),
         b: point(l.target),
@@ -286,6 +304,13 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
       });
       strokes.push(line.stroke);
       heads.push(line.head);
+      tips.push(line.tip);
+    }
+    if (fault === 'gpu-no-head' && tips.length > 0) {
+      const centre = { x: geometryCanvas.width / 2, y: geometryCanvas.height / 2 };
+      const far = (q: P) => Math.hypot(q.x - centre.x, q.y - centre.y);
+      const nearest = tips.reduce((best, q, k) => (far(q) < far(tips[best] ?? q) ? k : best), 0);
+      heads.splice(nearest, 1);
     }
     gl.useProgram(program);
     gl.bindVertexArray(vao);
@@ -337,10 +362,39 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
       gl.clear(gl.STENCIL_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, corners.length / 2);
     };
+    if (fault === 'offscreen') {
+      // A texture of the canvas's size that nothing ever samples: the page still sees every draw call.
+      if (
+        stray === null ||
+        stray.width !== geometryCanvas.width ||
+        stray.height !== geometryCanvas.height
+      ) {
+        const texture = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA,
+          geometryCanvas.width,
+          geometryCanvas.height,
+          0,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          null,
+        );
+        const framebuffer = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+        stray = { framebuffer, width: geometryCanvas.width, height: geometryCanvas.height };
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, stray.framebuffer);
+    }
     for (const p of strokes) paint(p, edge);
     for (const p of heads) paint(p, edge);
     for (const id of nodes.keys()) {
       const n = { id };
+      const place = point(n.id);
+      if (coincident(`${String(place.x)},${String(place.y)}`)) continue;
       const cls = classOf.get(n.id) ?? null;
       const fill = token(
         cls !== null && filled.get(cls) === true ? `--concept-${cls}` : '--concept-other',
@@ -351,6 +405,7 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
         fill,
       );
     }
+    if (fault === 'offscreen') gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   };
   return {
     show: (next: NetworkCanvasView) => {
