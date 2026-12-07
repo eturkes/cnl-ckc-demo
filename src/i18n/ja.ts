@@ -149,7 +149,7 @@ export const DESCRIPTIONS = {
     '各書体は SIL Open Font License 1.1 で提供されています。',
 
   networkIntro:
-    '点は臨床概念を表します。線は、ガイドラインの規則が述べる1つの関係を表します。図の下の一覧にも同じ関係があります。',
+    '点は臨床概念を表します。線は、ガイドラインの規則が述べる1つの関係を表します。このページの一覧にも同じ関係があります。',
   networkLoading: '臨床概念ネットワークを読み込んでいます。',
   networkDrawingLoading: '図を読み込んでいます。',
   networkDrawingMismatch:
@@ -159,7 +159,7 @@ export const DESCRIPTIONS = {
   networkNoKinds: '文書の種類が選択されていないため、関係は表示されません。',
   networkEmptyView: '選択した種類の文書には、この表示に当てはまる関係がありません。',
   networkHowToRead:
-    '線は、患者の状況または実施中の治療から始まり、規則が対象とするもので終わります。線の語句は、規則が述べる内容です。規則を開くと、条件を含む文全体を読めます。',
+    '線は、患者の状況または実施中の治療から始まり、規則が対象とするもので終わります。線の語句は、規則が述べる内容です。それぞれの関係に、条件を含む規則の文全体を示します。',
   networkLoopNote:
     '概念についての助言は、その概念だけを挙げる規則から来ています。概念とそれ自身との関係ではありません。',
   networkCodebookNote:
@@ -319,7 +319,7 @@ export const LABELS = {
   networkFromRecommendation: '推奨',
   networkFromImplementation: '実施上の注記',
   networkFromSupporting: '補足説明',
-  networkCanvasAria: '臨床概念ネットワークの図。同じ関係を図の下に一覧で示しています。',
+  networkCanvasAria: '臨床概念ネットワークの図。同じ関係をこのページに一覧で示しています。',
   networkZoomIn: '拡大',
   networkZoomOut: '縮小',
   networkZoomFit: '全体が収まるように表示',

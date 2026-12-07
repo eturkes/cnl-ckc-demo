@@ -157,7 +157,7 @@ export const DESCRIPTIONS = {
     'Each typeface ships under the SIL Open Font License 1.1.',
 
   networkIntro:
-    'Each dot is a clinical concept. Each line is one relationship that a rule of the guideline states. The lists below the drawing hold the same relationships.',
+    'Each dot is a clinical concept. Each line is one relationship that a rule of the guideline states. The lists on this page hold the same relationships.',
   networkLoading: 'Loading the clinical concept network.',
   networkDrawingLoading: 'Loading the drawing.',
   networkDrawingMismatch:
@@ -167,7 +167,7 @@ export const DESCRIPTIONS = {
   networkNoKinds: 'No document kind is selected, so no relationship shows.',
   networkEmptyView: 'The selected document kinds hold no relationship for this view.',
   networkHowToRead:
-    'A line starts from a patient situation or from a treatment in course, and it ends at what the rule acts on. Its words say what the rule states. Open a rule to read its whole sentence, with its full condition.',
+    'A line starts from a patient situation or from a treatment in course, and it ends at what the rule acts on. Its words say what the rule states. Each relationship shows the whole sentence of its rule, with the full condition.',
   networkLoopNote:
     'Advice about a concept comes from a rule that names this concept alone. It is not a relationship of the concept to itself.',
   networkCodebookNote:
@@ -339,7 +339,7 @@ export const LABELS = {
   networkFromImplementation: 'Implementation note',
   networkFromSupporting: 'Supporting text',
   networkCanvasAria:
-    'Drawing of the clinical concept network. The same relationships are listed below it.',
+    'Drawing of the clinical concept network. The same relationships are listed on this page.',
   networkZoomIn: 'Zoom in',
   networkZoomOut: 'Zoom out',
   networkZoomFit: 'Fit the network',

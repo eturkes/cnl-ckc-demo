@@ -329,6 +329,8 @@
   });
 
   let tableOpen = $state(false);
+  // The legend starts closed on a narrow screen, where it stood eight lines tall before the panel.
+  const legendOpen = globalThis.matchMedia?.('(min-width: 40rem)').matches ?? true;
 </script>
 
 {#snippet relationGroup(
@@ -444,157 +446,58 @@
       data-concept={spec.kind === 'concept' ? spec.concept : undefined}
       data-rule={spec.kind === 'rule' ? spec.sentence : undefined}
     >
-      <div class="views" role="group" aria-label={t.LABELS.networkViews}>
-        {#each pains as pain (pain.id)}
-          <button
-            type="button"
-            data-view-control={pain.id}
-            aria-pressed={pain.pressed}
-            onclick={() => {
-              controller.open({ kind: 'pain', pain: pain.id });
-            }}>{pain.label}</button
-          >
-        {/each}
-        <button
-          type="button"
-          data-view-control="full"
-          aria-pressed={spec.kind === 'full'}
-          onclick={() => {
-            controller.open({ kind: 'full' });
-          }}>{t.LABELS.networkFull}</button
-        >
-        <button
-          type="button"
-          data-view-control="boundaries"
-          aria-pressed={spec.kind === 'boundaries'}
-          onclick={() => {
-            controller.open({ kind: 'boundaries' });
-          }}>{t.LABELS.networkBoundaries}</button
-        >
-        {#if controller.trace !== null}
-          <button
-            type="button"
-            data-view-control="trace"
-            aria-pressed={spec.kind === 'trace'}
-            onclick={() => {
-              controller.requestTrace();
-            }}>{t.LABELS.networkTrace}</button
-          >
-        {/if}
-      </div>
-
-      <div class="stage" class:covered={boundaryPanel !== null}>
-        <div
-          class="canvas"
-          bind:this={host}
-          role="img"
-          aria-label={t.LABELS.networkCanvasAria}
-          data-network-canvas
-        ></div>
-        {#if noticeKind !== null}
-          <p class="notice" data-network-notice={noticeKind} role="status">{noticeText}</p>
-        {/if}
-        {#if zoomable}
-          <div class="zoom">
+      <div class="toolbar">
+        <div class="views" role="group" aria-label={t.LABELS.networkViews}>
+          {#each pains as pain (pain.id)}
             <button
               type="button"
-              class="zoom-in"
-              data-action="network-zoom-in"
-              aria-label={t.LABELS.networkZoomIn}
+              data-view-control={pain.id}
+              aria-pressed={pain.pressed}
               onclick={() => {
-                zoom('in');
-              }}
-            ></button>
-            <button
-              type="button"
-              class="zoom-out"
-              data-action="network-zoom-out"
-              aria-label={t.LABELS.networkZoomOut}
-              onclick={() => {
-                zoom('out');
-              }}
-            ></button>
-            <button
-              type="button"
-              class="zoom-fit"
-              data-action="network-zoom-fit"
-              aria-label={t.LABELS.networkZoomFit}
-              onclick={() => {
-                zoom('fit');
-              }}
-            ></button>
-          </div>
-        {/if}
-        {#if boundaryPanel !== null}
-          <div class="boundaries" data-network-boundaries>
-            <p class="target" data-boundary-target>
-              <ConceptControl {index} id={boundaryPanel.target} onpick={pick} />
-            </p>
-            <ol class="conditions">
-              {#each boundaryPanel.conditions as condition (condition.id)}
-                <li data-boundary-condition={condition.id}>
-                  <span class="reading" data-boundary-reading>{boundaryPanel.reading}</span>
-                  <p class="condition" data-boundary-text>{condition.text}</p>
-                  {#if condition.concepts.length > 0}
-                    <p class="label">{t.LABELS.networkConditionConcepts}</p>
-                    <div class="chips">
-                      {#each condition.concepts as concept (concept)}
-                        <ConceptControl {index} id={concept} onpick={pick} />
-                      {/each}
-                    </div>
-                  {/if}
-                  <p class="label">{t.LABELS.networkStatedIn}</p>
-                  {#each condition.sources as source (source.sentence)}
-                    <button
-                      type="button"
-                      class="open"
-                      data-rule-control={source.sentence}
-                      onclick={() => {
-                        openRule(source.sentence);
-                      }}>{source.control}</button
-                    >
-                  {/each}
-                </li>
-              {/each}
-            </ol>
-          </div>
-        {/if}
-      </div>
-
-      <div class="kinds" role="group" aria-labelledby="{uid}-kinds">
-        <span class="label" id="{uid}-kinds">{t.LABELS.networkKinds}</span>
-        {#each chips as chip (chip.kind)}
-          <button
-            type="button"
-            data-kind-filter={chip.kind}
-            aria-pressed={chip.pressed}
-            onclick={() => {
-              controller.toggleKind(chip.kind);
-            }}>{chip.label}</button
-          >
-        {/each}
-      </div>
-
-      <div class="legend">
-        <p class="label" id="{uid}-legend">{t.LABELS.networkLegend}</p>
-        <ul aria-labelledby="{uid}-legend">
-          {#each legend as entry (entry.id)}
-            <li data-legend-class={entry.id}><FillDot fill={entry.fill} />{entry.name}</li>
+                controller.open({ kind: 'pain', pain: pain.id });
+              }}>{pain.label}</button
+            >
           {/each}
-        </ul>
-        <p class="note" data-codebook-note>{t.DESCRIPTIONS.networkCodebookNote}</p>
+          <button
+            type="button"
+            data-view-control="full"
+            aria-pressed={spec.kind === 'full'}
+            onclick={() => {
+              controller.open({ kind: 'full' });
+            }}>{t.LABELS.networkFull}</button
+          >
+          <button
+            type="button"
+            data-view-control="boundaries"
+            aria-pressed={spec.kind === 'boundaries'}
+            onclick={() => {
+              controller.open({ kind: 'boundaries' });
+            }}>{t.LABELS.networkBoundaries}</button
+          >
+          {#if controller.trace !== null}
+            <button
+              type="button"
+              data-view-control="trace"
+              aria-pressed={spec.kind === 'trace'}
+              onclick={() => {
+                controller.requestTrace();
+              }}>{t.LABELS.networkTrace}</button
+            >
+          {/if}
+        </div>
+        <div class="search">
+          <label for="{uid}-search">{t.LABELS.networkSearchLabel}</label>
+          <input
+            id="{uid}-search"
+            type="search"
+            autocomplete="off"
+            data-network-search
+            bind:value={query}
+          />
+        </div>
       </div>
-
-      <div class="search">
-        <label for="{uid}-search">{t.LABELS.networkSearchLabel}</label>
-        <input
-          id="{uid}-search"
-          type="search"
-          autocomplete="off"
-          data-network-search
-          bind:value={query}
-        />
-        {#if found !== null}
+      {#if found !== null}
+        <div class="found">
           <p class="note" data-search-count role="status">{found.count}</p>
           {#if found.concepts.length > 0}
             <ul class="chips" aria-label={t.LABELS.networkSearchResults}>
@@ -609,82 +512,167 @@
               {@render exampleList(found.examples, true)}
             </section>
           {/if}
-        {/if}
-      </div>
+        </div>
+      {/if}
 
-      {#key spec}
-        <section class="panel" data-network-panel aria-labelledby="{uid}-panel">
-          {#if conceptPanel !== null}
-            <h3 id="{uid}-panel" data-network-heading tabindex="-1" bind:this={heading}>
-              {conceptPanel.heading}
-            </h3>
-            <p class="meta" data-concept-class>{conceptPanel.category}</p>
-            <p class="note">{t.DESCRIPTIONS.networkHowToRead}</p>
-            {@render nothingListed()}
-            {#each conceptPanel.groups as group (group.name)}
-              {@render relationGroup(group.name, group.heading, group.relations, group.note)}
-            {/each}
-            {@render statementGroup()}
-          {:else if rulePanel !== null}
-            <h3 id="{uid}-panel" data-network-heading tabindex="-1" bind:this={heading}>
-              {rulePanel.heading}
-            </h3>
-            <p class="meta" data-rule-kind>{rulePanel.kind}</p>
-            <p class="label">{t.LABELS.controlledSentence}</p>
-            <blockquote data-rule-sentence>{rulePanel.text}</blockquote>
-            {#if rulePanel.note !== null}
-              <p class="note" data-rule-form={rulePanel.form}>{rulePanel.note}</p>
+      <div class="layout">
+        <div class="drawing" class:pinned={boundaryPanel === null}>
+          <div class="stage" class:covered={boundaryPanel !== null}>
+            <div
+              class="canvas"
+              bind:this={host}
+              role="img"
+              aria-label={t.LABELS.networkCanvasAria}
+              data-network-canvas
+            ></div>
+            {#if noticeKind !== null}
+              <p class="notice" data-network-notice={noticeKind} role="status">{noticeText}</p>
             {/if}
-            {#if rulePanel.grades.length > 0}
-              <div data-rule-grade>
-                <p class="label">{t.LABELS.networkGradeSentence}</p>
-                {#each rulePanel.grades as grade (grade.sentence)}
-                  <blockquote>{grade.text}</blockquote>
-                  <button
-                    type="button"
-                    class="open"
-                    data-rule-control={grade.sentence}
-                    onclick={() => {
-                      openRule(grade.sentence);
-                    }}>{grade.control}</button
-                  >
-                {/each}
+            {#if zoomable}
+              <div class="zoom">
+                <button
+                  type="button"
+                  class="zoom-in"
+                  data-action="network-zoom-in"
+                  aria-label={t.LABELS.networkZoomIn}
+                  onclick={() => {
+                    zoom('in');
+                  }}
+                ></button>
+                <button
+                  type="button"
+                  class="zoom-out"
+                  data-action="network-zoom-out"
+                  aria-label={t.LABELS.networkZoomOut}
+                  onclick={() => {
+                    zoom('out');
+                  }}
+                ></button>
+                <button
+                  type="button"
+                  class="zoom-fit"
+                  data-action="network-zoom-fit"
+                  aria-label={t.LABELS.networkZoomFit}
+                  onclick={() => {
+                    zoom('fit');
+                  }}
+                ></button>
               </div>
             {/if}
-            {#if rulePanel.toBoundaries}
-              {#if rulePanel.scoped}
-                <p class="note">{t.DESCRIPTIONS.networkScopeRuleNote}</p>
-              {/if}
+            {#if boundaryPanel !== null}
+              <div class="boundaries" data-network-boundaries>
+                <p class="target" data-boundary-target>
+                  <ConceptControl {index} id={boundaryPanel.target} onpick={pick} />
+                </p>
+                <ol class="conditions">
+                  {#each boundaryPanel.conditions as condition (condition.id)}
+                    <li data-boundary-condition={condition.id}>
+                      <span class="reading" data-boundary-reading>{boundaryPanel.reading}</span>
+                      <p class="condition" data-boundary-text>{condition.text}</p>
+                      {#if condition.concepts.length > 0}
+                        <p class="label">{t.LABELS.networkConditionConcepts}</p>
+                        <div class="chips">
+                          {#each condition.concepts as concept (concept)}
+                            <ConceptControl {index} id={concept} onpick={pick} />
+                          {/each}
+                        </div>
+                      {/if}
+                      <p class="label">{t.LABELS.networkStatedIn}</p>
+                      {#each condition.sources as source (source.sentence)}
+                        <button
+                          type="button"
+                          class="open"
+                          data-rule-control={source.sentence}
+                          onclick={() => {
+                            openRule(source.sentence);
+                          }}>{source.control}</button
+                        >
+                      {/each}
+                    </li>
+                  {/each}
+                </ol>
+              </div>
+            {/if}
+          </div>
+
+          <div class="kinds" role="group" aria-labelledby="{uid}-kinds">
+            <span class="label" id="{uid}-kinds">{t.LABELS.networkKinds}</span>
+            {#each chips as chip (chip.kind)}
               <button
                 type="button"
-                class="plain-button"
-                data-action="network-open-boundaries"
-                onclick={openBoundaries}>{t.LABELS.networkScopeOpen}</button
+                data-kind-filter={chip.kind}
+                aria-pressed={chip.pressed}
+                onclick={() => {
+                  controller.toggleKind(chip.kind);
+                }}>{chip.label}</button
               >
-            {/if}
-            {#if rulePanel.form === 'advice'}
+            {/each}
+          </div>
+
+          <details class="legend" data-network-legend open={legendOpen}>
+            <summary class="legend-name" id="{uid}-legend">{t.LABELS.networkLegend}</summary>
+            <ul aria-labelledby="{uid}-legend">
+              {#each legend as entry (entry.id)}
+                <li data-legend-class={entry.id}><FillDot fill={entry.fill} />{entry.name}</li>
+              {/each}
+            </ul>
+            <p class="note" data-codebook-note>{t.DESCRIPTIONS.networkCodebookNote}</p>
+          </details>
+        </div>
+
+        {#key spec}
+          <section class="panel" data-network-panel aria-labelledby="{uid}-panel">
+            {#if conceptPanel !== null}
+              <h3 id="{uid}-panel" data-network-heading tabindex="-1" bind:this={heading}>
+                {conceptPanel.heading}
+              </h3>
+              <p class="meta" data-concept-class>{conceptPanel.category}</p>
+              <p class="note">{t.DESCRIPTIONS.networkHowToRead}</p>
               {@render nothingListed()}
-            {/if}
-            {@render relationGroup(
-              'relations',
-              t.TEXT.networkRelationsHeading(relations.length),
-              relations,
-              null,
-            )}
-            {@render statementGroup()}
-            {@render exampleGroup(false)}
-          {:else if tracePanel !== null}
-            <h3 id="{uid}-panel" data-network-heading tabindex="-1" bind:this={heading}>
-              {t.LABELS.networkTrace}
-            </h3>
-            <p class="label">{t.LABELS.networkQuestion}</p>
-            <blockquote data-trace-question>{tracePanel.question}</blockquote>
-            <p class="meta" data-trace-date>{tracePanel.date}</p>
-            {#if tracePanel.unused}
-              <p class="note" data-trace-empty>{t.DESCRIPTIONS.networkTraceEmpty}</p>
-            {:else}
-              <p class="note">{t.DESCRIPTIONS.networkTraceNote}</p>
-              {@render nothingListed()}
+              {#each conceptPanel.groups as group (group.name)}
+                {@render relationGroup(group.name, group.heading, group.relations, group.note)}
+              {/each}
+              {@render statementGroup()}
+            {:else if rulePanel !== null}
+              <h3 id="{uid}-panel" data-network-heading tabindex="-1" bind:this={heading}>
+                {rulePanel.heading}
+              </h3>
+              <p class="meta" data-rule-kind>{rulePanel.kind}</p>
+              <p class="label">{t.LABELS.controlledSentence}</p>
+              <blockquote data-rule-sentence>{rulePanel.text}</blockquote>
+              {#if rulePanel.note !== null}
+                <p class="note" data-rule-form={rulePanel.form}>{rulePanel.note}</p>
+              {/if}
+              {#if rulePanel.grades.length > 0}
+                <div data-rule-grade>
+                  <p class="label">{t.LABELS.networkGradeSentence}</p>
+                  {#each rulePanel.grades as grade (grade.sentence)}
+                    <blockquote>{grade.text}</blockquote>
+                    <button
+                      type="button"
+                      class="open"
+                      data-rule-control={grade.sentence}
+                      onclick={() => {
+                        openRule(grade.sentence);
+                      }}>{grade.control}</button
+                    >
+                  {/each}
+                </div>
+              {/if}
+              {#if rulePanel.toBoundaries}
+                {#if rulePanel.scoped}
+                  <p class="note">{t.DESCRIPTIONS.networkScopeRuleNote}</p>
+                {/if}
+                <button
+                  type="button"
+                  class="plain-button"
+                  data-action="network-open-boundaries"
+                  onclick={openBoundaries}>{t.LABELS.networkScopeOpen}</button
+                >
+              {/if}
+              {#if rulePanel.form === 'advice'}
+                {@render nothingListed()}
+              {/if}
               {@render relationGroup(
                 'relations',
                 t.TEXT.networkRelationsHeading(relations.length),
@@ -692,51 +680,72 @@
                 null,
               )}
               {@render statementGroup()}
-              {@render exampleGroup(true)}
-            {/if}
-          {:else if fullPanel !== null}
-            <h3 id="{uid}-panel" data-network-heading tabindex="-1" bind:this={heading}>
-              {t.LABELS.networkFull}
-            </h3>
-            <p class="meta" data-network-counts>{fullPanel.counts}</p>
-            <p class="note">{t.INSTRUCTIONS.networkSelect}</p>
-            {#if noKinds}
-              <p class="note">{t.DESCRIPTIONS.networkNoKinds}</p>
-            {/if}
-            <section class="group" data-group="top" data-count={fullPanel.top.length}>
-              <h4>{t.LABELS.networkMostConnected}</h4>
-              <div class="chips">
-                {#each fullPanel.top as concept (concept)}
-                  <ConceptControl {index} id={concept} onpick={pick} />
-                {/each}
-              </div>
-            </section>
-          {:else if boundaryPanel !== null}
-            <h3 id="{uid}-panel" data-network-heading tabindex="-1" bind:this={heading}>
-              {t.LABELS.networkBoundaries}
-            </h3>
-            <p class="note">{t.DESCRIPTIONS.networkBoundariesIntro}</p>
-            <section
-              class="group"
-              data-group="superseded"
-              data-count={boundaryPanel.superseded.length}
-            >
-              <h4>{t.LABELS.networkSuperseded}</h4>
-              <p class="note">{t.DESCRIPTIONS.networkSupersededNote}</p>
-              {#if boundaryPanel.superseded.length === 0}
-                <p class="note">{t.DESCRIPTIONS.networkNoSuperseded}</p>
+              {@render exampleGroup(false)}
+            {:else if tracePanel !== null}
+              <h3 id="{uid}-panel" data-network-heading tabindex="-1" bind:this={heading}>
+                {t.LABELS.networkTrace}
+              </h3>
+              <p class="label">{t.LABELS.networkQuestion}</p>
+              <blockquote data-trace-question>{tracePanel.question}</blockquote>
+              <p class="meta" data-trace-date>{tracePanel.date}</p>
+              {#if tracePanel.unused}
+                <p class="note" data-trace-empty>{t.DESCRIPTIONS.networkTraceEmpty}</p>
               {:else}
-                <NetworkRelations
-                  {index}
-                  relations={boundaryPanel.superseded}
-                  onconcept={pick}
-                  onrule={openRule}
-                />
+                <p class="note">{t.DESCRIPTIONS.networkTraceNote}</p>
+                {@render nothingListed()}
+                {@render relationGroup(
+                  'relations',
+                  t.TEXT.networkRelationsHeading(relations.length),
+                  relations,
+                  null,
+                )}
+                {@render statementGroup()}
+                {@render exampleGroup(true)}
               {/if}
-            </section>
-          {/if}
-        </section>
-      {/key}
+            {:else if fullPanel !== null}
+              <h3 id="{uid}-panel" data-network-heading tabindex="-1" bind:this={heading}>
+                {t.LABELS.networkFull}
+              </h3>
+              <p class="meta" data-network-counts>{fullPanel.counts}</p>
+              <p class="note">{t.INSTRUCTIONS.networkSelect}</p>
+              {#if noKinds}
+                <p class="note">{t.DESCRIPTIONS.networkNoKinds}</p>
+              {/if}
+              <section class="group" data-group="top" data-count={fullPanel.top.length}>
+                <h4>{t.LABELS.networkMostConnected}</h4>
+                <div class="chips">
+                  {#each fullPanel.top as concept (concept)}
+                    <ConceptControl {index} id={concept} onpick={pick} />
+                  {/each}
+                </div>
+              </section>
+            {:else if boundaryPanel !== null}
+              <h3 id="{uid}-panel" data-network-heading tabindex="-1" bind:this={heading}>
+                {t.LABELS.networkBoundaries}
+              </h3>
+              <p class="note">{t.DESCRIPTIONS.networkBoundariesIntro}</p>
+              <section
+                class="group"
+                data-group="superseded"
+                data-count={boundaryPanel.superseded.length}
+              >
+                <h4>{t.LABELS.networkSuperseded}</h4>
+                <p class="note">{t.DESCRIPTIONS.networkSupersededNote}</p>
+                {#if boundaryPanel.superseded.length === 0}
+                  <p class="note">{t.DESCRIPTIONS.networkNoSuperseded}</p>
+                {:else}
+                  <NetworkRelations
+                    {index}
+                    relations={boundaryPanel.superseded}
+                    onconcept={pick}
+                    onrule={openRule}
+                  />
+                {/if}
+              </section>
+            {/if}
+          </section>
+        {/key}
+      </div>
 
       {#if relations.length > 0}
         <details
@@ -857,8 +866,37 @@
     list-style: none;
   }
 
-  .views {
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1.5rem;
+    align-items: end;
+    justify-content: space-between;
     margin-top: 0.75rem;
+  }
+
+  .search {
+    flex: 1 1 16rem;
+    max-width: 28rem;
+  }
+
+  .search label {
+    margin-top: 0;
+  }
+
+  .found {
+    margin-top: 0.5rem;
+  }
+
+  /* One column, then the drawing beside its text: a reader on a wide screen sees both at once. */
+  .layout {
+    display: grid;
+    gap: 0 1.5rem;
+    margin-top: 0.6rem;
+  }
+
+  .drawing {
+    min-width: 0;
   }
 
   .kinds {
@@ -872,7 +910,6 @@
   .stage {
     position: relative;
     min-width: 0;
-    margin-top: 0.6rem;
     border: 1px solid var(--border);
     border-radius: 0.2rem;
     background: var(--surface);
@@ -890,9 +927,32 @@
     }
   }
 
-  @media (min-width: 1024px) {
+  @media (min-width: 64rem) {
+    .toolbar,
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(20rem, 1fr);
+      gap: 0 1.5rem;
+    }
+
+    .layout {
+      align-items: start;
+    }
+
+    .search {
+      max-width: none;
+    }
+
+    /* The drawing, its kinds and its legend fit one screen, so the pinned block never cuts them. */
     .canvas {
-      height: 660px;
+      height: clamp(20rem, calc(100vh - 13rem), 660px);
+    }
+  }
+
+  @media (min-width: 64rem) and (min-height: 34rem) {
+    .pinned {
+      position: sticky;
+      top: 0.75rem;
     }
   }
 
@@ -1016,7 +1076,7 @@
 
   input {
     box-sizing: border-box;
-    width: min(100%, 28rem);
+    width: 100%;
     border: 1px solid var(--border);
     border-radius: 0.2rem;
     padding: 0.4rem 0.55rem;
@@ -1084,5 +1144,24 @@
     font-size: 0.86rem;
     font-weight: 700;
     cursor: pointer;
+  }
+
+  .legend {
+    margin-top: 0.6rem;
+  }
+
+  .legend-name {
+    margin-bottom: 0.25rem;
+    color: var(--text);
+    font-size: 0.78rem;
+  }
+
+  /* Beside the drawing the panel needs no rule above it. */
+  @media (min-width: 64rem) {
+    .panel {
+      margin-top: 0;
+      border-top: 0;
+      padding-top: 0;
+    }
   }
 </style>

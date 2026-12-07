@@ -33,6 +33,7 @@
             },
       rules: relation.rules.map((rule) => ({
         sentence: rule.sentence,
+        text: rule.text,
         control: t.TEXT.networkOpenRule(rule.document, rule.number),
         starts:
           rule.starts.length === 0
@@ -83,6 +84,7 @@
         {/if}
       </ul>
       {#each rules as rule (rule.sentence)}
+        <p class="sentence" data-rule-text={rule.sentence}>{rule.text}</p>
         <button
           type="button"
           class="open"
@@ -171,6 +173,14 @@
     text-decoration: underline;
     overflow-wrap: anywhere;
     cursor: pointer;
+  }
+
+  .sentence {
+    max-width: 46rem;
+    margin: 0.4rem 0 0;
+    font-family: var(--font-prose);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
   }
 
   .starts {

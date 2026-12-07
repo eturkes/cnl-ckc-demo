@@ -145,7 +145,7 @@ const CONTAINMENT = [
   { file: 'src/network/ConceptControl.svelte', selectors: ['.concept'] },
   {
     file: 'src/network/NetworkRelations.svelte',
-    selectors: ['.reading', '.facts', '.open', '.starts'],
+    selectors: ['.reading', '.facts', '.sentence', '.open', '.starts'],
   },
   { file: 'src/network/NetworkTable.svelte', selectors: ['td'] },
 ];
