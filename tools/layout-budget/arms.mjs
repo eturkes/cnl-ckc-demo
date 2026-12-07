@@ -42,6 +42,19 @@ export const armChunks = (manifest, arm) => {
 };
 
 /**
+ * Every arm a run opens, each once, so its record names and hashes each (g4d K1) and a page that loaded
+ * an arm the record lacks is refused: the timed arm (a pilot's pair, every arm of a C2 comparison), the
+ * two-layer fixture of the layer controls, and under fidelity the fault proxy (label sheets, controls)
+ * and the Canvas 2D reference (legacy bytes).
+ *
+ * @param {{ campaign: string, pilot: readonly string[] | null, c2: readonly string[], fidelity: boolean }} run
+ * @returns {string[]}
+ */
+export const recordedArms = ({ campaign, pilot, fidelity }) => [
+  ...new Set([...(pilot ?? [campaign]), 'fixture2', ...(fidelity ? ['faults', 'canvas'] : [])]),
+];
+
+/**
  * @param {string | null | undefined} name
  * @returns {Arm}
  */

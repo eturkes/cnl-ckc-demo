@@ -47,7 +47,7 @@ import {
   TraceError,
 } from './layout-budget/trace.mjs';
 import { P1 } from './layout-budget/p1.mjs';
-import { armChunks, RENDERERS, resolveArm } from './layout-budget/arms.mjs';
+import { armChunks, recordedArms, RENDERERS, resolveArm } from './layout-budget/arms.mjs';
 import {
   DIRECTIONS,
   FANS,
@@ -2062,14 +2062,12 @@ const manifest = /** @type {Record<string, { file: string, imports?: string[] }>
   readJson(join(DIST, '.vite/manifest.json'))
 );
 const armRecord = Object.fromEntries(
-  [
-    ...new Set([
-      ...(flag('--pilot') ? pilotArms : [campaignArm]),
-      'fixture2',
-      // Fidelity opens the fault proxy (label sheets, controls) and the Canvas 2D reference (legacy bytes).
-      ...(flag('--fidelity') ? ['faults', 'canvas'] : []),
-    ]),
-  ].map((a) => [
+  recordedArms({
+    campaign: campaignArm,
+    pilot: flag('--pilot') ? pilotArms : null,
+    c2: c2Arms,
+    fidelity: flag('--fidelity'),
+  }).map((a) => [
     a,
     armChunks(manifest, resolveArm(a)).map((file) => ({
       file,

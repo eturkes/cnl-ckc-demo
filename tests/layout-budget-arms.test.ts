@@ -4,7 +4,13 @@ import { readFileSync } from 'node:fs';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { ARMS, armChunks, RENDERERS, resolveArm } from '../tools/layout-budget/arms.mjs';
+import {
+  ARMS,
+  armChunks,
+  recordedArms,
+  RENDERERS,
+  resolveArm,
+} from '../tools/layout-budget/arms.mjs';
 import { holds } from './support/property';
 
 const page = readFileSync(new URL('../tools/layout-budget/page.ts', import.meta.url), 'utf8');
@@ -66,6 +72,33 @@ describe('g4d K1 arm registry', () => {
       ...page.matchAll(/^ {2}(\w+): \(\) => import\('\.\/arm-[\w-]+\.ts'\),$/gmu),
     ].map((m) => m[1]);
     expect(loaders).toEqual([...ARMS]);
+  });
+
+  it("K1.7 a run records every arm it opens, each once: the timed arm, a pilot's pair, every arm of a C2 comparison, the layer fixture, and under fidelity the fault proxy and the Canvas reference", () => {
+    const none = { pilot: null, c2: [], fidelity: false };
+    expect(recordedArms({ ...none, campaign: 'canvas' })).toEqual(['canvas', 'fixture2']);
+    expect(recordedArms({ ...none, campaign: 'canvas', pilot: ['canvas', 'cytoscape'] })).toEqual([
+      'canvas',
+      'cytoscape',
+      'fixture2',
+    ]);
+    expect(
+      recordedArms({ ...none, campaign: 'canvas', c2: ['canvas', 'cytoscape', 'glref'] }),
+    ).toEqual(['canvas', 'cytoscape', 'glref', 'fixture2']);
+    expect(recordedArms({ ...none, campaign: 'glref', fidelity: true })).toEqual([
+      'glref',
+      'fixture2',
+      'faults',
+      'canvas',
+    ]);
+    expect(recordedArms({ ...none, campaign: 'canvas', fidelity: true })).toEqual([
+      'canvas',
+      'fixture2',
+      'faults',
+    ]);
+    // The harness builds its record from that list alone, and refuses a page whose arm it lacks.
+    expect(harness).toMatch(/const armRecord = Object\.fromEntries\(\n {2}recordedArms\(\{/u);
+    expect(harness).toMatch(/chunks not loaded: \$\{missing\.join\(', '\) \|\| 'none recorded'\}/u);
   });
 
   it('K1.4 the harness names its timed arm through the registry, never a hard-coded Canvas default', () => {
