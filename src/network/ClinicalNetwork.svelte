@@ -345,7 +345,13 @@
       {#if note !== null}
         <p class="note">{note}</p>
       {/if}
-      <NetworkRelations {index} relations={rows} onconcept={pick} onrule={openRule} />
+      <NetworkRelations
+        {index}
+        relations={rows}
+        onconcept={pick}
+        onrule={openRule}
+        sentences={spec.kind !== 'rule'}
+      />
     </section>
   {/if}
 {/snippet}

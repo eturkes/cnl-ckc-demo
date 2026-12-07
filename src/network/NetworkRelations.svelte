@@ -13,8 +13,10 @@
     relations: readonly Relation[];
     onconcept: (id: string) => void;
     onrule: (sentence: string) => void;
+    /** Off where the view already heads its panel with the one sentence its relations come from. */
+    sentences?: boolean;
   }
-  let { index, relations, onconcept, onrule }: Props = $props();
+  let { index, relations, onconcept, onrule, sentences = true }: Props = $props();
   const t = $derived(messages.current);
 
   const PAGE = 30;
@@ -84,7 +86,9 @@
         {/if}
       </ul>
       {#each rules as rule (rule.sentence)}
-        <p class="sentence" data-rule-text={rule.sentence}>{rule.text}</p>
+        {#if sentences}
+          <p class="sentence" data-rule-text={rule.sentence}>{rule.text}</p>
+        {/if}
         <button
           type="button"
           class="open"
