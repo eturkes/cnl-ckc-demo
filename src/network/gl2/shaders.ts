@@ -32,7 +32,14 @@ const ink = /* glsl */ `#version 300 es
 precision highp float;
 uniform vec3 colour;
 uniform float dpr;
+// rgb = the cleared colour; a = 1 while line ink joins as a coverage union (blend equation MIN or MAX).
+uniform vec4 ground;
 out vec4 pixel;
+// Line ink of one colour. Under the union the layer keeps the strongest coverage a pixel received;
+// repeated alpha blends would thin a pixel that two primitives each cover in part.
+vec4 inked(vec3 rgb, float amount) {
+  return ground.a == 1.0 ? vec4(mix(ground.rgb, rgb, amount), 1.0) : vec4(rgb, amount);
+}
 // Linear coverage across the pixel's projected footprint. Its maximum is sqrt(2) device px;
 // the proxy geometry extends one full device px past the ink.
 float coverage(float inside, vec2 unitNormal) {
@@ -174,7 +181,7 @@ void main() {
     if (param < 0.5) amount = min(amount, cap(p, first));
     if (param >= 0.5) amount = min(amount, cap(vec2(chord, 0.0) - p, last));
   }
-  pixel = vec4(colour, amount);
+  pixel = inked(colour, amount);
 }
 `,
 };
@@ -220,7 +227,7 @@ void main() {
   bool inside = local.x > -7.0 && 3.0 * local.x + 7.0 * abs(local.y) < 0.0;
   vec2 unit = gap > 0.0 ? near / gap : vec2(1.0, 0.0);
   vec2 side = vec2(-tangent.y, tangent.x);
-  pixel = vec4(colour, coverage(inside ? gap : -gap, unit.x * tangent + unit.y * side));
+  pixel = inked(colour, coverage(inside ? gap : -gap, unit.x * tangent + unit.y * side));
 }
 `,
 };

@@ -69,6 +69,7 @@ const programOf = (
       dpr: gl.getUniformLocation(program, 'dpr'),
       segments: gl.getUniformLocation(program, 'segments'),
       colour: gl.getUniformLocation(program, 'colour'),
+      ground: gl.getUniformLocation(program, 'ground'),
     };
   } catch (error) {
     gl.deleteProgram(program);
@@ -204,25 +205,34 @@ export const geometryLayer = (gl: WebGL2RenderingContext) => {
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.enable(gl.BLEND);
         gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        const use = (item: typeof strokes) => {
+        // Strokes and heads share one colour over the cleared ground: where that colour is ordered against
+        // the ground channel by channel, MIN or MAX joins their coverages as a union, as one Canvas path
+        // would. Mixed tokens fall back to alpha blends.
+        const lighter = line.every((channel, i) => channel >= (bg[i] ?? 0));
+        const darker = line.every((channel, i) => channel <= (bg[i] ?? 0));
+        const union = lighter || darker;
+        const use = (item: typeof strokes, joined = false) => {
           gl.useProgram(item.program);
           gl.uniform2f(item.box, width / dpr, height / dpr);
           gl.uniform2f(item.pan, pan.x, pan.y);
           gl.uniform1f(item.zoom, zoom);
           gl.uniform1f(item.dpr, dpr);
           gl.uniform3f(item.colour, ...line);
+          gl.uniform4f(item.ground, ...bg, joined ? 1 : 0);
         };
-        use(strokes);
+        if (union) gl.blendEquation(lighter ? gl.MAX : gl.MIN);
+        use(strokes, union);
         for (const batch of batches) {
           gl.bindVertexArray(batch.vao);
           gl.uniform1i(strokes.segments, batch.segments);
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * (batch.segments + 3), batch.count);
         }
         if (edgeCount !== 0) {
-          use(heads);
+          use(heads, union);
           gl.bindVertexArray(allEdges);
           gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, edgeCount);
         }
+        gl.blendEquation(gl.FUNC_ADD);
         if (dotCount !== 0) {
           use(dots);
           gl.bindVertexArray(allDots);
