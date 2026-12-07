@@ -219,6 +219,13 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   approved edit: the facts rows' state is the one member ann-u1 declares.
 - **The controller API pin admits `records`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an
   approved edit (n3): the settled answer's scope and superseded reads are the one member n3 declares.
+- **A pin edit that a unit forces needs no approval ask** (user, after approving n5's and n4's three:
+  "In the future, you don't have to ask me about such kind of approvals"). MAIN rules each such edit — a
+  declared-member pin, an allowlist entry, a re-pinned figure or digest — under the evidence bar that
+  already binds: the edit named in its unit's contract and commit body with the original check's firing,
+  its entry here, and its line in the session's final message. MAIN's reading, told to the user: g7's
+  old-check → new-check mapping is of this kind. Direction, taste and `Intent` questions still go to the
+  user.
 - **The missing-annotations notice says the annotations could not be shown** — never that the
   knowledge base returned none — and that no statement shows annotations from the documents
   concerned, because `missing` also counts marks that returned unusable, and a statement shared
@@ -467,8 +474,8 @@ consultant-amended method:
   six keep their hue and the largest class gains green, leaving 307 concepts (23%) on the grey.
   The fills come from a search under the gate's bounds near the prototype's colours; the choice is
   a `FILLED` list + tokens, open to change at g5's live review.
-- **The linguistic graph retires at g7**, after the new graders land; the user approves the
-  old-check → new-check mapping before then. Until g7, the pre-overhaul graph rulings above
+- **The linguistic graph retires at g7**, after the new graders land; MAIN rules the
+  old-check → new-check mapping before then, in g7's contract (user ruling above: no approval ask). Until g7, the pre-overhaul graph rulings above
   (polarity as edge state, Cytoscape's zoom floor, spanning scopes, reader-relative labels, orphan
   contexts, kind fills) bind the shipped linguistic graph alone; polarity's duty — no line reads
   as a claim the source denies — carries to the new network.
@@ -683,7 +690,7 @@ variant alike.
   (claims seed, `waves.md`, cleanup, squash to main, `pnpm ci:gate g4h`, tick).
   Then g4d: grade the spikes (K2 + K3 C0 + K4
   C2 + K5), ≥ 3 `consultant`s + the advisor → `Decisions`, g4d's unit, g4c's pilot + campaign; then g5,
-  n4, n5, g6, g7, r1, d1. Owed by the user: the g7 old-check → new-check mapping approval; the
+  n4, n5, g6, g7, r1, d1. Owed by the user: the
   evidence-branch push go at d1 (`wt/tester-7`, `wt/tester-8`, `wt/builder-40`, `wt/builder-41`,
   `worktree-agent-abb05350c55c78cb3`, `worktree-agent-a26314cd562a23f56`, `wt/tester-14`,
   `wip/g4c-harness`, `wip/g4b-cytoscape-arm`, `wip/g4c-probe`, `wip/g4c-spike`, `wip/kbc-red`,
@@ -745,8 +752,8 @@ variant alike.
   the offline cache's lazy set (`browser:check`: no graph request before activation); `smoke`,
   `browser:check` + `visual-qa` network states.
 - [ ] g7 retire the linguistic graph (`semantic-graph.json`, `src/graph/`, `tools/kb/graph.mjs`,
-  `tools/graph-probe/`, its suites, census rows and mutants) once the user approves the old-check →
-  new-check mapping; `.claude/rules/graph.md` rewritten; the pre-overhaul graph rulings leave
+  `tools/graph-probe/`, its suites, census rows and mutants) once the old-check →
+  new-check mapping sits in g7's contract (MAIN's ruling, no approval ask); `.claude/rules/graph.md` rewritten; the pre-overhaul graph rulings leave
   `Decisions`.
 - [ ] r1 closing review → `.agent/review.md` rows, none open.
 - [ ] d1 README; live-review click paths for n3 + g5 written before the prototypes leave;
