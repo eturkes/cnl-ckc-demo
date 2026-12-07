@@ -15,6 +15,7 @@
     DOCUMENT_KINDS,
     PAINS,
     classFill,
+    exampleGroups,
     exampleLabel,
     groupsOf,
     searchNetwork,
@@ -206,11 +207,13 @@
       control: t.TEXT.networkOpenRule(statement.document, statement.number),
     }));
   const exampleRows = (examples: readonly ExampleView[]) =>
-    examples.map((example) => ({
-      sentence: example.sentence,
-      line: t.TEXT.networkExamples(example.items.map(exampleLabel)),
-      control: t.TEXT.networkOpenRule(example.document, example.number),
+    exampleGroups(examples).map((group) => ({
+      sentence: group.sentence,
+      lines: group.lists.map((items) => t.TEXT.networkExamples(items.map(exampleLabel))),
+      control: t.TEXT.networkOpenRule(group.document, group.number),
     }));
+  const listCount = (rows: ReturnType<typeof exampleRows>): number =>
+    rows.reduce((count, row) => count + row.lines.length, 0);
   const statements = $derived(statementRows(view?.statements ?? []));
   const examples = $derived(exampleRows(view?.examples ?? []));
   const relations = $derived<readonly Relation[]>(view?.relations ?? []);
@@ -380,7 +383,9 @@
   <ul class="plain">
     {#each rows as example (example.sentence)}
       <li data-example-list={example.sentence}>
-        <p>{example.line}</p>
+        {#each example.lines as line (line)}
+          <p>{line}</p>
+        {/each}
         {#if linked}
           <button
             type="button"
@@ -398,8 +403,8 @@
 
 {#snippet exampleGroup(linked: boolean)}
   {#if examples.length > 0}
-    <section class="group" data-group="examples" data-count={examples.length}>
-      <h4>{t.TEXT.networkExamplesHeading(examples.length)}</h4>
+    <section class="group" data-group="examples" data-count={listCount(examples)}>
+      <h4>{t.TEXT.networkExamplesHeading(listCount(examples))}</h4>
       {@render exampleList(examples, linked)}
     </section>
   {/if}

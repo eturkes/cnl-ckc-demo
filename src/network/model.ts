@@ -505,13 +505,24 @@ export interface ExampleGroup {
 }
 
 /** M16: a sentence's example lists as one group — the asset holds one list per occurrence. */
-export const exampleGroups = (examples: readonly ExampleView[]): ExampleGroup[] =>
-  examples.map((example) => ({
-    sentence: example.sentence,
-    document: example.document,
-    number: example.number,
-    lists: [example.items],
+export const exampleGroups = (examples: readonly ExampleView[]): ExampleGroup[] => {
+  const held = new Map<string, { first: ExampleView; lists: Map<string, readonly string[]> }>();
+  for (const example of examples) {
+    const row = held.get(example.sentence) ?? {
+      first: example,
+      lists: new Map<string, readonly string[]>(),
+    };
+    held.set(example.sentence, row);
+    const key = JSON.stringify(example.items);
+    if (!row.lists.has(key)) row.lists.set(key, example.items);
+  }
+  return [...held.values()].map(({ first, lists }) => ({
+    sentence: first.sentence,
+    document: first.document,
+    number: first.number,
+    lists: [...lists.values()],
   }));
+};
 
 /** An example item as the reader sees it: the KB's noun less its `-example` suffix, hyphens as spaces. */
 export const exampleLabel = (item: string): string =>
