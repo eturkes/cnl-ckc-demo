@@ -46,7 +46,13 @@ import {
   compositeFaults,
   sheetFaults,
 } from '../tools/layout-budget/k3-labels.mjs';
-import { K3_FAN_CONTROLS, fanCase, headReach } from '../tools/layout-budget/k3.mjs';
+import {
+  INVENTORY,
+  K3_FAN_CONTROLS,
+  fanCase,
+  headReach,
+  inventoryCase,
+} from '../tools/layout-budget/k3.mjs';
 import { decodePng } from '../tools/layout-budget/png.mjs';
 import type { Call, State } from '../tools/layout-probe/observe.ts';
 import { grade } from '../tools/layout-probe/oracle.ts';
@@ -2191,5 +2197,95 @@ describe('g4d K3d gestures', () => {
         height: canvas.height - 52,
       });
     }
+  });
+});
+
+describe('g4d K3e GL inventory', () => {
+  it('F26 a coincident twin adds exactly the GL submission its original added: an arm drawing every instance passes on a line, both fans and a dot; an arm dropping coincident instances, one whose draw counts ignore its instances and one submitting nothing each refuse by name', async () => {
+    type Scene = Parameters<Parameters<typeof inventoryCase>[0]['show']>[0];
+    /** An arm whose last frame submitted `count(scene)` vertices for the scene it was shown. */
+    const arm = (count: (scene: Scene) => number | null) => {
+      let shown: Scene | null = null;
+      const shows: Scene[] = [];
+      return {
+        shows,
+        h: {
+          page: {
+            evaluate: (fn: unknown) => {
+              const vertices =
+                String(fn).includes('glSubmitted') && shown !== null ? count(shown) : null;
+              return Promise.resolve(vertices === null ? null : { frame: 7, calls: 3, vertices });
+            },
+          } as never,
+          dpr: 2,
+          show: (scene: Scene) => {
+            shown = scene;
+            shows.push(scene);
+            return Promise.resolve();
+          },
+          refuse: (message: string): never => {
+            throw new Error(message);
+          },
+          integrity: false,
+          drawn: () => Promise.resolve(),
+          save: () => undefined,
+        },
+      };
+    };
+    const placeOf = (scene: Scene) => {
+      const at = new Map(scene.layout.nodes.map((n) => [n.id, `${String(n.x)},${String(n.y)}`]));
+      return (id: string) => at.get(id) ?? id;
+    };
+    // Six vertices a dot, twelve a line (its stroke and its head), every instance drawn.
+    const every = (scene: Scene) => 6 * scene.layout.nodes.length + 12 * scene.network.lines.length;
+    // The same arm dropping an instance that coincides with an earlier one: a dot at a taken place, a
+    // line with the ends, direction and rank in its pair of a line already drawn.
+    const distinct = (scene: Scene) => {
+      const place = placeOf(scene);
+      const rank = new Map<string, number>();
+      const lines = new Set(
+        scene.network.lines.map((l) => {
+          const pair = `${l.source}>${l.target}`;
+          const k = rank.get(pair) ?? 0;
+          rank.set(pair, k + 1);
+          return `${place(l.source)}>${place(l.target)}#${String(k)}`;
+        }),
+      );
+      return 6 * new Set(scene.layout.nodes.map((n) => place(n.id))).size + 12 * lines.size;
+    };
+    expect([...INVENTORY]).toEqual(['single', 'wide26', 'mixed31', 'dot']);
+    const UNIT = { single: 12, wide26: 26 * 12, mixed31: 4 * 12, dot: 6 };
+    for (const kind of INVENTORY) {
+      const honest = arm(every);
+      const clean = await inventoryCase(honest.h, kind);
+      expect([kind, clean.name, clean.faults]).toEqual([kind, `inventory-${kind}`, []]);
+      // Three scenes: without the subject, with it, with its twin; each step adds the same submission.
+      expect(honest.shows.length).toBe(3);
+      const [t0 = 0, t1 = 0, t2 = 0] = clean.counts.map((c) => c ?? NaN);
+      expect([kind, t1 - t0, t2 - t1]).toEqual([kind, UNIT[kind], UNIT[kind]]);
+      // The twin is truly coincident: an arm that drops coincident instances adds nothing for it.
+      const dropped = await inventoryCase(arm(distinct).h, kind);
+      expect([kind, dropped.faults]).toEqual([
+        kind,
+        [
+          `inventory: the coincident twin of ${kind} adds 0 submitted vertices for its ${String(UNIT[kind])}`,
+        ],
+      ]);
+      const flat = await inventoryCase(arm(() => 4096).h, kind);
+      expect([kind, flat.faults]).toEqual([kind, [`inventory: ${kind} adds no submitted vertex`]]);
+      const silent = await inventoryCase(arm(() => null).h, kind);
+      expect([kind, silent.faults]).toEqual([
+        kind,
+        ['inventory: no submission read on a graph WebGL context'],
+      ]);
+    }
+    // One instance short on the twin alone (a batch cut one early): still named, with both counts.
+    const short = await inventoryCase(
+      arm((scene) => every(scene) - (scene.network.lines.length === 52 ? 12 : 0)).h,
+      'wide26',
+    );
+    expect(short.faults).toEqual([
+      'inventory: the coincident twin of wide26 adds 300 submitted vertices for its 312',
+    ]);
   });
 });

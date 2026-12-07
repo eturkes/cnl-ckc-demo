@@ -549,3 +549,26 @@ export const fanCase = async (h, kind, phase) => {
     ],
   };
 };
+
+/**
+ * K3e's inventory fixtures: a lone line, the widest one-way fan, the 3/1 fan and a lone dot — each shown
+ * without it, with it, and with a coincident twin of it.
+ */
+export const INVENTORY = Object.freeze(
+  /** @type {const} */ (['single', 'wide26', 'mixed31', 'dot']),
+);
+
+/**
+ * @param {Harness} _h
+ * @param {(typeof INVENTORY)[number]} kind
+ * @returns {Promise<{ name: string, phase: number, faults: string[], marks: Map<string, number[]>, off: Set<number>, counts: (number | null)[] }>}
+ */
+export const inventoryCase = (_h, kind) =>
+  Promise.resolve({
+    name: `inventory-${kind}`,
+    phase: 0,
+    faults: [],
+    marks: new Map(),
+    off: new Set(),
+    counts: [],
+  });
