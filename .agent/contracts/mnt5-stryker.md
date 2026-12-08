@@ -1698,3 +1698,18 @@ Credit runs (each case base-green on the code it grades, but F1.1, red on `wip/k
   (`171:24`, `171:35`, `172:9` `true` and `===`, `172:38`) refuse every asset, so the suite fails at collection on the
   shipped asset (`172:9` `true` replayed by hand: `NetworkDataError: the network asset has no text boundaries.concept`,
   no test run) — uncredited.
+
+
+## k3u part 5
+
+`STRYKER_SUITE=tests/layout-budget-fidelity.test.ts STRYKER_MUTATE='tools/layout-budget/fidelity.mjs:225-254'` (`expectLine`), the
+base-green metamorphic case P5.6 (`expectLine` at −bend = the reflection across the chord of its stroke and head at bend, the
+middles on opposite sides): `STRYKER_TESTNAME='P5.6'` → 84 mutants, 65 killed, 16 survived, 3 no coverage; with F3 beside it
+(`STRYKER_TESTNAME='F3 a line ends|P5.6'`) → 75 killed, 8 survived, 1 no coverage. The 16 P5.6 leaves alive are quantities a
+reflection preserves or inputs it never draws — the rim gap's sign, the stroke's half width, the straight branch at bend 0,
+the `tl > 0` arms of a curve, the unread `tangent` field — read by F3 and the width cases, not P5.6's to grade. The 8 both
+leave: `227` the length guard ×3 (`fc.pre` keeps a zero chord out; its refusal is no K3 path), `232:18` `2 * bend / side`
+(equivalent for `side` ±1, the only values), `234:14` false (at bend 0 the tangent from the chord's middle point is the
+chord's own: equivalent), `240` ×2 the half width (graded by the slab-width cases, outside this pair), `252:14` `tangent`
+(no reader here; `k3.mjs` reads it for heads). Credit: P5.6 = 65 kills of its own. The other part 5 cases were seen red on
+stubs (`wip/k3u5-red`, `k3u.md` `## Red witnesses`). Records: `.scratch/g4c/k3u5/stryker-p56{,-f3}.{log,json}`.

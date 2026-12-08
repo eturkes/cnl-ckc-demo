@@ -9,7 +9,8 @@
 // preview (K3d's): labels left at their touch-down frame, or the geometry at half resolution, while a
 // pointer is down, or a cheaper frame at each pointer move that a full redraw replaces 80 ms after the
 // last one; or one GL-only defect (K3e's): a head never drawn, the geometry composited into a
-// framebuffer nothing shows, coincident instances dropped.
+// framebuffer nothing shows, coincident instances dropped; or the legal positive (k3u part 5): every
+// line on R6's other side, each fan mirrored across its chord.
 import type { NetworkCanvasView } from '../../src/network/canvas.ts';
 import { ANCHORS, METRICS } from '../../src/network/geometry.ts';
 import { mountFault } from './arm-faults.ts';
@@ -20,7 +21,8 @@ import { expectLine } from './fidelity.mjs';
  * 1 device px aside. K3d's previews: `late-labels`, `half-res` (while a pointer is down), `preview` (no
  * heads) and `preview-res` (half resolution) at each pointer move. K3e's GL-only defects: `gpu-no-head`
  * (the head nearest the canvas centre is never drawn), `offscreen` (every group composites into a
- * framebuffer nothing ever shows), `dedup` (an instance coinciding with an earlier one is dropped).
+ * framebuffer nothing ever shows), `dedup` (an instance coinciding with an earlier one is dropped). K3b's
+ * legal positive: `reflect` (every line's bend negated).
  */
 const GL_FAULTS = [
   'stale-labels',
@@ -33,6 +35,7 @@ const GL_FAULTS = [
   'gpu-no-head',
   'offscreen',
   'dedup',
+  'reflect',
 ] as const;
 /** The plants the label painter itself takes (`arm-faults.ts`). */
 const PAINTER_FAULTS = ['stale-labels', 'misordered-labels'] as const;
@@ -388,7 +391,8 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
       const slot = slots[i];
       const pair = slot === undefined ? undefined : pairs.get(slot.key);
       if (slot === undefined || pair === undefined) continue;
-      const bend = (slot.k - (pair.count - 1) / 2) * (slot.flip ? -1 : 1);
+      const bend =
+        (slot.k - (pair.count - 1) / 2) * (slot.flip ? -1 : 1) * (fault === 'reflect' ? -1 : 1);
       if (coincident(JSON.stringify([point(l.source), point(l.target), bend]))) continue;
       const line = expectLine({
         a: point(l.source),

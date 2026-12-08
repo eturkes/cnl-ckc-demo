@@ -69,7 +69,10 @@ import {
 import {
   INVENTORY,
   K3_FAN_CONTROLS,
+  K3_GL_FAN_CONTROLS,
+  corroborated,
   fanCase,
+  mirroredFan,
   fidelityPartial,
   headReach,
   K3_UNMEASURED,
@@ -343,6 +346,66 @@ describe("g4d K3 R6's expectation", () => {
               expect(Math.hypot(q.x - m.x, q.y - m.y)).toBeLessThanOrEqual(0.01 + 1e-9);
             }
           }
+        },
+      ),
+    );
+  });
+
+  it('P5.6 the other side R6 leaves open is the mirror image across the chord: expectLine at −bend reflects the stroke and head at bend, its middle on the other side (k3u part 5)', () => {
+    holds(
+      fc.property(
+        point,
+        point,
+        fc.constantFrom(5, 9),
+        fc.constantFrom(-1.5, -0.5, 0.5, 1.5, 12.5),
+        fc.constantFrom(1, 2, 3),
+        (a, b, radius, bend, dpr) => {
+          const length = Math.hypot(b.x - a.x, b.y - a.y);
+          fc.pre(length > radius + 20);
+          const at = (v: number) => expectLine({ a, b, radius, bend: v, dpr, lineWidth: 1.5 });
+          // The reflection across the chord's line, device px, computed here from a and b alone.
+          const A = { x: a.x * dpr, y: a.y * dpr };
+          const B = { x: b.x * dpr, y: b.y * dpr };
+          const reflect = (p: Point) => {
+            const dx = B.x - A.x;
+            const dy = B.y - A.y;
+            const t = ((p.x - A.x) * dx + (p.y - A.y) * dy) / (dx * dx + dy * dy);
+            return { x: 2 * (A.x + dx * t) - p.x, y: 2 * (A.y + dy * t) - p.y };
+          };
+          const near = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y) < 1e-6;
+          const one = at(bend);
+          const other = at(-bend);
+          const s = one.stroke;
+          const r = other.stroke;
+          if (s.kind !== 'curve' || r.kind !== 'curve') throw new Error('a bent line is a curve');
+          if (one.head.kind !== 'polygon' || other.head.kind !== 'polygon')
+            throw new Error('a head is a polygon');
+          expect([
+            near(reflect(s.a), r.a),
+            near(reflect(s.c), r.c),
+            near(reflect(s.b), r.b),
+          ]).toEqual([true, true, true]);
+          // A reflection reverses orientation: the head's base corners trade places.
+          const [t1, l1, r1] = one.head.p as [Point, Point, Point];
+          const [t2, l2, r2] = other.head.p as [Point, Point, Point];
+          expect([near(reflect(t1), t2), near(reflect(l1), r2), near(reflect(r1), l2)]).toEqual([
+            true,
+            true,
+            true,
+          ]);
+          // Each side is a real one: the middles sit |bend| × 10 off the chord, on opposite sides.
+          const side = (c: { a: Point; c: Point; b: Point }) => {
+            const mid = {
+              x: 0.25 * c.a.x + 0.5 * c.c.x + 0.25 * c.b.x,
+              y: 0.25 * c.a.y + 0.5 * c.c.y + 0.25 * c.b.y,
+            };
+            return (
+              ((B.x - A.x) * (mid.y - A.y) - (B.y - A.y) * (mid.x - A.x)) /
+              Math.hypot(B.x - A.x, B.y - A.y)
+            );
+          };
+          expect(side(s)).toBeCloseTo(-side(r), 6);
+          expect(Math.abs(side(s))).toBeCloseTo(Math.abs(bend) * 10 * dpr, 6);
         },
       ),
     );
@@ -1771,6 +1834,17 @@ describe("g4d K3's control rule (scientist-7 S4)", () => {
   const off = (rgba: Uint8Array, i: number) => {
     rgba[i] = (rgba[i] ?? 0) - 3;
   };
+
+  it(
+    'P5.5 a fan case reports the whole fan it passed under, and none when no gold passes (k3u part 5)',
+    { timeout: 30_000 },
+    async () => {
+      const clean = await graded(false);
+      expect([clean.assignment, clean.fan]).toEqual([[], { forward: [-1, 0, 1], reverse: [] }]);
+      const wrong = await graded(true);
+      expect([wrong.assignment, wrong.fan]).toEqual([null, null]);
+    },
+  );
 
   it(
     'F11 a tip control fires on a pixel the plant moved inside the head reach — never on a miss past it, nor on one the clean capture already makes',
@@ -5090,6 +5164,183 @@ describe('k3u part 4 fans ranked by misses that refute before misses left undeci
     expect(source).toMatch(
       /\.sort\(fanRank\);\n\s+choose\(key, p, ranked\[0\]\?\.fan \?\? NONE\);/u,
     );
+  });
+});
+
+describe('k3u part 5 legal positives vouch only beside a settled ideal and under a witness (scientist-9 r3)', () => {
+  // The requalification on 449f427: Canvas 2D's clean opposite2@0 on the 320 light cell missed the union band at
+  // its own pixels; its mirror missed the same counts at the mirrored pixels, read as added by `beyondClean`.
+  const edge4 = 'band edge: 4 solid pixels off by up to 22 codes, first at {"x":202,"y":317}';
+  const tipP = "tip p: 2 solid pixels off in its head's reach";
+  const open = 'band unresolved: 4 solid pixels off by up to 2 codes';
+  const clean = { name: 'opposite2', phase: 0, faults: [] as string[], off: new Set<number>() };
+  const offIdeal = { ...clean, faults: [edge4, tipP], off: new Set([7, 8]) };
+  const positive = (faults: string[], pixels: number[]) => ({
+    name: 'opposite2',
+    phase: 0,
+    faults,
+    marks: new Map(faults.map((f) => [f, pixels])),
+  });
+
+  it('P5.1 a legal positive beside a clean case that reads any fault, decided or unresolved, or never rests, vouches for nothing; beside a settled ideal one it is read as before', () => {
+    const moved = gradeControl({ expect: null, cases: [positive([edge4, tipP], [9, 10])] }, [
+      offIdeal,
+    ]);
+    const shared = gradeControl({ expect: null, cases: [positive([edge4, tipP], [7, 8])] }, [
+      offIdeal,
+    ]);
+    const unresolved = { ...clean, faults: [open], off: new Set([7, 8]) };
+    const sharedOpen = gradeControl({ expect: null, cases: [positive([open], [7, 8])] }, [
+      unresolved,
+    ]);
+    const restless = gradeControl({ expect: null, cases: [positive([], [])] }, [
+      { ...clean, rest: 'capped' },
+    ]);
+    const unrested = gradeControl(
+      { expect: null, cases: [{ ...positive([], []), rest: 'capped' }] },
+      [clean],
+    );
+    expect([
+      moved.vacuous,
+      shared.vacuous,
+      sharedOpen.vacuous,
+      restless.vacuous,
+      unrested.vacuous,
+    ]).toEqual([
+      ['opposite2@0 has a clean case off the ideal'],
+      ['opposite2@0 has a clean case off the ideal'],
+      ['opposite2@0 has a clean case off the ideal'],
+      ['opposite2@0 has a clean case off the ideal'],
+      ['opposite2@0 never rests'],
+    ]);
+    // Beside a settled ideal clean case: passes adding nothing, missed adding a decided fault.
+    const sound = gradeControl({ expect: null, cases: [positive([], [])] }, [clean]);
+    const added = gradeControl({ expect: null, cases: [positive([edge4], [9])] }, [clean]);
+    expect([sound.missed.length, sound.vacuous, added.missed.length, added.vacuous]).toEqual([
+      0,
+      [],
+      1,
+      [],
+    ]);
+    // A planted fault beside the same off-ideal clean case is graded as before: its own pixels refuse it.
+    const planted = gradeControl({ expect: '^tip [pq]: ', cases: [positive([tipP], [9])] }, [
+      offIdeal,
+    ]);
+    expect([planted.missed.length, planted.vacuous]).toEqual([0, []]);
+  });
+
+  it('P5.2 a control naming a witness reads a case whose capture never shows the plant as vacuous, the witness reading the case and its own clean case', () => {
+    const read = (landed: () => boolean) =>
+      gradeControl({ expect: null, cases: [positive([], [])], landed }, [clean]).vacuous;
+    expect([read(() => true), read(() => false)]).toEqual([
+      [],
+      ['opposite2@0: the plant never landed'],
+    ]);
+    const seen: object[] = [];
+    gradeControl(
+      {
+        expect: null,
+        cases: [positive([], [])],
+        landed: (c, k) => {
+          seen.push(c, k);
+          return true;
+        },
+      },
+      [clean, { ...clean, phase: 0.5 }],
+    );
+    expect(seen).toEqual([positive([], []), clean]);
+  });
+
+  it('P5.3 mirroredFan: the capture reads under its clean fan mirrored across the chord, forward and reverse offsets negated as sets; a clean fan that is its own mirror witnesses nothing', () => {
+    const fan = (forward: number[], reverse: number[]) => ({ fan: { forward, reverse } });
+    const clean31 = fan([-1.5, -0.5, 0.5], [1.5]);
+    expect([
+      mirroredFan(fan([1.5, 0.5, -0.5], [-1.5]), clean31),
+      mirroredFan(fan([-0.5, 0.5, 1.5], [-1.5]), clean31),
+      mirroredFan(clean31, clean31),
+      mirroredFan(fan([-1.5, -0.5, 0.5], [-1.5]), clean31),
+      mirroredFan(fan([-0.5, 0.5, 1.5], [1.5]), clean31),
+      mirroredFan({ fan: null }, clean31),
+      mirroredFan(fan([-0.5, 0.5, 1.5], [-1.5]), { fan: null }),
+      mirroredFan({}, clean31),
+      mirroredFan(fan([-1, 0, 1], []), fan([-1, 0, 1], [])),
+      mirroredFan(fan([0.5], [0.5]), fan([-0.5], [-0.5])),
+      mirroredFan(fan([0.5], [-0.5]), fan([-0.5], [0.5])),
+    ]).toEqual([true, true, false, false, false, false, false, false, false, true, true]);
+  });
+
+  it('P5.4 the mirrored-fan positive is registered before grading: Canvas 2D on the DPR 1 canvas alone, the GL positive on every canvas, both under the witness', () => {
+    expect(K3_FAN_CONTROLS.reflect).toEqual({
+      expect: null,
+      fans: ['opposite2', 'mixed31'],
+      viewports: ['1152'],
+      landed: mirroredFan,
+    });
+    expect(K3_GL_FAN_CONTROLS).toEqual({
+      reflect: { expect: null, fans: ['opposite2', 'mixed31'], landed: mirroredFan },
+    });
+    // Every other fan control is a planted fault on Canvas 2D, on every canvas.
+    expect(
+      Object.entries(K3_FAN_CONTROLS)
+        .filter(([fault]) => fault !== 'reflect')
+        .filter(([, spec]) => spec.expect === null || 'viewports' in spec || 'landed' in spec),
+    ).toEqual([]);
+  });
+
+  it('P5.7 a roster names every case a control must grade: a case missing or added is named, never counted n of n', () => {
+    const roster = ['opposite2@0', 'opposite2@0.5', 'mixed31@0', 'mixed31@0.5'];
+    const cleans = roster.map((k) => {
+      const [name = '', phase = '0'] = k.split('@');
+      return { ...clean, name, phase: Number(phase) };
+    });
+    const graded = (keys: string[]) =>
+      gradeControl(
+        {
+          expect: null,
+          roster,
+          cases: keys.map((k) => {
+            const [name = '', phase = '0'] = k.split('@');
+            return { ...positive([], []), name, phase: Number(phase) };
+          }),
+        },
+        cleans,
+      ).vacuous;
+    expect([graded(roster), graded(['mixed31@0.5']), graded([...roster, 'opposite2@0'])]).toEqual([
+      [],
+      ['roster: expected mixed31@0, mixed31@0.5, opposite2@0, opposite2@0.5; graded mixed31@0.5'],
+      [
+        'roster: expected mixed31@0, mixed31@0.5, opposite2@0, opposite2@0.5; graded mixed31@0, mixed31@0.5, opposite2@0, opposite2@0, opposite2@0.5',
+      ],
+    ]);
+  });
+
+  it('P5.8 a refusal is corroborated by a matching fault under a key its clean case lacks or by more pixels under one it has; one that only moves the clean misses is reported', () => {
+    const tip = /^tip [pq]: /u;
+    const heads = "heads: 16 solid pixels off within a head's reach";
+    const base = { faults: [edge4, tipP, heads] };
+    expect([
+      corroborated({ faults: ['tip q: centroid off 3.434 px'] }, base, tip),
+      corroborated({ faults: ["tip p: 3 solid pixels off in its head's reach"] }, base, tip),
+      corroborated({ faults: [tipP] }, base, tip),
+      corroborated({ faults: ["tip p: 1 solid pixels off in its head's reach"] }, base, tip),
+      corroborated({ faults: ['band edge: 9 solid pixels off'] }, base, tip),
+      corroborated({ faults: ["tip q: 2 solid pixels off in its head's reach"] }, base, tip),
+      corroborated({ faults: ['band unresolved: 9 solid pixels off'] }, { faults: [] }, /^band /u),
+      corroborated(
+        { faults: ["heads: 25 solid pixels off within a head's reach"] },
+        base,
+        /^heads: /u,
+      ),
+    ]).toEqual([true, true, false, false, false, true, false, true]);
+    // Reported through gradeControl beside the verdict: refused, yet named.
+    const moved = gradeControl({ expect: '^tip [pq]: ', cases: [positive([tipP], [9])] }, [
+      { ...clean, faults: [tipP], off: new Set([7]) },
+    ]);
+    expect([moved.missed.length, moved.vacuous, moved.uncorroborated]).toEqual([
+      0,
+      [],
+      ['opposite2@0'],
+    ]);
   });
 });
 

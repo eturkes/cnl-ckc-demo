@@ -54,6 +54,7 @@ import {
   INVENTORY,
   K3_CONTROLS,
   K3_FAN_CONTROLS,
+  K3_GL_FAN_CONTROLS,
   K3_INVENTORY_CONTROLS,
   PHASES,
   FIDELITY_VIEWPORTS,
@@ -2498,19 +2499,31 @@ const fidelityCell = async (vp, theme) => {
       };
       const inventory =
         campaignArm === 'canvas' ? [] : await cases(campaignArm, undefined, inventories);
-      /** @type {{ fault: string, expect: string | null, cases: { name: string, phase: number, faults: string[], marks: Map<string, number[]> }[] }[]} */
+      /** @type {{ fault: string, expect: string | null, roster: string[], landed?: (c: object, clean: object) => boolean, cases: { name: string, phase: number, faults: string[], marks: Map<string, number[]> }[] }[]} */
       const controls = [];
+      // k3u part 5 (scientist-9 r3 R5): each control's roster — every case its table declares at this cell.
+      /** @param {readonly string[]} names @param {readonly number[]} phases */
+      const rosterOf = (names, phases) =>
+        names.flatMap((n) => phases.map((p) => `${n}@${String(p)}`));
+      /** @param {readonly string[]} keys */
+      const viewRoster = (keys) =>
+        rosterOf(
+          everyView.filter((v) => keys.includes(v)),
+          [0],
+        );
       if (campaignArm === 'canvas') {
         for (const [fault, expect] of Object.entries(scenesOnly ? {} : K3_CONTROLS))
           controls.push({
             fault,
             expect: expect.source,
+            roster: rosterOf(Object.keys(DIRECTIONS), [0, 0.5]),
             cases: await cases('faults', fault, (h) => primitives(h, [0, 0.5])),
           });
         for (const [fault, spec] of Object.entries(K3_SCENE_CONTROLS))
           controls.push({
             fault,
             expect: spec.expect.source,
+            roster: viewRoster(spec.views),
             cases: (await cases('faults', fault, (h) => scenes(h, spec.views))).map((c) => ({
               name: c.key,
               phase: 0,
@@ -2518,22 +2531,28 @@ const fidelityCell = async (vp, theme) => {
               marks: c.marks,
             })),
           });
-        for (const [fault, spec] of Object.entries(scenesOnly ? {} : K3_FAN_CONTROLS))
+        for (const [fault, spec] of Object.entries(scenesOnly ? {} : K3_FAN_CONTROLS)) {
+          // A control registered for some canvases alone (the mirrored-fan positive: DPR 1, k3u part 5).
+          if ('viewports' in spec && !spec.viewports.includes(String(vp))) continue;
           controls.push({
             fault,
             expect: spec.expect === null ? null : spec.expect.source,
+            roster: rosterOf(spec.fans, [0, 0.5]),
+            ...('landed' in spec ? { landed: spec.landed } : {}),
             cases: await cases('faults', fault, (h) =>
               fans(h, /** @type {(keyof typeof FANS)[]} */ (spec.fans), [0, 0.5]),
             ),
           });
+        }
       }
       // K3c–K3e: the label predicates, the gesture previews and the GL-only defects are qualified on the GL
-      // positive, whose own layers take the plants.
+      // positive, whose own layers take the plants; so is the mirrored-fan positive on every canvas (k3u part 5).
       if (campaignArm === 'glref') {
         for (const [fault, spec] of Object.entries({ ...K3_LABEL_CONTROLS, ...K3_GL_CONTROLS }))
           controls.push({
             fault,
             expect: spec.expect.source,
+            roster: viewRoster(spec.views),
             cases: (await cases('glref', fault, (h) => scenes(h, spec.views, [], true))).map(
               (c) => ({ name: c.key, phase: 0, faults: c.faults, marks: c.marks }),
             ),
@@ -2542,12 +2561,26 @@ const fidelityCell = async (vp, theme) => {
           controls.push({
             fault,
             expect: expect.source,
+            roster: rosterOf(
+              INVENTORY.map((k) => `inventory-${k}`),
+              [0],
+            ),
             cases: (await cases('glref', fault, inventories)).map((c) => ({
               name: c.name,
               phase: 0,
               faults: c.faults,
               marks: c.marks,
             })),
+          });
+        for (const [fault, spec] of Object.entries(scenesOnly ? {} : K3_GL_FAN_CONTROLS))
+          controls.push({
+            fault,
+            expect: null,
+            roster: rosterOf(spec.fans, [0, 0.5]),
+            landed: spec.landed,
+            cases: await cases('glref', fault, (h) =>
+              fans(h, /** @type {(keyof typeof FANS)[]} */ ([...spec.fans]), [0, 0.5]),
+            ),
           });
       }
       return {
@@ -2633,19 +2666,21 @@ const fidelityCell = async (vp, theme) => {
   // S4): a reference that already misses a predicate there cannot vouch for that predicate's firing.
   for (const control of unit.controls) {
     const expect = control.expect;
-    const { graded, missed, vacuous } = gradeControl(control, cases);
+    const { graded, missed, vacuous, uncorroborated } = gradeControl(control, cases);
     log(
-      `fidelity control ${cell} ${control.fault}: ${String(graded.length - missed.length)}/${String(graded.length)} ${expect === null ? 'passed as legal' : `refused by /${expect}/ beyond the clean case`}${missed.length === 0 ? '' : ` — MISSED ${missed.map(({ c, fired }) => `${c.name}@${String(c.phase)} [${fired.slice(0, 4).join('; ') || 'nothing beyond the clean case'}]`).join(', ')}`}${vacuous.length === 0 ? '' : ` — VACUOUS: ${vacuous.join('; ')}`}`,
+      `fidelity control ${cell} ${control.fault}: ${String(graded.length - missed.length)}/${String(graded.length)} ${expect === null ? 'passed as legal' : `refused by /${expect}/ beyond the clean case`}${missed.length === 0 ? '' : ` — MISSED ${missed.map(({ c, fired }) => `${c.name}@${String(c.phase)} [${fired.slice(0, 4).join('; ') || 'nothing beyond the clean case'}]`).join(', ')}`}${vacuous.length === 0 ? '' : ` — VACUOUS: ${vacuous.join('; ')}`}${uncorroborated.length === 0 ? '' : ` — uncorroborated (reported; MAIN rules): ${uncorroborated.join(', ')}`}`,
     );
     if (missed.length > 0 || vacuous.length > 0) controlFailed = true;
   }
+  // Every control its tables register at this cell ran (the canvas-bound ones on their canvases alone).
+  const fanControlsHere = Object.values(K3_FAN_CONTROLS).filter(
+    (spec) => !('viewports' in spec) || spec.viewports.includes(String(vp)),
+  ).length;
   if (
     campaignArm === 'canvas' &&
     unit.controls.length !==
       Object.keys(K3_SCENE_CONTROLS).length +
-        (flag('--scenes-only')
-          ? 0
-          : Object.keys(K3_CONTROLS).length + Object.keys(K3_FAN_CONTROLS).length)
+        (flag('--scenes-only') ? 0 : Object.keys(K3_CONTROLS).length + fanControlsHere)
   )
     controlFailed = true;
   if (
@@ -2653,7 +2688,8 @@ const fidelityCell = async (vp, theme) => {
     unit.controls.length !==
       Object.keys(K3_LABEL_CONTROLS).length +
         Object.keys(K3_GL_CONTROLS).length +
-        Object.keys(K3_INVENTORY_CONTROLS).length
+        Object.keys(K3_INVENTORY_CONTROLS).length +
+        (flag('--scenes-only') ? 0 : Object.keys(K3_GL_FAN_CONTROLS).length)
   )
     controlFailed = true;
   const summary = `${String(cases.length - failed.length)}/${String(cases.length)} cases within K3's bounds`;

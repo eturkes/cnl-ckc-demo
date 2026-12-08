@@ -630,12 +630,11 @@ variant alike.
   the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit. Timed + fidelity
   runs = `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7`; refuses while the NVIDIA driver is loaded).
   Session 12-08 = the `claude` launcher (GPT lanes + advisor); roster `.scratch/agents/roster.md` (none running).
-  k3u part 3b `7783952` green (run 48047435545, 20 jobs). Part 4 (consultant-16 r2's 44 rulings: F1's fan ranking fixed,
-  8 missing cases, GI-9 closed; `mnt5-stryker.md` `## consultant-16 r2`) = the commit after `7783952`, its gate
-  `pnpm ci:gate k3u4`. NEXT: requalify on `:7` (`--arm canvas` + `--arm glref`, six cells each; a 1152 cell runs ≈ 40
-  min: DPR 1's thin lines put most line pixels in the lattice's reach) + C0 both spike arms with `--keep-traces` in
-  the spike tree `wip/g4d-spikes-k3u` (worktree `g4d-c0`: main's harness + the gl2 and sigma arms of `wip/g4d-spikes`
-  `d509492`, rebased onto part 4) → C2 timed (host otherwise idle) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the
+  k3u part 4 `449f427` green (run 48052870133, 20 jobs); its requalification read `--arm canvas` exit 3 (GI-11: the
+  legal positive) → part 5 = the commit after `449f427`, its gate `pnpm ci:gate k3u5`. NEXT: requalify on `:7`
+  (`--arm canvas` then `--arm glref`, no cut, ≈ 3 h; acceptance = review GI-4's row) + C0 both spike arms with
+  `--shots` in the spike tree `wip/g4d-spikes-k3u` (worktree `g4d-c0`: main's harness + the gl2 and sigma arms of
+  `wip/g4d-spikes` `d509492`, rebased onto part 5) → C2 timed (host otherwise idle) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the
   advisor → `Decisions` → the g4d unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Worktrees, clean:
   `g4d-spikes`, `g4d-c0`, `n5` = `wip/g5-page`.
   Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*` branch absent
@@ -680,7 +679,9 @@ variant alike.
   cross-camera fan identity read `unmeasured` on every C0 verdict + become g4d unit contract rows; part 3 (GI-10) =
   glref composites each paint group's union + the band waives a missed solid only on a gap of R6 (`## Part 3`), its
   readers held to independent oracles (`## Part 3b`); part 4 = consultant-16 r2's rulings (fans rank kept misses before
-  unresolved ones, the missing cases; `## Part 4`); then one
+  unresolved ones, the missing cases; `## Part 4`); part 5 (GI-11, ruled by scientist-9 r3) = the requalification's
+  legal positive: vouching only beside a settled ideal clean fan under a mirror witness, planted on glref on every
+  canvas + on Canvas 2D at 1152, rosters on every control, refusals' corroboration reported (`## Part 5`); then one
   requalification (`--arm canvas` + `--arm glref`) on the panel display and the C0 of record on both spike arms.
 - [ ] g4d `kernel` WebGL geometry layer (user ruling): orientation first — a `researcher` per candidate
   (an own WebGL2 layer, sigma.js), the budget check for spikes (each spike implements the adapter

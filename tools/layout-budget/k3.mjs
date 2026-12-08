@@ -11,6 +11,7 @@ import {
   beyondClean,
   curveSlabs,
   expectLine,
+  faultKey,
   legalFans,
   massFaults,
   massOf,
@@ -120,22 +121,52 @@ export const c0Verdict = (cases, unmixed) => {
  * k3u P7: one control read over its cell's clean cases (`beyondClean`). A control with no graded case, or a
  * graded case without exactly one clean case of its name and phase, vouches for nothing: each is named in
  * `vacuous`, never read as passing — a legal positive would otherwise pass on no evidence at all, and two
- * clean cases leave the pairing arbitrary.
+ * clean cases leave the pairing arbitrary. k3u part 5 (scientist-9 r3): a `roster` names every case the
+ * control must grade, so four mirrors cannot read as one; a legal positive moves geometry, so a miss its clean
+ * case makes reappears at other pixels and reads as added while a miss both share reads as nothing — it
+ * vouches only beside a clean case that rests and reads no fault at all, never resting itself is no pass, and a
+ * `landed` witness must see the plant in its capture. A refusal its plant does not explain beyond moving the
+ * clean case's misses (`corroborated`) is named in `uncorroborated`, reported beside the verdict.
  *
- * @template {{ name: string, phase: number, faults: readonly string[], marks: ReadonlyMap<string, readonly number[]> }} C
- * @param {{ expect: string | null, cases: readonly C[] }} control  `expect` null = a legal positive
- * @param {readonly { name: string, phase: number, faults: readonly string[], off: ReadonlySet<number> }[]} cleans
- * @returns {{ graded: { c: C, fired: string[] }[], missed: { c: C, fired: string[] }[], vacuous: string[] }}
+ * @template {{ name: string, phase: number, faults: readonly string[], marks: ReadonlyMap<string, readonly number[]>, rest?: string }} C
+ * @param {{ expect: string | null, cases: readonly C[], roster?: readonly string[], landed?: (c: object, clean: object) => boolean }} control  `expect` null = a legal positive
+ * @param {readonly { name: string, phase: number, faults: readonly string[], off: ReadonlySet<number>, rest?: string }[]} cleans
+ * @returns {{ graded: { c: C, fired: string[] }[], missed: { c: C, fired: string[] }[], vacuous: string[], uncorroborated: string[] }}
  */
 export const gradeControl = (control, cleans) => {
   const expect = control.expect === null ? null : new RegExp(control.expect, 'u');
   const vacuous = control.cases.length === 0 ? ['no graded case'] : [];
+  /** @type {string[]} */
+  const uncorroborated = [];
+  /** @param {{ name: string, phase: number }} c */
+  const keyOf = (c) => `${c.name}@${String(c.phase)}`;
+  if (control.roster !== undefined) {
+    const want = [...control.roster].sort();
+    const got = control.cases.map(keyOf).sort();
+    if (want.join(', ') !== got.join(', '))
+      vacuous.push(
+        `roster: expected ${want.join(', ') || 'none'}; graded ${got.join(', ') || 'none'}`,
+      );
+  }
   const graded = control.cases.map((c) => {
+    const at = keyOf(c);
     const matches = cleans.filter((k) => k.name === c.name && k.phase === c.phase);
-    if (matches.length === 0) vacuous.push(`${c.name}@${String(c.phase)} has no clean case`);
-    if (matches.length > 1)
-      vacuous.push(`${c.name}@${String(c.phase)} has ${String(matches.length)} clean cases`);
-    return { c, fired: beyondClean(c, matches.length === 1 ? matches[0] : undefined) };
+    if (matches.length === 0) vacuous.push(`${at} has no clean case`);
+    if (matches.length > 1) vacuous.push(`${at} has ${String(matches.length)} clean cases`);
+    const clean = matches.length === 1 ? matches[0] : undefined;
+    if (
+      expect === null &&
+      clean !== undefined &&
+      (clean.faults.length > 0 || clean.rest === 'capped')
+    )
+      vacuous.push(`${at} has a clean case off the ideal`);
+    if (expect === null && c.rest === 'capped') vacuous.push(`${at} never rests`);
+    if (control.landed !== undefined && clean !== undefined && !control.landed(c, clean))
+      vacuous.push(`${at}: the plant never landed`);
+    const fired = beyondClean(c, clean);
+    if (expect !== null && clean !== undefined && fired.some((f) => expect.test(f)))
+      if (!corroborated(c, clean, expect)) uncorroborated.push(at);
+    return { c, fired };
   });
   // A legal positive may add no fault; a planted one must be refused by its predicate. A miss no gap
   // decision settles (`band unresolved`, k3u GI-10) decides neither: it never refuses, never fails a positive.
@@ -149,7 +180,27 @@ export const gradeControl = (control, cleans) => {
     for (const { c, fired } of graded)
       if (fired.length > 0 && fired.every((f) => f.startsWith('band unresolved: ')))
         vacuous.push(`${c.name}@${String(c.phase)} adds only unresolved misses`);
-  return { graded, missed, vacuous };
+  return { graded, missed, vacuous, uncorroborated };
+};
+
+/**
+ * k3u part 5 (scientist-9 r3 R4): a refusal its plant explains — a decided fault matching the control's
+ * predicate under a key its clean case lacks, or a pixel count above the clean case's own under that key. A
+ * plant that only moves the clean case's misses to other pixels shows neither. Reported, never graded: a true
+ * displacement can keep its count.
+ *
+ * @param {{ faults: readonly string[] }} c @param {{ faults: readonly string[] }} clean @param {RegExp} expect
+ */
+export const corroborated = (c, clean, expect) => {
+  /** @param {string} f */
+  const count = (f) => Number(/: (\d+) solid pixels/u.exec(f)?.[1] ?? Number.NaN);
+  const base = new Map(clean.faults.map((f) => [faultKey(f), count(f)]));
+  return c.faults.some((f) => {
+    if (!expect.test(f) || f.startsWith('band unresolved: ')) return false;
+    const was = base.get(faultKey(f));
+    // A metric key both cases carry reads NaN on both sides, which corroborates nothing.
+    return was === undefined || count(f) > was;
+  });
 };
 
 /**
@@ -524,8 +575,36 @@ export const FANS = Object.freeze({
 });
 
 /**
+ * The reflect positive's witness (k3u part 5, scientist-9 r3 R3): the capture reads under its clean fan
+ * mirrored across the chord — every forward and every reverse offset negated, as sets — so a plant that
+ * changed nothing never passes as legal. A clean fan that is its own mirror cannot witness a plant.
+ *
+ * @param {object} c @param {object} clean  fan cases (`fanCase`)
+ */
+export const mirroredFan = (c, clean) => {
+  /** @param {object} x @returns {{ forward: readonly number[], reverse: readonly number[] } | null} */
+  const fanOf = (x) =>
+    'fan' in x && typeof x.fan === 'object' && x.fan !== null
+      ? /** @type {{ forward: readonly number[], reverse: readonly number[] }} */ (x.fan)
+      : null;
+  const a = fanOf(c);
+  const b = fanOf(clean);
+  if (a === null || b === null) return false;
+  /** @param {readonly number[]} xs */
+  const set = (xs) => JSON.stringify([...xs].sort((u, v) => u - v));
+  /** @param {readonly number[]} xs */
+  const flip = (xs) => set(xs.map((v) => -v));
+  if (set(b.forward) === flip(b.forward) && set(b.reverse) === flip(b.reverse)) return false;
+  return set(a.forward) === flip(b.forward) && set(a.reverse) === flip(b.reverse);
+};
+
+/**
  * K3b's fan controls (`arm-faults.ts`) → the predicate that must refuse each, and the fans each runs
- * on. `reflect` is the legal-permutation POSITIVE: every bend mirrored across its chord must pass.
+ * on. `reflect` is the legal-permutation POSITIVE: every bend mirrored across its chord by Canvas 2D's own
+ * path must pass, read under its clean fan's mirror. It runs on the DPR 1 canvas alone, registered before
+ * grading (k3u part 5): there the reference's clean mixed fans read on the ideal, while on the phone canvases
+ * its same-paint overlaps miss the union band and the mirror moves those misses; the GL positive carries it
+ * on every canvas (`K3_GL_FAN_CONTROLS`).
  */
 export const K3_FAN_CONTROLS = Object.freeze({
   'fan-flat': {
@@ -542,7 +621,20 @@ export const K3_FAN_CONTROLS = Object.freeze({
   },
   'fan-slot': { expect: /./u, fans: ['one3', 'mixed31', 'wide26'] },
   misdirect: { expect: /^tip [pq]: /u, fans: ['opposite2', 'mixed31'] },
-  reflect: { expect: null, fans: ['opposite2', 'mixed31'] },
+  reflect: {
+    expect: null,
+    fans: ['opposite2', 'mixed31'],
+    viewports: ['1152'],
+    landed: mirroredFan,
+  },
+});
+
+/**
+ * The legal positive on the GL positive (`arm-glref.ts` `reflect`: every line's bend negated, k3u part 5),
+ * on every canvas: its clean fans draw R6's ideal, so each mirror must pass outright, under the same witness.
+ */
+export const K3_GL_FAN_CONTROLS = Object.freeze({
+  reflect: { expect: null, fans: ['opposite2', 'mixed31'], landed: mirroredFan },
 });
 
 /**
@@ -660,7 +752,7 @@ export const fanCase = async (h, kind, phase) => {
         }
         return { end, m };
       });
-    return { reversed: fan.reverse, faults, measured, band, tips, marks };
+    return { forward: fan.forward, reversed: fan.reverse, faults, measured, band, tips, marks };
   });
   const passing = golds.find((g) => g.faults.length === 0);
   const best = bestGold(golds);
@@ -670,6 +762,8 @@ export const fanCase = async (h, kind, phase) => {
     phase,
     golds: golds.length,
     assignment: passing === undefined ? null : passing.reversed,
+    // k3u part 5: the whole fan it passed under, the reflect witness's reading (`mirroredFan`).
+    fan: passing === undefined ? null : { forward: passing.forward, reverse: passing.reversed },
     measured: best.measured,
     band: best.band,
     marks: best.marks,

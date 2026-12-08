@@ -215,6 +215,35 @@ case pins the grader as it stands, base-green by design: a firing record, uncred
   move (P2's place cache), C2's reflected points (F66), K9's first quiet window (P6), T2's empty region (3b Q10), T5's
   centre of curvature past h (3b Q2d). Open, recorded: C5, K1, T7, T9, T10.
 
+## Part 5 (the requalification's legal positive; ruled by scientist-9 r3, `.scratch/agents/scientist-9-r3.md`)
+
+- **Found by the requalification on `449f427`** (`.scratch/g4c/k3u4/requal/canvas.log`): `--arm canvas` exit 3, 146 of
+  150 control lines n of n; the four others = `reflect` on the 320 + 375 cells (10 cases). Canvas 2D's clean
+  `opposite2`/`mixed31` fans there miss the union band (Part 1) at their own pixels; the mirror repeats those misses at
+  the mirrored pixels (50/50 miss centres map through the reflection, 0/50 at the same place: scientist-9 r3 R1), so
+  `beyondClean` read them as added. `src/network/canvas.ts` = qual3's bytes; the grader moved. Attribution to Part 1
+  alone = inference.
+- **A legal positive vouches only beside a settled ideal** (`gradeControl`): its clean case must rest and read no fault,
+  decided or unresolved (a shared unresolved miss reads as nothing added: R2), the positive itself must rest, and a
+  `landed` witness must see the plant — for `reflect`, `mirroredFan`: the capture reads under its clean fan with every
+  forward and reverse offset negated (`fanCase` now reports the whole `fan` it passed under). Each failure reads
+  `VACUOUS` by name.
+- **The mirror is planted on both reference arms, registered before grading** (R3): the reference GL rasterizer negates
+  every bend (`arm-glref.ts` `reflect`, `K3_GL_FAN_CONTROLS`) on every canvas — its clean fans draw R6's ideal; Canvas
+  2D's own path keeps `reflect` on the 1152 canvas alone (`K3_FAN_CONTROLS` `viewports`), an independently built
+  mirror, where its clean mixed fans read on the ideal (8/8 on `449f427`). An off-ideal clean fan there fails the
+  qualification. The phone canvases' Canvas mirror is no claim of this check.
+- **Each control holds its table's roster** (R5): the cases its table declares at the cell, or `VACUOUS` — four mirrors
+  never read as one.
+- **Refusals report corroboration** (R4): `corroborated` = a matching decided fault under a key the clean case lacks, or
+  a pixel count above the clean case's own; a refusal without one is named `uncorroborated` beside its line, never
+  graded (a true displacement can keep its count), and MAIN rules it. On `449f427`'s Canvas run all 960 refusals were
+  corroborated.
+- Metamorphic case P5.6: `expectLine` at −bend = the reflection of its stroke and head at bend across the chord (base
+  corners trading places), the middles on opposite sides — supplemental, never a stand-in for the rendered mirror.
+- Qualification roster (R5): `--arm canvas` 24 control lines a cell + `reflect` on 1152 light and dark = 146, 968 cases
+  (960 refusals, 8 legal); `--arm glref` 11 a cell = 66, 138 cases (114 refusals, 24 legal); 212 lines, 1,106 cases.
+
 ## Red witnesses
 
 - P1: `wt/tester-15` `d13af31`, `pnpm exec vitest run tests/layout-budget-fidelity.blind.test.ts` → 3
@@ -246,6 +275,11 @@ case pins the grader as it stands, base-green by design: a firing record, uncred
 - Part 4, `wip/k3u4-red` `8a7f4e5` (`missSplit` + `fanRank` with part 3's order, kept + unresolved summed, and the part 4
   cases), from committed state in a worktree: `pnpm exec vitest run tests/layout-budget-fidelity.test.ts -t 'k3u part 4'`
   → 1 failed (F1.1, an assertion), 2 passed (F1.2, F1.3: the seam and the wiring, green on the extraction by design).
+- Part 5, `wip/k3u5-red` `dc7dca0` (`449f427` + the part 5 cases + present-but-wrong stubs: `mirroredFan` and
+  `corroborated` always true, `K3_GL_FAN_CONTROLS` empty, `gradeControl` and `fanCase` as on `449f427`), from committed
+  state in a worktree: `pnpm exec vitest run tests/layout-budget-fidelity.test.ts -t P5` → 7 failed (P5.1–P5.5, P5.7,
+  P5.8, each an assertion), 3 passed (P5.6, base-green by design — credit `mnt5-stryker.md` `## k3u part 5`; two older
+  `k3u P5` cases). The harness repair's red = `.scratch/g4c/k3u4/requal/canvas.log` (`reflect` MISSED on 320 + 375).
 - Part 3b: every case passes on part 3's bytes by design (the part 3 readers against oracles of their own); credit =
   `pnpm stryker` (`mnt5-stryker.md` `## k3u part 3b`). Q2c is probe750's input: on the `750:22` mutant
   `quadraticHolds` reads `'in'` (`.scratch/g4c/k3u3b/red2c.mjs`).

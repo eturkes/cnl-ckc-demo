@@ -136,6 +136,10 @@ pass, the independent appraisal owed (review GI-4):
   `tools/layout-budget.mjs` + `tools/layout-budget/` equal the bytes it ran on (`git diff --stat <the run's
   tree> <tree> -- tools/layout-budget.mjs tools/layout-budget/` empty); a change there voids it. A cosmetic
   find in those files after a run becomes a queue row, never a harness edit.
+- **The legal positive rides both reference arms** (k3u part 5, review GI-11): a mirrored fan passes beside a clean fan
+  that rests and reads no fault, read under that fan's mirror — on the reference GL rasterizer on every canvas, on
+  Canvas 2D's own path on the 1152 canvas alone. Every control holds its table's roster; a refusal with neither a key
+  nor a pixel count beyond its clean case reads `uncorroborated`, for MAIN's ruling.
 
 Canvas 2D against the ideal — `measured`, never a bound or an exemption (candidates grade against the ideal):
 | canvas | theme | repeatability (a control) | within K3's bounds (`measured`) |
