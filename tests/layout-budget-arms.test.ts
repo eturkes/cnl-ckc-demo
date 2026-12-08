@@ -55,6 +55,9 @@ describe('g4d K1 arm chunks', () => {
       faults: 'single-2d',
       glref: 'two-layer',
       glsheet: 'one-surface',
+      gl2: 'two-layer',
+      sigma: 'two-layer',
+      gl2sheet: 'one-surface',
     });
   });
 

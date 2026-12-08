@@ -22,13 +22,18 @@ export const ARMS = /** @type {const} */ ([...RENDERERS, 'fixture2', 'faults', '
  * k3s (scientist-11 A1): the layer set each arm the fidelity check grades must show, read off the host's census
  * at every settled view and response frame (`k3-labels.mjs` `topologyFaults`): the Canvas 2D renderer and its
  * planted copy draw one 2D canvas, the reference GL rasterizer a WebGL geometry canvas under a 2D label canvas,
- * its one-surface form one WebGL canvas holding both. An arm absent here is no fidelity arm.
+ * its one-surface form one WebGL canvas holding both. An arm absent here is no fidelity arm. The spikes declare
+ * their designs (`.agent/contracts/g4d.md` K5 arms), never what they drew: A `gl2` and B `sigma` two layers,
+ * C `gl2sheet` one surface.
  */
 export const FIDELITY_TOPOLOGY = /** @type {const} */ ({
   canvas: 'single-2d',
   faults: 'single-2d',
   glref: 'two-layer',
   glsheet: 'one-surface',
+  gl2: 'two-layer',
+  sigma: 'two-layer',
+  gl2sheet: 'one-surface',
 });
 
 /**
