@@ -4,7 +4,14 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { tapFaults, topologyOf, transferFaults } from '../tools/layout-budget/k3-labels.mjs';
+import {
+  geometryMotionFaults,
+  inMotion,
+  tapFaults,
+  topologyFaults,
+  topologyOf,
+  transferFaults,
+} from '../tools/layout-budget/k3-labels.mjs';
 import { holds } from './support/property';
 
 type Kind = '2d' | 'webgl' | 'other';
@@ -315,6 +322,104 @@ describe('k3s S2 the screen against the geometry tapped before the composite', (
           else if (open)
             expect(faults).toEqual([expect.stringMatching(/^labels geometry: 1 px /u)]);
           else expect(faults).toEqual([]);
+          return true;
+        },
+      ),
+    );
+  });
+});
+
+describe('k3s round 2 (scientist-11 A1–A3) the declared topology, record shapes and the response frame', () => {
+  it('T17 a census entry the page could not write and a non-positive box or ratio refuse by name, never throw', () => {
+    expect(transferFaults(record([composite()], [null, canvas('webgl')]))).toEqual([
+      'labels transfer: the page recorded no readable canvas census',
+    ]);
+    for (const over of [
+      { box: { width: -343, height: -440 }, dpr: -2 },
+      { box: { width: 0, height: 440 } },
+      { dpr: 0 },
+    ])
+      expect(transferFaults(record([composite(over)]))).toEqual([
+        'labels transfer: the page recorded a malformed composite',
+      ]);
+  });
+
+  it('T18 the host refuses wherever its census reads another topology than the arm declares', () => {
+    expect(topologyFaults('one-surface', oneSurface)).toEqual([]);
+    expect(topologyFaults('one-surface', [canvas('webgl'), canvas('2d')])).toEqual([
+      'topology: the host shows two-layer, the arm declares one-surface',
+    ]);
+    expect(topologyFaults('two-layer', [canvas('webgl')], 'topology in motion')).toEqual([
+      'topology in motion: the host shows one-surface, the arm declares two-layer',
+    ]);
+    expect(topologyFaults('single-2d', [null])).toEqual([
+      'topology: the page recorded no readable canvas census',
+    ]);
+    holds(
+      fc.property(
+        fc.constantFrom('one-surface', 'two-layer', 'single-2d'),
+        fc.array(
+          fc.record({ kind: fc.constantFrom<Kind>('2d', 'webgl', 'other'), visible: fc.boolean() }),
+          {
+            maxLength: 5,
+          },
+        ),
+        (declared, canvases) => {
+          const faults = topologyFaults(declared, canvases);
+          expect(faults.length === 0).toBe(topologyOf(canvases).topology === declared);
+          return true;
+        },
+      ),
+    );
+  });
+
+  it('T19 a response frame names its own reading of every label predicate', () => {
+    expect(
+      inMotion(['labels sheet: 3 px off', 'labels calls: 2 calls', 'labels geometry: 1 px off']),
+    ).toEqual([
+      'labels sheet in motion: 3 px off',
+      'labels calls in motion: 2 calls',
+      'labels geometry in motion: 1 px off',
+    ]);
+    expect(inMotion([])).toEqual([]);
+  });
+
+  it('T20 the response geometry must equal the settled geometry within 1 code a channel', () => {
+    const at = (w: number, h: number, v = 10) => ({
+      width: w,
+      height: h,
+      rgba: new Uint8ClampedArray(4 * w * h).fill(v),
+    });
+    const settled = at(3, 2);
+    expect(geometryMotionFaults(at(3, 2), settled)).toEqual([]);
+    const near = at(3, 2);
+    near.rgba[5] = 11;
+    expect(geometryMotionFaults(near, settled)).toEqual([]);
+    const off = at(3, 2);
+    off.rgba[4 * 4 + 2] = 13;
+    expect(geometryMotionFaults(off, settled)).toEqual([
+      'labels geometry in motion: 1 px differ from the settled geometry by up to 3 codes, first at {"x":1,"y":1}',
+    ]);
+    expect(geometryMotionFaults(at(2, 2), settled)).toEqual([
+      'labels geometry in motion: the response geometry is 2 × 2 px, the settled 3 × 2',
+    ]);
+    expect(geometryMotionFaults(null, settled)).toEqual([
+      'labels geometry in motion: the response frame holds no geometry tap',
+    ]);
+    expect(geometryMotionFaults(settled, null)).toEqual([
+      'labels geometry in motion: the settled frame holds no geometry tap',
+    ]);
+    holds(
+      fc.property(
+        fc.uint8Array({ minLength: 24, maxLength: 24 }),
+        fc.nat({ max: 23 }),
+        fc.integer({ min: -255, max: 255 }),
+        (bytes, i, delta) => {
+          const base = { width: 3, height: 2, rgba: Uint8ClampedArray.from(bytes) };
+          const moved = Uint8ClampedArray.from(bytes);
+          moved[i] = Math.min(255, Math.max(0, (moved[i] ?? 0) + delta));
+          const gap = Math.abs((moved[i] ?? 0) - (bytes[i] ?? 0));
+          expect(geometryMotionFaults({ ...base, rgba: moved }, base).length).toBe(gap > 1 ? 1 : 0);
           return true;
         },
       ),

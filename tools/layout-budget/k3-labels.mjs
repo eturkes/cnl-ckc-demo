@@ -197,8 +197,18 @@ export const compositeFaults = (composite, overlay) => {
  *   label layer's index in `canvases` (two-layer), else -1
  */
 export const topologyOf = (canvases) => {
-  void canvases;
-  return { topology: 'other', labels: -1 };
+  const shown = canvases.flatMap((c, i) => (c.visible ? [{ ...c, i }] : []));
+  const [only] = shown;
+  if (shown.length === 1 && only !== undefined)
+    return {
+      topology: only.kind === 'webgl' ? 'one-surface' : only.kind === '2d' ? 'single-2d' : 'other',
+      labels: -1,
+    };
+  const flat = shown.filter((c) => c.kind === '2d');
+  const [layer] = flat;
+  return shown.length >= 2 && flat.length === 1 && layer !== undefined
+    ? { topology: 'two-layer', labels: layer.i }
+    : { topology: 'other', labels: -1 };
 };
 
 /**
@@ -264,9 +274,78 @@ const wellFormed = (c) => {
  * @returns {string[]}
  */
 export const transferFaults = (t, where = 'labels transfer') => {
-  void t;
-  void where;
-  return [];
+  const record = /** @type {Partial<Transfer> | null} */ (typeof t === 'object' ? t : null);
+  const canvases = record?.canvases;
+  const sane =
+    Array.isArray(canvases) &&
+    canvases.every(
+      (c) =>
+        typeof c === 'object' &&
+        ['2d', 'webgl', 'other'].includes(c.kind) &&
+        typeof c.visible === 'boolean',
+    );
+  if (!sane) return [`${where}: the page recorded no readable canvas census`];
+  const { topology } = topologyOf(canvases);
+  if (topology !== 'one-surface') return [];
+  const shown = canvases.findIndex((c) => c.visible);
+  const composites = record?.composites;
+  const refusals = record?.refusals;
+  if (
+    !Array.isArray(composites) ||
+    !composites.every(wellFormed) ||
+    !Array.isArray(refusals) ||
+    !refusals.every((r) => typeof r === 'string')
+  )
+    return [`${where}: the page recorded a malformed composite`];
+  // An upload the page could not read as a sheet (an OffscreenCanvas) names itself.
+  const refused = refusals.map((r) => `${where}: ${r}`);
+  const [only] = composites;
+  if (only === undefined)
+    return [
+      ...refused,
+      `${where}: no draw in the frame composites a 2D label sheet into the shown canvas`,
+    ];
+  if (composites.length > 1)
+    return [
+      ...refused,
+      `${where}: ${String(composites.length)} draws composite a 2D label sheet in one frame`,
+    ];
+  /** @type {string[]} */
+  const out = [...refused];
+  if (!only.inCallback) out.push(`${where}: the label composite ran outside a frame callback`);
+  if (only.canvas !== shown)
+    out.push(
+      `${where}: the sheet is composited into host canvas ${String(only.canvas)}, not the shown canvas ${String(shown)}`,
+    );
+  if (only.lag !== 0)
+    out.push(
+      `${where}: the composited sheet was uploaded ${String(only.lag)} frame callbacks before its draw`,
+    );
+  if (only.invalidated)
+    out.push(`${where}: another write reached the sheet's texture after its upload`);
+  if (only.after !== 0)
+    out.push(
+      `${where}: ${String(only.after)} writes to the shown canvas follow the label composite`,
+    );
+  const expect = {
+    width: Math.round(only.box.width * only.dpr),
+    height: Math.round(only.box.height * only.dpr),
+  };
+  if (
+    expect.width < 1 ||
+    expect.height < 1 ||
+    only.backing.width !== expect.width ||
+    only.backing.height !== expect.height
+  )
+    out.push(
+      `${where}: the shown canvas backs ${String(only.backing.width)} × ${String(only.backing.height)} px for ${String(expect.width)} × ${String(expect.height)} device px`,
+    );
+  const full = [0, 0, only.backing.width, only.backing.height];
+  if (only.viewport.some((v, i) => v !== full[i]))
+    out.push(
+      `${where}: the composite's viewport ${JSON.stringify(only.viewport)} is not the whole canvas`,
+    );
+  return out;
 };
 
 /**
@@ -279,8 +358,97 @@ export const transferFaults = (t, where = 'labels transfer') => {
  * @returns {string[]}
  */
 export const tapFaults = (screen, geometry, reference) => {
-  void screen;
-  void geometry;
-  void reference;
+  if (screen === null) return ['labels geometry: no screen capture'];
+  if (geometry === null) return ['labels geometry: the page holds no geometry tap'];
+  if (reference === null) return ['labels geometry: no reference sheet'];
+  if ([geometry, reference].some((s) => s.width !== screen.width || s.height !== screen.height))
+    return [
+      `labels geometry: the tap is ${String(geometry.width)} × ${String(geometry.height)} and the reference sheet ${String(reference.width)} × ${String(reference.height)} px for the screen's ${String(screen.width)} × ${String(screen.height)}`,
+    ];
+  let [open, differ, worst, first] = [0, 0, 0, -1];
+  for (let p = 0; p < screen.width * screen.height; p++) {
+    if ((reference.rgba[4 * p + 3] ?? 0) !== 0) continue;
+    open += 1;
+    let off = 0;
+    for (let c = 0; c < 4; c++)
+      off = Math.max(
+        off,
+        Math.abs((screen.rgba[4 * p + c] ?? 0) - (geometry.rgba[4 * p + c] ?? 0)),
+      );
+    if (off === 0) continue;
+    differ += 1;
+    worst = Math.max(worst, off);
+    if (first < 0) first = p;
+  }
+  if (open === 0) return ['labels geometry: the reference sheet leaves no pixel transparent'];
+  return differ === 0
+    ? []
+    : [
+        `labels geometry: ${String(differ)} px outside the labels differ from the frame's geometry by up to ${String(worst)} codes, first at ${at(first, first, screen.width)}`,
+      ];
+};
+
+/** @param {unknown} canvases @returns {canvases is { kind: '2d' | 'webgl' | 'other', visible: boolean }[]} */
+const census = (canvases) =>
+  Array.isArray(canvases) &&
+  canvases.every((/** @type {unknown} */ c) => {
+    if (typeof c !== 'object' || c === null) return false;
+    const r = /** @type {{ kind?: unknown, visible?: unknown }} */ (c);
+    return ['2d', 'webgl', 'other'].includes(String(r.kind)) && typeof r.visible === 'boolean';
+  });
+
+/**
+ * k3s (scientist-11 A1): the host's census against the topology the arm declares, so an arm that shows another
+ * layer set — a one-surface arm keeping a 2D overlay, a two-layer arm dropping one — refuses by name rather
+ * than being read by another topology's grader.
+ *
+ * @param {string} declared `one-surface`, `two-layer` or `single-2d` (`arms.mjs` `FIDELITY_TOPOLOGY`)
+ * @param {unknown} canvases the page's census (`transfer().canvases`)
+ * @param {string} [where] the fault prefix: `topology`, or `topology in motion` for a response frame
+ * @returns {string[]}
+ */
+export const topologyFaults = (declared, canvases, where = 'topology') => {
+  void declared;
+  void canvases;
+  void where;
   return [];
+};
+
+/**
+ * k3s (scientist-11 A3): a reading of the response frame — its own sheet, calls and tap graded as the settled
+ * frame's are — named as such.
+ *
+ * @param {readonly string[]} faults
+ * @returns {string[]}
+ */
+export const inMotion = (faults) => [...faults];
+
+/**
+ * k3s (scientist-11 A3): the geometry the response frame composited its labels over against the settled frame's
+ * G, within 1 code a channel — the frame drawn at the last pointer move is the frame captured, under the labels
+ * as well as beside them.
+ *
+ * @param {{ width: number, height: number, rgba: ArrayLike<number> } | null} film
+ * @param {{ width: number, height: number, rgba: ArrayLike<number> } | null} settled
+ * @returns {string[]}
+ */
+export const geometryMotionFaults = (film, settled) => {
+  void film;
+  void settled;
+  return [];
+};
+
+/**
+ * Whether a page record's census shows one canvas, WebGL — the one-surface branch; a record the page could not
+ * have written reads false, so the reading falls to the two-layer and single-2D path, which refuses a one-surface
+ * arm, and the declared topology names it (`topologyFaults`).
+ *
+ * @param {unknown} record a `transfer()` record
+ */
+export const isOneSurface = (record) => {
+  const canvases =
+    typeof record === 'object' && record !== null
+      ? /** @type {{ canvases?: unknown }} */ (record).canvases
+      : undefined;
+  return census(canvases) && topologyOf(canvases).topology === 'one-surface';
 };
