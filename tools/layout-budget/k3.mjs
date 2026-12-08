@@ -290,12 +290,9 @@ const stage = async (h, sceneOf, { across, phase, key }) => {
       if (i % 4 !== 3 && bytes[i] !== image.rgba[i]) integrity += 1;
     if (bytes.length !== image.rgba.length) integrity = Infinity;
   }
-  const token = (/** @type {string} */ t) => page.evaluate((n) => window.budget.token(n), t);
-  const [edge, surface, dotFill] = await Promise.all([
-    token('--graph-edge'),
-    token('--surface-sunken'),
-    token('--concept-other'),
-  ]);
+  const edge = h.gold('--graph-edge');
+  const surface = h.gold('--surface-sunken');
+  const dotFill = h.gold('--concept-other');
   /** @param {string} id */
   const point = (id) => {
     const n = scene.layout.nodes.find((m) => m.id === id);

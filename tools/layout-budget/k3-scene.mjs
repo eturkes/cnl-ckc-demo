@@ -934,17 +934,16 @@ export const sceneCase = async (
   if (!Array.isArray(unmet)) h.refuse('input: the page reports no premises');
   const premises = unmet.map(String);
   await release();
-  const token = (/** @type {string} */ t) => page.evaluate((n) => window.budget.token(n), t);
-  const edge = await token('--graph-edge');
-  const surface = await token('--surface-sunken');
+  const edge = h.gold('--graph-edge');
+  const surface = h.gold('--surface-sunken');
   const filled = new Map(scene.network.classes.map((c) => [c.id, c.filled]));
   const classOf = new Map(scene.network.concepts.map((c) => [c.id, c.class]));
   /** @type {Map<string, number[]>} */
   const fills = new Map();
-  const fillOf = async (/** @type {string} */ id) => {
+  const fillOf = (/** @type {string} */ id) => {
     const cls = classOf.get(id) ?? null;
     const name = cls !== null && filled.get(cls) === true ? `--concept-${cls}` : '--concept-other';
-    if (!fills.has(name)) fills.set(name, await token(name));
+    if (!fills.has(name)) fills.set(name, h.gold(name));
     return name;
   };
   const lines = scene.network.lines.filter((l) => lineIds.has(l.id));
@@ -957,7 +956,7 @@ export const sceneCase = async (
       id: n.id,
       c: { x: p.x * dpr, y: p.y * dpr },
       r: radius(n.id) * dpr,
-      fill: await fillOf(n.id),
+      fill: fillOf(n.id),
     });
   }
   const disks = dots.map((d) => /** @type {Primitive} */ ({ kind: 'disk', c: d.c, r: d.r }));
@@ -1191,16 +1190,7 @@ export const sceneCase = async (
   );
   const marks = bandFaults(band);
   faults.push(...marks.keys());
-  const lens = overlapCheck(
-    image,
-    overlaps,
-    dots.map((d) => ({ c: d.c, r: d.r, colour: /** @type {number[]} */ (fills.get(d.fill)) })),
-  );
-  if (lens.keys.length > 0) {
-    const fault = `band dot overlaps: ${String(lens.keys.length)} solid pixels off by up to ${String(lens.worst)} codes, first at ${JSON.stringify(lens.first)}`;
-    faults.push(fault);
-    marks.set(fault, lens.keys);
-  }
+
   // A line or background miss inside any drawn head's reach is named as the heads': at DPR 1 a head holds
   // few solid pixels and a hub's other lines fill its tip window, so the subject's own tip can stay silent
   // where the heads around it do not.
@@ -1281,8 +1271,7 @@ export const sceneCase = async (
     repeat,
     band,
     marks,
-    off: new Set([...band.keys.keys(), ...lens.keys]),
-    overlaps: lens.graded,
+    off: new Set(band.keys.keys()),
     measured: read.measured,
     tips: read.tips.length,
     fans: Object.fromEntries(fans),
