@@ -376,7 +376,9 @@ export const mount = (
     // setGraph and refresh both render synchronously. The afterRender label paint runs inside
     // that same callback, including Sigma's own redraw after a WebGL context restore.
     if (renderer.getGraph() !== prepared.graph) renderer.setGraph(prepared.graph);
-    else renderer.refresh({ partialGraph: {} });
+    // A camera-only redraw keeps the graph: skipIndexation leaves out Sigma's per-frame pass over
+    // every node, which C2 would otherwise time as the arm's own cost (reviewer-33 R33-2).
+    else renderer.refresh({ partialGraph: {}, skipIndexation: true });
   };
 
   const redraw = () => {
