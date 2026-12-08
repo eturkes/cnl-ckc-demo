@@ -185,3 +185,102 @@ export const compositeFaults = (composite, overlay) => {
     worst,
   };
 };
+
+/**
+ * k3s: how the graph host shows its canvases. A canvas is visible unless `display: none`, `visibility:
+ * hidden` or `opacity: 0` keeps it off the screen. `one-surface` = one visible canvas, WebGL (its labels, if
+ * any, are a sheet composited inside it); `two-layer` = the sole visible 2D canvas beside at least one
+ * other visible canvas (that canvas = the label layer); `single-2d` = one visible canvas, Canvas 2D.
+ *
+ * @param {readonly { kind: '2d' | 'webgl' | 'other', visible: boolean }[]} canvases host canvases, in document order
+ * @returns {{ topology: 'one-surface' | 'two-layer' | 'single-2d' | 'other', labels: number }} `labels` = the
+ *   label layer's index in `canvases` (two-layer), else -1
+ */
+export const topologyOf = (canvases) => {
+  void canvases;
+  return { topology: 'other', labels: -1 };
+};
+
+/**
+ * k3s: one composite as the page recorded it (`page.ts`, `?record=labels`): a draw into a host WebGL
+ * canvas's default framebuffer whose program samples a texture holding a 2D canvas upload. `canvas` =
+ * that canvas's index among the host canvases; `lag` = frame callbacks between the upload and the draw;
+ * `after` = writes into that default framebuffer later in the callback (draws, clears, blits);
+ * `invalidated` = another write reached the texture after the upload; `inCallback` = the draw ran
+ * inside a frame callback (one outside any is no frame's composite); `backing` + `viewport` = the
+ * canvas's drawing buffer and the viewport at the draw; `box` + `dpr` = its CSS box and the page's ratio.
+ *
+ * @typedef {{
+ *   canvas: number,
+ *   lag: number,
+ *   after: number,
+ *   invalidated: boolean,
+ *   inCallback: boolean,
+ *   backing: { width: number, height: number },
+ *   viewport: number[],
+ *   box: { width: number, height: number },
+ *   dpr: number,
+ * }} Composite
+ * @typedef {{ canvases: { kind: '2d' | 'webgl' | 'other', visible: boolean }[], composites: Composite[], refusals: string[] }} Transfer
+ */
+
+/** @param {unknown} v */
+const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+
+/** @param {unknown} c @returns {c is Composite} */
+const wellFormed = (c) => {
+  if (typeof c !== 'object' || c === null) return false;
+  const r = /** @type {Record<string, unknown>} */ (c);
+  /** @param {unknown} o @param {string[]} keys */
+  const nums = (o, keys) =>
+    typeof o === 'object' &&
+    o !== null &&
+    keys.every((k) => finite(/** @type {Record<string, unknown>} */ (o)[k]));
+  return (
+    Number.isInteger(r.canvas) &&
+    Number.isInteger(r.lag) &&
+    Number.isInteger(r.after) &&
+    typeof r.invalidated === 'boolean' &&
+    typeof r.inCallback === 'boolean' &&
+    nums(r.backing, ['width', 'height']) &&
+    nums(r.box, ['width', 'height']) &&
+    finite(r.dpr) &&
+    Array.isArray(r.viewport) &&
+    r.viewport.length === 4 &&
+    r.viewport.every(finite)
+  );
+};
+
+/**
+ * k3s S1: a one-surface arm's label transfer in one frame callback. The host shows one canvas, WebGL
+ * (`topologyOf`), so its labels reach the screen only through a 2D sheet composited inside it: exactly one
+ * composite into that canvas, from an upload made in the same callback and never overwritten, drawn last,
+ * over a drawing buffer of the canvas's full device size. Another topology carries no transfer; a record
+ * the page could not have written refuses.
+ *
+ * @param {unknown} t the page's `transfer()` record
+ * @param {string} [where] the fault prefix: `labels transfer`, or `labels transfer in motion` for a
+ *   response frame
+ * @returns {string[]}
+ */
+export const transferFaults = (t, where = 'labels transfer') => {
+  void t;
+  void where;
+  return [];
+};
+
+/**
+ * k3s S2: the screen against G, the shown canvas's drawing buffer copied in the composite's own callback
+ * just before the label composite drew. Wherever the reference sheet leaves a pixel transparent the
+ * composite must add nothing, so the screen equals G there byte for byte; a colour path the copy does not
+ * share reads as a fault, never as a pass.
+ *
+ * @param {Sheet | null} screen @param {Sheet | null} geometry @param {Sheet | null} reference
+ * @returns {string[]}
+ */
+export const tapFaults = (screen, geometry, reference) => {
+  void screen;
+  void geometry;
+  void reference;
+  return [];
+};

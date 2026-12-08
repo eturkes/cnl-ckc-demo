@@ -1,0 +1,323 @@
+// k3s (`.agent/contracts/k3s.md`): the one-surface label checker's pure readings — how the host shows its
+// canvases (S3), the label transfer a one-surface arm's page recorded (S1) and the screen against the
+// geometry tapped just before the label composite (S2).
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+
+import { tapFaults, topologyOf, transferFaults } from '../tools/layout-budget/k3-labels.mjs';
+import { holds } from './support/property';
+
+type Kind = '2d' | 'webgl' | 'other';
+const canvas = (kind: Kind, visible = true) => ({ kind, visible });
+
+describe('k3s S3 the host topology reads visible canvases alone', () => {
+  it('T1 one visible WebGL canvas is one-surface, an invisible 2D canvas beside it no layer', () => {
+    expect(topologyOf([canvas('webgl')])).toEqual({ topology: 'one-surface', labels: -1 });
+    expect(topologyOf([canvas('webgl'), canvas('2d', false)])).toEqual({
+      topology: 'one-surface',
+      labels: -1,
+    });
+  });
+
+  it('T2 the sole visible 2D canvas beside another visible canvas is the label layer', () => {
+    expect(topologyOf([canvas('webgl'), canvas('2d')])).toEqual({
+      topology: 'two-layer',
+      labels: 1,
+    });
+    expect(topologyOf([canvas('webgl'), canvas('webgl'), canvas('2d')])).toEqual({
+      topology: 'two-layer',
+      labels: 2,
+    });
+    expect(topologyOf([canvas('2d'), canvas('webgl', false), canvas('webgl')])).toEqual({
+      topology: 'two-layer',
+      labels: 0,
+    });
+  });
+
+  it('T3 one visible 2D canvas is single-2d; two visible 2D canvases, none, or one of no known kind is no topology', () => {
+    expect(topologyOf([canvas('2d')])).toEqual({ topology: 'single-2d', labels: -1 });
+    expect(topologyOf([canvas('webgl', false), canvas('2d')])).toEqual({
+      topology: 'single-2d',
+      labels: -1,
+    });
+    expect(topologyOf([canvas('webgl'), canvas('2d'), canvas('2d')])).toEqual({
+      topology: 'other',
+      labels: -1,
+    });
+    expect(topologyOf([])).toEqual({ topology: 'other', labels: -1 });
+    expect(topologyOf([canvas('webgl', false)])).toEqual({ topology: 'other', labels: -1 });
+    expect(topologyOf([canvas('other')])).toEqual({ topology: 'other', labels: -1 });
+  });
+
+  it('T4 where every canvas is visible the label layer is the old reading: the sole 2D canvas among two or more', () => {
+    holds(
+      fc.property(
+        fc.array(fc.constantFrom<Kind>('2d', 'webgl', 'other'), { maxLength: 6 }),
+        (kinds) => {
+          const flat = kinds.flatMap((k, i) => (k === '2d' ? [i] : []));
+          const old = kinds.length >= 2 && flat.length === 1 ? (flat[0] ?? -1) : -1;
+          expect(topologyOf(kinds.map((k) => canvas(k))).labels).toBe(old);
+          return true;
+        },
+      ),
+    );
+  });
+});
+
+/** The clean one-surface record: one shown WebGL canvas, the painter's canvas hidden, one composite. */
+const composite = (over: Record<string, unknown> = {}) => ({
+  canvas: 0,
+  lag: 0,
+  after: 0,
+  invalidated: false,
+  inCallback: true,
+  backing: { width: 686, height: 880 },
+  viewport: [0, 0, 686, 880],
+  box: { width: 343, height: 440 },
+  dpr: 2,
+  ...over,
+});
+const oneSurface = [canvas('webgl'), canvas('2d', false)];
+const record = (
+  composites: unknown[] = [composite()],
+  canvases: unknown = oneSurface,
+  refusals: unknown = [],
+) => ({
+  canvases,
+  composites,
+  refusals,
+});
+
+describe('k3s S1 the label transfer of a one-surface arm', () => {
+  it('T5 another topology carries no transfer reading, whatever its composites', () => {
+    for (const canvases of [
+      [canvas('webgl'), canvas('2d')],
+      [canvas('2d')],
+      [canvas('webgl'), canvas('webgl')],
+      [],
+    ])
+      for (const composites of [[], [composite({ lag: 3 })]])
+        expect(transferFaults(record(composites, canvases))).toEqual([]);
+  });
+
+  it('T6 a sheet uploaded in the callback that composites it last, over the whole device-size buffer, is clean', () => {
+    expect(transferFaults(record())).toEqual([]);
+    expect(
+      transferFaults(
+        record([
+          composite({
+            backing: { width: 963, height: 1320 },
+            viewport: [0, 0, 963, 1320],
+            box: { width: 321, height: 440 },
+            dpr: 3,
+          }),
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
+  it('T7 no composite, two composites, or one into a canvas the host does not show each refuse by name', () => {
+    expect(transferFaults(record([]))).toEqual([
+      'labels transfer: no draw in the frame composites a 2D label sheet into the shown canvas',
+    ]);
+    expect(transferFaults(record([composite(), composite()]))).toEqual([
+      'labels transfer: 2 draws composite a 2D label sheet in one frame',
+    ]);
+    expect(
+      transferFaults(record([composite({ canvas: 1 })], [canvas('webgl', false), canvas('webgl')])),
+    ).toEqual([]);
+    expect(
+      transferFaults(record([composite({ canvas: 0 })], [canvas('webgl', false), canvas('webgl')])),
+    ).toEqual([
+      'labels transfer: the sheet is composited into host canvas 0, not the shown canvas 1',
+    ]);
+  });
+
+  it('T8 a stale upload, an overwritten texture, writes after the composite, a short backing and a part viewport each refuse by name', () => {
+    expect(transferFaults(record([composite({ lag: 1 })]))).toEqual([
+      'labels transfer: the composited sheet was uploaded 1 frame callbacks before its draw',
+    ]);
+    expect(transferFaults(record([composite({ invalidated: true })]))).toEqual([
+      "labels transfer: another write reached the sheet's texture after its upload",
+    ]);
+    expect(transferFaults(record([composite({ inCallback: false })]))).toEqual([
+      'labels transfer: the label composite ran outside a frame callback',
+    ]);
+    expect(transferFaults(record([composite({ after: 2 })]))).toEqual([
+      'labels transfer: 2 writes to the shown canvas follow the label composite',
+    ]);
+    expect(
+      transferFaults(
+        record([composite({ backing: { width: 343, height: 440 }, viewport: [0, 0, 343, 440] })]),
+      ),
+    ).toEqual(['labels transfer: the shown canvas backs 343 × 440 px for 686 × 880 device px']);
+    expect(transferFaults(record([composite({ viewport: [0, 0, 686, 879] })]))).toEqual([
+      "labels transfer: the composite's viewport [0,0,686,879] is not the whole canvas",
+    ]);
+    expect(transferFaults(record([composite({ lag: 2, after: 1 })]))).toHaveLength(2);
+  });
+
+  it('T9 a record the page could not have written refuses: no census, a malformed composite, a non-finite field', () => {
+    for (const bad of [null, undefined, 3, {}, { canvases: 'x', composites: [] }])
+      expect(transferFaults(bad)).toEqual([
+        'labels transfer: the page recorded no readable canvas census',
+      ]);
+    expect(transferFaults({ canvases: [{ kind: 'svg', visible: true }], composites: [] })).toEqual([
+      'labels transfer: the page recorded no readable canvas census',
+    ]);
+    for (const over of [
+      { lag: Number.NaN },
+      { lag: 0.5 },
+      { after: undefined },
+      { invalidated: 0 },
+      { inCallback: undefined },
+      { dpr: Number.POSITIVE_INFINITY },
+      { backing: { width: 686 } },
+      { viewport: [0, 0, 686] },
+      { viewport: [0, 0, 686, Number.NaN] },
+      { box: null },
+    ])
+      expect(transferFaults(record([composite(over)]))).toEqual([
+        'labels transfer: the page recorded a malformed composite',
+      ]);
+    expect(transferFaults(record(['x']))).toEqual([
+      'labels transfer: the page recorded a malformed composite',
+    ]);
+    for (const refusals of [undefined, 'x', [3]])
+      expect(transferFaults({ ...record(), refusals })).toEqual([
+        'labels transfer: the page recorded a malformed composite',
+      ]);
+  });
+
+  it('T9b an upload the page could not read as a sheet names itself, beside any other reading', () => {
+    const offscreen = 'an OffscreenCanvas was uploaded, a sheet the page cannot read';
+    expect(transferFaults(record([composite()], oneSurface, [offscreen]))).toEqual([
+      `labels transfer: ${offscreen}`,
+    ]);
+    expect(transferFaults(record([], oneSurface, [offscreen]))).toEqual([
+      `labels transfer: ${offscreen}`,
+      'labels transfer: no draw in the frame composites a 2D label sheet into the shown canvas',
+    ]);
+    expect(transferFaults(record([], [canvas('webgl'), canvas('2d')], [offscreen]))).toEqual([]);
+  });
+
+  it('T10 a response frame names its own reading', () => {
+    expect(transferFaults(record([composite({ lag: 1 })]), 'labels transfer in motion')).toEqual([
+      'labels transfer in motion: the composited sheet was uploaded 1 frame callbacks before its draw',
+    ]);
+  });
+
+  it('T11 any one field moved off the clean record refuses, and only a clean record reads clean', () => {
+    holds(
+      fc.property(
+        fc.oneof(
+          fc.record({ lag: fc.integer({ min: 1, max: 9 }) }),
+          fc.record({ after: fc.integer({ min: 1, max: 9 }) }),
+          fc.constant({ invalidated: true }),
+          fc.constant({ inCallback: false }),
+          fc.record({
+            backing: fc.record({
+              width: fc.integer({ min: 0, max: 2000 }).filter((w) => w !== 686),
+              height: fc.constant(880),
+            }),
+          }),
+          fc.record({
+            viewport: fc
+              .tuple(fc.nat(4), fc.nat(4), fc.nat(700), fc.nat(900))
+              .filter((v) => v.join() !== '0,0,686,880'),
+          }),
+          fc.record({ dpr: fc.constantFrom(1, 1.5, 3) }),
+        ),
+        (over) => {
+          expect(transferFaults(record([composite(over)])).length).toBeGreaterThan(0);
+          return true;
+        },
+      ),
+    );
+  });
+});
+
+/** A w × h RGBA image filled with one colour, then the given pixels set. */
+const image = (w: number, h: number, fill: number[], set: [number, number[]][] = []) => {
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let p = 0; p < w * h; p++) rgba.set(fill, 4 * p);
+  for (const [p, c] of set) rgba.set(c, 4 * p);
+  return { width: w, height: h, rgba };
+};
+const ink = [20, 20, 20, 255];
+const none = [0, 0, 0, 0];
+const ground = [240, 240, 240, 255];
+
+describe('k3s S2 the screen against the geometry tapped before the composite', () => {
+  // The reference sheet inks pixel 5; the screen shows that ink there over the tapped ground.
+  const sheet = image(4, 3, none, [[5, ink]]);
+  const tap = image(4, 3, ground);
+  const screen = image(4, 3, ground, [[5, ink]]);
+
+  it('T12 a screen equal to the tap wherever the labels leave the sheet transparent is clean, whatever the ink shows', () => {
+    expect(tapFaults(screen, tap, sheet)).toEqual([]);
+    expect(tapFaults(image(4, 3, ground, [[5, [1, 2, 3, 255]]]), tap, sheet)).toEqual([]);
+  });
+
+  it('T13 one pixel outside the ink one code off refuses with its count, gap and place', () => {
+    const tinted = image(4, 3, ground, [
+      [5, ink],
+      [6, [240, 241, 240, 255]],
+    ]);
+    expect(tapFaults(tinted, tap, sheet)).toEqual([
+      'labels geometry: 1 px outside the labels differ from the frame\'s geometry by up to 1 codes, first at {"x":2,"y":1}',
+    ]);
+    const lifted = image(4, 3, [243, 243, 243, 255], [[5, ink]]);
+    expect(tapFaults(lifted, tap, sheet)).toEqual([
+      'labels geometry: 11 px outside the labels differ from the frame\'s geometry by up to 3 codes, first at {"x":0,"y":0}',
+    ]);
+  });
+
+  it('T14 a missing image or one of another size refuses by name, never by pixel', () => {
+    expect(tapFaults(null, tap, sheet)).toEqual(['labels geometry: no screen capture']);
+    expect(tapFaults(screen, null, sheet)).toEqual([
+      'labels geometry: the page holds no geometry tap',
+    ]);
+    expect(tapFaults(screen, tap, null)).toEqual(['labels geometry: no reference sheet']);
+    expect(tapFaults(screen, image(3, 3, ground), sheet)).toEqual([
+      "labels geometry: the tap is 3 × 3 and the reference sheet 4 × 3 px for the screen's 4 × 3",
+    ]);
+    expect(tapFaults(screen, tap, image(4, 2, none))).toEqual([
+      "labels geometry: the tap is 4 × 3 and the reference sheet 4 × 2 px for the screen's 4 × 3",
+    ]);
+  });
+
+  it('T15 a sheet that leaves no pixel transparent grades nothing and says so', () => {
+    expect(tapFaults(screen, tap, image(4, 3, ink))).toEqual([
+      'labels geometry: the reference sheet leaves no pixel transparent',
+    ]);
+  });
+
+  it('T16 any byte moved at a transparent pixel refuses; any byte moved under ink reads clean', () => {
+    holds(
+      fc.property(
+        fc.uint8Array({ minLength: 4 * 6, maxLength: 4 * 6 }),
+        fc.uint8Array({ minLength: 6, maxLength: 6 }),
+        fc.nat({ max: 4 * 6 - 1 }),
+        fc.integer({ min: 1, max: 255 }),
+        (bytes, alphas, at, delta) => {
+          const base = { width: 3, height: 2, rgba: Uint8ClampedArray.from(bytes) };
+          const ref = { width: 3, height: 2, rgba: new Uint8ClampedArray(24) };
+          alphas.forEach((a, p) => (ref.rgba[4 * p + 3] = a % 2 === 0 ? 0 : a));
+          const moved = Uint8ClampedArray.from(bytes);
+          moved[at] = ((moved[at] ?? 0) + delta) % 256;
+          const open = (ref.rgba[4 * Math.floor(at / 4) + 3] ?? 0) === 0;
+          const faults = tapFaults({ ...base, rgba: moved }, base, ref);
+          if (!ref.rgba.some((v, i) => i % 4 === 3 && v === 0))
+            expect(faults).toEqual([
+              'labels geometry: the reference sheet leaves no pixel transparent',
+            ]);
+          else if (open)
+            expect(faults).toEqual([expect.stringMatching(/^labels geometry: 1 px /u)]);
+          else expect(faults).toEqual([]);
+          return true;
+        },
+      ),
+    );
+  });
+});
