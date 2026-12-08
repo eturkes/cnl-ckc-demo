@@ -90,7 +90,8 @@ repo's deltas.
   `9024400`, same contract), `wt/tester-14` `0cae1a9` (its round-3 rewrite for the ownership windows
   and clock map, tests `44fe119`, stubs `3b55f04`, same contract), `wip/g4h-harness` `ffbbe78` (g4h's holding
   branch, squashed into its landing; reds `.agent/contracts/g4d.md` `## Red witnesses (g4h)`), `wip/g4h-png-tests`
-  `b30ae24` (g4h's mutation-triage cases, reds F37 `9fab195` + F43 `c948820`, same contract).
+  `b30ae24` (g4h's mutation-triage cases, reds F37 `9fab195` + F43 `c948820`, same contract), `wt/tester-15`
+  `d13af31` (the blind K3 suite T1–T11, its T6 red = review GI-6, merged by k3u; `.agent/contracts/k3u.md`).
 - MAIN's units landed from branches, each cited by its landing commit: `wip/n1-palette`
   `c774baf`, `wip/n2-replay` `60a74c4`, `wip/n3-mutate-timeout` `2235854`, `wip/n4-artifacts`
   `49b1143`, `wip/n5-inventory` `ee0f5b2`, `wip/n9-comparison` `3cf1d13`, `wip/n11-copy-sweep`

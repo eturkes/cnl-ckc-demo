@@ -960,7 +960,9 @@ Standards: a mutant that only ends at the wall (`timeout`, a hang) stays uncredi
 a case's own timeout; a mutant under which no test completed (a collection failure) is never credited.
 `equivalent` = no input in the function's domain tells the two apart; `open` = the contract leaves it open,
 or the reading awaits its ruling; `specified → F<n>` = that case now kills it. MAIN's readings — the cases'
-author; the ruling by a non-author is owed (review GI-5; the 23 `open` rows: H2, H10, H11, H12, H13, H16, H17, H31, H32, H42, H56, H60, H61, H64, H69, H70, H77, H80, H83, H85, H87, H89, H90).
+author; consultant-16 (non-author, review GI-5, `.scratch/agents/consultant-16.md`) ruled all 101: it agrees on 93;
+H32, H61, H83, H87 (open) and H78, H79 (equivalent) are specified → F51–F55 (k3u), each kill shown in `## k3u`;
+H23 and H99 read open. A row's last cell carries the ruling where it differs.
 
 ### png.mjs 1–90 — whole-suite region run: 174 killed, 3 timeout, 17 survived, 4 uncovered; after F32 + F33 (narrowed 'F(1|2|32|33) '): 198 mutants, 187 killed, 3 timeout, 8 survived
 
@@ -1007,7 +1009,7 @@ closed) and the two `a − 2c` signs (F42). Their credit = stryker-core2 + stryk
 | H20 | expectLine 211:7, 211:9 ×2, 211:43 | Conditional, Equality, String | the zero-length refusal | survived ×3, uncovered | specified → F40 |
 | H21 | expectLine 236:14 | ObjectLiteral | `tangent` → `{}` | survived | specified → F40 |
 | H22 | expectLine 216:18 | ArithmeticOperator | `2 * bend * side` → `/ side` | survived | equivalent: side is ±1 |
-| H23 | expectLine 218:14 | ConditionalExpression | `bend === 0` → `false` | survived | equivalent: a straight line's control point is its chord's middle, so the control-to-tip direction is the chord |
+| H23 | expectLine 218:14 | ConditionalExpression | `bend === 0` → `false` | survived | equivalent: a straight line's control point is its chord's middle, so the control-to-tip direction is the chord — consultant-16: open (the reverse visible chord of an occluded short line; R6 leaves its direction open) |
 | H24 | legalFans 268:14 ×3, 268:38, 270:11 | Conditional, Logical, ArrayDeclaration | the walk's closing count check | survived ×4, uncovered | equivalent: the prune two lines below keeps both counts within their totals and the lengths sum to n |
 | H25 | legalFans 276:11, 276:23 ×2, 276:40 | Conditional, Logical | the middle-offset guard | survived ×4 | equivalent: magnitude 0 occurs once, so neither direction can take two |
 | H26 | legalFans 277:11 (`f.length + toForward > forward` → false), 277:11 +→−, 277:45 +→− | Conditional, Arithmetic | half of the prune | survived ×3 | equivalent in results: the closing count check drops what the prune lets through |
@@ -1021,7 +1023,7 @@ closed) and the two `a − 2c` signs (F42). Their credit = stryker-core2 + stryk
 | H29 | polygonSdf 332:9, 332:21 | EqualityOperator | `a.y > y` → `>=`, `b.y > y` → `>=` | survived ×2 | specified → F39 (killed in stryker-core2) |
 | H30 | polygonSdf 332:32 | EqualityOperator | `x < …` → `x >= …` | survived | equivalent: a closed ring crosses a line an even number of times, so crossings to the left have the parity of those to the right |
 | H31 | polygonSdf 332:32 | EqualityOperator | `x < …` → `x <= …` | survived | open: a point exactly on an edge |
-| H32 | bounds 370–378 (15) + 371:13 | Conditional, String, Arithmetic, Array | the stroke/curve arm and its ± h pad | survived ×15, uncovered | open: reached through the mixed-pair box of k3-scene alone, whose 6 px margin and 2 px slack absorb a half width |
+| H32 | bounds 370–378 (15) + 371:13 | Conditional, String, Arithmetic, Array | the stroke/curve arm and its ± h pad | survived ×15, uncovered | open: reached through the mixed-pair box of k3-scene alone, whose 6 px margin and 2 px slack absorb a half width — consultant-16: specified → F55 (bounds hold the visible contour; the stroke/curve arm, its pad, polygon + disk) → killed |
 | H33 | CHUNK 398:15 | ArithmeticOperator | `4 * CELL` → `4 / CELL` | survived | equivalent in results: a filing granularity |
 | H34 | runBoxes 412–436 (36) | various | clip edges dropped, chunk boxes grown | survived | equivalent in results: each files a stretch under more cells than it needs (`region !== undefined` → false, an edge pair → [], the `undefined` guards, n and u0/u1 forms that only grow a box) |
 | H35 | runBoxes 415:12, 417:12 | ArithmeticOperator | `region.right + pad` → `− pad`, `region.bottom + pad` → `− pad` | survived ×2 | specified → F38 (killed in stryker-core2) |
@@ -1087,7 +1089,7 @@ stryker-core3 ('F(3|4|7|8|9|17|31|37|38|42|47|48) ' over 186–221, 317–331, 4
 | id | site | mutator | replacement | status | reading |
 | --- | --- | --- | --- | --- | --- |
 | H60 | curve 190:16, 190:65; cutAt 210:10 | MethodExpression, ConditionalExpression | the null cut of a curve of no length kept, or never made | survived ×3 | open: no R6 line has a = c = b (expectLine refuses a line of no length; a bent line's control point lies off its ends) |
-| H61 | pieceSdf 321:7 (+ 321:28, 321:39, 321:50 uncovered) | ConditionalExpression, ArithmeticOperator | the piece of no length | survived, uncovered ×3 | open: two consecutive points of a curve coincide only where its ends coincide exactly |
+| H61 | pieceSdf 321:7 (+ 321:28, 321:39, 321:50 uncovered) | ConditionalExpression, ArithmeticOperator | the piece of no length | survived, uncovered ×3 | open: two consecutive points of a curve coincide only where its ends coincide exactly — consultant-16: specified → F54 (a chord ending on its source: a coincident middle piece reads inside) → the guard killed; the zero-length arm's arithmetic (321:28, :39, :50) survives, MAIN: equivalent through `sdf` (the neighbours' round joints hold that point at the same distance) → batched to consultant-16 |
 | H62 | gridOf 484:29, 486:29 | ArithmeticOperator | `(box.right + reach) / CELL` → `* CELL` (and bottom) | survived ×2 | equivalent in results: the atom is filed under more cells |
 | H63 | gridOf 505:11–509:11 (13) | Conditional, Logical | the box pre-test and the read-once skip, each form that skips less | survived ×13 | equivalent in results up to `reach`: an atom the pre-test would skip lies farther than reach, and a primitive read twice gives the same minimum |
 | H64 | gridCoverage 525:11 | EqualityOperator | `sdf <= 0` → `< 0` | survived | open: a sample centre exactly on a contour (a set of zero area; F31's 1/8 px grid never puts one there) |
@@ -1135,16 +1137,16 @@ found: every clause is green from birth.
 | H75 | curveSlabs 772:57, 772:68 | BooleanLiteral | `start: true`, `end: true` → false | survived ×2 | equivalent: properties of an earlier Piece shape, read by nothing (a cosmetic leftover; the harness bytes stay as qualified) |
 | H76 | curveSlabs 781:7 | ConditionalExpression | `count < 1` → false | survived | equivalent: with no slab the sums are empty and every pixel is skipped |
 | H77 | curveSlabs 796:9 | ConditionalExpression | `length === 0` → false | survived | open: a piece of no length (as pieceSdf 321:7) |
-| H78 | curveSlabs 801:18, 803:18 | MethodExpression | `Math.max(0, …)` → `Math.min(0, …)` | survived ×2 | equivalent on every measured slab: the scan starts at the image's first column or row, or before it, where a pixel within the tube's reach belongs to a clipped slab |
-| H79 | curveSlabs 802:18, 802:27, 802:54, 804:18, 804:27, 804:55 | MethodExpression, ArithmeticOperator | `Math.min(width − 1, …)` → `Math.max`, `width + 1`, `box.right + offset.x` (and the row forms) | survived ×6 | equivalent on every measured slab: the scan runs farther; a pixel past the image within the tube's reach belongs to a clipped slab (a straight piece is farthest out at an end or a joint) |
+| H78 | curveSlabs 801:18, 803:18 | MethodExpression | `Math.max(0, …)` → `Math.min(0, …)` | survived ×2 | equivalent on every measured slab: the scan starts at the image's first column or row, or before it, where a pixel within the tube's reach belongs to a clipped slab — consultant-16: the x form specified → F51 (a pixel off the image never stands in for one on it) → killed; the y form equivalent (consultant-16) |
+| H79 | curveSlabs 802:18, 802:27, 802:54, 804:18, 804:27, 804:55 | MethodExpression, ArithmeticOperator | `Math.min(width − 1, …)` → `Math.max`, `width + 1`, `box.right + offset.x` (and the row forms) | survived ×6 | equivalent on every measured slab: the scan runs farther; a pixel past the image within the tube's reach belongs to a clipped slab (a straight piece is farthest out at an end or a joint) — consultant-16: the x forms specified → F51 → killed; the row forms equivalent (consultant-16) |
 | H80 | curveSlabs 814:38 | EqualityOperator | `d < prior.d` → `<=` | survived | open: a pixel as near one piece as the next takes the later piece's normal coordinate; the two differ by the cosine of half the joint's turn |
 | H81 | pointAt 821:12 ×2, 821:16 | Conditional, Equality, Arithmetic | `k < pieces.length − 1` → true, `<=`, `length + 1` | survived ×3 | equivalent on the domain: they differ only for an arc length past the curve's end, which no caller asks |
 | H82 | pointAt 821:37 | EqualityOperator | `arc[k + 1] < s` → `<=` | survived | equivalent: an arc length on a joint is the same point on either piece |
-| H83 | pointAt 821:42 | ArithmeticOperator | `arc[k + 1]` → `arc[k − 1]` | survived | open: the point is then extrapolated back from two pieces on — off the curve by the square of two piece lengths over twice the radius; it moves a clip only within that of exact touch |
+| H83 | pointAt 821:42 | ArithmeticOperator | `arc[k + 1]` → `arc[k − 1]` | survived | open: the point is then extrapolated back from two pieces on — off the curve by the square of two piece lengths over twice the radius; it moves a clip only within that of exact touch — consultant-16: specified → F52 (clipped exactly when the stretch's tube leaves the image) → killed |
 | H84 | pointAt 823:18, 823:39 | ArithmeticOperator, LogicalOperator | the piece's span: `−` → `+`, `arc[k]` → 0 | survived ×2 → killed | specified → F49 C (a curve's slab end 3.2 px from the edge) |
 | H85 | pointAt 824:15 | ConditionalExpression | `span === 0` → false | survived | open: a piece of no length |
 | H86 | clipped 832:36, 832:58, 832:87 | EqualityOperator, ArrayDeclaration | a joint exactly on a slab end counted; `[]` → a string | survived ×3 | equivalent: such a joint is the slab end's own point; an entry without coordinates never clips |
-| H87 | irregular 848:21 | EqualityOperator | `i <= 8` → `i < 8` | survived | open: the slab's last sample is the next slab's first; the flag then misses a tight stretch confined to a slab's last eighth — inside the flag's stated resolution (one sample step, slab / 8) |
+| H87 | irregular 848:21 | EqualityOperator | `i <= 8` → `i < 8` | survived | open: the slab's last sample is the next slab's first; the flag then misses a tight stretch confined to a slab's last eighth — inside the flag's stated resolution (one sample step, slab / 8) — consultant-16: specified → F53 (nine samples, both ends) → killed |
 | H88 | irregular 854:11 ×2 | Conditional, Equality | `cross > 0` → true, `>= 0` | survived ×2 | equivalent: a straight stretch reads an infinite radius either way |
 | H89 | irregular 854:24 | EqualityOperator | `< reach` → `<= reach` | survived | open: a radius of exactly h + 3 |
 | H90 | curveSlabs 868:9 | EqualityOperator | `d > reach` → `>=` | survived | open: a pixel centre exactly on the tube's rim (as slabs 128:11) |
@@ -1175,9 +1177,39 @@ limit on a small and a large disk, both bounds inclusive). No defect found: gree
 
 | id | site (old lines) | run | reading |
 | --- | --- | --- | --- |
-| H99 | fidelity.mjs 84:11, 84:21 coverage | fidelity-1-89 | equivalent in results, slower: the sample test then runs on every sample |
+| H99 | fidelity.mjs 84:11, 84:21 coverage | fidelity-1-89 | equivalent in results, slower: the sample test then runs on every sample — consultant-16: open (t ≥ 0 vs > 0 at the butt-end plane exactly; coverage leaves the boundary point open) |
 | H100 | fidelity.mjs 426:35 runBoxes | fidelity-407-449 | equivalent in results, slower: stretches of no length are filed |
 | H101 | fidelity.mjs 453:7, 453:18 atomsOf | fidelity-450-468 | equivalent in results, slower: a stroke is filed under its whole bounds |
+
+## k3u — the union band, P1's place cache, GI-5's missing cases (`.agent/contracts/k3u.md` part 1)
+
+Lines of the k3u part-1 commit. Runs on the final bytes:
+
+- GI-5 cases F51–F55: `STRYKER_SUITE=tests/layout-budget-fidelity.test.ts STRYKER_TESTNAME='GI-5'
+  STRYKER_MUTATE=tools/layout-budget/fidelity.mjs:317-328,…:373-391,…:844-847,…:862-869,…:885-899 pnpm stryker` → 169
+  mutants: 120 killed, 2 timeout, 46 survived, 1 uncovered. Every row consultant-16 ruled specified is killed: H32's
+  stroke/curve arm, pad, polygon and disk forms (bounds 373–391: no survivor); H61's guard `321:7` (→ false,
+  `!==`); H78/H79's column forms `844:18`, `845:18`, `845:27`, `845:54`; H83 (864:42 k - 1 Killed, 866:23 k - 1 Killed); H87
+  `891:21` (`< 8`, `> 8`, false). The other survivors are this narrowed run's artefacts (the whole suite's `## g4h`
+  readings hold) or forms consultant-16 ruled equivalent (H78/H79 row forms, H81, H82, H88); H61's zero-length arm
+  `321:28`, `:39`, `:50` survives — MAIN: equivalent through `sdf`, the neighbours' round joints hold that point at
+  the same distance (non-author ruling owed: k3u part 2's consultant batch).
+- P2 place cache: `STRYKER_SUITE=tests/layout-budget-layers.dom.test.ts STRYKER_MUTATE=tools/layout-budget/p1.mjs:24-62
+  pnpm stryker` → 42 mutants, 41 killed, 1 survived: `p1.mjs:38:11` `some` → `every` — MAIN: equivalent in results,
+  every connected move first removes the element alone from its old parent, so a record of elements only always
+  carries it (non-author ruling owed: the same batch).
+- P1 band (`fidelity.mjs:528-612`), two runs on the same bytes: the white-box cases
+  `STRYKER_TESTNAME='F(8|16|41|43|44|45) |k3u P1'` → 74 killed, 5 timeout, 28 survived; the blind suite
+  (`STRYKER_SUITE=tests/layout-budget-fidelity.blind.test.ts`) → 71 killed, 5 timeout, 31 survived. Union of 107: 76
+  killed, 5 timeout (hangs, uncredited), 26 survived — MAIN's readings, non-author ruling owed (the same batch):
+  - equivalent in results, only slower or reordered: `567:9` (the distance-bound exit → false, `<=`), `604:65` (`+d`),
+    the sample order's `spread` (`550:25`, `551:26`, `551:27`, `551:28`, `551:63`, `553:21` ×3, `553:33`, `553:57`, `556:42`);
+  - equivalent, the same sample set: `542:17`, `542:18`, `543:17`, `543:18` (the lattice shifted by a whole pixel stays
+    the odd sixteenths), `568:18`, `568:27` (mirrored: the lattice is symmetric), `540:30`, `541:32` (the extra row lies
+    past `BAND_REACH`), `545:11` (no sample lies at exactly `BAND_REACH`), `596:20`, `597:22` (a write past the array);
+  - open: `568:9` (`> 0` → `>= 0`: a sample exactly on a contour, the boundary convention H13 and H64 leave open).
+  F56–F58 and B1 (k3u P1) were written red-first against the contract text: F57's 1.1 px and F58's hole killed the
+  reach and the outside-exact mutants.
 
 ## skf — the narrowing predicate
 

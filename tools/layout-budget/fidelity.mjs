@@ -527,9 +527,57 @@ export const gridCoverage = (grid, px, py) => {
 };
 
 /**
+ * How far from a pixel centre the band looks for a sample outside a union: 1 px plus the gold lattice's
+ * covering radius, so a straight contour 1 px away in any direction meets a sample (the nearest lies at
+ * √290 / 16 ≈ 1.064 px). The band can only widen, by under 0.09 px.
+ */
+export const BAND_REACH = BOUNDS.band + Math.SQRT2 / (2 * SAMPLES);
+
+/** The gold samples (`gridCoverage`'s lattice) within `BAND_REACH` of a pixel centre, farthest first. */
+const RIM = (() => {
+  /** @type {{ x: number, y: number, r: number }[]} */
+  const out = [];
+  for (let i = -2 * SAMPLES; i < 3 * SAMPLES; i++)
+    for (let j = -2 * SAMPLES; j < 3 * SAMPLES; j++) {
+      const x = (i + 0.5) / SAMPLES - 0.5;
+      const y = (j + 0.5) / SAMPLES - 0.5;
+      const r = Math.hypot(x, y);
+      if (r <= BAND_REACH) out.push({ x, y, r });
+    }
+  // Farthest first; within one radius, directions spread by bit-reversed angle, so an outside sample
+  // (one side of the centre) turns up within a few reads.
+  /** @param {{ x: number, y: number }} o */
+  const spread = (o) => {
+    const k = Math.floor(((Math.atan2(o.y, o.x) + Math.PI) / (2 * Math.PI)) * 256) & 255;
+    let r = 0;
+    for (let b = 0; b < 8; b++) r |= ((k >> b) & 1) << (7 - b);
+    return r;
+  };
+  return out.sort((a, b) => b.r - a.r || spread(a) - spread(b));
+})();
+
+/**
+ * Every gold sample within `BAND_REACH` of (x, y) lies inside the grid's union. `depth` = a lower bound
+ * on the union's depth at (x, y): a sample nearer than it is inside, since a distance moves 1 px a px.
+ *
+ * @param {ReturnType<typeof gridOf>} grid @param {number} x @param {number} y @param {number} depth
+ */
+const coversRim = (grid, x, y, depth) => {
+  for (const o of RIM) {
+    if (o.r < depth) return true;
+    if (grid.sdf(x + o.x, y + o.y) > 0) return false;
+  }
+  return true;
+};
+
+/**
  * The solid expectation of every pixel of a width × height image at `offset`: −1 where the centre lies
  * within 1 device px of a VISIBLE contour (the band, ungraded), 0 = background, k + 1 = `groups[k]`
  * (paint order, bottom first; a group covering the centre by more than 1 px hides those beneath).
+ * A group's contour is its union's: a seam where two of its primitives touch or cross is no contour.
+ * Outside a union its distance is exact (at a curve's cut corners up to 0.22 px short); inside, the
+ * primitives' own distances read a lower bound on its depth, so a centre within 1 px of one inside is solid
+ * exactly when every gold sample within `BAND_REACH` of it lies inside the union.
  *
  * @param {number} width @param {number} height @param {Offset} offset @param {readonly Group[]} groups
  * @returns {Int16Array}
@@ -552,14 +600,9 @@ export const solidsOf = (width, height, offset, groups) => {
       let want = 0;
       for (const layer of layers) {
         const d = layer.grid.sdf(x, y);
-        if (Math.abs(d) <= 1) {
-          want = -1;
-          break;
-        }
-        if (d < 0) {
-          want = layer.index;
-          break;
-        }
+        if (d > 1) continue;
+        want = d < -1 || (d <= 0 && coversRim(layer.grid, x, y, -d)) ? layer.index : -1;
+        break;
       }
       out[py * width + px] = want;
     }

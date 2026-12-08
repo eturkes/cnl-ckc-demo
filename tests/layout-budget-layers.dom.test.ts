@@ -483,6 +483,80 @@ describe('g4i W4 premises', () => {
     expect(premises()).toEqual([]);
   });
 
+  it('W4 a layer whose canvas left the host leaves the gate, moved in the very callback that draws', () => {
+    // The geometry canvas moves into the body while connected: the host then holds the labels alone.
+    const { geometry, labels } = mount(['geometry', 'labels']);
+    frame(() => {
+      geometry?.['drawArrays']?.();
+      labels?.['fillText']?.();
+    });
+    expect(marks(GEN)).toBe(1);
+    const moved = (geometry as unknown as { canvas: HTMLCanvasElement }).canvas;
+    frame(() => {
+      document.body.append(moved);
+      labels?.['fillText']?.();
+    });
+    expect(marks(GEN)).toBe(2);
+  });
+
+  it('W4 a host renamed in the callback that draws holds no layer: its canvases draw nothing the gate counts', () => {
+    const { geometry, labels } = mount(['geometry', 'labels']);
+    frame(() => {
+      geometry?.['drawArrays']?.();
+      labels?.['fillText']?.();
+    });
+    expect(marks(GEN)).toBe(1);
+    frame(() => {
+      (document.getElementById('canvas') as HTMLElement).id = 'elsewhere';
+      geometry?.['drawArrays']?.();
+      labels?.['fillText']?.();
+    });
+    expect(marks(GEN)).toBe(1);
+  });
+
+  it('D2 a text update between two graph draws keeps each canvas role: the DOM is asked once per canvas', () => {
+    const closest = vi.spyOn(Element.prototype, 'closest');
+    try {
+      const { geometry, labels } = mount(['geometry', 'labels']);
+      const status = document.createElement('p');
+      document.body.append(status);
+      for (const text of ['one', 'two'])
+        frame(() => {
+          status.textContent = text;
+          geometry?.['drawArrays']?.();
+          labels?.['fillText']?.();
+        });
+      expect(marks(GEN)).toBe(2);
+      expect(closest.mock.calls.filter(([selector]) => selector === '#canvas')).toHaveLength(2);
+    } finally {
+      closest.mockRestore();
+    }
+  });
+
+  it('W4 a canvas moved out beside a text node in one append leaves the gate', () => {
+    const { geometry, labels } = mount(['geometry', 'labels']);
+    frame(() => {
+      geometry?.['drawArrays']?.();
+      labels?.['fillText']?.();
+    });
+    const moved = (geometry as unknown as { canvas: HTMLCanvasElement }).canvas;
+    frame(() => {
+      document.body.append(document.createTextNode('moved'), moved);
+      labels?.['fillText']?.();
+    });
+    expect(marks(GEN)).toBe(2);
+  });
+
+  it('W4 a host taken out of the document with its canvases holds no layer the gate counts', () => {
+    const { geometry, labels } = mount(['geometry', 'labels']);
+    (document.getElementById('canvas') as HTMLElement).remove();
+    frame(() => {
+      geometry?.['drawArrays']?.();
+      labels?.['fillText']?.();
+    });
+    expect(marks(GEN)).toBe(0);
+  });
+
   it('D2 each canvas role is found once: two graph draws ask the DOM once per canvas', () => {
     const closest = vi.spyOn(Element.prototype, 'closest');
     try {

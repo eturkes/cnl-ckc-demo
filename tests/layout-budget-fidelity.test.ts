@@ -10,12 +10,14 @@ import type { NetworkScene } from '../src/network/asset.ts';
 import { focusSets } from '../src/network/focus.ts';
 import { METRICS, boxOf, frameFull } from '../src/network/geometry.ts';
 import {
+  BAND_REACH,
   BOUNDS,
   R6,
   alphaOf,
   bandCheck,
   bandFaults,
   beyondClean,
+  bounds,
   curve as curveOf,
   curveSlabs,
   expectLine,
@@ -3947,5 +3949,297 @@ describe('g4d K3e GL inventory', () => {
     expect(short.faults).toEqual([
       'inventory: the coincident twin of wide26 adds 300 submitted vertices for its 312',
     ]);
+  });
+});
+
+// Survivors of g4h's Stryker run that consultant-16 ruled specified against MAIN's reading (review GI-5,
+// `.agent/contracts/mnt5-stryker.md` `## g4h`): each case's expectation comes from K3's text or an independent
+// computation in the case, never from the grader's own output.
+describe('g4d K3 survivors ruled specified (review GI-5)', () => {
+  const at = (x: number, y: number) => ({ x, y });
+  const plain = (width: number, height: number, fill: number) => ({
+    width,
+    height,
+    rgba: new Uint8Array(width * height * 4).fill(fill),
+  });
+  const ink = { fg: [255, 255, 255], bg: [0, 0, 0] };
+  const piecesOf = (p: ReturnType<typeof curveOf>) => {
+    if (p.kind !== 'curve') throw new Error('expected a curve');
+    return p.pieces;
+  };
+  const arcLength = (p: ReturnType<typeof curveOf>) =>
+    piecesOf(p).reduce((s, q) => s + Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y), 0);
+  /** The centreline point at arc length s, walked over the curve's own chords. */
+  const pointAtArc = (p: ReturnType<typeof curveOf>, s: number) => {
+    let walked = 0;
+    for (const q of piecesOf(p)) {
+      const length = Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y);
+      if (walked + length >= s) {
+        const t = (s - walked) / length;
+        return at(q.a.x + (q.b.x - q.a.x) * t, q.a.y + (q.b.y - q.a.y) * t);
+      }
+      walked += length;
+    }
+    throw new Error('past the curve');
+  };
+  /** A quadratic's control point `bend` px off its chord's midpoint, on the chord's left. */
+  const bent = (a: { x: number; y: number }, b: { x: number; y: number }, bend: number) => {
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    return at(
+      (a.x + b.x) / 2 - ((b.y - a.y) / length) * bend,
+      (a.y + b.y) / 2 + ((b.x - a.x) / length) * bend,
+    );
+  };
+
+  it('F51 a measured curve slab reads the same once the image grows around it: a pixel off the image never stands in for one on it (H78, H79)', () => {
+    // A slab is measured only when its tube lies inside the image, so every pixel it reads is in both images.
+    for (const [a, b, bend] of [
+      [at(4, -5), at(18, 34), 50],
+      [at(27, 20), at(12, 12), -60],
+      [at(-3, 7), at(6, 42), -60],
+    ] as const) {
+      const line = curveOf(a, bent(a, b, bend), b, 0.75);
+      const reading = { ...ink, from: 0, to: Math.floor(arcLength(line) / 8) * 8, slab: 8 };
+      const small = curveSlabs(plain(20, 40, 255), at(0, 0), line, [], reading);
+      const large = curveSlabs(plain(180, 200, 255), at(-80, -80), line, [], reading);
+      const measured = small.flatMap((s, i) => (s.measured ? [i] : []));
+      expect(measured.length).toBeGreaterThan(0);
+      for (const i of measured) {
+        expect([i, small[i]?.width]).toEqual([i, expect.closeTo(large[i]?.width ?? NaN, 9)]);
+        expect([i, small[i]?.centre]).toEqual([i, expect.closeTo(large[i]?.centre ?? NaN, 9)]);
+      }
+    }
+  });
+
+  it('F52 a slab is clipped exactly when the tube around its own stretch leaves the image, its start read on the curve (H83)', () => {
+    // x grows along this curve, so the stretch's leftmost point is its start; reach = h + 3.
+    const line = curveOf(at(20, 60), at(50, 0), at(80, 60), 0.75);
+    const start = pointAtArc(line, 5);
+    const reading = { ...ink, from: 5, to: 13, slab: 8 };
+    const clippedAt = (margin: number) =>
+      curveSlabs(plain(100, 80, 0), at(start.x - 3.75 - margin, 0), line, [], reading)[0]?.clipped;
+    expect([clippedAt(0.02), clippedAt(-0.02)]).toEqual([false, true]);
+  });
+
+  it('F53 a slab is irregular when any of its nine samples, both ends included, reads a radius of curvature under h + 3 (H87)', () => {
+    // g4d.md: the Bézier parameter taken as the arc fraction, at nine samples a slab.
+    const [a, c, b, h] = [at(25, 100), at(40, 20), at(55, 100), 2.25];
+    const line = curveOf(a, c, b, h);
+    const total = arcLength(line);
+    const radius = (t: number) => {
+      const dx = 2 * (1 - t) * (c.x - a.x) + 2 * t * (b.x - c.x);
+      const dy = 2 * (1 - t) * (c.y - a.y) + 2 * t * (b.y - c.y);
+      const ddx = 2 * (a.x - 2 * c.x + b.x);
+      const ddy = 2 * (a.y - 2 * c.y + b.y);
+      return Math.hypot(dx, dy) ** 3 / Math.abs(dx * ddy - dy * ddx);
+    };
+    const nine = (from: number) => Array.from({ length: 9 }, (_, i) => radius((from + i) / total));
+    const read = (from: number) =>
+      curveSlabs(plain(80, 120, 0), at(0, 0), line, [], { ...ink, from, to: from + 8, slab: 8 })[0]
+        ?.irregular;
+    // Only the last sample of [30.2, 38.2] falls under the reach; every sample of [22.2, 30.2] stays above it.
+    expect(nine(30.2).map((r) => r < h + 3)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+    ]);
+    expect(nine(22.2).some((r) => r < h + 3)).toBe(false);
+    expect([read(30.2), read(22.2)]).toEqual([true, false]);
+  });
+
+  it('F54 a curve whose chord ends where it started reads its centreline inside, where two of its points coincide (H61)', () => {
+    // R6: the line runs to R_target + 1 from the target, so a target 6 px off with radius 5 ends on its source.
+    const { stroke } = expectLine({
+      a: at(20, 20),
+      b: at(26, 20),
+      radius: 5,
+      bend: 1.5,
+      dpr: 1,
+      lineWidth: 1.5,
+    });
+    const still = piecesOf(stroke).filter((q) => q.a.x === q.b.x && q.a.y === q.b.y);
+    expect(still.length).toBeGreaterThan(0);
+    for (const q of still) expect(sdf(stroke, q.a.x, q.a.y)).toBeCloseTo(-0.75, 9);
+  });
+
+  it('F55 the bounds of a primitive hold its whole visible contour: both edges of an axis-aligned stroke either way round, the dilated apex of a curve past its ends (H32)', () => {
+    const h = 2.25;
+    const holds = (box: ReturnType<typeof bounds>, q: { x: number; y: number }) =>
+      q.x >= box.left && q.x <= box.right && q.y >= box.top && q.y <= box.bottom;
+    for (const [a, b] of [
+      [at(10, 10), at(40, 10)],
+      [at(40, 10), at(10, 10)],
+      [at(10, 10), at(10, 40)],
+      [at(10, 40), at(10, 10)],
+    ] as const) {
+      const box = bounds({ kind: 'stroke', a, b, h });
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      const [nx, ny] = [-(b.y - a.y) / length, (b.x - a.x) / length];
+      const corners = [a, b].flatMap((q) => [
+        at(q.x + nx * h, q.y + ny * h),
+        at(q.x - nx * h, q.y - ny * h),
+      ]);
+      expect(corners.filter((q) => !holds(box, q))).toEqual([]);
+    }
+    const [a, c, b] = [at(10, 10), at(50, 90), at(90, 10)];
+    const box = bounds(curveOf(a, c, b, h));
+    expect(Object.values(box).every(Number.isFinite)).toBe(true);
+    const outside = Array.from({ length: 65 }, (_, k) => k / 64).flatMap((t) => {
+      const q = at(
+        (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
+        (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
+      );
+      const [dx, dy] = [
+        2 * (1 - t) * (c.x - a.x) + 2 * t * (b.x - c.x),
+        2 * (1 - t) * (c.y - a.y) + 2 * t * (b.y - c.y),
+      ];
+      const speed = Math.hypot(dx, dy);
+      return [
+        at(q.x - (dy / speed) * h, q.y + (dx / speed) * h),
+        at(q.x + (dy / speed) * h, q.y - (dx / speed) * h),
+      ].filter((e) => !holds(box, e));
+    });
+    expect(outside).toEqual([]);
+    // A polygon's bounds are its vertices' own; a disk's, its centre ± its radius.
+    const triangle = [at(10, 10), at(40, 15), at(20, 35)];
+    expect(bounds({ kind: 'polygon', p: triangle })).toEqual({
+      left: 10,
+      right: 40,
+      top: 10,
+      bottom: 35,
+    });
+    expect(bounds({ kind: 'disk', c: at(50, 50), r: 5 })).toEqual({
+      left: 45,
+      right: 55,
+      top: 45,
+      bottom: 55,
+    });
+  });
+});
+
+// k3u P1: the union band only moves a pixel from band to solid — never loosens a solid or a background reading the
+// pre-k3u rule (each primitive's own contour: |d| ≤ 1 → band) gave, so no working predicate loosens.
+describe('g4d K3 band on the union (k3u P1)', () => {
+  const ownContour = (
+    width: number,
+    height: number,
+    offset: { x: number; y: number },
+    groups: Parameters<typeof solidsOf>[3],
+  ) => {
+    const region = {
+      left: offset.x,
+      top: offset.y,
+      right: offset.x + width,
+      bottom: offset.y + height,
+    };
+    const layers = groups
+      .map((g, k) => ({ grid: gridOf(g.prims, 1, region), index: k + 1 }))
+      .reverse();
+    const out = new Int16Array(width * height);
+    for (let py = 0; py < height; py++)
+      for (let px = 0; px < width; px++) {
+        let want = 0;
+        for (const layer of layers) {
+          const d = layer.grid.sdf(px + offset.x + 0.5, py + offset.y + 0.5);
+          if (Math.abs(d) <= 1) {
+            want = -1;
+            break;
+          }
+          if (d < 0) {
+            want = layer.index;
+            break;
+          }
+        }
+        out[py * width + px] = want;
+      }
+    return out;
+  };
+  const coord = fc.double({ min: -4, max: 28, noNaN: true });
+  const point = fc.record({ x: coord, y: coord });
+  const half = fc.constantFrom(0.75, 1.5, 2.25);
+  const primitive = fc.oneof(
+    fc
+      .record({ a: point, b: point, h: half })
+      .filter(({ a, b }) => Math.hypot(b.x - a.x, b.y - a.y) > 0.5)
+      .map(({ a, b, h }) => ({ kind: 'stroke' as const, a, b, h })),
+    fc
+      .record({ c: point, r: fc.double({ min: 0.5, max: 6, noNaN: true }) })
+      .map(({ c, r }) => ({ kind: 'disk' as const, c, r })),
+    fc
+      .record({ a: point, c: point, b: point, h: half })
+      .filter(({ a, b }) => Math.hypot(b.x - a.x, b.y - a.y) > 0.5)
+      .map(({ a, c, b, h }) => curveOf(a, c, b, h)),
+  );
+  const group = fc
+    .array(primitive, { minLength: 1, maxLength: 4 })
+    .map((prims) => ({ colour: [0, 0, 0], prims }));
+
+  it('F56 the band looks for an outside sample within 1 px plus the gold lattice covering radius', () => {
+    expect(BAND_REACH).toBe(1 + Math.SQRT2 / 16);
+  });
+
+  it('F57 a seam whose union contour lies 1 px off reads band in eight directions, and solid at 1.1 px', () => {
+    // Two touching strokes, h = 3: the centre sits on their seam (each own distance 0), D px from the union edge.
+    const c = { x: 12.5, y: 12.5 };
+    for (let k = 0; k < 8; k++) {
+      const [ux, uy] = [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)];
+      const read = (D: number) => {
+        const p0 = { x: c.x + -uy * (D - 3), y: c.y + ux * (D - 3) };
+        const prims = [-1, 1].map((s) => ({
+          kind: 'stroke' as const,
+          a: p0,
+          b: { x: p0.x + s * 10 * ux, y: p0.y + s * 10 * uy },
+          h: 3,
+        }));
+        return solidsOf(24, 24, { x: 0, y: 0 }, [{ colour: [0, 0, 0], prims }])[12 * 24 + 12];
+      };
+      expect([k, read(1), read(1.1)]).toEqual([k, -1, 1]);
+    }
+  });
+
+  it('F58 a centre outside the union reads band, even in a hole narrower than the gold lattice', () => {
+    // Four rectangles leave a 0.1 px square hole around the pixel centre (12.5, 12.5).
+    const [c, g, f] = [12.5, 0.05, 5];
+    const box = (l: number, t: number, r: number, b: number) => ({
+      kind: 'polygon' as const,
+      p: [
+        { x: l, y: t },
+        { x: r, y: t },
+        { x: r, y: b },
+        { x: l, y: b },
+      ],
+    });
+    const prims = [
+      box(c - f, c - f, c - g, c + f),
+      box(c + g, c - f, c + f, c + f),
+      box(c - g, c - f, c + g, c - g),
+      box(c - g, c + g, c + g, c + f),
+    ];
+    expect(solidsOf(24, 24, { x: 0, y: 0 }, [{ colour: [0, 0, 0], prims }])[12 * 24 + 12]).toBe(-1);
+  });
+
+  it('B1 every pixel reads as the own-contour rule read it, or solid where that rule read band', () => {
+    holds(
+      fc.property(
+        fc.array(group, { minLength: 1, maxLength: 2 }),
+        fc.record({
+          x: fc.double({ min: -1, max: 1, noNaN: true }),
+          y: fc.double({ min: -1, max: 1, noNaN: true }),
+        }),
+        (groups, offset) => {
+          const before = ownContour(24, 24, offset, groups);
+          const after = solidsOf(24, 24, offset, groups);
+          for (let p = 0; p < before.length; p++)
+            if (before[p] !== after[p] && !(before[p] === -1 && (after[p] ?? 0) > 0)) return false;
+          return true;
+        },
+      ),
+    );
   });
 });

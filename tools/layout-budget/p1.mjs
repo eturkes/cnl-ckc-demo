@@ -25,10 +25,32 @@ export const P1 = () => {
   // the graph host is the graph; the period tick is calibration and stamps generation -1, so it
   // can never satisfy a budget's endpoint; any other canvas (offscreen, texture) counts as nothing.
   /** @type {WeakMap<object, 'graph' | 'tick' | null>} */
-  const places = new WeakMap();
+  let places = new WeakMap();
+  // A place holds until an element moves or an id changes (g4i W4: a layer whose canvas left the host
+  // leaves the gate). Each read takes the pending records, so a move in the callback that draws
+  // counts at once; a text update keeps the cache.
+  /** @param {MutationRecord[]} records */
+  const moved = (records) => {
+    if (
+      records.some(
+        (r) =>
+          r.type === 'attributes' ||
+          [...r.addedNodes, ...r.removedNodes].some((n) => n instanceof Element),
+      )
+    )
+      places = new WeakMap();
+  };
+  const moves = new MutationObserver(moved);
+  moves.observe(document, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['id'],
+  });
   /** @param {unknown} canvas @returns {'graph' | 'tick' | null} */
   const placeOf = (canvas) => {
     if (!(canvas instanceof HTMLCanvasElement) || !canvas.isConnected) return null;
+    moved(moves.takeRecords());
     let place = places.get(canvas);
     if (place === undefined) {
       place = canvas.closest('#canvas') !== null ? 'graph' : canvas.id === 'tick' ? 'tick' : null;

@@ -616,16 +616,15 @@ variant alike.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md`. Host =
   the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit. Timed + fidelity
   runs = `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7`; refuses while the NVIDIA driver is loaded).
-  Session 12-08 = the `claude` launcher (GPT lanes + advisor); roster `.scratch/agents/roster.md` (running:
-  scientist-8 GI-4, consultant-16 GI-5). Harvest rulings + the k3u plan: `.scratch/g4c/k3u-plan.md`. NEXT: n4
-  (`wip/n4-chat` `c546689`, `.scratch/n4/plan.md`; reviewer-34 CHAT-1: the guide + G3 name a corpus display of
-  controlled-language sentences that does not exist → fix at landing) → g5 part 1 (`wip/g5-page` `b5cc3f5`,
-  `.scratch/g5/plan.md`; model.ts survivor triage owed) → k3u (a grader change: the K3 band follows the union's
-  visible contour, tester-15 T6 red at `wt/tester-15` `d13af31`; + P1's W4 reparenting; + GI-4/GI-5 harness
-  finds) → requalify + C0 both arms on `:7` (spike tree `wip/g4d-spikes` `d509492` = sigma r2, reviewer-33 R33-2)
-  → C2 timed (host otherwise idle) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the advisor → `Decisions` → the g4d
-  unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Worktrees, clean: `skf`, `g4d-spikes`, `n5` =
-  `wip/g5-page`, `tester-15`. User rulings entering `Decisions` at their landings (approved 12-07):
+  Session 12-08 = the `claude` launcher (GPT lanes + advisor); roster `.scratch/agents/roster.md` (none running).
+  NEXT: n4 (`wip/n4-chat` `c546689`, `.scratch/n4/plan.md` AT LANDING; reviewer-34 CHAT-1: the guide + G3 name a
+  corpus display of controlled-language sentences that does not exist → fix at landing) → g5 part 1 (`wip/g5-page`
+  `b5cc3f5`, `.scratch/g5/plan.md`; model.ts survivor triage owed) → k3u part 2 (`.agent/contracts/k3u.md` P5–P12,
+  the D9b overlap check, the three `unmeasured` predicates on every C0 line + as g4d unit contract rows; at its close
+  one consultant-16 message with every survivor MAIN ruled alone) → requalify + C0 both arms on `:7` with
+  `--keep-traces` (spike tree `wip/g4d-spikes` `d509492` = sigma r2, rebased onto k3u's bytes) → C2 timed (host
+  otherwise idle) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the advisor → `Decisions` → the g4d
+  unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Worktrees, clean: `g4d-spikes`, `n5` = `wip/g5-page`. User rulings entering `Decisions` at their landings (approved 12-07):
   `DECLARED_MEMBERS` gains `scope` (n4); the read-only allowlist gains `clinical_record_text/3` (n4, 31 → 32).
   Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*` branch absent
   from `origin`).
@@ -654,6 +653,13 @@ variant alike.
   static mutant. Fix: a file-level hook marks the left-out cases and each suite they empty `skip` before the file's
   suites start, as vitest's own name filter does. Accept: `tests/stryker-config.test.ts` SK4 (seen red on
   `c78f4ef`'s setup) + SK3, Stryker credit over `narrow.mjs`. `pnpm ci:gate skf2`.
+- [ ] k3u `kernel` K3 grader repairs before the C0 of record (`.agent/contracts/k3u.md`, review GI-4…GI-7), a grader
+  change in its own unit: part 1 = the band on each group's union (GI-6), P1's place cache following the DOM (GI-7),
+  GI-5's missing cases F51–F55 + tester-15's blind suite; part 2 (ruled after scientist-8 r2) = P5–P12: delivery step
+  by step, rest observed or capped (capped = unresolved), non-vacuous controls, K5's fixed order, P1's drawn-canvas
+  set, colour gold from `src/app.css`, cut runs partial, overlapping dots; caps, the continuous 0.25 px bound and
+  cross-camera fan identity read `unmeasured` on every C0 verdict + become g4d unit contract rows; then one
+  requalification (`--arm canvas` + `--arm glref`) on the panel display and the C0 of record on both spike arms.
 - [ ] g4d `kernel` WebGL geometry layer (user ruling): orientation first — a `researcher` per candidate
   (an own WebGL2 layer, sigma.js), the budget check for spikes (each spike implements the adapter
   `src/network/canvas.ts` exports, timed through the harness's canvas arm) with a `scientist` on the
@@ -692,7 +698,7 @@ variant alike.
 - [ ] n4 chat: the guide lands the `high` queue row (`The chat guide names guideline_document/4's
   digests as prose`) and the prototype's draft; supersession facts as KB parts; each turn keeps its
   captured date; the exclusion line under a reply with a KB part.
-- [ ] n5 corpus browser: superseded marks from the live records, independent of the date.
+- [x] 8128c44 n5 corpus browser: superseded marks from the live records, independent of the date.
 - [ ] g6 app switch: `App.svelte` + Find in graph onto the new network; the new asset classes in
   the offline cache's lazy set (`browser:check`: no graph request before activation); `smoke`,
   `browser:check` + `visual-qa` network states.
