@@ -73,7 +73,7 @@ record is `.claude/rules/firing.md`.
 |---|---|---|---|---|
 | `tests/about-copy.dom.test.ts` | off | corpus count written into copy | mutate | `E03 corpus count written back into copy` |
 | `tests/acceptance-gi-context.test.ts` | off | the run context API absent: every dated read, refusal and restore | text | `.agent/contracts/n1.md 32/32 RED at base `7caec35`` |
-| `tests/acceptance-gi-network.dom.test.ts` | off | a page that renders a bare network element: no first view, chips, boundaries, scope note or codebook sentence (A8, A9.2) | commit | `a979a19 acceptance-gi-network 5 of 5` |
+| `tests/acceptance-gi-network.dom.test.ts` | off | a page that renders a bare network element: no first view, chips, boundaries, scope note or codebook sentence (A8, A9.2); since a8w, a page whose drawing never loads (the layout route refused) | commit | `8cf98d1 acceptance-gi-network 5 of 5` |
 | `tests/acceptance-gi-network.test.ts` | off | a boundary condition drifting from the live scope read | mutate | `inv acceptance-gi-network: a boundary condition drifts from the live scope read` |
 | `tests/acceptance-gi-records.test.ts` | off | the scope and superseded reads absent | text | `.agent/contracts/n2.md 16/16 RED at base` |
 | `tests/acceptance-gi-surfaces.dom.test.ts` | off | the answer panel shows no scope-exclusion line and no superseded group (A4) | commit | `984a7bb Red: blind A4 (wt/tester-7 cd5e569, A4 merged alone` |

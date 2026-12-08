@@ -102,7 +102,7 @@ repo's deltas.
   readers, K1.7 + K1.8, T21, T25's coerced kind;
   `.agent/contracts/k3s.md` `## Red witnesses`), `wip/k3s-old-checker` `a964453` (S8: `0cc8d74`'s checker with the glsheet
   fixture alone, refusing a clean glsheet; same section), `wt/builder-44` `8aaa3dc` (spike C `gl2sheet`, `.agent/contracts/g4d.md`
-  `## Arm C`).
+  `## Arm C`), `wip/a8w-red` `8cf98d1` (a8w's red: the widened A8 with the layout route refused; `.agent/contracts/g5.md`).
 - MAIN's units landed from branches, each cited by its landing commit: `wip/n1-palette`
   `c774baf`, `wip/n2-replay` `60a74c4`, `wip/n3-mutate-timeout` `2235854`, `wip/n4-artifacts`
   `49b1143`, `wip/n5-inventory` `ee0f5b2`, `wip/n9-comparison` `3cf1d13`, `wip/n11-copy-sweep`

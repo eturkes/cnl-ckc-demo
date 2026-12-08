@@ -12,6 +12,7 @@ const componentPath = '../src/network/ClinicalNetwork.svelte';
 const canvasPath = join(ROOT, 'src/network/canvas.ts');
 const indexPath = '../src/network/index.ts';
 const assetPath = join(ROOT, 'kb/generated/graph/clinical-network.json');
+const layoutPath = join(ROOT, 'kb/generated/graph/clinical-network-layout.json');
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const walk = (value: unknown): unknown[] => [
@@ -28,7 +29,11 @@ let root: HTMLElement;
 let app: ReturnType<typeof mount> | undefined;
 let onSelect: ((conceptId: string) => void) | undefined;
 let inputAsset: unknown;
+let refused: string[] = [];
+// The whole adapter surface (`src/network/canvas.ts` `NetworkCanvas`), so the page can draw and zoom.
 const show = vi.fn<(view: unknown) => void>();
+const zoomTo = vi.fn<(zoom: number, at?: { x: number; y: number }) => void>();
+const camera = vi.fn(() => ({ zoom: 0.5, pan: { x: 0, y: 0 }, minZoom: 0.25, maxZoom: 1 }));
 const destroy = vi.fn<() => void>();
 const open = async (): Promise<void> => {
   expect(
@@ -40,22 +45,31 @@ const open = async (): Promise<void> => {
   vi.doMock(canvasPath, () => ({
     mountNetworkCanvas: (_container: HTMLElement, selected: (conceptId: string) => void) => {
       onSelect = selected;
-      return { show, destroy };
+      return { show, zoomTo, camera, destroy };
     },
   }));
   // eslint-disable-next-line no-unsanitized/method -- Fixed test-local path; deferred import keeps absent seams inside test execution.
   const index: unknown = await import(indexPath);
-  if (!isRecord(index) || typeof index.NETWORK_ASSET_URL !== 'string')
-    throw new Error('NETWORK_ASSET_URL export missing');
-  const url = index.NETWORK_ASSET_URL;
+  if (
+    !isRecord(index) ||
+    typeof index.NETWORK_ASSET_URL !== 'string' ||
+    typeof index.NETWORK_LAYOUT_URL !== 'string'
+  )
+    throw new Error('NETWORK_ASSET_URL or NETWORK_LAYOUT_URL export missing');
+  // Both routes the page reads, so A8 grades a page whose drawing loaded; any other request is
+  // refused and named after the drawing settles.
+  const routes = new Map([
+    [index.NETWORK_ASSET_URL, JSON.stringify(inputAsset)],
+    [index.NETWORK_LAYOUT_URL, readFileSync(layoutPath, 'utf8')],
+  ]);
   vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
     const href = input instanceof Request ? input.url : String(input);
-    expect(href).toBe(url);
+    const body = routes.get(href);
+    if (body === undefined) refused.push(href);
     return Promise.resolve(
-      new Response(JSON.stringify(inputAsset), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      }),
+      body === undefined
+        ? new Response(null, { status: 404 })
+        : new Response(body, { status: 200, headers: { 'content-type': 'application/json' } }),
     );
   });
   // eslint-disable-next-line no-unsanitized/method -- Fixed test-local path; deferred import keeps absent seams inside test execution.
@@ -65,6 +79,11 @@ const open = async (): Promise<void> => {
   app = mount(module.default as Component, { target: root });
   flushSync();
   await vi.waitFor(() => expect(root.querySelector('[data-network]')).not.toBeNull());
+  await vi.waitFor(() => {
+    expect(show, 'the first view reaches the canvas').toHaveBeenCalled();
+    expect(root.querySelector('[data-network-notice]'), 'no drawing notice').toBeNull();
+  });
+  expect(refused, 'requests outside the two network routes').toEqual([]);
 };
 const one = <T extends Element = HTMLElement>(selector: string): T => {
   const nodes = root.querySelectorAll<T>(selector);
@@ -105,7 +124,10 @@ beforeEach(() => {
   root = document.createElement('div');
   document.body.append(root);
   onSelect = undefined;
+  refused = [];
   show.mockClear();
+  zoomTo.mockClear();
+  camera.mockClear();
   destroy.mockClear();
 });
 afterEach(async () => {

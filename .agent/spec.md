@@ -563,9 +563,7 @@ variant alike.
 - [ ] o2 acceptance suite `wt/tester-7` `cd5e569` (`Intent` + `Decisions` + `gi-interfaces.md`, 75
   cases, each seen red; red commands + counts in the `cd5e569` commit body): each unit merges the cases it turns green
   (merged onto the template refresh, never exact-tree);
-  unmerged after g5 part 1: A5.1, A5.2; A8's canvas mock returns `show` + `destroy` alone and its fetch mock refuses
-  the layout route, so A8 grades a page whose drawing failed (reviewer-35 register) — widening both is a grader change
-  in its own unit, before g5 part 2's page calls g4b's `zoomTo` or `camera`. Orientation evidence (spikes, MeSH sample, g2 review, loop count,
+  unmerged after g5 part 1: A5.1, A5.2. Orientation evidence (spikes, MeSH sample, g2 review, loop count,
   pre-mortem) → `.agent/contracts/gi-orientation.md`; characterization `wt/tester-8` merged `35bbb06`.
 - [x] daa7191 g1 `kernel` frames: `tools/kb/frames.mjs` — a body reader that keeps `\+ (…)` groups and
   negation boxes, one frame per sentence VARIANT (consequent `ref(N)`, antecedent referents by
@@ -679,6 +677,12 @@ variant alike.
 - [x] 5239b43 cig gate defect: `pnpm ci:gate` rerun on an unchanged commit watched that commit's earlier red run — its run
   lookup listed runs by branch + commit before GitHub listed the new push's run. Fix: the runs listed before the
   push are excluded. Accept: `tests/ci-gate.test.ts` "a rerun of an unchanged commit …", seen red.
+- [ ] a8w grader change (reviewer-35 register, o2 row): the blind A8 + A9.2 cases mocked the canvas with `show` +
+  `destroy` alone and refused every fetch but the network asset, so they graded a page whose drawing never loaded
+  (old suite green on that page at `f760768`). Fix: the mock adapter carries `NetworkCanvas`'s whole surface, both
+  network routes are served, and each case starts once the first view reached the canvas with no drawing notice and no
+  other request; every assertion stays. Accept: the widened suite red with the layout route refused (`wip/a8w-red`
+  `8cf98d1`, 5 of 5), green on the tree.
 - [ ] k3u `kernel` K3 grader repairs before the C0 of record (`.agent/contracts/k3u.md`, review GI-4…GI-7), a grader
   change in its own unit: part 1 = the band on each group's union (GI-6), P1's place cache following the DOM (GI-7),
   GI-5's missing cases F51–F55 + tester-15's blind suite; part 2 (ruled after scientist-8 r2) = P5–P12: delivery step
