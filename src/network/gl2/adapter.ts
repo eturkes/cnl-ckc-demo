@@ -236,12 +236,22 @@ const instancesOf = (state: State, ctx: CanvasRenderingContext2D) => {
   return { edges, dots };
 };
 
+type CompositeFactory = (
+  gl: WebGL2RenderingContext,
+  sheet: HTMLCanvasElement,
+) => {
+  draw(): void;
+  destroy(): void;
+};
+
 export const mount = (
   container: HTMLElement,
   onSelect: (conceptId: string) => void,
+  compositeOf?: CompositeFactory,
 ): NetworkCanvas => {
   const geometryCanvas = layer();
-  const element = layer();
+  const sheet = layer();
+  const element = compositeOf === undefined ? sheet : geometryCanvas;
   element.style.touchAction = 'none';
   const gl = geometryCanvas.getContext('webgl2', {
     alpha: false,
@@ -252,14 +262,22 @@ export const mount = (
     preserveDrawingBuffer: false,
   });
   if (gl === null) throw new Error('network canvas: no WebGL2 context');
-  const context = element.getContext('2d', { alpha: true, desynchronized: false });
+  const context = sheet.getContext('2d', { alpha: true, desynchronized: false });
   if (context === null) throw new Error('network canvas: no 2D context');
   const ctx = context;
   const geometry = geometryLayer(gl);
+  let composite: ReturnType<CompositeFactory> | undefined;
+  try {
+    composite = compositeOf?.(gl, sheet);
+  } catch (error) {
+    geometry.destroy();
+    throw error;
+  }
   const positioned = getComputedStyle(container).position === 'static';
   const priorPosition = container.style.position;
   if (positioned) container.style.position = 'relative';
-  container.append(geometryCanvas, element);
+  if (composite === undefined) container.append(geometryCanvas, sheet);
+  else container.append(geometryCanvas);
 
   let palette: Palette | null = null;
   let model: Model | null = null;
@@ -283,7 +301,7 @@ export const mount = (
     const { model: m, x, y, nodes, forced, subject } = state;
     if (!geometry.draw(zoom, pan, ratio)) return;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, element.width / ratio, element.height / ratio);
+    ctx.clearRect(0, 0, sheet.width / ratio, sheet.height / ratio);
     const sx = (i: number) => (x[i] as number) * zoom + pan.x;
     const sy = (i: number) => (y[i] as number) * zoom + pan.y;
 
@@ -329,8 +347,9 @@ export const mount = (
           base['--text-muted'],
         );
     }
+    composite?.draw();
     geometryCanvas.dataset['drawnGeneration'] = String(viewGeneration);
-    element.dataset['drawnGeneration'] = String(viewGeneration);
+    sheet.dataset['drawnGeneration'] = String(viewGeneration);
   };
 
   const redraw = () => {
@@ -376,7 +395,7 @@ export const mount = (
     width = container.clientWidth;
     height = container.clientHeight;
     ratio = window.devicePixelRatio || 1;
-    for (const canvas of [geometryCanvas, element]) {
+    for (const canvas of [geometryCanvas, sheet]) {
       const w = Math.round(width * ratio);
       const h = Math.round(height * ratio);
       if (canvas.width !== w) canvas.width = w;
@@ -536,7 +555,7 @@ export const mount = (
       model = nextModel;
       viewGeneration += 1;
       geometryCanvas.dataset['viewGeneration'] = String(viewGeneration);
-      element.dataset['viewGeneration'] = String(viewGeneration);
+      sheet.dataset['viewGeneration'] = String(viewGeneration);
       fit();
     },
     zoomTo(next, at = { x: width / 2, y: height / 2 }) {
@@ -553,9 +572,10 @@ export const mount = (
       element.removeEventListener('pointerup', onUp);
       element.removeEventListener('pointercancel', onUp);
       element.removeEventListener('wheel', onWheel);
+      composite?.destroy();
       geometry.destroy();
       geometryCanvas.remove();
-      element.remove();
+      sheet.remove();
       if (positioned && container.style.position === 'relative')
         container.style.position = priorPosition;
     },

@@ -66,6 +66,7 @@ const LOADERS = {
   cytoscape: () => import('./arm-cytoscape.ts'),
   gl2: () => import('./arm-gl2.ts'),
   sigma: () => import('./arm-sigma.ts'),
+  gl2sheet: () => import('./arm-gl2sheet.ts'),
   fixture2: () => import('./arm-fixture2.ts'),
   faults: () => import('./arm-faults.ts'),
   glref: () => import('./arm-glref.ts'),

@@ -28,7 +28,7 @@ export const opaqueRGB = (ctx: CanvasRenderingContext2D, value: string): RGB => 
   return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 };
 
-const programOf = (
+export const linkProgram = (
   gl: WebGL2RenderingContext,
   name: string,
   source: { vertex: string; fragment: string },
@@ -61,20 +61,29 @@ const programOf = (
             ?.map((shader) => gl.getShaderInfoLog(shader))
             .join('\n'),
       );
-    return {
-      program,
-      box: gl.getUniformLocation(program, 'box'),
-      pan: gl.getUniformLocation(program, 'pan'),
-      zoom: gl.getUniformLocation(program, 'zoom'),
-      dpr: gl.getUniformLocation(program, 'dpr'),
-      segments: gl.getUniformLocation(program, 'segments'),
-      colour: gl.getUniformLocation(program, 'colour'),
-      ground: gl.getUniformLocation(program, 'ground'),
-    };
+    return program;
   } catch (error) {
     gl.deleteProgram(program);
     throw error;
   }
+};
+
+const programOf = (
+  gl: WebGL2RenderingContext,
+  name: string,
+  source: { vertex: string; fragment: string },
+) => {
+  const program = linkProgram(gl, name, source);
+  return {
+    program,
+    box: gl.getUniformLocation(program, 'box'),
+    pan: gl.getUniformLocation(program, 'pan'),
+    zoom: gl.getUniformLocation(program, 'zoom'),
+    dpr: gl.getUniformLocation(program, 'dpr'),
+    segments: gl.getUniformLocation(program, 'segments'),
+    colour: gl.getUniformLocation(program, 'colour'),
+    ground: gl.getUniformLocation(program, 'ground'),
+  };
 };
 
 interface Batch {
