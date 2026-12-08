@@ -571,47 +571,69 @@ describe('g4d K3 curve gold', () => {
 
 describe('g4d K3 curve slabs', () => {
   // A quadratic tube rasterized by this suite alone: 16 × 16 samples per pixel, each inside when it lies
-  // within h of a 4,000-segment polyline of the curve — the true stroke, independent of the gold's pieces.
+  // within h of the curve by its own distance — the true stroke, independent of the gold's pieces.
+  const quad = (a: Point, c: Point, b: Point) => {
+    const B = (t: number) => ({
+      x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
+      y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
+    });
+    const D = (t: number) => ({
+      x: 2 * (1 - t) * (c.x - a.x) + 2 * t * (b.x - c.x),
+      y: 2 * (1 - t) * (c.y - a.y) + 2 * t * (b.y - c.y),
+    });
+    const dd = { x: 2 * (a.x - 2 * c.x + b.x), y: 2 * (a.y - 2 * c.y + b.y) };
+    // Distance to the curve: the best of 64 samples, then Newton on (B(t) − p)·B'(t) = 0 within [0, 1].
+    const distance = (x: number, y: number) => {
+      let t = 0;
+      let best = Infinity;
+      for (let i = 0; i <= 64; i++) {
+        const q = B(i / 64);
+        const d = Math.hypot(q.x - x, q.y - y);
+        if (d < best) [best, t] = [d, i / 64];
+      }
+      for (let k = 0; k < 8; k++) {
+        const q = B(t);
+        const v = D(t);
+        const f = (q.x - x) * v.x + (q.y - y) * v.y;
+        const df = v.x * v.x + v.y * v.y + (q.x - x) * dd.x + (q.y - y) * dd.y;
+        t = Math.min(1, Math.max(0, t - f / df));
+      }
+      const q = B(t);
+      return Math.hypot(q.x - x, q.y - y);
+    };
+    /** The curve's ink at half width h on a width × height image, moved `shift` px down. */
+    const tube = (width: number, height: number, h: number, shift = 0) => {
+      const sample = fine((x, y) => distance(x, y - shift) <= h);
+      // A pixel centre farther than h + 1 px from the curve is empty, nearer than h − 1 px full.
+      const cover = (px: number, py: number) => {
+        const d = distance(px + 0.5, py + 0.5 - shift);
+        return d > h + 1 ? 0 : d < h - 1 ? 1 : sample(px, py);
+      };
+      return paint(width, height, [{ colour: FG, cover }]);
+    };
+    /** Arc length and radius of curvature at 4,001 parameters, from the curve's own derivatives. */
+    const walk = () => {
+      const out = [{ t: 0, s: 0, radius: Infinity, at: B(0) }];
+      for (let i = 1; i <= 4000; i++) {
+        const [t, last] = [i / 4000, out[i - 1]!];
+        const [p, v] = [B(t), D(t)];
+        const speed = Math.hypot(v.x, v.y);
+        const cross = Math.abs(v.x * dd.y - v.y * dd.x);
+        out.push({
+          t,
+          s: last.s + Math.hypot(p.x - last.at.x, p.y - last.at.y),
+          radius: cross === 0 ? Infinity : speed ** 3 / cross,
+          at: p,
+        });
+      }
+      return out;
+    };
+    return { tube, walk };
+  };
   const a = { x: 20, y: 100 };
   const c = { x: 150, y: -60 };
   const b = { x: 280, y: 100 };
-  const B = (t: number) => ({
-    x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
-    y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
-  });
-  const D = (t: number) => ({
-    x: 2 * (1 - t) * (c.x - a.x) + 2 * t * (b.x - c.x),
-    y: 2 * (1 - t) * (c.y - a.y) + 2 * t * (b.y - c.y),
-  });
-  const dd = { x: 2 * (a.x - 2 * c.x + b.x), y: 2 * (a.y - 2 * c.y + b.y) };
-  // Distance to the curve: the best of 64 samples, then Newton on (B(t) − p)·B'(t) = 0 within [0, 1].
-  const distance = (x: number, y: number) => {
-    let t = 0;
-    let best = Infinity;
-    for (let i = 0; i <= 64; i++) {
-      const q = B(i / 64);
-      const d = Math.hypot(q.x - x, q.y - y);
-      if (d < best) [best, t] = [d, i / 64];
-    }
-    for (let k = 0; k < 8; k++) {
-      const q = B(t);
-      const v = D(t);
-      const f = (q.x - x) * v.x + (q.y - y) * v.y;
-      const df = v.x * v.x + v.y * v.y + (q.x - x) * dd.x + (q.y - y) * dd.y;
-      t = Math.min(1, Math.max(0, t - f / df));
-    }
-    const q = B(t);
-    return Math.hypot(q.x - x, q.y - y);
-  };
-  const tube = (h: number, shift = 0) => {
-    const sample = fine((x, y) => distance(x, y - shift) <= h);
-    // A pixel centre farther than h + 1 px from the curve is empty, nearer than h − 1 px full.
-    const cover = (px: number, py: number) => {
-      const d = distance(px + 0.5, py + 0.5 - shift);
-      return d > h + 1 ? 0 : d < h - 1 ? 1 : sample(px, py);
-    };
-    return paint(300, 130, [{ colour: FG, cover }]);
-  };
+  const tube = (h: number, shift = 0) => quad(a, c, b).tube(300, 130, h, shift);
   const gold = curveOf(a, c, b, 2.25);
   const at = { from: 40, to: 300, slab: 24, fg: FG, bg: BG };
   const measured = (image: ReturnType<typeof paint>) =>
@@ -632,6 +654,181 @@ describe('g4d K3 curve slabs', () => {
       const moved = measured(tube(2.25, 1));
       expect(Math.max(...moved.map((s) => s.centre))).toBeGreaterThan(0.9);
       expect(Math.min(...moved.map((s) => s.centre))).toBeGreaterThan(0.45);
+    },
+  );
+
+  it(
+    'F49 curve slabs, clause by clause: an exact stroke on an offset crop reads zero at every slab; a slab within 1 px of another primitive, or holding an exempt pixel, is occluded and no other; a tube that leaves the image clips its slab and one that touches the edge does not; a bend tighter than h + 3 is irregular; ink beyond h + 3 is not counted; a curved band reads zero; no ink reads the full width and no centre',
+    { timeout: 30_000 },
+    () => {
+      const h = 2.25;
+      const base = { slab: 24, fg: FG, bg: BG };
+      type Flag = 'measured' | 'occluded' | 'irregular' | 'clipped';
+      const flags = (slabs: ReturnType<typeof curveSlabs>, key: Flag) => slabs.map((s) => s[key]);
+      const zero = { x: 0, y: 0 };
+
+      // A. A horizontal stroke through pixel centres, on a crop at offset (100, 200): every pixel centre
+      // sits on a whole arc length, so each slab end falls on a column of centres.
+      const offset = { x: 100, y: 200 };
+      const flat = {
+        kind: 'stroke' as const,
+        a: { x: 110.5, y: 220.5 },
+        b: { x: 290.5, y: 220.5 },
+        h,
+      };
+      const crop = paint(200, 40, [{ colour: FG, cover: hStroke(10.5, 190.5, 20.5, h) }]);
+      const six = { ...base, from: 12, to: 156 };
+      const read = curveSlabs(crop, offset, flat, [], six);
+      expect(read.length).toBe(6);
+      for (const s of read) {
+        expect(s).toMatchObject({
+          measured: true,
+          occluded: false,
+          irregular: false,
+          clipped: false,
+        });
+        expect(s.width).toBeLessThan(0.02);
+        expect(s.centre).toBeLessThan(0.02);
+      }
+      // Less than one slab of arc reads nothing, exactly one reads one; a primitive without a centreline refuses.
+      expect(curveSlabs(crop, offset, flat, [], { ...base, from: 12, to: 35 })).toEqual([]);
+      expect(curveSlabs(crop, offset, flat, [], { ...base, from: 12, to: 36 }).length).toBe(1);
+      expect(() =>
+        curveSlabs(crop, offset, { kind: 'disk', c: { x: 150, y: 220 }, r: 5 }, [], six),
+      ).toThrow('curveSlabs takes a stroke or a curve');
+
+      // B. Occlusion. A disk on the line comes within 1 px of the pixel centres 156.5–169.5, all of slab 1
+      // (centres 146.5–169.5); a disk above slab 3 stays 1.5 px clear of the tube's top row; one exempt
+      // pixel sits at arc 118, in slab 4.
+      const others: Prim[] = [
+        { kind: 'disk', c: { x: 163.1, y: 220.5 }, r: 6 },
+        { kind: 'disk', c: { x: 206.5, y: 208 }, r: 6 },
+      ];
+      const exempt = new Uint8Array(200 * 40);
+      exempt[20 * 200 + 128] = 1;
+      const hidden = curveSlabs(crop, offset, flat, others, { ...six, exempt });
+      expect(flags(hidden, 'occluded')).toEqual([false, true, false, false, true, false]);
+      expect(flags(hidden, 'measured')).toEqual([true, false, true, true, false, true]);
+      for (const s of hidden.filter((x) => x.measured)) expect(s.width).toBeLessThan(0.02);
+
+      // C. Clipping, at exact touch: slabs of 24.5 px along a stroke entering a 35 px image 19.25 px
+      // before its edge. The middle slab's tube (h + 3 = 5.25 px) touches both edges and stays inside.
+      const touch = { ...base, slab: 24.5, from: 0, to: 73.5 };
+      const tall = {
+        kind: 'stroke' as const,
+        a: { x: 30.5, y: -19.25 },
+        b: { x: 30.5, y: 78.75 },
+        h,
+      };
+      const upright = curveSlabs(
+        paint(60, 35, [{ colour: FG, cover: (px, py) => hStroke(-19.25, 78.75, 30.5, h)(py, px) }]),
+        zero,
+        tall,
+        [],
+        touch,
+      );
+      expect(flags(upright, 'clipped')).toEqual([true, false, true]);
+      expect(upright[1]?.width).toBeLessThan(0.02);
+      const wide = {
+        kind: 'stroke' as const,
+        a: { x: -19.25, y: 30.5 },
+        b: { x: 78.75, y: 30.5 },
+        h,
+      };
+      const level = curveSlabs(
+        paint(35, 60, [{ colour: FG, cover: hStroke(-19.25, 78.75, 30.5, h) }]),
+        zero,
+        wide,
+        [],
+        touch,
+      );
+      expect(flags(level, 'clipped')).toEqual([true, false, true]);
+      expect(level[1]?.width).toBeLessThan(0.02);
+
+      // D. A bulge: an arch whose apex (y = 5) comes within the tube's reach of the top edge while the
+      // slab's two ends lie well inside — clipped; the same arch on an image reaching 10 px higher is not.
+      const arch = curveOf({ x: 10, y: 30 }, { x: 60, y: -20 }, { x: 110, y: 30 }, h);
+      const span =
+        quad({ x: 10, y: 30 }, { x: 60, y: -20 }, { x: 110, y: 30 }).walk().at(-1)?.s ?? 0;
+      const one = { ...base, slab: span / 2, from: 0.3 * span, to: 0.925 * span };
+      expect(flags(curveSlabs(paint(120, 60, []), zero, arch, [], one), 'clipped')).toEqual([true]);
+      expect(
+        flags(curveSlabs(paint(120, 70, []), { x: 0, y: -10 }, arch, [], one), 'clipped'),
+      ).toEqual([false]);
+
+      // E. A tight bend, turned off the axes: by the curve's own derivatives its radius of curvature
+      // falls below h + 3 over arc 41.9–46.2 alone, inside the fifth and sixth slabs of 8 px.
+      const turn = (p: Point) => ({
+        x: 60 + (p.x - 40) * Math.cos(0.5) - (p.y - 40) * Math.sin(0.5),
+        y: 70 + (p.x - 40) * Math.sin(0.5) + (p.y - 40) * Math.cos(0.5),
+      });
+      const [ta, tc, tb] = [
+        turn({ x: 25, y: 40 }),
+        turn({ x: 40, y: -40 }),
+        turn({ x: 55, y: 40 }),
+      ];
+      const path = quad(ta, tc, tb).walk();
+      const eight = { ...base, slab: 8, from: 4, to: 84 };
+      const want = Array.from({ length: 10 }, (_, i) =>
+        path.some((q) => q.radius < h + 3 && q.s >= 4 + 8 * i && q.s < 12 + 8 * i),
+      );
+      expect(want).toEqual([false, false, false, false, true, true, false, false, false, false]);
+      const bends = curveSlabs(paint(140, 140, []), zero, curveOf(ta, tc, tb, h), [], eight);
+      expect(flags(bends, 'irregular')).toEqual(want);
+      expect(flags(bends, 'clipped')).toEqual(want.map(() => false));
+      expect(flags(bends, 'measured')).toEqual(want.map((tightHere) => !tightHere));
+
+      // F. A curved band (radius 15 px at its apex): its area sits off its centreline, and an exact
+      // capture still reads zero width and centre; with no ink at all a 16 px slab reads the whole
+      // width, 2h, and no centre.
+      const [ba, bc, bb] = [
+        { x: 20, y: 60 },
+        { x: 50, y: 0 },
+        { x: 80, y: 60 },
+      ];
+      const round = quad(ba, bc, bb);
+      const mid = { ...base, slab: 16, from: 12, to: (round.walk().at(-1)?.s ?? 0) - 12 };
+      const drawn = curveSlabs(round.tube(100, 70, h), zero, curveOf(ba, bc, bb, h), [], mid);
+      expect(drawn.length).toBeGreaterThanOrEqual(3);
+      for (const s of drawn) {
+        expect(s.measured).toBe(true);
+        expect(s.width).toBeLessThan(0.05);
+        expect(s.centre).toBeLessThan(0.05);
+      }
+      for (const s of curveSlabs(paint(100, 70, []), zero, curveOf(ba, bc, bb, h), [], mid)) {
+        // A slab holds the pixels whose centres project into it: each end moves the sum by half a pixel row at most.
+        expect(Math.abs(s.width - 2 * h)).toBeLessThan((2 * h) / 16);
+        expect(s.centre).toBe(Infinity);
+      }
+
+      // G. The tube ends at h + 3: a second stroke 12 px beside a slanted one, in the same colour and
+      // inside its stretches' boxes, changes no slab of it.
+      const slant = {
+        kind: 'stroke' as const,
+        a: { x: 20.3, y: 20.7 },
+        b: { x: 180.3, y: 140.7 },
+        h,
+      };
+      const beside = {
+        kind: 'stroke' as const,
+        a: { x: 13.1, y: 30.3 },
+        b: { x: 173.1, y: 150.3 },
+        h,
+      };
+      const inside = (s: typeof slant) => (x: number, y: number) => {
+        const t = (x - s.a.x) * 0.8 + (y - s.a.y) * 0.6;
+        return t >= 0 && t <= 200 && Math.abs(-(x - s.a.x) * 0.6 + (y - s.a.y) * 0.8) <= h;
+      };
+      const pair = paint(200, 170, [
+        { colour: FG, cover: fine((x, y) => inside(slant)(x, y) || inside(beside)(x, y)) },
+      ]);
+      const apart = curveSlabs(pair, zero, slant, [beside], { ...base, from: 24, to: 168 });
+      expect(apart.length).toBe(6);
+      for (const s of apart) {
+        expect(s.measured).toBe(true);
+        expect(s.width).toBeLessThan(0.05);
+        expect(s.centre).toBeLessThan(0.05);
+      }
     },
   );
 });
