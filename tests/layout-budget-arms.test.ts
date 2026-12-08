@@ -8,10 +8,12 @@ import {
   ARMS,
   armChunks,
   c0Counts,
+  FIDELITY_TOPOLOGY,
   recordedArms,
   RENDERERS,
   resolveArm,
 } from '../tools/layout-budget/arms.mjs';
+import config from '../tools/layout-budget/vite.config.mjs';
 import { holds } from './support/property';
 
 const page = readFileSync(new URL('../tools/layout-budget/page.ts', import.meta.url), 'utf8');
@@ -41,6 +43,31 @@ describe('g4d K1 arm chunks', () => {
     expect(() =>
       armChunks({ 'arm-canvas.ts': { file: 'a.js', imports: ['_gone.js'] } }, 'canvas'),
     ).toThrow('the build manifest names _gone.js but holds no entry for it');
+  });
+
+  it('K1.8 every fidelity arm declares one known topology, and each is an arm', () => {
+    for (const [arm, topology] of Object.entries(FIDELITY_TOPOLOGY)) {
+      expect((ARMS as readonly string[]).includes(arm)).toBe(true);
+      expect(['one-surface', 'two-layer', 'single-2d']).toContain(topology);
+    }
+    expect(FIDELITY_TOPOLOGY).toEqual({
+      canvas: 'single-2d',
+      faults: 'single-2d',
+      glref: 'two-layer',
+      glsheet: 'one-surface',
+    });
+  });
+
+  it('K1.7 every arm is an input of the page build, so the manifest keys its chunk by its source', () => {
+    const { input, preserveEntrySignatures } = config.build?.rolldownOptions ?? {};
+    expect(preserveEntrySignatures).toBe('allow-extension');
+    expect(typeof input === 'object' && !Array.isArray(input)).toBe(true);
+    const inputs = input as Record<string, string>;
+    expect(Object.keys(inputs).sort()).toEqual(['index', ...ARMS.map((a) => `arm-${a}`)].sort());
+    for (const arm of ARMS)
+      expect(inputs[`arm-${arm}`]).toBe(
+        new URL(`../tools/layout-budget/arm-${arm}.ts`, import.meta.url).pathname,
+      );
   });
 });
 
