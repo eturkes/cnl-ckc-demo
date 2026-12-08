@@ -5,6 +5,12 @@
 
 import type { QueryOutcome } from '../engine/client.js';
 import type { RunContext } from '../engine/context.js';
+import {
+  scopeRead,
+  type RecordRead,
+  type ScopeCondition,
+  type ScopeOutcome,
+} from '../questions/records.js';
 
 import type { ChatClient, TurnEnd } from './client.js';
 import type { ChatErrorReason, ChatEvent, SearchResult } from './events.js';
@@ -20,6 +26,11 @@ export interface ChatHost {
     context: RunContext,
     signal?: AbortSignal,
   ): Promise<QueryOutcome> | undefined;
+  /**
+   * The guideline's scope exclusions under one turn's context: on the engine queue, outside the
+   * chat's own goals (`.agent/contracts/n4.md` X1). Absent, or `undefined` = nothing ran.
+   */
+  scope?(context: RunContext, signal?: AbortSignal): Promise<ScopeOutcome> | undefined;
 }
 
 export interface KbCard {
@@ -49,6 +60,8 @@ export interface AssistantMessage {
   cards: readonly KbCard[];
   searches: readonly WebSource[];
   segments: readonly ResolvedSegment[];
+  /** A reply holding a KB part: the scope exclusions read under its date; absent = none read. */
+  scope?: RecordRead<readonly ScopeCondition[]>;
   failure?: { reason: ChatFailure; message: string };
 }
 
@@ -82,6 +95,8 @@ export class ChatController {
    * `busy` — read by the view — follows it.
    */
   #run = $state.raw<AbortController | undefined>(undefined);
+  /** Scope reads in flight, one per answered turn holding a KB part; they outlive `#run`. */
+  #reads: AbortController[] = [];
   #disposed = false;
 
   constructor(options: { client: ChatClient; host: ChatHost }) {
@@ -206,6 +221,7 @@ export class ChatController {
     if (failure === undefined && answer === undefined) {
       failure = { reason: 'protocol', message: 'the turn ended without an answer' };
     }
+    let scoped: AssistantMessage | undefined;
     if (failure !== undefined) {
       update({ status: 'failed', failure });
     } else if (answer !== undefined) {
@@ -215,9 +231,40 @@ export class ChatController {
         segments === undefined
           ? [{ text: answer, source: 'model', queries: [], urls: [], label: 'unverified' }]
           : resolveSegments(segments, this.#record);
-      update({ status: 'answered', segments: resolved });
+      // A reply stating what the KB holds also states where the guideline does not apply.
+      const kb = resolved.some((segment) => segment.label === 'kb');
+      const turn: Partial<AssistantMessage> = { status: 'answered', segments: resolved };
+      if (kb) turn.scope = { kind: 'loading' };
+      update(turn);
+      if (kb) scoped = message;
     }
+    // The turn is over and the next message may be sent; the exclusion line follows on its own.
     this.#run = undefined;
+    if (scoped !== undefined) await this.#scope(scoped, context);
+  }
+
+  /**
+   * The scope exclusions of one answered turn, read under its own context
+   * (`.agent/contracts/n4.md` X1–X4). The read is the page's, never a chat goal: it leaves no card
+   * and sends the model nothing. A read that throws, rejects or ran nothing is `unavailable`.
+   */
+  async #scope(message: AssistantMessage, context: RunContext): Promise<void> {
+    const read = new AbortController();
+    this.#reads.push(read);
+    let outcome: ScopeOutcome | undefined;
+    try {
+      outcome = await this.#host.scope?.(context, read.signal);
+    } catch {
+      outcome = undefined;
+    }
+    this.#reads = this.#reads.filter((entry) => entry !== read);
+    if (read.signal.aborted) return;
+    const settled = { ...message, scope: scopeRead(outcome) };
+    this.messages = this.messages.map((entry) => (entry === message ? settled : entry));
+  }
+
+  #abandon(): void {
+    for (const read of this.#reads.splice(0)) read.abort();
   }
 
   /** Stop the live turn: its fetch and its running goal are aborted, and it lands cancelled. */
@@ -235,6 +282,7 @@ export class ChatController {
   /** Forget the conversation: the next message starts a new one with an empty record. */
   reset(): void {
     this.cancel();
+    this.#abandon();
     this.messages = [];
     this.#conversation = undefined;
     this.#record = new ChatRecord();
@@ -243,5 +291,6 @@ export class ChatController {
   dispose(): void {
     this.#disposed = true;
     this.cancel();
+    this.#abandon();
   }
 }

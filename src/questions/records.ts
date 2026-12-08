@@ -55,6 +55,17 @@ export type RecordsState =
       readonly superseded: RecordRead<readonly SupersededStatement[]>;
     };
 
+/**
+ * A settled scope read as the exclusion line's state. The bag states its conditions, so an empty
+ * list is a read that went wrong, never "no exclusions"; `undefined` = nothing ran.
+ */
+export const scopeRead = (
+  outcome: ScopeOutcome | undefined,
+): RecordRead<readonly ScopeCondition[]> =>
+  outcome?.kind === 'scope' && outcome.conditions.length > 0
+    ? { kind: 'ready', goal: outcome.goal, value: outcome.conditions }
+    : { kind: 'unavailable' };
+
 export const SCOPE_GOAL = 'clinical_scope(Conditions)';
 export const SUPERSESSIONS_GOAL = 'clinical_supersessions(Records)';
 /** `id` is a catalog id the caller already admitted; quoting keeps it one atom. */

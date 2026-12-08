@@ -1233,3 +1233,24 @@ states) over the `DemoController.supersessions` member, on `wip/n5-corpus-marks`
 pinned field-boundary case: `STRYKER_SUITE=tests/corpus-superseded.test.ts STRYKER_MUTATE=src/provenance/superseded.ts:64-65
 pnpm stryker` → 5 mutants, 4 killed, 1 survived: `superseded.ts:65:81` the `join('')` separator → any string —
 equivalent: length-prefixed fields decode one way whatever joins them.
+
+
+## n4 — the chat's scope read and the controller's `scope` member
+
+`tests/chat-scope.test.ts` S3's seven no-read cases and C4 (base-green on the stubs: a stub that never reads holds
+them), over the lines n4 changed (line numbers of `c546689`): `STRYKER_SUITE=tests/chat-scope.test.ts
+STRYKER_MUTATE=src/chat/ChatController.svelte.ts:98-99,src/chat/ChatController.svelte.ts:224-267,src/chat/ChatController.svelte.ts:285-294,src/demo/DemoController.svelte.ts:296-301
+pnpm stryker`. Run 1, on n4's bytes before its credit cases: 81 mutants, 64 killed (3 by a case's own timeout), 11
+survived, 6 uncovered → `c546689`: S3's host settles a mistaken read at once, so the read count refuses it by
+assertion, and S7 holds that reset and dispose abort every read still held after another settled (green from birth).
+Run 2, on `c546689`: 81 mutants, 67 killed, 8 survived, 6 uncovered, none killed by a timeout.
+
+- `ChatController.svelte.ts:227:16` `answer !== undefined` → `true` — equivalent: no failure means an answer exists.
+- `:256:23` the optional call → a plain call — equivalent: the catch reads a host without the read as nothing ran.
+- `:257:13` the catch body → `{}` — equivalent: the outcome is still `undefined` when the read throws.
+- `:260:19` the filter dropped, `:260:49` its predicate → `true` — equivalent in results: a settled read stays
+  listed, and aborting it writes nothing. Register (reviewer-34): the settled controllers stay held until reset or
+  dispose, one per answered turn; contract X4 prescribes the in-flight abort alone.
+- `:231:9` → `false`, `:292:22` → `false`, `:293:5` the call dropped (dispose), and the six uncovered mutants on
+  `:232` (text that is not the segment shape) — lines older than n4 inside the mutated ranges, graded by the chat
+  controller suites, outside this credit.

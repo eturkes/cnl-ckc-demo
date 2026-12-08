@@ -221,6 +221,13 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   approved edit (n3): the settled answer's scope and superseded reads are the one member n3 declares.
 - **The controller API pin admits `supersessions`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an
   approved edit (n5, user 12-07): the corpus browser's undated record read is the one member n5 declares.
+- **The controller API pin admits `scope`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an approved
+  edit (n4, user 12-07): the chat's exclusion read under a turn's own date is the one member n4 declares.
+- **The read-only guard admits `clinical_record_text/3`**, its 32nd KB entry point, an approved edit (n4,
+  user 12-07): the controlled-language sentence of each sentence an exclusion or supersession record
+  names, so a KB part about such a statement's wording shows the sentence, never a digest. It re-pins
+  `tests/engine-readonly-guard.test.ts` G10's list and count (31 → 32),
+  `tests/engine-readonly-session.test.ts` G3's roll call and `.agent/contracts/chat-c1.md`.
 - **A pin edit that a unit forces needs no approval ask** (user, after approving n5's and n4's three:
   "In the future, you don't have to ask me about such kind of approvals"). MAIN rules each such edit — a
   declared-member pin, an allowlist entry, a re-pinned figure or digest — under the evidence bar that
@@ -523,6 +530,11 @@ variant alike.
   `9056d3d` the owned PDF.js page viewer, d43 `db0736f` the document-first provenance browser.
 - [ ] owed (user): live review of the chat panel (c5 V8) — `pnpm chat:dev` + `pnpm dev`, ask a
   question, open a KB tag and a Web source, try Stop and New conversation.
+- [ ] owed (user): live review of the chat's turn date and exclusion line (n4, `.claude/rules/ui.md`
+  `Chat`) — `pnpm chat:dev` + `pnpm dev`; set the page date to 2022-12-28 and ask which statements are
+  superseded; read the reply's date line, open its exclusion line and a KB card; change the page date and
+  see the reply keep its own date; switch to Japanese and to the dark theme, and narrow the window to phone
+  width.
 - [ ] owed (user): live review of the corpus browser's superseded marks (n5, `.claude/rules/ui.md` `Corpus
   browser`) — `pnpm dev`; select Browse every document; read the summary line, then narrow the list with its
   toggle; open `cdc2022-opioid-rec12-imp08` and read its three struck sentences with their `Superseded` lines;
@@ -617,15 +629,14 @@ variant alike.
   the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit. Timed + fidelity
   runs = `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7`; refuses while the NVIDIA driver is loaded).
   Session 12-08 = the `claude` launcher (GPT lanes + advisor); roster `.scratch/agents/roster.md` (none running).
-  NEXT: n4 (`wip/n4-chat` `c546689`, `.scratch/n4/plan.md` AT LANDING; reviewer-34 CHAT-1: the guide + G3 name a
-  corpus display of controlled-language sentences that does not exist → fix at landing) → g5 part 1 (`wip/g5-page`
+  NEXT: g5 part 1 (`wip/g5-page`
   `b5cc3f5`, `.scratch/g5/plan.md`; model.ts survivor triage owed) → k3u part 2 (`.agent/contracts/k3u.md` P5–P12,
-  the D9b overlap check, the three `unmeasured` predicates on every C0 line + as g4d unit contract rows; at its close
+  part 1 `6b54a56` green (run 47985144822); the D9b overlap check, the three `unmeasured` predicates on every C0
+  line + as g4d unit contract rows; at its close
   one consultant-16 message with every survivor MAIN ruled alone) → requalify + C0 both arms on `:7` with
   `--keep-traces` (spike tree `wip/g4d-spikes` `d509492` = sigma r2, rebased onto k3u's bytes) → C2 timed (host
   otherwise idle) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the advisor → `Decisions` → the g4d
-  unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Worktrees, clean: `g4d-spikes`, `n5` = `wip/g5-page`. User rulings entering `Decisions` at their landings (approved 12-07):
-  `DECLARED_MEMBERS` gains `scope` (n4); the read-only allowlist gains `clinical_record_text/3` (n4, 31 → 32).
+  unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Worktrees, clean: `g4d-spikes`, `n5` = `wip/g5-page`.
   Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*` branch absent
   from `origin`).
 - [x] dcf32cc g4h `kernel` spike-check harness (`.agent/contracts/g4d.md` K1–K5, `g4d-appraisal.md` rows = the full

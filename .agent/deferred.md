@@ -35,16 +35,15 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   Accept: a speedup at equal strength — every check still runs and fires on its planted
   input — that an alternating A/B, two runs per arm against the tree it replaces, shows cutting
   `binding:check`'s wall by at least 15%. `pri` low.
-- **The chat guide names `guideline_document/4`'s digests as prose** — `server/chat-guide.md:79`
-  lists `guideline_document(Doc, Ace, Ulex, Vocabulary)`, yet the bag's second, third and fourth
-  arguments are digests (`ace_sha256('41f6…')`, `ulex(sha256(…))`; bag
-  `cdc2022-opioid-rec12-imp08.pl:47`), so the model may query `Ace` for a statement's wording and
-  quote a hash as a KB part. Found by builder-8 in n30; the prototype's draft
-  `prototype/scope-guards/app/chat-guide.md` corrects it. Accept: the guide names the three
-  arguments as the digests they are and points statement wording at the `% S<n>:` sentence the
-  provenance asset carries, and a recorded-turn test (`tests/chat-server.test.ts` or the page's
-  recorded-turn suite) holds a KB part about a statement's wording that shows sentence text, never
-  a digest. `pri` high.
+- **The scope exclusion line has no containment row** — `src/questions/ScopeExclusions.svelte` renders
+  KB text: each condition (`.condition`), its source document ids (`.condition-sources`) and the summary
+  line that opens with the first two conditions. None of those selectors carries `overflow-wrap`, and the
+  file has no `tools/presentation-check.mjs` `CONTAINMENT` row, so a long unbroken token (a document id,
+  a hyphenated KB term) can widen the answer column and a chat turn. `pnpm visual-qa` reads no overflow at
+  320 px on today's eight conditions, with the line open in the answer panel and in the chat. Found at n4,
+  which moved the line out of `AnswerPanel.svelte`. Accept: a `CONTAINMENT` row for the file naming each
+  selector that renders KB text, each carrying `overflow-wrap`, refused by name under the
+  `overflow-wrap stripped` control. `pri` low.
 - **Most contract predicates still lack a shrinking property test** — `CLAUDE.md` `Engineering`
   gives each contract predicate over its input domain (invariant, round trip, reference oracle,
   metamorphic relation) a property-based test under a seed the gate fixes. fast-check and
@@ -264,7 +263,6 @@ first sentence; `claims:check` refuses a stale index. The `low` rows are prose o
 
 | defect | accept |
 | --- | --- |
-| **high** The chat guide names `guideline_document/4`'s digests as prose | the guide names the three arguments as the digests they are and points statement wording at the `% S<n>:` sentence the provenance asset carries, and a recorded-turn test (`tests/chat-server.test.ts` or the page's recorded-turn suite) holds a KB part about a statement's wording that shows sentence text, never a digest |
 | Most contract predicates still lack a shrinking property test | each predicate named here holds as a property test through `holds`, derived from its contract and seen red on a planted wrong implementation; M9 and G10 keep their cases beside it; every shrunk counterexample stays as an example case |
 | No reader of untrusted or byte-level input has a coverage-guided fuzz target | each reader has a coverage-guided fuzz target, its tool chosen by research, that reuses the property harness of the row above and finds a planted crash; `binding:check` replays its committed seed corpus and every crash input as pinned examples; a time-boxed campaign over each runs in the campaign tier |
 | The live-engine suites time out inside the load envelope | one cause found by a discriminating experiment — the envelope re-measured on the current bag by consecutive full runs at recorded load, or the cases made to pass at equal strength inside it — and the envelope paragraph's figures re-derived from that record |

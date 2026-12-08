@@ -85,6 +85,7 @@ const KB = new Set([
   'clinical_passage/2',
   'clinical_context/3',
   'clinical_derive/4',
+  'clinical_record_text/3',
 ]);
 
 /**

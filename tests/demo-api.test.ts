@@ -16,7 +16,8 @@ const SOURCE = fileURLToPath(new URL('../src/demo/DemoController.svelte.ts', imp
 // ruling); the original pin fired on exactly those two names. `marks` = the settled answer's
 // knowledge-base marks (`.agent/contracts/ann-u1.md` Interface, user ruling); the pin fired on it
 // alone. `supersessions` = the corpus browser's date-independent record read
-// (`.agent/contracts/n5.md` R1; approved by the user 12-07).
+// (`.agent/contracts/n5.md` R1; approved by the user 12-07). `scope` = the chat's exclusion read
+// under a turn's own date (`.agent/contracts/n4.md` C1; approved by the user 12-07).
 const DECLARED_EXPORTS = [
   'CHAT_BUDGET',
   'DEMO_BUDGET',
@@ -40,6 +41,7 @@ const DECLARED_MEMBERS = [
   'run',
   'runDate',
   'runGoal',
+  'scope',
   'select',
   'selectSolution',
   'selected',

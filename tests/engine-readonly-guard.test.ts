@@ -12,7 +12,7 @@ const KB = `guideline_arg/4 guideline_cardinality/5 guideline_document/4
   guideline_recurrence/4 guideline_recurrence_window/7 guideline_schema_version/1
   guideline_supersession/4 guideline_unit/3 clinical_advice/3 clinical_advice/4
   clinical_rule/3 clinical_premise/4 clinical_gate/4 clinical_source/3 clinical_passage/2
-  clinical_context/3 clinical_derive/4`.split(/\s+/u);
+  clinical_context/3 clinical_derive/4 clinical_record_text/3`.split(/\s+/u);
 const DATA = String.raw`=/2 \=/2 ==/2 \==/2 @</2 @>/2 @=</2 @>=/2 compare/3
   is/2 =:=/2 =\=/2 </2 >/2 =</2 >=/2 succ/2 plus/3 between/3
   var/1 nonvar/1 atom/1 number/1 integer/1 float/1 atomic/1 compound/1 callable/1
@@ -164,7 +164,7 @@ describe('independent read-only grammar', () => {
   });
 
   it('G10 admits every declared data predicate and refuses neighboring arities', () => {
-    expect(KB).toHaveLength(31);
+    expect(KB).toHaveLength(32);
     for (const pi of [...KB, ...DATA]) {
       expect(compare(fromIndicator(pi)), pi).toBe(true);
       const term = fromIndicator(pi);
@@ -219,7 +219,7 @@ describe('independent read-only grammar', () => {
     expect(graded).toBeGreaterThan(1000);
   });
 
-  it('G10 restricts clause heads to the thirty-one KB indicators and leaves bodies as data', () => {
+  it('G10 restricts clause heads to the thirty-two KB indicators and leaves bodies as data', () => {
     for (const pi of KB)
       expect(
         compare(compound('clause', fromIndicator(pi), compound('assertz', atom('x')))),

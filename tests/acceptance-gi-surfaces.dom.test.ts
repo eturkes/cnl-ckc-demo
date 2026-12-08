@@ -211,6 +211,91 @@ describe('gi acceptance A4 — answer scope and retained evaluation context', ()
   );
 });
 
+const kbTurn = (id: string): ScriptedTurn => ({
+  events: [
+    { type: 'conversation', id },
+    { type: 'query', call: `q-${id}`, goal: 'guideline_supersession(D,S,R,T)' },
+    {
+      type: 'answer',
+      text: JSON.stringify({
+        segments: supersessionRecords.map((record) => ({
+          text: `${record.text} Superseded ${record.date} · ${record.citation}`,
+          source: 'kb',
+          queries: [`q-${id}`],
+          urls: [],
+        })),
+      }),
+    },
+    { type: 'done' },
+  ],
+});
+
+describe('gi acceptance A5 — chat captures the turn date and shares the exclusion reading', () => {
+  it('A5.1 shows the exclusion line under a KB reply and keeps its own date after the page changes', async () => {
+    replay.push(kbTurn('acceptance-one'), kbTurn('acceptance-two'));
+    setDate('2022-12-28');
+    await chat.submit('What statements have been superseded?');
+    flushSync();
+    const turn = one('[data-evaluation-date="2022-12-28"]');
+    expect(turn.querySelector('[data-scope-exclusions]')).not.toBeNull();
+    for (const record of supersessionRecords) expect(text(turn)).toContain(record.text);
+    const card = one('[data-chat-card="q-acceptance-one"]', turn);
+    expect(text(card)).toContain('guideline_supersession(D,S,R,T)');
+    expect(text(card)).toContain('2022-12-28');
+    expect(text(card)).not.toContain('clinical_run(');
+    expect(engine.queryDates).toEqual(['2022-12-28']);
+    expect(engine.scopeDates).toContain('2022-12-28');
+    const before = text(turn);
+    setDate('2022-12-30');
+    expect(turn.getAttribute('data-evaluation-date')).toBe('2022-12-28');
+    expect(text(turn)).toBe(before);
+    await chat.submit('What statements have been superseded now?');
+    flushSync();
+    expect(
+      one('[data-evaluation-date="2022-12-30"]').querySelector('[data-scope-exclusions]'),
+    ).not.toBeNull();
+    expect(turn.getAttribute('data-evaluation-date')).toBe('2022-12-28');
+    expect(engine.queryDates).toEqual(['2022-12-28', '2022-12-30']);
+    expect(engine.scopeDates).toContain('2022-12-30');
+  });
+
+  it.each(['model', 'web', 'mixed'] as const)(
+    'A5.2 shows no exclusion line for %s parts without KB',
+    async (kind) => {
+      const url = supersessionRecords[0]?.url;
+      if (url === undefined) throw new Error('supersession URL missing from bag oracle');
+      const segments = [
+        ...(kind === 'web'
+          ? []
+          : [{ text: 'A model-only explanation.', source: 'model', queries: [], urls: [] }]),
+        ...(kind === 'model'
+          ? []
+          : [{ text: 'A web explanation.', source: 'web', queries: [], urls: [url] }]),
+      ];
+      replay.push({
+        events: [
+          { type: 'conversation', id: `acceptance-${kind}` },
+          {
+            type: 'search',
+            query: 'superseding law',
+            opened: undefined,
+            results: [
+              { url, title: 'Superseding law', domain: 'govinfo.gov', snippet: 'The law.' },
+            ],
+          },
+          { type: 'answer', text: JSON.stringify({ segments }) },
+          { type: 'done' },
+        ],
+      });
+      await chat.submit('Explain the demo.');
+      flushSync();
+      const turn = one('[data-evaluation-date=""]');
+      for (const segment of segments) expect(text(turn)).toContain(segment.text);
+      expect(turn.querySelector('[data-scope-exclusions]')).toBeNull();
+    },
+  );
+});
+
 describe('gi acceptance A6 — corpus supersession marks stay independent of evaluation date', () => {
   it('A6.1 names all three statements, their law, URL and fixed date in the corpus', async () => {
     click(one('[data-action="browse-corpus"]'));

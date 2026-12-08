@@ -4,7 +4,7 @@
   import ProvenanceLadder from '../provenance/ProvenanceLadder.svelte';
   import type { GraphFocus, ProvenanceState } from '../provenance/model.js';
   import { marksView, type MarksState } from '../questions/marks.js';
-  import { conditionSpan } from '../questions/scope.js';
+  import ScopeExclusions from '../questions/ScopeExclusions.svelte';
 
   import type { RecordsState } from '../questions/records.js';
 
@@ -97,17 +97,6 @@
   });
 
   const scope = $derived(records.kind === 'active' ? records.scope : { kind: 'loading' as const });
-  const conditions = $derived(
-    scope.kind === 'ready'
-      ? scope.value.map((condition) => ({ ...condition, span: conditionSpan(condition.text) }))
-      : [],
-  );
-  const scopeLine = $derived(
-    t.TEXT.scopeLine(
-      conditions.slice(0, 2).map(({ span }) => span),
-      Math.max(0, conditions.length - 2),
-    ),
-  );
   /** Statements grouped by the engine's own `derived` flag: derived first, then struck. */
   const supersededGroups = $derived.by(() => {
     if (records.kind !== 'active' || records.superseded.kind !== 'ready') return [];
@@ -236,30 +225,7 @@
                 {t.TEXT.answerDate(runDate)}
               </p>
 
-              {#if scope.kind === 'ready'}
-                <div class="scope" data-scope-exclusions>
-                  <details>
-                    <summary>{scopeLine}</summary>
-                    <p class="scope-note">{t.TEXT.scopeNote()}</p>
-                    <ul class="scope-conditions">
-                      {#each conditions as condition (condition.id)}
-                        <li>
-                          {#if condition.span !== null}
-                            <span class="condition">{condition.span}</span>
-                          {:else}
-                            <q class="condition">{condition.text}</q>
-                          {/if}
-                          <span class="condition-sources"
-                            >{t.TEXT.scopeSources(condition.sources)}</span
-                          >
-                        </li>
-                      {/each}
-                    </ul>
-                  </details>
-                </div>
-              {:else if scope.kind === 'unavailable'}
-                <p class="records-unavailable">{t.TEXT.scopeUnavailable()}</p>
-              {/if}
+              <ScopeExclusions {scope} />
 
               {#each supersededGroups as group (group.derived)}
                 <section
@@ -520,24 +486,16 @@
     font-size: 0.8rem;
   }
 
-  .scope,
   .superseded {
     max-width: 52rem;
     margin: 0.75rem 0 0;
   }
 
-  .scope summary {
-    cursor: pointer;
-  }
-
-  .scope-conditions,
   .superseded-statements {
     margin: 0.5rem 0 0;
     padding-inline-start: 1.1rem;
   }
 
-  .condition-sources,
-  .scope-note,
   .superseded-note {
     color: var(--text-muted);
     font-size: 0.8rem;

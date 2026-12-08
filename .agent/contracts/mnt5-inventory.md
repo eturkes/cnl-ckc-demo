@@ -93,7 +93,10 @@ record is `.claude/rules/firing.md`.
 | `tests/chat-panel.dom.test.ts` | off | source links accept every scheme | mutate | `inv chat-panel.dom: source links accept every scheme` |
 | `tests/chat-provenance.test.ts` | off | extra segment fields admitted | mutate | `inv chat-provenance: extra segment fields admitted` |
 | `tests/chat-queue.dom.test.ts` | off | model goal runs before boot | mutate | `inv chat-queue.dom: model goal runs before boot` |
+| `tests/chat-records.test.ts` | off | the read-only guard refuses the record sentences, and the guide names digests as wording | commit | `72efa1c tests/chat-records.test.ts -> 7 failed, 1 passed of 8` |
 | `tests/chat-result.test.ts` | off | refused goal reported as executed | mutate | `inv chat-result: refused goal reported as executed` |
+| `tests/chat-scope.dom.test.ts` | off | the chat panel shows no turn date and no exclusion line | commit | `72efa1c tests/chat-scope.dom.test.ts -> 8 failed, 1 passed of 9` |
+| `tests/chat-scope.test.ts` | off | a chat controller that never reads the scope, a controller member that never runs | commit | `72efa1c tests/chat-scope.test.ts -> 16 failed, 8 passed of 24` |
 | `tests/chat-server-fake.test.ts` | off | the fake refusing a missing outputSchema without naming the contract | mutate | `inv chat-server-fake: the fake refuses a missing outputSchema without naming the contract` |
 | `tests/chat-server.test.ts` | off | concurrent first turns use child before initialization | text | `.agent/contracts/chat-close.md (slow-initialize fake) red without the fix (`expected true to be false`` |
 | `tests/chromiumfish-resolve.test.ts` | off | resolver scans one level below each global store version | mutate | `mv5 chromiumfish resolver scans one level` |

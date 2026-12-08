@@ -23,14 +23,15 @@ import { messages } from '../i18n/locale.svelte.js';
 import type { ProvenanceState } from '../provenance/model.js';
 import { QUESTION_CATALOG, type QuestionId } from '../questions/catalog.js';
 import type { MarksState } from '../questions/marks.js';
-import type {
-  RecordRead,
-  RecordsState,
-  ScopeCondition,
-  ScopeOutcome,
-  SupersededOutcome,
-  SupersededStatement,
-  SupersessionsOutcome,
+import {
+  scopeRead,
+  type RecordRead,
+  type RecordsState,
+  type ScopeCondition,
+  type ScopeOutcome,
+  type SupersededOutcome,
+  type SupersededStatement,
+  type SupersessionsOutcome,
 } from '../questions/records.js';
 import { serializeAnswer } from '../questions/serialize.js';
 import { AnswerService, type AnswerResult, type MarksOutcome } from '../questions/service.js';
@@ -288,6 +289,17 @@ export class DemoController {
     return this.#exclusive(() => read(DEMO_BUDGET, signal));
   }
 
+  /**
+   * The guideline's scope exclusions under a caller's run context, through the same engine queue
+   * (`.agent/contracts/n4.md` C1). `undefined` = nothing ran, as for `runGoal`.
+   */
+  scope(context: RunContext, signal?: AbortSignal): Promise<ScopeOutcome> | undefined {
+    const read = this.#engine.scope?.bind(this.#engine);
+    const booted = this.state.kind !== 'booting' && this.state.kind !== 'boot-error';
+    if (read === undefined || !booted || this.#disposed) return undefined;
+    return this.#exclusive(() => read(DEMO_BUDGET, context, signal));
+  }
+
   dispose(): void {
     this.#disposed = true;
     this.#active?.controller.abort();
@@ -444,14 +456,7 @@ export class DemoController {
         live() ? scope(DEMO_BUDGET, context, controller.signal) : Promise.resolve(undefined),
       ).then(
         (outcome) => {
-          if (outcome === undefined) return;
-          // The bag states 8 conditions: an empty list is a read that went wrong, never "none".
-          write({
-            scope:
-              outcome.kind === 'scope' && outcome.conditions.length > 0
-                ? { kind: 'ready', goal: outcome.goal, value: outcome.conditions }
-                : UNAVAILABLE,
-          });
+          if (outcome !== undefined) write({ scope: scopeRead(outcome) });
         },
         () => {
           write({ scope: UNAVAILABLE });

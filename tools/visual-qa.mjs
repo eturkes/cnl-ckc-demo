@@ -114,6 +114,10 @@ const walk = async (browser, url, width) => {
         timeout: TIMEOUT,
       });
       await page.locator('details.mark-goals > summary').click();
+      // The scope line lands with the records read, after the answer.
+      const scope = '.answer-region [data-scope-exclusions]';
+      await page.waitForSelector(scope, { timeout: TIMEOUT });
+      await page.locator(`${scope} summary`).click();
       await page.locator('details.about summary').click();
       await measure(page, width, 'every disclosure open');
     }
@@ -284,6 +288,10 @@ const chat = async (browser, url, width) => {
     timeout: TIMEOUT,
   });
   await page.locator('details[data-chat-cards] > summary').click();
+  // A reply holding a KB part states the guideline's scope exclusions: measured open.
+  const exclusions = '[data-chat-role="assistant"] [data-scope-exclusions]';
+  await page.waitForSelector(exclusions, { timeout: TIMEOUT });
+  await page.locator(`${exclusions} summary`).click();
   for (const label of ['kb', 'web', 'model', 'unverified']) {
     if ((await page.locator(`[data-chat-segment="${label}"]`).count()) === 0) {
       fail(`${String(width)}px: the answered chat shows no ${label} segment`);

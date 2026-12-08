@@ -260,6 +260,11 @@ read out of the vendored bag **at run time** through `verifyBag`.
   disclosure opens it before scrolling (`show`).
 - The page renders segment text as it is; the model's guide asks for plain text, because a
   Markdown mark would show as a literal character (`server/chat-guide.md` rule 7).
+- A turn keeps the date it was sent under (`data-evaluation-date`; `.agent/contracts/n4.md` T1–T2): a
+  turn with query cards says it in words, and each card beside its goal. A reply with a part labelled
+  `kb` shows the exclusion line through `src/questions/ScopeExclusions.svelte`, the answer panel's own
+  component, read by `ChatHost.scope` under that date and never through `runGoal`, so it makes no
+  query card; a failed read shows the answer panel's notice, never "no exclusions" (X1–X5).
 - The panel's view model is flattened in the script (`turnView`): ESLint types a `.svelte` import
   as `any`, so a narrowed member access in markup reads as unsafe (`.claude/rules/toolchain.md`).
 
