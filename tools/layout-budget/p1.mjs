@@ -2,15 +2,16 @@
 // `context.addInitScript(P1)` serializes the function, so it reads nothing outside its own body.
 
 /**
- * Wraps rAF and the drawing calls of every canvas: a callback is a graph draw when EVERY layer the
- * graph host holds drew in it — a Canvas 2D context = the labels, a WebGL one = the geometry — and
- * marks `budget:draw:<seq>:<gen>`; the period tick alone marks generation -1. `__budgetPremises()`
- * names each per-run premise of g4i W4 the live page breaks.
+ * Wraps rAF and the drawing calls of every canvas: a callback is a graph draw when the graph host
+ * holds a canvas at its end and EVERY canvas it holds then drew in it — a Canvas 2D context = the
+ * labels, a WebGL one = the geometry — and marks `budget:draw:<seq>:<gen>`; the period tick alone
+ * marks generation -1. A canvas that drew and left, or its undrawn replacement, earns nothing (k3u
+ * P9). `__budgetPremises()` names each per-run premise of g4i W4 the live page breaks.
  */
 export const P1 = () => {
   let seq = 0;
-  /** The graph layers the callback drew on, and whether it drew the period tick. */
-  const drew = /** @type {Set<'labels' | 'geometry'>} */ (new Set());
+  /** The graph canvases the callback drew on, and whether it drew the period tick. */
+  const drawn = /** @type {Set<unknown>} */ (new Set());
   let tick = false;
   let transferred = false;
   const w =
@@ -90,14 +91,15 @@ export const P1 = () => {
     transferred = true;
     return transfer.call(this);
   };
-  /** @param {unknown} self @param {'labels' | 'geometry'} layer */
-  const note = (self, layer) => {
-    const place = placeOf(/** @type {{ canvas?: unknown }} */ (self).canvas);
-    if (place === 'graph') drew.add(layer);
+  /** @param {unknown} self */
+  const note = (self) => {
+    const { canvas } = /** @type {{ canvas?: unknown }} */ (self);
+    const place = placeOf(canvas);
+    if (place === 'graph') drawn.add(canvas);
     else if (place === 'tick') tick = true;
   };
-  /** @param {unknown} ctor @param {string[]} names @param {'labels' | 'geometry'} layer */
-  const wrap = (ctor, names, layer) => {
+  /** @param {unknown} ctor @param {string[]} names */
+  const wrap = (ctor, names) => {
     if (typeof ctor !== 'function') return;
     const proto = /** @type {Record<string, unknown>} */ (
       /** @type {{ prototype: unknown }} */ (ctor).prototype
@@ -106,12 +108,12 @@ export const P1 = () => {
       const original = proto[name];
       if (typeof original !== 'function') continue;
       proto[name] = function (/** @type {unknown[]} */ ...args) {
-        note(this, layer);
+        note(this);
         return /** @type {(...a: unknown[]) => unknown} */ (original).apply(this, args);
       };
     }
   };
-  wrap(window.CanvasRenderingContext2D, ['fillRect', 'clearRect', 'fillText'], 'labels');
+  wrap(window.CanvasRenderingContext2D, ['fillRect', 'clearRect', 'fillText']);
   const glDraws = [
     'clear',
     'drawArrays',
@@ -119,11 +121,8 @@ export const P1 = () => {
     'drawArraysInstanced',
     'drawElementsInstanced',
   ];
-  wrap(window.WebGLRenderingContext, glDraws, 'geometry');
-  wrap(window.WebGL2RenderingContext, glDraws, 'geometry');
-  /** The layers the graph host holds now, off the context registry. */
-  const layers = () =>
-    new Set(contexts.filter((c) => placeOf(c.canvas) === 'graph').map((c) => c.layer));
+  wrap(window.WebGLRenderingContext, glDraws);
+  wrap(window.WebGL2RenderingContext, glDraws);
   // g4i W4: neither canvas may present on a path of its own — read back from the live page.
   w.__budgetPremises = () => {
     const unmet = [];
@@ -174,11 +173,13 @@ export const P1 = () => {
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (callback) =>
     raf((time) => {
-      drew.clear();
+      drawn.clear();
       tick = false;
       const begun = performance.now();
       callback(time);
-      const graph = drew.size > 0 && [...layers()].every((layer) => drew.has(layer));
+      // The host's canvases at the callback's end, off the context registry.
+      const live = contexts.filter((c) => placeOf(c.canvas) === 'graph');
+      const graph = live.length > 0 && live.every((c) => drawn.has(c.canvas));
       if (!graph && !tick) return;
       const at = ++seq;
       // The page records the draw first: the once-only span lands on the first draw the open leg
@@ -196,7 +197,7 @@ export const P1 = () => {
       }
       if (graph) {
         w.__budgetDrawMs.push(performance.now() - begun);
-        w.__budgetDrawLayers.push([at, [...drew].sort().join('+')]);
+        w.__budgetDrawLayers.push([at, [...new Set(live.map((c) => c.layer))].sort().join('+')]);
       }
       performance.mark(`budget:draw:${String(at)}:${String(graph ? w.__budgetGen : -1)}`);
     });

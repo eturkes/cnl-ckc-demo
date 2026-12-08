@@ -20,6 +20,7 @@ export const FAULTS = [
   'no-stroke',
   'edge-colour',
   'dot-colour',
+  'dot-overlap',
   'stale-camera',
   'fan-flat',
   'fan-chords',
@@ -210,6 +211,8 @@ const planted = (
     return lines;
   };
   let path: Op[] = [];
+  /** dot-overlap: the frame's dots drawn so far (centre, radius, fill), reset as each frame opens. */
+  let dotsDrawn: { x: number; y: number; r: number; fill: string }[] = [];
   /** misordered-labels: whether the frame has reached its labels, the label being painted (1-based), and the first label's calls held back. */
   let labelling = false;
   let group = 0;
@@ -312,6 +315,27 @@ const planted = (
     replay(ops);
     real.fill();
     real.fillStyle = colour;
+    if (dots && f === 'dot-overlap' && typeof colour === 'string') {
+      // k3u P12's control: where this fill's dots overlap a dot of another fill, the shared area takes a
+      // colour no draw order gives it.
+      const mine = ops
+        .filter((o) => o.op === 'arc')
+        .map((o) => ({ x: o.args[0] ?? 0, y: o.args[1] ?? 0, r: o.args[2] ?? 0, fill: colour }));
+      for (const d of mine)
+        for (const e of dotsDrawn) {
+          if (e.fill === d.fill || Math.hypot(d.x - e.x, d.y - e.y) >= d.r + e.r) continue;
+          real.save();
+          real.beginPath();
+          real.arc(e.x, e.y, e.r, 0, 2 * Math.PI);
+          real.clip();
+          real.beginPath();
+          real.arc(d.x, d.y, d.r, 0, 2 * Math.PI);
+          real.fillStyle = '#00ff00';
+          real.fill();
+          real.restore();
+        }
+      dotsDrawn.push(...mine);
+    }
   };
   return new Proxy(real, {
     get(target, prop) {
@@ -346,6 +370,7 @@ const planted = (
           // A frame opens: the labels follow the next font set.
           labelling = false;
           group = 0;
+          dotsDrawn = [];
           real.setTransform(a, b, c, d, e, g);
         };
       if (prop === 'fillText' || prop === 'strokeText') {

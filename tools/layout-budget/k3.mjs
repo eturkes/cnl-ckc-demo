@@ -8,6 +8,7 @@ import {
   R6,
   bandCheck,
   bandFaults,
+  beyondClean,
   curveSlabs,
   expectLine,
   legalFans,
@@ -17,6 +18,7 @@ import {
   strokeFaults,
   syntheticScene,
 } from './fidelity.mjs';
+import { rgb, themeTokens } from '../contrast.mjs';
 import { decodePng } from './png.mjs';
 
 /** Directions of the measured line (H, V, rational and diagonal slopes). */
@@ -77,6 +79,90 @@ export const offNear = (keys, width, tip, reach) =>
 /** Graded phases, then the held-out ones (K3b). */
 export const PHASES = Object.freeze([0, 0.5, 0.25, 0.75]);
 
+/**
+ * k3u P6: a candidate cell's C0 verdict. A scene whose rest wait hit its cap is unresolved, never a fail —
+ * K3 admits an arm that redraws every frame, and its remedy is a spike revision — so its faults are set
+ * apart and the cell reads inconclusive unless a resolved case fails.
+ *
+ * @template {{ faults: readonly string[], rest?: 'observed' | 'capped' }} C
+ * @param {readonly C[]} cases
+ * @param {number} unmixed  the mixing reads off their midpoint
+ * @returns {{ verdict: 'pass' | 'fail' | 'inconclusive', failed: C[], capped: C[] }}
+ */
+export const c0Verdict = (cases, unmixed) => {
+  const capped = cases.filter((c) => c.rest === 'capped');
+  const failed = cases.filter((c) => c.rest !== 'capped' && c.faults.length > 0);
+  return {
+    verdict:
+      failed.length > 0 ? 'fail' : unmixed > 0 || capped.length > 0 ? 'inconclusive' : 'pass',
+    failed,
+    capped,
+  };
+};
+
+/**
+ * k3u P7: one control read over its cell's clean cases (`beyondClean`). A control with no graded case, or a
+ * graded case without exactly one clean case of its name and phase, vouches for nothing: each is named in
+ * `vacuous`, never read as passing — a legal positive would otherwise pass on no evidence at all, and two
+ * clean cases leave the pairing arbitrary.
+ *
+ * @template {{ name: string, phase: number, faults: readonly string[], marks: ReadonlyMap<string, readonly number[]> }} C
+ * @param {{ expect: string | null, cases: readonly C[] }} control  `expect` null = a legal positive
+ * @param {readonly { name: string, phase: number, faults: readonly string[], off: ReadonlySet<number> }[]} cleans
+ * @returns {{ graded: { c: C, fired: string[] }[], missed: { c: C, fired: string[] }[], vacuous: string[] }}
+ */
+export const gradeControl = (control, cleans) => {
+  const expect = control.expect === null ? null : new RegExp(control.expect, 'u');
+  const vacuous = control.cases.length === 0 ? ['no graded case'] : [];
+  const graded = control.cases.map((c) => {
+    const matches = cleans.filter((k) => k.name === c.name && k.phase === c.phase);
+    if (matches.length === 0) vacuous.push(`${c.name}@${String(c.phase)} has no clean case`);
+    if (matches.length > 1)
+      vacuous.push(`${c.name}@${String(c.phase)} has ${String(matches.length)} clean cases`);
+    return { c, fired: beyondClean(c, matches.length === 1 ? matches[0] : undefined) };
+  });
+  // A legal positive may add no fault; a planted one must be refused by its predicate.
+  const missed = graded.filter(({ fired }) =>
+    expect === null ? fired.length > 0 : !fired.some((f) => expect.test(f)),
+  );
+  return { graded, missed, vacuous };
+};
+
+/** The C0 predicates no capture here measures (`.agent/contracts/k3u.md` `Unmeasured`): named on every verdict line. */
+export const K3_UNMEASURED = Object.freeze([
+  'caps ≤ 0.45 px',
+  'the continuous centreline/contour maximum ≤ 0.25 px',
+  "one fan assignment per pair across a cell's cameras",
+]);
+
+/**
+ * A candidate cell's C0 verdict line: the cases within K3's bounds, those failing, those left unresolved
+ * by a capped rest, then what C0 leaves unmeasured — so no pass reads as covering it.
+ *
+ * @param {readonly unknown[]} cases
+ * @param {{ failed: readonly { name: string, phase: number }[], capped: readonly { name: string }[] }} read  `c0Verdict`'s
+ */
+export const c0Summary = (cases, read) =>
+  `${String(cases.length - read.failed.length - read.capped.length)}/${String(cases.length)} cases within K3's bounds${read.failed.length === 0 ? '' : `; failing: ${read.failed.map((c) => `${c.name}@${String(c.phase)}`).join(', ')}`}${read.capped.length === 0 ? '' : `; rest: capped (unresolved): ${read.capped.map((c) => c.name).join(', ')}`}; unmeasured: ${K3_UNMEASURED.join('; ')}`;
+
+/** K3's three canvases; with both themes, the six cells a qualification or a contender's pass needs. */
+export const FIDELITY_VIEWPORTS = /** @type {readonly [320, 375, 1152]} */ (
+  Object.freeze([320, 375, 1152])
+);
+
+/**
+ * A development cut of a fidelity run, never a qualification: the scenes alone, one theme, some views,
+ * or viewports short of all three (k3u P11).
+ *
+ * @param {{ scenesOnly: boolean, theme: string | undefined, views: readonly string[] | undefined, viewports: readonly string[] }} cut
+ * @returns {boolean}
+ */
+export const fidelityPartial = ({ scenesOnly, theme, views, viewports }) =>
+  scenesOnly ||
+  theme !== undefined ||
+  views !== undefined ||
+  (viewports.length > 0 && FIDELITY_VIEWPORTS.some((vp) => !viewports.includes(String(vp))));
+
 /** Half the measured line's length between the two points, CSS px: its stroke outruns the 8 middle slabs by ≥ 15 px past the source dot and the head on each canvas. */
 const HALF_CSS = 55;
 const anchorId = /** @type {string} */ (ANCHORS[0]);
@@ -114,8 +200,28 @@ const fixture = (dir, s, half) => {
  *   drawn: (gen: number) => Promise<void>,
  *   save: (name: string, bytes: Uint8Array, ext?: string) => void,
  *   touch?: (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { id: number, x: number, y: number }[]) => Promise<void>,
- * }} Harness  `touch` (K3d) dispatches one touch step, its points in client px
+ *   gold: (name: string) => number[],
+ * }} Harness  `touch` (K3d) dispatches one touch step, its points in client px; `gold` = the cell's
+ *   theme token as [r, g, b] (`themeGold`)
  */
+
+/**
+ * k3u P10: a shipped theme's colour gold, each token read from `src/app.css` (the dark block over the
+ * light one), never from the page under test — a candidate's local override moves its pixels and its
+ * computed token alike, so a gold read off the page cannot see it.
+ *
+ * @param {'light' | 'dark'} theme
+ * @returns {(name: string) => number[]}
+ */
+export const themeGold = (theme) => {
+  const tokens = themeTokens()[theme];
+  return (name) => {
+    const value = tokens.get(name);
+    if (value === undefined)
+      throw new Error(`gold: src/app.css's ${theme} theme defines no ${name}`);
+    return rgb(value, name);
+  };
+};
 
 /**
  * One staged capture: the corners hold the fit, so a scene built at the predicted camera shifts its
@@ -187,12 +293,9 @@ const stage = async (h, sceneOf, { across, phase, key }) => {
       if (i % 4 !== 3 && bytes[i] !== image.rgba[i]) integrity += 1;
     if (bytes.length !== image.rgba.length) integrity = Infinity;
   }
-  const token = (/** @type {string} */ t) => page.evaluate((n) => window.budget.token(n), t);
-  const [edge, surface, dotFill] = await Promise.all([
-    token('--graph-edge'),
-    token('--surface-sunken'),
-    token('--concept-other'),
-  ]);
+  const edge = h.gold('--graph-edge');
+  const surface = h.gold('--surface-sunken');
+  const dotFill = h.gold('--concept-other');
   /** @param {string} id */
   const point = (id) => {
     const n = scene.layout.nodes.find((m) => m.id === id);

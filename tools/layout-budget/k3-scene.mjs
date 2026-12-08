@@ -18,11 +18,12 @@ import {
   legalFans,
   massFaults,
   massOf,
+  overlapCheck,
   solidMisses,
   solidsOf,
   standing,
 } from './fidelity.mjs';
-import { gestureCamera, pointersDown, responseFaults } from './k3-gesture.mjs';
+import { downAt, gestureCamera, responseFaults } from './k3-gesture.mjs';
 import { callFaults, compositeFaults, sheetFaults } from './k3-labels.mjs';
 import { headReach, lengthOf, offNear } from './k3.mjs';
 import { decodePng } from './png.mjs';
@@ -436,7 +437,9 @@ export const views = (s) => {
  *   refuse: (message: string) => never,
  *   save: (name: string, bytes: Uint8Array, ext?: string) => void,
  *   touch?: (type: TouchStep['type'], points: TouchPoint[]) => Promise<void>,
- * }} SceneHarness  `touch` dispatches one touch step, its points in client px
+ *   gold: (name: string) => number[],
+ * }} SceneHarness  `touch` dispatches one touch step, its points in client px; `gold` = the theme's
+ *   token from `src/app.css`, never the page's (k3u P10)
  */
 
 /** R6's slots for every unordered pair of the given lines: k − (n − 1)/2, reverse lines choosable. @param {readonly { id: string, source: string, target: string }[]} lines */
@@ -454,14 +457,16 @@ const pairsOf = (lines) => {
 
 /**
  * The pixels the band leaves to other checks: label ink (alpha > 0 on the reference sheet, dilated
- * 1 px) and overlaps of differently filled dots (+ 1 px).
+ * 1 px) and overlaps of differently filled dots (+ 1 px), which `overlapCheck` grades where no label
+ * covers them (`overlaps`, image indices).
  *
  * @param {{ width: number, height: number, rgba: ArrayLike<number> } | null} sheet
  * @param {{ width: number, height: number }} image
  * @param {readonly { c: { x: number, y: number }, r: number, fill: string }[]} dots
  */
-const exemptOf = (sheet, image, dots) => {
+export const exemptOf = (sheet, image, dots) => {
   const mask = new Uint8Array(image.width * image.height);
+  const lens = new Uint8Array(image.width * image.height);
   if (sheet !== null)
     for (let y = 0; y < sheet.height; y++)
       for (let x = 0; x < sheet.width; x++) {
@@ -507,10 +512,17 @@ const exemptOf = (sheet, image, dots) => {
               Math.hypot(x + 0.5 - a.c.x, y + 0.5 - a.c.y) <= a.r + 1 &&
               Math.hypot(x + 0.5 - b.c.x, y + 0.5 - b.c.y) <= b.r + 1
             )
-              mask[y * image.width + x] = 1;
+              lens[y * image.width + x] = 1;
       }
   }
-  return mask;
+  /** @type {number[]} */
+  const overlaps = [];
+  for (let k = 0; k < lens.length; k++)
+    if (lens[k] === 1) {
+      if (mask[k] === 0) overlaps.push(k);
+      mask[k] = 1;
+    }
+  return { mask, overlaps };
 };
 
 /**
@@ -622,17 +634,21 @@ const cameraGap = (a, b) =>
 /**
  * The page at rest: no frame callback has drawn on a graph canvas for 300 ms — a redraw that follows
  * its input late belongs to the state captured — or 2 s have passed (an arm that redraws every frame).
+ * k3u P6: which of the two it saw, `observed` or `capped`; a capped view is unresolved, and its equal
+ * captures are sampled agreement only, since a periodic image can agree at the instants sampled.
  *
  * @param {import('playwright').Page} page
+ * @returns {Promise<'observed' | 'capped'>}
  */
 const rest = async (page) => {
   let paints = await page.evaluate(() => window.budget.paints());
   for (let waited = 0; waited < 2000; waited += 300) {
     await new Promise((resolve) => setTimeout(resolve, 300));
     const now = await page.evaluate(() => window.budget.paints());
-    if (now === paints) return;
+    if (now === paints) return /** @type {const} */ ('observed');
     paints = now;
   }
+  return /** @type {const} */ ('capped');
 };
 
 /**
@@ -707,8 +723,13 @@ const command = async (h, scene, view, film = false) => {
       );
       // Each step is drawn before the next is sent: no two steps reach the page as one event.
       await page.evaluate(() => window.budget.settled());
+      // k3u P5: each step checked as it lands, the pointers left down at its points — a step lost between
+      // moves can still end on the script's last points.
+      const sent = await page.evaluate((reset) => window.budget.pointerLog(reset), false);
+      if (!downAt(sent, step.type === 'touchEnd' ? [] : step.points))
+        h.refuse(`input: step ${String(i)} was not delivered as commanded`);
       if (!filmed) continue;
-      const moves = (await page.evaluate((reset) => window.budget.pointerLog(reset), false)).length;
+      const moves = sent.length;
       // How soon a frame follows its move is a budget's question (B2), not this one's: half a second.
       await page
         .waitForFunction((n) => window.budget.filmedAt(n), moves, { timeout: 500 })
@@ -717,19 +738,7 @@ const command = async (h, scene, view, film = false) => {
       await page.evaluate((on) => window.budget.film(on), false);
     }
     const log = await page.evaluate((reset) => window.budget.pointerLog(reset), false);
-    // The browser names its pointers itself: the pointers left down are matched to the script's last
-    // points by place (0.01 CSS px).
-    const left = [...pointersDown(log).values()];
     const want = steps.at(-1)?.points ?? [];
-    const delivered =
-      left.length === want.length &&
-      want.every((p) => {
-        const i = left.findIndex((q) => Math.abs(q.x - p.x) <= 0.01 && Math.abs(q.y - p.y) <= 0.01);
-        if (i < 0) return false;
-        left.splice(i, 1);
-        return true;
-      });
-    if (!delivered) h.refuse('input: the touch script was not delivered as commanded');
     camera = gestureCamera(
       camera,
       commanded.kind === 'full'
@@ -739,7 +748,7 @@ const command = async (h, scene, view, film = false) => {
     );
     held = want.length > 0;
   }
-  await rest(page);
+  const rested = await rest(page);
   const release = async () => {
     if (held && touch !== undefined) {
       await touch('touchEnd', []);
@@ -756,6 +765,7 @@ const command = async (h, scene, view, film = false) => {
     lineIds: model.lineIds,
     release,
     response,
+    rest: rested,
   };
 };
 
@@ -767,7 +777,9 @@ const command = async (h, scene, view, film = false) => {
  * @param {SceneHarness} h @param {NetworkScene} scene @param {View} view
  */
 export const sheetOf = async (h, scene, view) => {
-  const { box, camera, release } = await command(h, scene, view);
+  const { box, camera, release, rest: rested } = await command(h, scene, view);
+  // k3u P6: a reference that never rested is no reference for any view graded against it.
+  if (rested === 'capped') h.refuse('input: the reference sheet never came to rest');
   // The sheet stands for the predicted camera: a reference renderer anywhere else is no reference.
   const reported = await h.page.evaluate(() => window.budget.camera());
   if (reported === null || cameraGap(reported, camera) > 1e-6)
@@ -813,7 +825,15 @@ export const sceneCase = async (
   { sheet, pinned, legacy = null, labels = null },
 ) => {
   const { page, dpr } = h;
-  const { box, camera, nodes, lineIds, release, response } = await command(h, scene, view, true);
+  const {
+    box,
+    camera,
+    nodes,
+    lineIds,
+    release,
+    response,
+    rest: rested,
+  } = await command(h, scene, view, true);
   // Each page predicts from its own delivered log: a sheet read elsewhere is no reference for this view.
   if (sheet?.camera !== undefined && cameraGap(sheet.camera, camera) > 1e-6)
     h.refuse('input: the reference sheet was read at another camera');
@@ -916,17 +936,16 @@ export const sceneCase = async (
   if (!Array.isArray(unmet)) h.refuse('input: the page reports no premises');
   const premises = unmet.map(String);
   await release();
-  const token = (/** @type {string} */ t) => page.evaluate((n) => window.budget.token(n), t);
-  const edge = await token('--graph-edge');
-  const surface = await token('--surface-sunken');
+  const edge = h.gold('--graph-edge');
+  const surface = h.gold('--surface-sunken');
   const filled = new Map(scene.network.classes.map((c) => [c.id, c.filled]));
   const classOf = new Map(scene.network.concepts.map((c) => [c.id, c.class]));
   /** @type {Map<string, number[]>} */
   const fills = new Map();
-  const fillOf = async (/** @type {string} */ id) => {
+  const fillOf = (/** @type {string} */ id) => {
     const cls = classOf.get(id) ?? null;
     const name = cls !== null && filled.get(cls) === true ? `--concept-${cls}` : '--concept-other';
-    if (!fills.has(name)) fills.set(name, await token(name));
+    if (!fills.has(name)) fills.set(name, h.gold(name));
     return name;
   };
   const lines = scene.network.lines.filter((l) => lineIds.has(l.id));
@@ -939,13 +958,13 @@ export const sceneCase = async (
       id: n.id,
       c: { x: p.x * dpr, y: p.y * dpr },
       r: radius(n.id) * dpr,
-      fill: await fillOf(n.id),
+      fill: fillOf(n.id),
     });
   }
   const disks = dots.map((d) => /** @type {Primitive} */ ({ kind: 'disk', c: d.c, r: d.r }));
   /** @typedef {ReturnType<typeof legalFans>[number]} Fan */
   const NONE = { forward: [], reverse: [] };
-  const exempt = exemptOf(inked, image, dots);
+  const { mask: exempt, overlaps } = exemptOf(inked, image, dots);
   const dotGroups = [...fills.keys()].map((name) => ({
     name: `dots ${name.slice(2)}`,
     colour: /** @type {number[]} */ (fills.get(name)),
@@ -1173,6 +1192,16 @@ export const sceneCase = async (
   );
   const marks = bandFaults(band);
   faults.push(...marks.keys());
+  const lens = overlapCheck(
+    image,
+    overlaps,
+    dots.map((d) => ({ c: d.c, r: d.r, colour: /** @type {number[]} */ (fills.get(d.fill)) })),
+  );
+  if (lens.keys.length > 0) {
+    const fault = `band dot overlaps: ${String(lens.keys.length)} solid pixels off by up to ${String(lens.worst)} codes, first at ${JSON.stringify(lens.first)}`;
+    faults.push(fault);
+    marks.set(fault, lens.keys);
+  }
   // A line or background miss inside any drawn head's reach is named as the heads': at DPR 1 a head holds
   // few solid pixels and a hub's other lines fill its tip window, so the subject's own tip can stay silent
   // where the heads around it do not.
@@ -1245,6 +1274,7 @@ export const sceneCase = async (
   }
   return {
     key: view.key,
+    rest: rested,
     // The composite: A/A, the legacy bytes and the label overlay read it; the grade reads `image` above.
     image: composite,
     camera,
@@ -1252,7 +1282,8 @@ export const sceneCase = async (
     repeat,
     band,
     marks,
-    off: new Set(band.keys.keys()),
+    off: new Set([...band.keys.keys(), ...lens.keys]),
+    overlaps: lens.graded,
     measured: read.measured,
     tips: read.tips.length,
     fans: Object.fromEntries(fans),
@@ -1288,6 +1319,8 @@ export const K3_SCENE_CONTROLS = Object.freeze({
     views: ['drag-held', 'pinch-out-held'],
   },
   'dot-colour': { expect: /^band dots /u, views: ['fit', 'focus-opioid'] },
+  // k3u P12: an overlap of differently filled dots in a third colour; every cell's fit holds such overlaps.
+  'dot-overlap': { expect: /^band dot overlaps: /u, views: ['fit'] },
   'edge-colour': { expect: /^band edge: /u, views: ['arrow', 'focus-rule'] },
   'no-head': {
     expect: /^(?:(?:arrow|fan26|fan31) tip|heads): /u,

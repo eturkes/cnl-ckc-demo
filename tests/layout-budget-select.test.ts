@@ -6,7 +6,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
 import { BLOCKS, blockOrders, c2Reading, endpointFault } from '../tools/layout-budget/c2.mjs';
-import { pairedContrasts, selectArm, tails } from '../tools/layout-budget/select.mjs';
+import { k5Prefer, pairedContrasts, selectArm, tails } from '../tools/layout-budget/select.mjs';
 import { missedFraction, slotCounts } from '../tools/layout-budget/stats.mjs';
 import { holds } from './support/property';
 
@@ -413,5 +413,14 @@ describe('g4d K4 C2 blocks', () => {
     expect(() => c2Reading([...records, ...records.slice(0, 1)], arms)).toThrow(
       'C2 planned 30 blocks, got 31',
     );
+  });
+});
+
+describe('k3u P8 K5 reads its registered order', () => {
+  it('P8 prefer = the own WebGL2 arm, then sigma.js, whatever order the C2 arms were named in', () => {
+    expect(k5Prefer(['sigma', 'gl2'])).toEqual(['gl2', 'sigma']);
+    expect(k5Prefer(['gl2', 'sigma'])).toEqual(['gl2', 'sigma']);
+    expect(k5Prefer(['sigma'])).toEqual(['sigma']);
+    expect(k5Prefer(['canvas', 'sigma', 'gl2'])).toEqual(['gl2', 'sigma']);
   });
 });

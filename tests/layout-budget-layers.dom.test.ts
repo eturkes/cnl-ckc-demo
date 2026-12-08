@@ -255,6 +255,15 @@ describe('g4i P1 layer gate', () => {
     expect(probe().__budgetDrawLayers).toEqual([[1, 'geometry+labels']]);
   });
 
+  it('k3u P9 the layer log is sorted whatever order the host made its canvases in', () => {
+    const { geometry, labels } = mount(['labels', 'geometry']);
+    frame(() => {
+      geometry?.['clear']?.();
+      labels?.['fillText']?.();
+    });
+    expect(probe().__budgetDrawLayers).toEqual([[1, 'geometry+labels']]);
+  });
+
   it('L5 a tick-only callback adds no graph draw time or layer entry; logs start empty', () => {
     const p = probe() as Probe & { __budgetDrawMs: number[]; __budgetBusyApplied: unknown[] };
     expect([p.__budgetDrawMs, p.__budgetBusyApplied, p.__budgetDrawLayers]).toEqual([[], [], []]);
@@ -510,6 +519,43 @@ describe('g4i W4 premises', () => {
       (document.getElementById('canvas') as HTMLElement).id = 'elsewhere';
       geometry?.['drawArrays']?.();
       labels?.['fillText']?.();
+    });
+    expect(marks(GEN)).toBe(1);
+  });
+
+  it('D9a a canvas that drew and then left the host earns nothing: an emptied host counts no draw', () => {
+    const { labels } = mount(['labels']);
+    frame(() => {
+      labels?.['fillText']?.();
+    });
+    expect(marks(GEN)).toBe(1);
+    frame(() => {
+      labels?.['fillText']?.();
+      (labels as unknown as { canvas: HTMLCanvasElement }).canvas.remove();
+    });
+    expect(marks(GEN)).toBe(1);
+  });
+
+  it('D9a a drawn canvas replaced by an undrawn one of its layer earns nothing', () => {
+    const { labels } = mount(['labels']);
+    frame(() => {
+      labels?.['fillText']?.();
+      (labels as unknown as { canvas: HTMLCanvasElement }).canvas.remove();
+      mount(['labels']);
+    });
+    expect(marks(GEN)).toBe(0);
+  });
+
+  it('D9a every canvas the host holds must draw: one of two geometry canvases is no graph draw', () => {
+    const { geometry } = mount(['geometry']);
+    const { geometry: second } = mount(['geometry']);
+    frame(() => {
+      geometry?.['drawArrays']?.();
+    });
+    expect(marks(GEN)).toBe(0);
+    frame(() => {
+      geometry?.['drawArrays']?.();
+      second?.['drawArrays']?.();
     });
     expect(marks(GEN)).toBe(1);
   });

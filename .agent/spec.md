@@ -630,11 +630,13 @@ variant alike.
   the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit. Timed + fidelity
   runs = `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7`; refuses while the NVIDIA driver is loaded).
   Session 12-08 = the `claude` launcher (GPT lanes + advisor); roster `.scratch/agents/roster.md` (none running).
-  g5 part 1 `5417084` green (run 47988293656, 20 jobs); gtf + cig `5239b43` green (run 47988915912); g5b = part 1's
-  owed passes (Tasks g5). NEXT: k3u part 2 (`.agent/contracts/k3u.md` P5–P12,
-  part 1 `6b54a56` green (run 47985144822); the D9b overlap check, the three `unmeasured` predicates on every C0
-  line + as g4d unit contract rows; at its close
-  one consultant-16 message with every survivor MAIN ruled alone, GI-9's g5 rows included) → requalify + C0 both arms on `:7` with
+  g5b `9d5bd23` green (run 47993210043, 20 jobs). k3u part 1 `6b54a56` green; part 2 (P5–P12 + the unmeasured
+  rows, `.agent/contracts/k3u.md` `## Part 2 landing`, reds `wip/k3u2-red` `9847adf`) = the commit after `9d5bd23`, its
+  gate `pnpm ci:gate k3u2`. BLOCKER for the requalification: glref fails part 1's union band at jointly covered pixels
+  (`k3u.md` `## Development cuts (part 2)`) → NEXT: read `tools/layout-budget/arm-glref.ts`'s blend path + classify the off
+  pixels from `--shots` (joint-only? over-composited?) → glref composites each paint group's union, or a `scientist` rules
+  on GI-6 (patch `wip/k3u-band-joint` `5665b04`) → one consultant-16 message with every survivor MAIN ruled alone
+  (`mnt5-stryker.md` `## k3u` + `## k3u part 2`, GI-9's g5 rows included) → requalify + C0 both arms on `:7` with
   `--keep-traces` (spike tree `wip/g4d-spikes` `d509492` = sigma r2, rebased onto k3u's bytes) → C2 timed (host
   otherwise idle) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the advisor → `Decisions` → the g4d
   unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Worktrees, clean: `g4d-spikes`, `n5` = `wip/g5-page`.
@@ -713,7 +715,8 @@ variant alike.
     keeping them legible.
   - Canvas adapter clauses `pnpm layout:check` leaves ungraded, g5's campaign to grade: pinch, wheel
     zoom, the clamps under input, the tap thresholds (6 px, 600 ms, radius + 6 px), a container
-    resize's refit, `destroy()`.
+    resize's refit, `destroy()`, a `pointercancel` read as a release (`src/network/canvas.ts` `onUp`: a
+    cancelled short touch may read as a tap).
   - Part 1 (`.agent/contracts/g5.md` M1–M16, P1–P13, F1–F3; `wip/g5-page` `b5cc3f5`) landed on `main`; its
     owed passes landed as g5b (`g5.md` `## Part 1 credit (g5b)`: reviewer-35, tester-16's blind suite merged, every
     `model.ts` survivor ruled in `mnt5-stryker.md` `## g5`); the non-author ruling of its open + equivalent rows is

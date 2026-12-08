@@ -117,6 +117,26 @@ export const responseFaults = (captured, frame) => {
 };
 
 /**
+ * k3u P5: whether the pointers still down after `events` sit at `points`, one to one. The browser names
+ * its pointers itself, so they match by place (0.01 CSS px).
+ *
+ * @param {readonly PointerSample[]} events
+ * @param {readonly { x: number, y: number }[]} points
+ */
+export const downAt = (events, points) => {
+  const left = [...pointersDown(events).values()];
+  return (
+    left.length === points.length &&
+    points.every((p) => {
+      const i = left.findIndex((q) => Math.abs(q.x - p.x) <= 0.01 && Math.abs(q.y - p.y) <= 0.01);
+      if (i < 0) return false;
+      left.splice(i, 1);
+      return true;
+    })
+  );
+};
+
+/**
  * The pointers still down after the events, by id.
  *
  * @param {readonly PointerSample[]} events

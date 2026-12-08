@@ -85,6 +85,71 @@ of that cell passed (`.scratch/g4c/g4d/tracecls/`): r2 ×3 on the same bytes, r1
 in the display-period read, not the r2 change (queue row `The display-period read refused a sound page's trace once`,
 `.agent/deferred.md`). The preview is never of record: its bytes predate k3u and its shots exposed both arms.
 
+## Part 2 landing
+
+- **P5** `downAt` (`k3-gesture.mjs`) after each step settles: the pointers left down sit at that step's points, else
+  `input: step <i> was not delivered as commanded`; the final-only check retires, subsumed. F24's "log short of the last
+  move" re-plants: the fake's `drop: 1` cut every read's last event, which the per-step check now refuses at step 0, so
+  the case is `lose: 4` (the last move never reaches the page) → `step 4`; the original check fired
+  `input: the touch script was not delivered as commanded` on `drop: 1` at `9d5bd23`.
+- **P6** `rest()` → `observed | capped`, carried on every scene result; `c0Verdict` (`k3.mjs`) sets a capped case's faults
+  apart → its cell `inconclusive` unless a resolved case fails; a capped view on the Canvas reference exits 3
+  (`input: rest capped on …`), a capped glref view fails the instrument (`c0Counts`: a fixture reads pass or fails),
+  and a reference sheet read where the page never rests is refused (`input: the reference sheet never came to rest`);
+  the log reads `rest: capped (unresolved)` and `sampled agreement only`. `g4d.md` K3d amended.
+- **P7** `gradeControl` (`k3.mjs`): `no graded case` | `<name>@<phase> has no clean case` | `… has <n> clean cases`
+  (D7's one clean case each) → `VACUOUS`, exit 3.
+- **P8** `K5_ORDER` + `k5Prefer` (`select.mjs`). **P9** P1's `drawn` set against the host's live graph canvases at the
+  callback's end, non-empty. **P11** `fidelityPartial` + `FIDELITY_VIEWPORTS` (`k3.mjs`).
+- **P10** `themeGold(theme)` (`k3.mjs`) parses `src/app.css` through `tools/contrast.mjs` `themeTokens`; the harness
+  carries it as `gold`; the page's `budget.token` member leaves; the run record's `edge` and `surface` are the gold.
+- **P12** `overlapCheck` (`fidelity.mjs`) over the overlap pixels `exemptOf` leaves open, label ink excluded: a pixel
+  deeper than `BAND_REACH` inside every dot reaching it reads one of their fills within `BOUNDS.band`, else
+  `band dot overlaps: N solid pixels off …`; its misses join `off` for `beyondClean`. Control `dot-overlap`
+  (`arm-faults.ts`: each overlap of two differently filled dots painted `#00ff00`) on `fit` (`K3_SCENE_CONTROLS`).
+- **Unmeasured** `K3_UNMEASURED` + `c0Summary` (`k3.mjs`) end every candidate C0 verdict line; the g4d unit's rows U1–U5
+  (`g4d.md` `## Production unit rows`).
+
+## Development cuts (part 2)
+
+On the panel display (`:7`, `quiet-run.sh`, `QUIET_NOFREEZE=1`), `--fidelity --scenes-only --viewport 375`, both themes;
+logs `.scratch/g4c/k3u2/devcut/`.
+
+- `--arm canvas`: every scene control refused beyond its clean case (`dot-overlap` 1/1 by `band dot overlaps`),
+  repeatability 26/26, no `input: step`, no `rest: capped`, no `VACUOUS`, no `band dot overlaps` on a clean scene; nominal
+  accuracy off the ideal on whole views as g4h recorded. Exit 3 = `input: mixing`: a `--scenes-only` cut holds no
+  primitive to read the mixing from.
+- `--arm glref`, light: every label, GL and inventory control refused, labels and camera exact; scenes 5/30 within
+  bounds — `band edge`, `band dots`, `heads` at a few pixels a view (2–2,317), 25–29 codes off. The same three views
+  read byte-identical faults at `9d5bd23` (part 1 without part 2) and pass at `0e78b41` (before part 1; band worst 0):
+  part 1's union band (GI-6) refuses the K3 positive where a pixel is covered jointly by two primitives of one colour,
+  which a coverage-antialiased rasterizer composites below the union (two halves ≈ 0.75). **The requalification is blocked**
+  until either glref composites each paint group's union (the ruled contract kept; lean) or a non-author ruling amends
+  GI-6. A band that leaves jointly covered pixels ungraded (`coversRimAlone`) is parked on `wip/k3u-band-joint`
+  `5665b04`: it turns tester-15's three crossing/touching cases and F57 red, so it lands only under such a ruling.
+- `canvas 1152` and `glref 1152` not run: stopped to free `:7` for the discrimination.
+
+## Dot overlaps
+
+Census (`.scratch/g4c/overlap-census.mjs`): the shipped asset's full views by `viewModel` + `zoomOf`, differently filled
+dot pairs within r_a + r_b + 2 device px; px = pixels the P12 rule grades / pixels left open near a contour.
+
+| canvas | fit | zoom1.25 | zoom1.6-off |
+|---|---|---|---|
+| 288 × 320, DPR 2 | 20,070 pairs; 9,127 / 57,622 px | 13,214; 12,577 / 68,690 | 7,762; 16,031 / 75,331 |
+| 343 × 440, DPR 3 | 11,430; 49,111 / 131,469 | 7,301; 68,448 / 142,511 | 4,221; 91,062 / 134,795 |
+| 1152 × 660, DPR 1 | 1,416; 1,733 / 18,128 | 434; 745 / 6,490 | 133; 157 / 2,603 |
+
+Every zoom-1 full view: 0; `refocus` = fit. Focus and gesture views are uncensused (their nodes come from the page). Ruling:
+some views overlap → the some-allowed-foreground rule (P12), never a refusal of the scene.
+
+## Cap firing
+
+`tests/layout-budget-fidelity.test.ts` "k3u cap firing": one straight line at a 200 × 140 fit, its stroke run on through the
+1 CSS px gap to the target dot's rim. DPR 1 and 2: nothing beyond the clean case; DPR 3: `band background` (6 px) +
+`heads`. So the 375 cell refuses a whole-gap overrun and the 320 and 1152 cells pass it: caps stay unmeasured (U1). The
+case pins the grader as it stands, base-green by design: a firing record, uncredited.
+
 ## Red witnesses
 
 - P1: `wt/tester-15` `d13af31`, `pnpm exec vitest run tests/layout-budget-fidelity.blind.test.ts` → 3
@@ -92,4 +157,18 @@ in the display-period read, not the r2 change (queue row `The display-period rea
 - P2: `tests/layout-budget-layers.dom.test.ts` "W4 a layer whose canvas left the host leaves the gate"
   on the unfixed `p1.mjs` → 1 failed (`expected 1 to be 2`); "W4 a host renamed in the callback that
   draws" with the id observation removed → 1 failed (`expected 2 to be 1`).
-
+- Part 2, `wip/k3u2-red`, each rerun from committed state in a worktree: `git checkout <sha> -- tools tests && pnpm
+  exec vitest run <suite> -t '<pattern>'`.
+  - `34ce478` (9d5bd23's harness; P8/P11 after a behaviour-preserving extraction), the layers, select and fidelity suites,
+    `-t 'D9a|k3u P8|k3u P11'` → 5 failed: D9a ×3 (`expected 2 to be 1`, `expected 1 to be +0` ×2), P8
+    (`[ 'sigma', 'gl2' ]`), P11 (`expected false to be true`).
+  - Then each the part 2 tree with one repair undone, fidelity suite: `f1fbb4f` P10 `-t 'k3u P10 the colour gold is the
+    shipped'` → 1 failed (`expected [] to deeply equal [ StringMatching ]`); `21d092c` P12 `-t 'k3u P12'` → 2 failed (a
+    third colour and both dots left out grade `[]`); `a941c3f` P5 `-t 'k3u P5'` → 1 failed (`promise resolved … instead of
+    rejecting`); `04abcfe` P6 `-t 'saw P6'` → 2 failed (`rest` undefined; `verdict: 'fail'` for `'inconclusive'`); `c85cd23`
+    P7 `-t 'k3u P7'` → 1 failed (`expected [] … [ 'no graded case' ]`); `1f55a38` unmeasured `-t 'every C0 verdict line'` →
+    1 failed (`3/4` for `2/4`, no unresolved, no unmeasured); `18d6e73` P6's sheet edge `-t 'P6 a reference sheet read where
+    the page never rests'` → 1 failed (`promise resolved … instead of rejecting`); `9847adf` P7's duplicate edge `-t 'k3u P7'`
+    → 1 failed (`[ +0, [] ]` for `[ +0, [ 'fit@0 has 2 clean cases' ] ]`).
+  - New pure code whose base has no such export (`themeGold`, the `c0Verdict` table rows past P6's, `gradeControl`'s sound
+    rows, `downAt`, `overlapCheck`) takes its credit from `pnpm stryker` (`mnt5-stryker.md` `## k3u part 2`).

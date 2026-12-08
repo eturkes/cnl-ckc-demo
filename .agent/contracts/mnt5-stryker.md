@@ -1292,3 +1292,47 @@ collection failures, 4 uncovered), is superseded: g5b moved the file.
 | V19 | model.ts:583:43 isoDate | StringLiteral | `padStart(8, '0')` → `padStart(8, "")` | survived | equivalent: a supersession date is an 8-digit `yyyymmdd` (g2), so nothing pads |
 | V20 | model.ts:618:33 groupsOf | ConditionalExpression | `r.form === 'line'` → `true` | survived | equivalent: a loop's source is `null`, never the concept |
 | V21 | model.ts:640:3 classFill | ConditionalExpression | `id !== null` → `true` | survived | equivalent: `filled` holds class ids alone, so `filled.has(null)` is false either way |
+
+## k3u part 2 — P5–P12's grader code (`.agent/contracts/k3u.md` `## Part 2 landing`)
+
+Runs, `pnpm stryker` with `STRYKER_SUITE`, `STRYKER_TESTNAME` and `STRYKER_MUTATE` as named; alone unless stated.
+
+- A: `tests/layout-budget-layers.dom.test.ts` over `p1.mjs`'s changed lines: 31 killed, 1 survived — `p1.mjs:200:40`
+  `.sort()` removed, the layer log in the order the host made its canvases (P9 moved the log from draw order to
+  that order, so L2's draw-order case no longer reached the sort) → specified: "k3u P9 the layer log is sorted whatever
+  order the host made its canvases in"; A2 after it: 32 killed.
+- B: `tests/layout-budget-select.test.ts` `-t 'k3u P8'` over `select.mjs:98–105`: 6 killed.
+- C: `tests/layout-budget-fidelity.test.ts` `-t 'k3u|F24'` over the new functions, 427 mutants, run beside other vitest
+  runs: its 17 timeouts are uncredited and every unkilled line was replayed.
+- D: the whole fidelity suite over every unkilled line of C plus P6's and P7's edge lines, 310 mutants: 217 killed,
+  76 survived, 17 timeout.
+- E: `-t 'k3u'` over D's survivor lines once the cases they asked for landed (`downAt`'s exact 0.01 bound, P7's legal
+  positive with a fault and its doubled clean case, the verdict line's separators, P12's marks and full-ink sheet, the
+  `overlapCheck` and `exemptOf` oracle properties): 146 killed, 40 survived, 17 timeout, 1 no coverage
+  (`k3-scene.mjs:729:52`, killed by F24 in D).
+- F: `-t 'P12 exemptOf|P12 overlapCheck'` once both properties drew near pairs across cell and image edges: 75 killed,
+  22 survived, 18 timeout. A mutant F left (`k3-scene.mjs:487:31`, a dot's cells from its far edge) failed the
+  property at `PROPERTY_RUNS=3000`; its shrunk counterexample, its x mirror, two pairs overlapping within 2 px of a
+  cell edge and two on the image's last column and row are pinned in the property's case.
+- G: `-t 'P12 exemptOf'` over `k3-scene.mjs:486–493` after the pinned pairs: 13 killed, 4 survived (K2, K3), 2 timeout.
+- H: `-t 'P12 exemptOf'` over `k3-scene.mjs:502–510` after the two edge pairs: 21 killed, 7 survived (K5), 2 timeout.
+
+Timeouts, every run alone: reversed loop counters (`cy--`, `cx--`, `x--`, `y--`, `dx--`, `dy--`, `k--`, `c--`,
+`waited -= 300`) and loop ends multiplied by 32 (`(d.c.y ± reach) * 32`) = hangs; a sign flip inside a distance
+(`x + d.c.x`, `x + 0.5 + a.c.x`) fails the oracle property, whose shrink outruns Stryker's timeout.
+
+Survivors after G, ruled by MAIN alone (the non-author ruling rides consultant-16's batch):
+
+| id | site | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| K1 | fidelity.mjs:785:21, 786:47 overlapCheck; k3-scene.mjs:512:15, 513:15 exemptOf | EqualityOperator | `<=` → `<`, `>=` → `>` | survived ×4 | equivalent: a pixel centre exactly on a reach or contour distance, a set of zero area |
+| K2 | fidelity.mjs:765:26; k3-scene.mjs:487:70, 490:26 | ArithmeticOperator | a cell range's end `(… + reach) / 32` → `* 32` | survived ×3 | equivalent: a superset of cells, slower; the per-pixel test filters |
+| K3 | k3-scene.mjs:493:21 exemptOf | ArithmeticOperator | `cy * 65536 + cx` → `- cx`, `cy / 65536` | survived ×2 | equivalent: keys that merge cells add candidate pairs only |
+| K4 | k3-scene.mjs:498:9, 500:23 exemptOf | ConditionalExpression, MethodExpression | `list.length < 2` → `false`; `list.slice(i + 1)` → `list` | survived ×2 | equivalent: a one-dot list holds no pair; a pair read twice, or a dot with itself (one fill), marks the same pixels |
+| K5 | k3-scene.mjs:502:45, 503:59, 504:21, 504:44, 505:24, 506:11, 507:21 exemptOf | MethodExpression, ArithmeticOperator | the clip box widened on a side the clamp or the typed array still bounds | survived ×7 | equivalent: wider boxes are filtered by the per-pixel test; rows above 0 or at `image.height` and beyond index outside the array, whose writes are dropped (the column past `image.width - 1` wraps, which the pinned edge pair refuses) |
+| K6 | k3-scene.mjs:471:21, 476:23, 477:23, 478:27, 478:56 exemptOf | EqualityOperator, ArithmeticOperator, ConditionalExpression | a sheet row past its end; `x - dx`, `y - dy`; `Y >= 0` → `true`; `Y < image.height` → `true`, `<=` | survived ×6 | equivalent: an unread alpha reads 0; the dilation is symmetric; out-of-range rows index outside the array |
+| K7 | k3-scene.mjs:520:19 exemptOf | EqualityOperator | `k < lens.length` → `<=` | survived | equivalent: `lens[length]` is undefined, never 1 |
+| K8 | k3-scene.mjs:729:25, 729:39 command | ConditionalExpression, StringLiteral | `step.type === 'touchEnd'` → `false`, `''` | survived ×2 | equivalent under `TouchStep` (a touchEnd holds no point), so its points are `[]` either way |
+| K9 | k3-scene.mjs:644:36, 645:24 rest | ArrowFunction, EqualityOperator | the first paint read → `undefined`; `waited < 2000` → `<=` | survived ×2 | open: one more 300 ms window before the first comparison, or before the cap (2.1 → 2.4 s); the contract fixes a 2 s cap, not its window count |
+| K10 | k3.mjs:115:78 gradeControl | StringLiteral | `'u'` → `''` | survived | equivalent for every declared `expect`: ASCII patterns with no `\u{…}`, astral or case-fold difference |
+

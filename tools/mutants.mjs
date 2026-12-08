@@ -2503,8 +2503,8 @@ export const MUTANTS = [
     edits: [
       {
         path: 'tools/layout-budget/p1.mjs',
-        old: '[...layers()].every((layer) => drew.has(layer))',
-        new: '[...layers()].some((layer) => drew.has(layer))',
+        old: 'live.length > 0 && live.every((c) => drawn.has(c.canvas))',
+        new: 'live.length > 0 && live.some((c) => drawn.has(c.canvas))',
       },
     ],
     check: {

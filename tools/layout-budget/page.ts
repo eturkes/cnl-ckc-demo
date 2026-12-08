@@ -686,19 +686,6 @@ const api = {
     new Promise<void>((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
     }),
-  /** g4d K3: a CSS custom property's resolved colour as [r, g, b] (token values are the gold). */
-  token: (name: string) => {
-    const probe = document.createElement('div');
-    probe.style.color = `var(${name})`;
-    host.append(probe);
-    const rgb =
-      getComputedStyle(probe)
-        .color.match(/[\d.]+/gu)
-        ?.slice(0, 3)
-        .map(Number) ?? [];
-    probe.remove();
-    return rgb;
-  },
   /** Resolves with the full view's generation once the adapter holds it. */
   opened: async () => (opened === null ? Promise.reject(new Error('not opened')) : opened),
   info: () => {

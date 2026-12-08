@@ -37,7 +37,7 @@ import {
   slotCounts,
 } from './layout-budget/stats.mjs';
 import { BLOCKS, blockOrders, c2Reading, endpointFault } from './layout-budget/c2.mjs';
-import { selectArm } from './layout-budget/select.mjs';
+import { k5Prefer, selectArm } from './layout-budget/select.mjs';
 import {
   CLOCK_MAP,
   clockMap,
@@ -56,11 +56,17 @@ import {
   K3_FAN_CONTROLS,
   K3_INVENTORY_CONTROLS,
   PHASES,
+  FIDELITY_VIEWPORTS,
   fanCase,
+  c0Summary,
+  c0Verdict,
+  fidelityPartial,
+  gradeControl,
   inventoryCase,
   primitiveCase,
+  themeGold,
 } from './layout-budget/k3.mjs';
-import { beyondClean, faultKey } from './layout-budget/fidelity.mjs';
+import { faultKey } from './layout-budget/fidelity.mjs';
 import {
   K3_GL_CONTROLS,
   K3_LABEL_CONTROLS,
@@ -100,7 +106,6 @@ const VIEWPORTS = /** @type {const} */ ({
   1152: { viewport: { width: 1280, height: 800 }, dpr: 1, canvas: { w: 1152, h: 660 } },
 });
 /** K3 grades every canvas the renderer contract names (`g4.md` R1–R6); budgets run on the phones. */
-const FIDELITY_VIEWPORTS = /** @type {const} */ ([320, 375, 1152]);
 const PLAN = {
   B1: 60,
   B2: 30,
@@ -2320,14 +2325,21 @@ const writeRecord = () => {
  */
 const fidelity = async () => {
   if (PARTIAL)
-    log('fidelity: development run (--scenes-only, --theme or --views): never a qualification');
+    log(
+      'fidelity: development run (--scenes-only, --theme, --views or a --viewport cut): never a qualification',
+    );
   for (const vp of viewports) for (const theme of THEMES) await fidelityCell(vp, theme);
 };
 
 /** Development cuts of a fidelity run (never a qualification): one theme, some scene views, the scenes alone. */
 const themeCut = value('--theme');
 const viewCut = value('--views')?.split(',');
-const PARTIAL = flag('--scenes-only') || themeCut !== undefined || viewCut !== undefined;
+const PARTIAL = fidelityPartial({
+  scenesOnly: flag('--scenes-only'),
+  theme: themeCut,
+  views: viewCut,
+  viewports: list('--viewport'),
+});
 
 /** K3's whole scenes: the shipped assets this tree built, their in-situ subjects and the view script. */
 const assets = loadAssets(ROOT);
@@ -2347,6 +2359,7 @@ if (THEMES.length === 0) fatal(`--theme ${String(themeCut)} is no shipped theme 
 /** @param {Viewport} vp @param {(typeof THEMES)[number]} theme */
 const fidelityCell = async (vp, theme) => {
   const cell = `${String(vp)} ${theme}${PARTIAL ? ' [development run]' : ''}`;
+  const gold = themeGold(theme);
   const b = await batch(
     `fidelity ${campaignArm} ${cell}`,
     vp,
@@ -2370,10 +2383,6 @@ const fidelityCell = async (vp, theme) => {
         );
         try {
           await opened(page, cdp, vp);
-          if (tokens.edge.length === 0) {
-            tokens.edge = await page.evaluate(() => window.budget.token('--graph-edge'));
-            tokens.surface = await page.evaluate(() => window.budget.token('--surface-sunken'));
-          }
           /** @type {import('./layout-budget/k3.mjs').Harness} */
           const h = {
             page,
@@ -2387,6 +2396,7 @@ const fidelityCell = async (vp, theme) => {
               throw new Refusal(message);
             },
             integrity: arm === 'canvas',
+            gold,
             drawn: (gen) => drawn(page, gen),
             // K3d: one trusted touch step; the page logs the pointer events it delivers.
             touch: async (type, points) => {
@@ -2430,8 +2440,8 @@ const fidelityCell = async (vp, theme) => {
         return results;
       };
       const allFans = /** @type {(keyof typeof FANS)[]} */ (Object.keys(FANS));
-      /** @type {{ edge: number[], surface: number[] }} */
-      const tokens = { edge: [], surface: [] };
+      // The record names the gold every case of the cell graded against (k3u P10: `src/app.css`'s own).
+      const tokens = { edge: gold('--graph-edge'), surface: gold('--surface-sunken') };
       // `--scenes-only`: a development run of the whole-scene part alone (never a qualification).
       const scenesOnly = flag('--scenes-only');
       const positives = scenesOnly
@@ -2609,35 +2619,25 @@ const fidelityCell = async (vp, theme) => {
     );
   for (const c of unit.scenePositives)
     log(
-      `fidelity ${campaignArm} ${cell} scene ${c.key}: ${c.faults.length === 0 ? 'pass' : c.faults.slice(0, 6).join('; ')} (camera off ${c.cameraOff.toExponential(1)}; repeat ${String(c.repeat)}; band worst ${String(c.band.worst)} over ${String(c.band.solid)} solid px, ${String(c.exempted)} exempt; ${String(c.measured)} subject slabs, ${String(c.tips)} tips${c.subjectFan === null ? '' : `, read under fan ${c.subjectFan}`}${c.labels === null ? '' : `; labels: sheet ${c.labels.sheet.length === 0 ? 'equal' : 'OFF'}, calls ${c.labels.calls.length === 0 ? 'equal' : 'OFF'}, composite ${c.labels.composite === null ? 'unread' : `${String(c.labels.composite.differ)} px differ from the native overlay, ${String(c.labels.composite.over)} past 1 code (worst ${String(c.labels.composite.worst)})`}`}${c.response === null ? '' : `; response frame: ${String(c.response.differ)} px differ from the capture, ${String(c.response.over)} past 1 code (worst ${String(c.response.worst)})`}${c.compatibility === null ? '' : `; legacy: ${String(c.compatibility.differ)} px differ from the Canvas 2D capture by up to ${String(c.compatibility.worst)} codes`})`,
+      `fidelity ${campaignArm} ${cell} scene ${c.key}: ${c.rest === 'capped' ? 'rest: capped (unresolved)' : c.faults.length === 0 ? 'pass' : c.faults.slice(0, 6).join('; ')}${c.rest === 'capped' && c.faults.length > 0 ? ` [${c.faults.slice(0, 6).join('; ')}]` : ''} (camera off ${c.cameraOff.toExponential(1)}; repeat ${String(c.repeat)}${c.rest === 'capped' ? ', sampled agreement only' : ''}; band worst ${String(c.band.worst)} over ${String(c.band.solid)} solid px, ${String(c.exempted)} exempt; ${String(c.measured)} subject slabs, ${String(c.tips)} tips${c.subjectFan === null ? '' : `, read under fan ${c.subjectFan}`}${c.labels === null ? '' : `; labels: sheet ${c.labels.sheet.length === 0 ? 'equal' : 'OFF'}, calls ${c.labels.calls.length === 0 ? 'equal' : 'OFF'}, composite ${c.labels.composite === null ? 'unread' : `${String(c.labels.composite.differ)} px differ from the native overlay, ${String(c.labels.composite.over)} past 1 code (worst ${String(c.labels.composite.worst)})`}`}${c.response === null ? '' : `; response frame: ${String(c.response.differ)} px differ from the capture, ${String(c.response.over)} past 1 code (worst ${String(c.response.worst)})`}${c.compatibility === null ? '' : `; legacy: ${String(c.compatibility.differ)} px differ from the Canvas 2D capture by up to ${String(c.compatibility.worst)} codes`})`,
     );
   for (const c of unit.inventory)
     log(
       `fidelity ${campaignArm} ${cell} ${c.name}: ${c.faults.length === 0 ? 'pass' : c.faults.join('; ')} (submitted vertices without, with, with its twin: ${c.counts.map(String).join(', ')})`,
     );
   const pixelCases = [...unit.positives, ...unit.fanPositives, ...unit.scenePositives];
-  /** Every graded case: the captures, then the inventory (no capture). @type {{ name: string, phase: number, faults: string[], off: ReadonlySet<number> }[]} */
+  /** Every graded case: the captures, then the inventory (no capture). @type {{ name: string, phase: number, faults: string[], off: ReadonlySet<number>, rest?: 'observed' | 'capped' }[]} */
   const cases = [...pixelCases, ...unit.inventory];
   const failed = cases.filter((c) => c.faults.length > 0);
   // A control fires only beyond its clean case (same fixture, phase and cell; `beyondClean`, scientist-7
   // S4): a reference that already misses a predicate there cannot vouch for that predicate's firing.
   for (const control of unit.controls) {
-    const expect = control.expect === null ? null : new RegExp(control.expect, 'u');
-    const graded = control.cases.map((c) => ({
-      c,
-      fired: beyondClean(
-        c,
-        cases.find((clean) => clean.name === c.name && clean.phase === c.phase),
-      ),
-    }));
-    // A null expectation is a legal-permutation positive: no case may add a fault.
-    const missed = graded.filter(({ fired }) =>
-      expect === null ? fired.length > 0 : !fired.some((f) => expect.test(f)),
-    );
+    const expect = control.expect;
+    const { graded, missed, vacuous } = gradeControl(control, cases);
     log(
-      `fidelity control ${cell} ${control.fault}: ${String(graded.length - missed.length)}/${String(graded.length)} ${expect === null ? 'passed as legal' : `refused by /${control.expect ?? ''}/ beyond the clean case`}${missed.length === 0 ? '' : ` — MISSED ${missed.map(({ c, fired }) => `${c.name}@${String(c.phase)} [${fired.slice(0, 4).join('; ') || 'nothing beyond the clean case'}]`).join(', ')}`}`,
+      `fidelity control ${cell} ${control.fault}: ${String(graded.length - missed.length)}/${String(graded.length)} ${expect === null ? 'passed as legal' : `refused by /${expect}/ beyond the clean case`}${missed.length === 0 ? '' : ` — MISSED ${missed.map(({ c, fired }) => `${c.name}@${String(c.phase)} [${fired.slice(0, 4).join('; ') || 'nothing beyond the clean case'}]`).join(', ')}`}${vacuous.length === 0 ? '' : ` — VACUOUS: ${vacuous.join('; ')}`}`,
     );
-    if (missed.length > 0) controlFailed = true;
+    if (missed.length > 0 || vacuous.length > 0) controlFailed = true;
   }
   if (
     campaignArm === 'canvas' &&
@@ -2667,6 +2667,14 @@ const fidelityCell = async (vp, theme) => {
       (c) => c.repeat !== 0 || (c.integrity !== null && c.integrity !== 0),
     );
     if (path.length > 0) controlFailed = true;
+    // k3u P6: the reference draws on demand; a view it never let rest leaves every comparison unresolved.
+    const restless = unit.scenePositives.filter((c) => c.rest === 'capped');
+    if (restless.length > 0) {
+      log(
+        `fidelity canvas ${cell}: input: rest capped on ${restless.map((c) => c.key).join(', ')}`,
+      );
+      controlFailed = true;
+    }
     recordClaim(
       `C0 canvas repeatability ${cell}`,
       {
@@ -2687,7 +2695,8 @@ const fidelityCell = async (vp, theme) => {
     );
     return;
   }
-  const verdict = failed.length > 0 ? 'fail' : unmixed.length > 0 ? 'inconclusive' : 'pass';
+  const read = c0Verdict(cases, unmixed.length);
+  const verdict = read.verdict;
   const counts = c0Counts(campaignArm, verdict);
   if (counts.instrument) controlFailed = true;
   recordClaim(
@@ -2695,7 +2704,7 @@ const fidelityCell = async (vp, theme) => {
     {
       verdict,
       control: counts.control,
-      summary: `${summary}${failed.length === 0 ? '' : `; failing: ${failed.map((c) => `${c.name}@${String(c.phase)}`).join(', ')}`}`,
+      summary: c0Summary(cases, read),
     },
     true,
   );
@@ -3218,7 +3227,7 @@ const c2 = async () => {
   const choice =
     reading.conclusion === null && qualified.length > 0
       ? selectArm(reading.contrasts, qualified, {
-          prefer: c2Arms,
+          prefer: k5Prefer(c2Arms),
           oneSurface: list('--one-surface'),
         })
       : null;

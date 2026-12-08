@@ -103,7 +103,9 @@ pass, the independent appraisal owed (review GI-4):
   as commanded refuses `input:`. Held and settled captures, a resize, a view change, the tallest block
   panned to its last reading. **Response frame**: the first frame callback that paints any graph canvas
   after the last pointer move is kept as the host shows it and must equal the capture taken at rest
-  (no graph paint for 300 ms, 2 s cap) within 1 code a channel, P1's premises read at that draw. Limits: a
+  (no graph paint for 300 ms) within 1 code a channel, P1's premises read at that draw. A view whose wait
+  reaches the 2 s cap reads `rest: capped`: unresolved, never a fail, its equal captures sampled agreement
+  only (k3u P6). Limits: a
   draw outside a frame callback is never filmed; a refinement later than the rest wait is outside the
   capture.
 - **GL inventory (K3e).** A coincident twin must add exactly the GL submission its original added (a line,
@@ -202,6 +204,19 @@ checker's final bytes; no run of record exists on them yet.
 
 Revision 2 was not run again on the repaired gold. K2's notes sit in `.scratch/g4c/g4d-k2-notes.md` (gl2
 handles no `webglcontextlost`: an item of the unit's contract).
+
+## Production unit rows (owed by the g4d unit)
+
+What C0 leaves unmeasured (k3u `Unmeasured`, named on every C0 verdict line by `K3_UNMEASURED`) and the spike review's
+leads, each a contract row of the g4d production unit, graded where its one arm makes a submitted-geometry witness feasible:
+
+| id | row | why C0 cannot grade it |
+|---|---|---|
+| U1 | caps ≤ 0.45 px (Q17) | the cap sits under the head's tip; a full 1 CSS px overrun to the target's rim is refused at DPR 3 alone (k3u `## Cap firing`) |
+| U2 | the continuous centreline/contour maximum ≤ 0.25 px (Q17) | the slab centre bound is a per-slab mean over 8 CSS px |
+| U3 | one fan assignment per pair across a cell's cameras (Q4) | per-pair pins and marginal intersections prove no joint assignment; spike witness = a source read (both adapters compute bends from the model and line membership at view preparation) |
+| U4 | no comment or commit claims a MIN/MAX blend joins coverages as a union (R33-1) | gl2 r3's MIN/MAX = max(a, b); r2 vs r3 is decided by C0 of record |
+| U5 | a DPR-only change rebuilds both backings; gl2 recovers from a lost context (R33-3) | the ResizeObserver sees no CSS size change; K2 runs a static profile |
 
 ## Red witnesses (g4h)
 
