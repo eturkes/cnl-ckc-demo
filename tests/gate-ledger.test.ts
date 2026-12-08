@@ -4,7 +4,7 @@
 // hold the ledger's contract over generated rows; L1–L6 pin named cases.
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -243,6 +243,26 @@ const folded = (row: Record<(typeof COLUMNS)[number], string>) =>
   Object.fromEntries(COLUMNS.map((column) => [column, fold(row[column])]));
 
 describe('gate ledger properties', () => {
+  it("L7 a same-size edit in the index's own second moves the tree id", () => {
+    // Git trusts a cached stat only for an entry older than the index file (racy git). Every time
+    // is pinned to one whole second S in the past: the edit keeps a.txt's size, inode and mtime,
+    // ctime goes untrusted, and the real index carries S, so a racy check alone can see the edit.
+    const repo = join(DIR, 'racy');
+    const git = (...args: string[]) =>
+      execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim();
+    execFileSync('git', ['init', '-q', repo]);
+    git('config', 'core.trustctime', 'false');
+    const second = Math.floor(Date.now() / 1000) - 60;
+    const file = join(repo, 'a.txt');
+    writeFileSync(file, 'one\n');
+    utimesSync(file, second, second);
+    git('add', '-A');
+    utimesSync(join(repo, '.git', 'index'), second, second);
+    const before = treeOf(repo);
+    writeFileSync(file, 'two\n');
+    utimesSync(file, second, second);
+    expect(treeOf(repo)).not.toBe(before);
+  });
   it('P1 every row written reads back as written, each cell folded', () => {
     holds(
       fc.property(fc.array(anyRow, { maxLength: 6 }), (rows) => {

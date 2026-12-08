@@ -629,6 +629,7 @@ variant alike.
   the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit. Timed + fidelity
   runs = `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7`; refuses while the NVIDIA driver is loaded).
   Session 12-08 = the `claude` launcher (GPT lanes + advisor); roster `.scratch/agents/roster.md` (none running).
+  g5 part 1 `5417084` green (run 47988293656, 20 jobs; ci:gate itself re-read the red run, see Tasks cig).
   NEXT: g5 part 1's owed passes (Tasks g5) → k3u part 2 (`.agent/contracts/k3u.md` P5–P12,
   part 1 `6b54a56` green (run 47985144822); the D9b overlap check, the three `unmeasured` predicates on every C0
   line + as g4d unit contract rows; at its close
@@ -663,6 +664,13 @@ variant alike.
   static mutant. Fix: a file-level hook marks the left-out cases and each suite they empty `skip` before the file's
   suites start, as vitest's own name filter does. Accept: `tests/stryker-config.test.ts` SK4 (seen red on
   `c78f4ef`'s setup) + SK3, Stryker credit over `narrow.mjs`. `pnpm ci:gate skf2`.
+- [ ] gtf gate defect: the step ledger's tree id missed a same-size edit made in the real index's own second —
+  `workingTree` (`tools/gate-ledger.mjs`) copied the index with a fresh mtime, so git trusted every cached
+  stat (racy git); CI run 47987531741 read `tests/gate-ledger.test.ts` L5 red on `5417084`. Fix: the copy keeps
+  the real index's stamp, 1 µs early. Accept: L7 (every time pinned to one past second), seen red.
+- [ ] cig gate defect: `pnpm ci:gate` rerun on an unchanged commit watched that commit's earlier red run — its run
+  lookup listed runs by branch + commit before GitHub listed the new push's run. Fix: the runs listed before the
+  push are excluded. Accept: `tests/ci-gate.test.ts` "a rerun of an unchanged commit …", seen red.
 - [ ] k3u `kernel` K3 grader repairs before the C0 of record (`.agent/contracts/k3u.md`, review GI-4…GI-7), a grader
   change in its own unit: part 1 = the band on each group's union (GI-6), P1's place cache following the DOM (GI-7),
   GI-5's missing cases F51–F55 + tester-15's blind suite; part 2 (ruled after scientist-8 r2) = P5–P12: delivery step
@@ -753,3 +761,4 @@ IMPLEMENT — the graph overhaul, with scope exclusions and superseded statement
 > How far the overhaul may go: Everything open
 > Against n30: Close n30, then graph; at the n30 IMPLEMENT paste: Route to graph PROTOTYPE now
 Suspended: MAINTAIN — the whole product, free-text intake and answer-panel annotations folded in
+

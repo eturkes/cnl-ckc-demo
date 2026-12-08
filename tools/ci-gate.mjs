@@ -12,6 +12,7 @@ import { ROOT } from './kb/paths.mjs';
 const WORKFLOW = 'Gate fan-out';
 // How long GitHub may take to list the push's run; `CI_GATE_FIND_MS` shortens it for the suite.
 const FIND_MS = Number(process.env.CI_GATE_FIND_MS ?? 120_000);
+const POLL_MS = Number(process.env.CI_GATE_POLL_MS ?? 3000);
 
 /** @param {string} command @param {string[]} args @returns {string} */
 const run = (command, ...args) =>
@@ -53,26 +54,31 @@ const recorded = (red, act) => {
     throw cause;
   }
 };
-recorded('push failed', () => run('git', 'push', '-f', 'origin', `HEAD:refs/heads/${branch}`));
-
 /**
- * The fan-out run this push started, once GitHub lists it. Matched by workflow NAME: `--workflow`
- * resolves a file on the default branch alone, so a unit that adds or renames it would go unfound.
+ * The fan-out runs of this commit on the branch. Matched by workflow NAME: `--workflow` resolves a
+ * file on the default branch alone, so a unit that adds or renames it would go unfound.
  *
- * @returns {number | undefined}
+ * @returns {number[]}
  */
-const find = () => {
+const listRuns = () => {
   const listed = run(
     'gh',
     ...['run', 'list', '--branch', branch, '--commit', sha, '--event', 'push'],
     ...['--json', 'databaseId,workflowName'],
     ...['-q', `.[] | select(.workflowName == "${WORKFLOW}") | .databaseId`],
   );
-  return listed === '' ? undefined : Number(listed.split('\n')[0]);
+  return listed === '' ? [] : listed.split('\n').map(Number);
 };
+// A rerun of an unchanged commit lists its earlier runs too, and GitHub lists a push's run a few
+// seconds late, so the run this push started is the first one absent before it.
+const before = new Set(recorded('run list failed', listRuns));
+recorded('push failed', () => run('git', 'push', '-f', 'origin', `HEAD:refs/heads/${branch}`));
+
+/** @returns {number | undefined} */
+const find = () => listRuns().find((listed) => !before.has(listed));
 let id = recorded('run list failed', find);
 for (const deadline = Date.now() + FIND_MS; id === undefined && Date.now() < deadline;) {
-  await new Promise((resolve) => setTimeout(resolve, 3000));
+  await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   id = recorded('run list failed', find);
 }
 if (id === undefined) {

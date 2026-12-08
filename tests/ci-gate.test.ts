@@ -15,7 +15,10 @@ import { ROOT } from '../tools/kb/paths.mjs';
 
 interface Scenario {
   dirty?: boolean;
+  /** `run list` after the push; nothing is listed before it. */
   listed?: string;
+  /** `run list` answers call by call, before and after the push alike; the last one repeats. */
+  lists?: string[];
   watch?: number | 'killed';
   pushFails?: boolean;
   viewRaw?: string;
@@ -35,8 +38,16 @@ appendFileSync(process.env.FAKE_LOG, [require('node:path').basename(process.argv
 const out = (text) => process.stdout.write(text);
 if (args[0] === 'status') out(scenario.dirty ? ' M src/x.ts\\n' : '');
 else if (args[0] === 'push' && scenario.pushFails) process.exit(1);
+else if (args[0] === 'push' && args[1] === '-f') appendFileSync(process.env.FAKE_LOG + '.pushed', '');
 else if (args[0] === 'rev-parse') out('${'a'.repeat(40)}\\n');
-else if (args[1] === 'list') out(scenario.listed ?? '');
+else if (args[1] === 'list') {
+  const fs = require('node:fs');
+  const count = process.env.FAKE_LOG + '.lists';
+  const n = fs.existsSync(count) ? Number(fs.readFileSync(count, 'utf8')) : 0;
+  fs.writeFileSync(count, String(n + 1));
+  if (scenario.lists) out(scenario.lists[Math.min(n, scenario.lists.length - 1)]);
+  else out(fs.existsSync(process.env.FAKE_LOG + '.pushed') ? (scenario.listed ?? '') : '');
+}
 else if (args[1] === 'watch') {
   if (scenario.watch === 'killed') process.kill(process.pid, 'SIGTERM');
   else process.exit(scenario.watch ?? 0);
@@ -60,7 +71,12 @@ const green = {
   ],
 };
 
-const gate = (scenario: Scenario, unit = 'probe', ledgerText = '') => {
+const gate = (
+  scenario: Scenario,
+  unit = 'probe',
+  ledgerText = '',
+  env: Record<string, string> = {},
+) => {
   const log = join(BIN, `calls-${String(Math.random()).slice(2)}.log`);
   const ledger = join(BIN, `ledger-${String(Math.random()).slice(2)}.tsv`);
   writeFileSync(log, '');
@@ -74,6 +90,7 @@ const gate = (scenario: Scenario, unit = 'probe', ledgerText = '') => {
       FAKE_LOG: log,
       CI_GATE_FIND_MS: '1',
       GATE_LEDGER: ledger,
+      ...env,
     },
   });
   const calls = readFileSync(log, 'utf8').split('\n').filter(Boolean);
@@ -99,6 +116,18 @@ describe('ci:gate', () => {
     expect(run.calls).toContain(
       `gh run list --branch ci/probe --commit ${'a'.repeat(40)} --event push --json databaseId,workflowName -q .[] | select(.workflowName == "Gate fan-out") | .databaseId`,
     );
+  });
+
+  it('a rerun of an unchanged commit watches the run its own push started, never an earlier one', () => {
+    // GitHub lists a push's run a few seconds late: the first poll after the push still holds the
+    // red run of this same commit alone.
+    const run = gate({ lists: ['111', '111', '222\n111'], watch: 0, view: green }, 'probe', '', {
+      CI_GATE_FIND_MS: '10000',
+      CI_GATE_POLL_MS: '1',
+    });
+    expect(run.out).toContain('ci:gate ok — run 222:');
+    expect(run.calls.some((call) => call.startsWith('gh run watch 222 '))).toBe(true);
+    expect(run.calls.some((call) => call.startsWith('gh run watch 111 '))).toBe(false);
   });
 
   it('a red run names each red job alone and keeps the branch', () => {

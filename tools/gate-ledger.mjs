@@ -13,6 +13,8 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -167,8 +169,15 @@ export const workingTree = (root = ROOT) => {
         stdio: ['ignore', 'pipe', 'ignore'],
       }).trim(),
     );
-    if (existsSync(real)) copyFileSync(real, index);
-    else git('read-tree', '--empty');
+    if (existsSync(real)) {
+      // Git trusts a cached stat only for an entry older than the index file: a copy stamped now
+      // would read a same-size edit made in the real index's own second as clean. The copy keeps
+      // the real stamp, 1 µs early — a double holds it to ~0.25 µs, and earlier only rehashes more.
+      const { atimeNs, mtimeNs } = statSync(real, { bigint: true });
+      const seconds = (/** @type {bigint} */ ns) => Number(ns / 1000n - 1n) / 1e6;
+      copyFileSync(real, index);
+      utimesSync(index, seconds(atimeNs), seconds(mtimeNs));
+    } else git('read-tree', '--empty');
     git('add', '-A');
     return git('write-tree');
   } catch {
