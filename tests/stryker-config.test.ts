@@ -2,7 +2,15 @@
 // narrow a run and break it: vitest copies a config pattern into its config override, where it outranks the
 // pattern Stryker's runner sets per mutant, so every mutant runs every selected case against a timeout sized
 // for its covering cases alone, and a mutant whose case sits late in a slow file reads `Timeout` before that
-// case starts. The narrowing therefore rides a setup file that skips the cases the pattern leaves out.
+// case starts. The narrowing therefore rides a setup file that marks the cases the pattern leaves out `skip`
+// before the file's suites start, and a suite left with no case to run with them, as vitest's own name filter
+// does: the runner never enters that suite, so an unrelated suite's hooks can neither kill a mutant nor fail a run.
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 interface TestConfig {
@@ -49,4 +57,84 @@ describe('pnpm stryker narrowing', () => {
     expect(leftOut('legal K3', task)).toBe(true);
     expect(leftOut('', task)).toBe(false);
   });
+
+  it('SK3 narrowing marks the cases it leaves out skip, then each suite left with no case to run', async () => {
+    const { narrow } = await import('../tools/mutation/narrow.mjs');
+    type Node = {
+      type: 'test' | 'suite';
+      name: string;
+      mode: string;
+      suite?: Node;
+      tasks?: Node[];
+    };
+    const suite = (name: string, tasks: Node[], mode = 'run'): Node => {
+      const node: Node = { type: 'suite', name, mode, tasks };
+      for (const task of tasks) task.suite = node;
+      return node;
+    };
+    const test = (name: string, mode = 'run'): Node => ({ type: 'test', name, mode });
+    const excluded = suite('excluded', [test('other case'), test('selected case', 'skip')]);
+    const inner = suite('inner', [test('other case')]);
+    const kept = suite('kept', [inner, test('selected case'), test('selected todo', 'todo')]);
+    const empty = suite('empty', []);
+    const file = suite('', [excluded, kept, empty]);
+    narrow('selected case', file);
+    expect(excluded.tasks?.map((task) => task.mode)).toEqual(['skip', 'skip']);
+    expect(excluded.mode).toBe('skip');
+    expect([inner.mode, inner.tasks?.[0]?.mode]).toEqual(['skip', 'skip']);
+    expect(kept.tasks?.map((task) => task.mode)).toEqual(['skip', 'run', 'skip']);
+    expect(kept.mode).toBe('run');
+    expect(empty.mode).toBe('run');
+    expect(file.mode).toBe('run');
+    const queued = suite('queued', [test('selected case', 'queued')]);
+    narrow('selected', queued);
+    expect(queued.mode).toBe('run');
+    narrow('nothing matches', queued);
+    expect(queued.mode).toBe('skip');
+    const lone = { type: 'suite' as const, name: 'lone', mode: 'run' };
+    narrow('nothing matches', lone);
+    expect(lone).toEqual({ type: 'suite', name: 'lone', mode: 'run' });
+  });
+
+  it('SK4 a narrowed run never enters a suite whose cases it leaves out', () => {
+    const root = fileURLToPath(new URL('..', import.meta.url));
+    const out = mkdtempSync(join(tmpdir(), 'stryker-narrow-'));
+    try {
+      const report = join(out, 'report.json');
+      const run = spawnSync(
+        process.execPath,
+        [
+          join(root, 'node_modules/vitest/vitest.mjs'),
+          'run',
+          '--config',
+          join(root, 'tools/mutation/vitest.config.mjs'),
+          '--reporter=json',
+          `--outputFile=${report}`,
+        ],
+        {
+          cwd: root,
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            STRYKER_SUITE: 'tests/fixtures/stryker-narrow.fixture.ts',
+            STRYKER_TESTNAME: 'selected case',
+          },
+        },
+      );
+      const result = JSON.parse(readFileSync(report, 'utf8')) as {
+        testResults: {
+          message: string;
+          assertionResults: { fullName: string; status: string }[];
+        }[];
+      };
+      const [only] = result.testResults;
+      expect(only?.message).toBe('');
+      expect(
+        only?.assertionResults.map(({ fullName, status }) => `${fullName}: ${status}`),
+      ).toEqual(['excluded suite different case: pending', 'kept suite selected case: passed']);
+      expect(run.status).toBe(0);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  }, 30_000);
 });

@@ -639,12 +639,17 @@ variant alike.
   published seed) + K5 statistics (`tools/layout-budget/stats.mjs`: paired block bootstrap, 10,000
   draws, seed 20261117, tails .025/m, −1.00 pp dominance), red-first tests; (5) its Intel panel
   qualification via `quiet-run.sh`. `pnpm ci:gate g4h`.
-- [ ] skf gate defect: `STRYKER_TESTNAME` switches off Stryker's per-mutant case filter — the config's
+- [x] c78f4ef skf gate defect: `STRYKER_TESTNAME` switches off Stryker's per-mutant case filter — the config's
   `testNamePattern` outranks the pattern Stryker's runner sets per mutant, so every mutant runs every
   selected case against a timeout sized for its covering cases (g4h's staged run: 760 false timeouts, 17
   survivors hidden among them). Fix built on `wip/skf-stryker-filter` `566b8c1` (red `c16f8af`): the
   narrowing moves to a setup file that skips the cases left out. Accept: `tests/stryker-config.test.ts` SK1
   (seen red) + SK2, its inventory row, the `pnpm stryker` rule text; lands right after g4h. `pnpm ci:gate skf`.
+- [ ] skf2 gate defect (reviewer-34 SKF-1): skf's setup file skipped a left-out case as it started, so a suite
+  holding none of the selected cases still ran its hooks — an unrelated `beforeAll` could fail the run or kill a
+  static mutant. Fix: a file-level hook marks the left-out cases and each suite they empty `skip` before the file's
+  suites start, as vitest's own name filter does. Accept: `tests/stryker-config.test.ts` SK4 (seen red on
+  `c78f4ef`'s setup) + SK3, Stryker credit over `narrow.mjs`. `pnpm ci:gate skf2`.
 - [ ] g4d `kernel` WebGL geometry layer (user ruling): orientation first — a `researcher` per candidate
   (an own WebGL2 layer, sigma.js), the budget check for spikes (each spike implements the adapter
   `src/network/canvas.ts` exports, timed through the harness's canvas arm) with a `scientist` on the

@@ -1178,3 +1178,7 @@ limit on a small and a large disk, both bounds inclusive). No defect found: gree
 `STRYKER_SUITE=tests/stryker-config.test.ts STRYKER_MUTATE=tools/mutation/narrow.mjs pnpm stryker` → 12 mutants, 12 killed,
 0 survived, 1.00 tests per mutant. A `Timeout` that an earlier `STRYKER_TESTNAME` run recorded is void as a detection: the
 config's pattern ran every selected case per mutant against a timer sized for its covering cases; no record credits one.
+
+skf2 (`narrow`, the file-level marking; SK3 green from birth, SK4 red on `c78f4ef`'s setup): the same command → 41 mutants,
+41 killed, 0 survived, 1.00 tests per mutant (SK2 12, SK3 29). A first run left `suite.tasks ?? []`'s fallback uncovered
+(`NoCoverage`, 40/41); SK3 now narrows a suite holding no task and requires it unchanged.
