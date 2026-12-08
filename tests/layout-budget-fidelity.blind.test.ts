@@ -147,3 +147,131 @@ describe('T4 isolated dots',()=>{
     }
   });
 });
+
+describe('T5 solid colour and one-pixel band',()=>{
+  it.each([light,dark])('grades every channel at every solid pixel, not average',({fg,bg})=>{
+    const a=pt(5.5,15.5),b=pt(35.5,15.5),h=3;
+    const groups=[{name:'edge',colour:fg,prims:[stroke(a,b,h)]}];
+    const clean=raster(42,30,origin,rectangle(a,b,h),fg,bg);
+    const grade=(img:typeof clean)=>bandCheck(img,origin,groups,bg);
+    expect(grade(clean).over).toBe(0);
+    for(const channel of [0,1,2]) for(const delta of [-1,1]){
+      const one={...clean,rgba:clean.rgba.slice()}, colour=fg.map((c,i)=>c+(i===channel?delta:0));
+      paint(one,20,15,colour);
+      expect(grade(one).over).toBe(0);
+      const two={...clean,rgba:clean.rgba.slice()}, wrong=fg.map((c,i)=>c+(i===channel?2*delta:0));
+      paint(two,20,15,wrong);
+      const result=grade(two);
+      expect(result.over).toBe(1);
+      expect(result.worst).toBe(2);
+      expect(result.by['edge']?.n).toBe(1);
+      expect([...bandFaults(result)].map(([k])=>k).join(';')).toContain('band edge:');
+    }
+    const outside={...clean,rgba:clean.rgba.slice()};
+    paint(outside,20,10,fg); expect(grade(outside).by['background']?.n).toBe(1);
+  });
+  it('at exactly 1 device px from ideal boundary remains band; candidate paint cannot move it',()=>{
+    const a=pt(5.5,15.5),b=pt(35.5,15.5),h=3;
+    const group=[{name:'edge',colour:light.fg,prims:[stroke(a,b,h)]}];
+    const im=raster(42,30,origin,rectangle(a,b,h),light.fg,light.bg);
+    paint(im,20,11,light.fg); // outside, exactly 1 px from lower-y edge
+    paint(im,20,13,light.bg); // inside, exactly 1 px from same edge
+    expect(bandCheck(im,origin,group,light.bg).over).toBe(0);
+    paint(im,20,14,light.bg); // 2 px inside
+    paint(im,20,10,light.fg); // 2 px outside
+    expect(bandCheck(im,origin,group,light.bg).over).toBe(2);
+    const exempt=new Uint8Array(im.width*im.height); exempt[14*im.width+20]=1;
+    expect(bandCheck(im,origin,group,light.bg,exempt).over).toBe(1);
+  });
+});
+
+describe('T6 visible solids and colour indexing',()=>{
+  it('a top-painted core hides the bottom contour; top contour itself is band',()=>{
+    const under=stroke(pt(3.5,10.5),pt(24.5,10.5),3);
+    const over=disk(pt(14.5,7.5),5);
+    const m=solidsOf(30,20,origin,[{prims:[under],colour:light.fg},{prims:[over],colour:dark.fg}]);
+    expect(m[7*30+14]).toBe(2); // disk centre, lower stroke contour
+    expect(m[7*30+19]).toBe(-1); // disk contour, even over lower stroke
+    expect(m[10*30+23]).toBe(-1); // lower stroke cap at 1 px
+    expect(m[0]).toBe(0);
+  });
+  it('same-paint touching rectangles have no visible internal seam',()=>{
+    const a=pt(4.5,10.5), middle=pt(14.5,10.5), b=pt(24.5,10.5), h=3;
+    const group=[{prims:[stroke(a,middle,h),stroke(middle,b,h)],colour:light.fg}];
+    // Union is a single rectangle. Its centre at the internal seam is 3 px from the nearest visible contour.
+    const solid=solidsOf(30,20,origin,group);
+    expect(solid[10*30+14]).toBe(1);
+  });
+  it('crossing same-paint thin strokes expose a solid centre beyond the visible band',()=>{
+    const a=pt(4.5,10.5),b=pt(24.5,10.5),c=pt(14.5,2.5),d=pt(14.5,18.5),h=.75;
+    const group=[{prims:[stroke(a,b,h),stroke(c,d,h)],colour:light.fg}];
+    // At crossing centre the nearest visible contour is sqrt(.75²+.75²)>1 px; both hidden individual edges are <1.
+    const solid=solidsOf(30,21,origin,group);
+    expect(solid[10*30+14]).toBe(1);
+  });
+  it('missing colour never matches; exact and ±1-code matches do, bands/exempt pixels do not grade',()=>{
+    const image=raster(5,1,origin,()=>-100,[101,101,101],[100,100,100]);
+    paint(image,1,0,[101,99,100]); paint(image,2,0,[102,100,100]);
+    const map=Int16Array.of(0,0,0,3,-1),colours=[[100,100,100]];
+    expect(solidMisses(image,colours,map)).toBe(2);
+    const mask=Uint8Array.of(0,0,1,0,0);
+    expect(solidMisses(image,colours,map,mask)).toBe(1);
+  });
+});
+
+// Enumerate signed offset subsets independently, retaining pairs with the required absolute multiset.
+const subsets=(xs:number[],count:number):number[][]=>count===0?[[]]:xs.flatMap((v,i)=>subsets(xs.slice(i+1),count-1).map(rest=>[v,...rest]));
+const keySet=(fans:readonly {forward:number[],reverse:number[]}[])=>fans.map(f=>JSON.stringify({forward:[...f.forward].sort((a,b)=>a-b),reverse:[...f.reverse].sort((a,b)=>a-b)})).sort();
+describe('T7 legal fans and standing',()=>{
+  it('legal fans exactly match the distinct directed path / absolute offset law',()=>{
+    holds(fc.property(fc.integer({min:0,max:3}),fc.integer({min:0,max:3}).filter(n=>n>=0),(f,r)=>{
+      if(f+r===0) return;
+      const slots=Array.from({length:f+r},(_,k)=>k-(f+r-1)/2), target=slots.map(Math.abs).sort((a,b)=>a-b);
+      const expected=subsets(slots,f).flatMap(forward=>subsets(slots,r).filter(reverse=>[...forward,...reverse].map(Math.abs).sort((a,b)=>a-b).every((x,i)=>x===target[i])).map(reverse=>({forward,reverse})));
+      expect(keySet(legalFans(f,r))).toEqual(keySet(expected));
+    }));
+    expect(legalFans(1,1)).toHaveLength(4);
+    expect(legalFans(3,1)).toHaveLength(8);
+    expect(legalFans(26,0)).toHaveLength(1);
+    expect(legalFans(0,26)).toHaveLength(1);
+  });
+  it('standing uses net exclusive solid evidence at inclusive four-pixel threshold',()=>{
+    expect(FAN_EVIDENCE).toBe(4);
+    // Two golds disagree at each solid pixel; band-only differences are excluded.
+    holds(fc.property(fc.integer({min:0,max:12}),fc.integer({min:0,max:12}),fc.integer({min:0,max:6}),(n,m,k)=>{
+      const image=raster(n+m+k+1,1,origin,()=>-100,[255,255,255],[0,0,0]);
+      for(let x=0;x<n;x++) paint(image,x,0,[255,255,255]);
+      const goldA=Int16Array.from({length:n+m+k+1},(_,i)=>i<n+m+k?1:0);
+      const goldB=Int16Array.from({length:n+m+k+1},(_,i)=>i<n+m?0:i<n+m+k?-1:0);
+      const expected=n-m>=4?[0]:m-n>=4?[1]:[0,1];
+      expect(standing(image,[[0,0,0],[255,255,255]],[goldA,goldB])).toEqual(expected);
+    }));
+  });
+  it('cycle retains every fan; exemption removes evidence',()=>{
+    const colours=[[0,0,0],[255,255,255]], image=raster(12,1,origin,()=>-100,colours[1]!,colours[0]!);
+    const A=Int16Array.of(0,0,0,0,-1,-1,-1,-1,1,1,1,1);
+    const B=Int16Array.of(1,1,1,1,0,0,0,0,-1,-1,-1,-1);
+    const C=Int16Array.of(-1,-1,-1,-1,1,1,1,1,0,0,0,0);
+    expect(standing(image,colours,[A,B,C])).toEqual([0,1,2]);
+    expect(standing(image,colours,[A,B],Uint8Array.from({length:12},(_,i)=>Number(i===0)))).toEqual([0,1]);
+  });
+});
+
+describe('T8 control credit beyond clean',()=>{
+  it('keys preserve predicate and location, not measured value',()=>{
+    expect(faultKey('curve 0 slab 11 width off 1.000 px')).toBe('curve 0 slab 11 width');
+    expect(faultKey('head: mass off 12.00 px² (limit 1.00)')).toBe('head: mass');
+    expect(faultKey('curve 0 slab 12 width off 1.000 px')).not.toBe(faultKey('curve 0 slab 11 width off 1.000 px'));
+    expect(faultKey('head: centroid off 1.000 px')).not.toBe(faultKey('head: mass off 1.000 px²'));
+  });
+  it('metric fault needs new key, pixel fault needs new off-pixel; absence of clean never earns credit',()=>{
+    const shared='slab 0 width off 1.000 px', worse='slab 0 width off 2.000 px', newMetric='slab 1 width off 1.000 px';
+    const pixel='band edge: solid pixels';
+    const clean={faults:[shared,pixel],off:new Set([4,9])};
+    const control={faults:[worse,newMetric,pixel],marks:new Map([[pixel,[4,9]]])};
+    expect(beyondClean(control,undefined)).toEqual([]);
+    expect(beyondClean(control,clean)).toEqual([newMetric]);
+    const moved={...control,marks:new Map([[pixel,[9,10]]])};
+    expect(beyondClean(moved,clean)).toEqual([newMetric,pixel]);
+  });
+});
