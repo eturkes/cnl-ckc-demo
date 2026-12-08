@@ -26,6 +26,7 @@ import {
   massOf,
   sdf,
   slabs,
+  solidMisses,
   solidsOf,
   standing,
   strokeFaults,
@@ -1869,6 +1870,30 @@ describe('g4d K3 long lines and open fan slots (whole scenes)', () => {
     const moved = Array.from(cut, (_, i) => whole[(9 + Math.floor(i / 30)) * 64 + 21 + (i % 30)]);
     expect(Array.from(cut)).toEqual(moved);
     expect(new Set(cut)).toEqual(new Set([-1, 0, 1]));
+  });
+
+  it('F43 solid misses count each solid pixel more than one code off its colour, background and group alike, never a band or an exempt pixel; a solid without a colour is a miss', () => {
+    // One row of eight pixels: what each should show (0 background, 1 the group, -1 inside a band), and what it shows.
+    const solid = Int16Array.from([0, 0, 1, 1, -1, 1, 0, 1]);
+    const shown = [
+      BG, // right
+      FG, // background showing the group's colour
+      FG, // right
+      BG, // the group missing
+      DOT, // a band pixel: any colour passes
+      FG.map((v, c) => v + (c === 1 ? -1 : 1)), // one code off on every channel: within the bound
+      BG.map((v, c) => v + (c === 2 ? 2 : 0)), // two codes off on one channel
+      BG, // the group missing under label ink (exempt below)
+    ];
+    const image = paint(8, 1, []);
+    shown.forEach((colour, p) => {
+      colour.forEach((v, c) => (image.rgba[4 * p + c] = v));
+    });
+    expect(solidMisses(image, [BG, FG], solid, Uint8Array.from([0, 0, 0, 0, 0, 0, 0, 1]))).toBe(3);
+    expect(solidMisses(image, [BG, FG], solid)).toBe(4);
+    // A solid index the colour table does not hold cannot be confirmed: its four pixels all count,
+    // beside the two background misses.
+    expect(solidMisses(image, [BG], solid)).toBe(6);
   });
 });
 
