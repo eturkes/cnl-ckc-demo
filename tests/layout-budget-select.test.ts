@@ -331,6 +331,9 @@ describe('g4d K4 C2 blocks', () => {
       'leg 1 ends 0.51 device px off the common endpoint',
     );
     expect(endpointFault(moved(0.17, 0), reference, 2)).toBeNull();
+    // The bound is inclusive: exactly 0.5 device px (0.25 CSS px at DPR 2) still ends there.
+    expect(endpointFault(moved(0.25, 0), reference, 2)).toBeNull();
+    expect(endpointFault(moved(0, -0.25), reference, 2)).toBeNull();
     expect(
       endpointFault(
         reference.map((c, i) => (i === 0 ? { ...c, zoom: 0.02422 } : c)),
@@ -370,6 +373,9 @@ describe('g4d K4 C2 blocks', () => {
     expect(reading.halves?.['B']).toEqual([0.14, 0.14]);
     const late = planned(arms, (n, a) => (a === 'C' && n >= 15 ? 30 : 10));
     expect(c2Reading(late, arms, { resamples: 50 }).halves?.['C']).toEqual([0.1, 0.3]);
+    // The middle block opens the second half: block 15 of 30 alone off its level moves that half alone.
+    const middle = planned(arms, (n, a) => (a === 'C' && n === 15 ? 40 : 10));
+    expect(c2Reading(middle, arms, { resamples: 50 }).halves?.['C']).toEqual([0.1, 0.12]);
     const placed = blockOrders(arms).map((order) => ({
       order,
       admitted: true,
