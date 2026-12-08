@@ -126,6 +126,8 @@ export interface NetworkIndex {
   readonly filled: ReadonlySet<string>;
   /** Each document's kind. */
   readonly kinds: ReadonlyMap<string, DocumentKind>;
+  /** P6: the sentences any of whose occurrences carries the scope guard, whatever its bucket. */
+  readonly scoped: ReadonlySet<string>;
 }
 
 export interface SearchResult {
@@ -191,7 +193,14 @@ export const sceneOf = (network: NetworkAsset, layout: LayoutAsset): NetworkScen
   const same =
     mine.length === Object.keys(theirs).length &&
     mine.every(([key, value]) => Object.hasOwn(theirs, key) && theirs[key] === value);
-  return same ? { network, layout } : null;
+  if (!same) return null;
+  // M8: the adapter is handed layout ids alone, so a layout naming a concept this network lacks
+  // was built from another one.
+  const ids = new Set(network.concepts.map((c) => c.id));
+  const known =
+    layout.nodes.every((node) => ids.has(node.id)) &&
+    Object.values(layout.focus).every((nodes) => nodes.every(([id]) => ids.has(id)));
+  return known ? { network, layout } : null;
 };
 
 const sentenceKey = (document: string, sentence: number): string =>
@@ -216,11 +225,16 @@ export const indexNetwork = (asset: NetworkAsset): NetworkIndex => {
   const occurrenceOf = (key: string, owner: string): NetworkOccurrence =>
     occurrences.get(key) ?? refuse(`${owner} names the unknown occurrence ${key}`);
 
-  for (const row of asset.coverage)
-    kindOf(row.document, `sentence ${sentenceKey(row.document, row.sentence)}`);
+  for (const row of asset.coverage) {
+    const owner = `sentence ${sentenceKey(row.document, row.sentence)}`;
+    kindOf(row.document, owner);
+    for (const key of row.occurrences) occurrenceOf(key, owner);
+  }
   for (const o of asset.occurrences) {
     kindOf(o.document, `occurrence ${o.key}`);
     sentenceOf(sentenceKey(o.document, o.sentence), `occurrence ${o.key}`);
+    // An example list's sources are its example nouns, which draw no concept (g2 `example` bucket).
+    if (o.bucket !== 'example') for (const id of o.sources) conceptOf(id, `occurrence ${o.key}`);
   }
 
   const empty = (): Bucket => ({ relations: [], statements: [], examples: [] });
@@ -395,6 +409,11 @@ export const indexNetwork = (asset: NetworkAsset): NetworkIndex => {
     focusKeys: new Set(sets.map((set) => set.key)),
     grades,
     kinds,
+    scoped: new Set(
+      asset.occurrences
+        .filter((o) => o.guards.scope !== null)
+        .map((o) => sentenceKey(o.document, o.sentence)),
+    ),
     filled: new Set(asset.classes.filter((c) => c.filled).map((c) => c.id)),
     order: new Map<object, number>(
       [
@@ -482,8 +501,13 @@ export const canvasOf = (
 ): NetworkCanvasView | null => {
   if (spec.kind === 'full') return { kind: 'full', scene };
   const lines = view.relations.filter((r) => r.form === 'line').map((r) => r.id);
-  if (spec.kind === 'trace')
-    return laidOut === null ? null : { kind: 'focus', scene, subject: null, nodes: laidOut, lines };
+  if (spec.kind === 'trace') {
+    if (laidOut === null) return null;
+    const ids = new Set(scene.network.concepts.map((c) => c.id));
+    return laidOut.every(([id]) => ids.has(id))
+      ? { kind: 'focus', scene, subject: null, nodes: laidOut, lines }
+      : null;
+  }
   if (view.focus === null || !Object.hasOwn(scene.layout.focus, view.focus)) return null;
   const nodes = scene.layout.focus[view.focus];
   if (nodes === undefined) return null;
@@ -599,13 +623,13 @@ export const groupsOf = (relations: readonly Relation[], concept: string): Relat
 /** M13: the concepts with the most lines; one without a line never enters. */
 export const topConcepts = (index: NetworkIndex, n: number): readonly NetworkConcept[] =>
   index.asset.concepts
-    .map((concept) => ({ concept, lines: index.degree.get(concept.id) ?? 0 }))
+    .map((concept) => ({
+      concept,
+      lines: index.degree.get(concept.id) ?? 0,
+      label: fold(concept.label),
+    }))
     .filter(({ lines }) => lines > 0)
-    .sort(
-      (a, b) =>
-        b.lines - a.lines ||
-        (a.concept.label < b.concept.label ? -1 : a.concept.label > b.concept.label ? 1 : 0),
-    )
+    .sort((a, b) => b.lines - a.lines || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))
     .slice(0, n)
     .map(({ concept }) => concept);
 

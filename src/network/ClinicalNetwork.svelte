@@ -261,7 +261,7 @@
     if (row === undefined) return null;
     const kind = index.kinds.get(row.document);
     const exclusion = row.form === 'exclusion';
-    const scoped = relations.some((relation) => relation.scope);
+    const scoped = index.scoped.has(spec.sentence);
     return {
       heading: t.TEXT.networkRuleHeading(row.document, row.sentence),
       kind: kind === undefined ? '' : kindName(t, kind),

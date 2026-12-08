@@ -1254,3 +1254,41 @@ Run 2, on `c546689`: 81 mutants, 67 killed, 8 survived, 6 uncovered, none killed
 - `:231:9` → `false`, `:292:22` → `false`, `:293:5` the call dropped (dispose), and the six uncovered mutants on
   `:232` (text that is not the segment shape) — lines older than n4 inside the mutated ranges, graded by the chat
   controller suites, outside this credit.
+
+## g5 — the network page model (`src/network/model.ts`)
+
+Two suites, one run each over the whole file (line numbers of the g5b tree): MAIN's
+`STRYKER_SUITE=tests/network-model.test.ts STRYKER_MUTATE=src/network/model.ts pnpm stryker` → 593 mutants, 417
+killed, 73 survived, 3 uncovered, 100 collection failures (the suite indexes the shipped asset at import, so a
+mutant in the index path fails collection: no credit, replayed by the script); the blind suite's (`tester-16`,
+merged) `STRYKER_SUITE=tests/network-model.blind.test.ts` → 471 killed, 67 survived, 55 uncovered, none by a
+timeout. A mutant either suite kills counts killed: 48 survive both, each ruled below by MAIN, the model's
+author; the non-author ruling of the open and equivalent rows is owed (`.agent/review.md` GI-9). The 11
+specified rows each have their case since; the narrowed runs `STRYKER_MUTATE=src/network/model.ts:178:1-178:200,…`
+(178, 230, 269, 413–415, 557) → 16 killed, 1 survived (178:39, open) and `src/network/model.ts:517:1-523:200` → the
+fold's `toUpperCase` killed. The first run, on part 1's `b5cc3f5` (558 mutants, 396 killed, 68 survived, 90
+collection failures, 4 uncovered), is superseded: g5b moved the file.
+
+| id | site | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| V1 | model.ts:178:7 readLayout | ConditionalExpression | `!isRecord(value)` → `false` | survived → killed | specified (M1): a layout that is no object throws `NetworkDataError`, not a `TypeError` → M1.3 "refuses a layout that is no object" |
+| V2 | model.ts:230:5 indexNetwork | CallExpression | `kindOf(row.document, owner)` dropped | survived → killed | specified (M2): a sentence naming an unknown document → M2.1 "a sentence document" |
+| V3 | model.ts:269:11 relationOf | ConditionalExpression | `rules.has(key)` → `false` | survived → killed | specified (M3 "in occurrence order"): a sentence's entry comes from its first occurrence → M3.2 "takes a sentence entry from its first occurrence" |
+| V4 | model.ts:413:7–415:14 indexNetwork `scoped` | MethodExpression, ArrowFunction ×2, ConditionalExpression ×2, EqualityOperator | the filter dropped, each arrow → `undefined`, `!== null` → `true`/`false`/`===` | survived ×6 → killed | specified (P6): `index.scoped` = the sentences with a scope-guarded occurrence → "P6 index.scoped holds the sentences …" |
+| V5 | model.ts:518:3 fold | MethodExpression | `toLowerCase` → `toUpperCase` | survived → killed | specified (M6, lower-cased): `_` sorts before letters lower-cased, after them upper-cased → M6.2 "orders an equal degree by the lower-cased label" |
+| V6 | model.ts:557:16 exampleLabel | Regex | `/-example$/u` → `/-example/u` | survived → killed | specified (P6: less the suffix) → the helper case `sign-example-of-harm-example` |
+| V7 | model.ts:23:28 NetworkDataError | StringLiteral | `name` → `""` | survived | open: the contract names the class, not its `name` string |
+| V8 | model.ts:160:39, 173:14, 178:39 | StringLiteral | a refusal's text → `""` | survived, uncovered ×2 | open: a non-object asset or a non-string boundary field has no field to name (M1 asks for the field's name) |
+| V9 | model.ts:162:64, 180:63 | StringLiteral | `value['schemaVersion']` → `value[""]` | survived | open: the refusal still names `schemaVersion`; the value it quotes is not in the contract |
+| V10 | model.ts:171:23, 172:9 readNetwork | ArrayDeclaration, ConditionalExpression | the `concept`/`reading` string check dropped | survived ×2 | open: M1 asks for arrays and `boundaries.conditions`; the two strings are not graded fields |
+| V11 | model.ts:234:24, 235:53, 311:46, 346:19, 370:39 | StringLiteral | a refusal's owner text → `""` | survived ×4, uncovered | open: M2 asks for the unknown id's name, which each message keeps; its owner is not in the contract |
+| V12 | model.ts:570:10 search, 632:43 topConcepts | EqualityOperator | `a.label < b.label` → `<=` | survived ×2 | open: two concepts whose read labels are equal have no contract order |
+| V13 | model.ts:460:66, 468:43, 468:59, 468:73, 469:91 viewOf | ArrayDeclaration | `[]` → `["Stryker was here"]` | survived ×5 | equivalent: the planted string has no document kind, so the view's kinds filter drops it; no reader outside the model sees a raw bucket |
+| V14 | model.ts:472:13 viewOf | ConditionalExpression | `held === undefined` → `false` | survived | equivalent: every clause-line owner has a bucket, so the guard never holds |
+| V15 | model.ts:511:7 ×2, 513:7 canvasOf | ConditionalExpression, LogicalOperator | the focus-entry guards → `false`/`&&` | survived ×3 | equivalent: a focus key carries a `concept:`/`rule:` prefix, so no prototype name; an absent key reads `undefined` and the next guard returns `null`; a held key always has nodes |
+| V16 | model.ts:533:62 exampleGroups | StringLiteral | `join('')` → `join('Stryker was here!')` | survived | equivalent: the list key is length-prefixed per item, so any separator keeps it one-to-one with the item array |
+| V17 | model.ts:545:9 exampleGroups | ConditionalExpression | `!row.lists.has(key)` → `true` | survived | equivalent: an equal key holds equal items, and `Map.set` keeps its place |
+| V18 | model.ts:570:35 ×4 search, 632:68 ×4 topConcepts | ConditionalExpression, EqualityOperator | `a.label > b.label ? 1 : 0` → `true`/`false`/`>=`/`<=` | survived ×8 | equivalent as observed: each mutant changes the comparator's non-negative branch alone and survives while covered — by M6 and M13.1–M13.3, the blind suite's shipped-asset M13.2 + M13.3 among them — so Node orders as before; the spec leaves an inconsistent comparator's order implementation-defined, so another engine may differ; the mechanism is GI-9's to rule |
+| V19 | model.ts:583:43 isoDate | StringLiteral | `padStart(8, '0')` → `padStart(8, "")` | survived | equivalent: a supersession date is an 8-digit `yyyymmdd` (g2), so nothing pads |
+| V20 | model.ts:618:33 groupsOf | ConditionalExpression | `r.form === 'line'` → `true` | survived | equivalent: a loop's source is `null`, never the concept |
+| V21 | model.ts:640:3 classFill | ConditionalExpression | `id !== null` → `true` | survived | equivalent: `filled` holds class ids alone, so `filled.has(null)` is false either way |

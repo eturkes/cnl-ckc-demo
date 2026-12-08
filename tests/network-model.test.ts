@@ -86,6 +86,11 @@ describe('M1 asset gate', () => {
     expect(() => readNetwork('{}')).toThrow(NetworkDataError);
   });
 
+  it('M1.3 refuses a layout that is no object as NetworkDataError', () => {
+    expect(() => readLayout(null)).toThrow(NetworkDataError);
+    expect(() => readLayout('{}')).toThrow(NetworkDataError);
+  });
+
   it('M1.3 reads a version-1 layout and refuses another by the field', () => {
     const layout = tinyLayout(tiny());
     expect(readLayout(layout)).toBe(layout);
@@ -127,6 +132,23 @@ describe('M1 asset gate', () => {
         ...layout,
         envelope: { ...layout.envelope, network: { ...network.envelope, extra: 'x' } },
       }),
+    ).toBeNull();
+  });
+
+  it('M1.5 makes no scene from a layout whose nodes or focus views name a concept the network lacks', () => {
+    const network = tiny();
+    const layout = tinyLayout(network);
+    const [node] = layout.nodes;
+    if (node === undefined) throw new Error('fixture layout');
+    const held = layout.focus['concept:acute-pain'] ?? [];
+    expect(held.length).toBeGreaterThan(0);
+    const focusGhost = {
+      ...layout,
+      focus: { ...layout.focus, 'concept:acute-pain': [...held, ['ghost', 1, 2] as const] },
+    };
+    expect(sceneOf(network, focusGhost)).toBeNull();
+    expect(
+      sceneOf(network, { ...layout, nodes: [...layout.nodes, { ...node, id: 'ghost' }] }),
     ).toBeNull();
   });
 });
@@ -186,6 +208,39 @@ describe('M2 index', () => {
       (a: NetworkAsset) => ({ ...a, documents: a.documents.filter((d) => d.id !== 's1') }),
       /s1/u,
     ],
+    [
+      'a sentence document',
+      (a: NetworkAsset) => ({
+        ...a,
+        coverage: [
+          ...a.coverage,
+          { document: 'zz', sentence: 1, text: 'x', form: 'advice' as const, occurrences: [] },
+        ],
+      }),
+      /zz:1.*zz/u,
+    ],
+    [
+      'a coverage occurrence',
+      (a: NetworkAsset) => ({
+        ...a,
+        coverage: a.coverage.map((c) =>
+          c.document === 'r1' && c.sentence === 1
+            ? { ...c, occurrences: [...c.occurrences, 'r1:1#9@ref(9)'] }
+            : c,
+        ),
+      }),
+      /r1:1 .*r1:1#9@ref\(9\)/u,
+    ],
+    [
+      'an occurrence source outside an example list',
+      (a: NetworkAsset) => ({
+        ...a,
+        occurrences: a.occurrences.map((o) =>
+          o.key === O.o2.key ? { ...o, sources: ['acute-pain', 'ghost'] } : o,
+        ),
+      }),
+      /r1:2#1@ref\(1\).*ghost/u,
+    ],
   ] as const)('M2.1 refuses a dangling reference: %s', (_name, breakIt, message) => {
     expect(() => indexNetwork(breakIt(tiny()))).toThrow(NetworkDataError);
     expect(() => indexNetwork(breakIt(tiny()))).toThrow(message);
@@ -193,6 +248,17 @@ describe('M2 index', () => {
 
   it('M2.2 indexes the sound asset', () => {
     expect(() => indexNetwork(tiny())).not.toThrow();
+  });
+
+  it('M2.2 admits an example list whose sources are its example nouns', () => {
+    const asset = tiny();
+    const sourced = {
+      ...asset,
+      occurrences: asset.occurrences.map((o) =>
+        o.key === O.o4.key ? { ...o, sources: ['overdose-sign-example'] } : o,
+      ),
+    };
+    expect(() => indexNetwork(sourced)).not.toThrow();
   });
 });
 
@@ -267,6 +333,37 @@ describe('M3 relation', () => {
       (r) => r.id === 'line:4',
     );
     expect(merged?.rules.map((r) => r.sentence)).toEqual(['s1:1', 's1:2']);
+  });
+
+  it('M3.2 takes a sentence entry from its first occurrence, in occurrence order', () => {
+    const asset = tiny();
+    // o5 starts from one concept, so its entry names no starts; the later twin names two.
+    const twin = occurrence('s1', 1, 7, {
+      reading: 'can lead to',
+      sources: ['acute-pain', 'naloxone'],
+      lines: [51],
+    });
+    const next: NetworkAsset = {
+      ...asset,
+      occurrences: [...asset.occurrences, twin],
+      coverage: asset.coverage.map((c) =>
+        c.document === 's1' && c.sentence === 1
+          ? { ...c, occurrences: [...c.occurrences, twin.key] }
+          : c,
+      ),
+      lines: asset.lines.map((l) =>
+        l.id === 'line:4' ? { ...l, occurrences: [O.o5.key, twin.key, O.o6.key] } : l,
+      ),
+    };
+    const merged = indexNetwork(next).relations.find((r) => r.id === 'line:4');
+    expect(merged?.rules.map((r) => [r.sentence, r.starts])).toEqual([
+      ['s1:1', []],
+      ['s1:2', []],
+    ]);
+  });
+
+  it('P6 index.scoped holds the sentences any of whose occurrences carries the scope guard', () => {
+    expect(indexNetwork(tiny()).scoped).toEqual(new Set(['r1:1', 'i1:3']));
   });
 
   it.each([
@@ -464,6 +561,23 @@ describe('M6 search', () => {
     expect(capped.total).toBe(3);
   });
 
+  it('M6.2 orders an equal degree by the lower-cased label, in code-unit order', () => {
+    const asset = tiny();
+    // Lower-cased, '_' (U+005F) sorts before 'a'; upper-cased, 'A' sorts before it.
+    const next: NetworkAsset = {
+      ...asset,
+      concepts: [
+        ...asset.concepts,
+        { id: 'qa', label: 'qa', class: null },
+        { id: 'q-y', label: 'q_y', class: null },
+      ],
+    };
+    expect(searchNetwork(indexNetwork(next), 'q', 10).concepts.map((c) => c.id)).toEqual([
+      'q-y',
+      'qa',
+    ]);
+  });
+
   it('M6.3 finds an example list by an item', () => {
     const found = find('slow breathing');
     expect(found.concepts).toEqual([]);
@@ -579,6 +693,7 @@ describe('helpers', () => {
     expect(isoDate(20230105)).toBe('2023-01-05');
     expect(exampleLabel('slow-breathing-example')).toBe('slow breathing');
     expect(exampleLabel('example-based-care-example')).toBe('example based care');
+    expect(exampleLabel('sign-example-of-harm-example')).toBe('sign example of harm');
   });
 });
 
@@ -635,6 +750,8 @@ describe('M11 trace drawing', () => {
     });
     expect(canvasOf(spec, traced, scene)).toBeNull();
     expect(canvasOf(spec, traced, scene, null)).toBeNull();
+    // M8: every id handed over exists in the scene.
+    expect(canvasOf(spec, traced, scene, [...nodes, ['ghost', 1, 1]])).toBeNull();
   });
 
   it('M11.3 laid-out nodes change no other view', () => {
@@ -672,6 +789,22 @@ describe('M13 most connected', () => {
     expect(top(3)).toEqual(['acute-pain', 'follow-up', 'opioid-therapy']);
     expect(top(10)).toEqual(['acute-pain', 'follow-up', 'opioid-therapy', 'naloxone']);
     expect(top(0)).toEqual([]);
+  });
+
+  it('M13.1 breaks a tie by the label read as search reads it, case aside', () => {
+    const asset = tiny();
+    // follow-up and opioid-therapy hold two lines each; by code unit alone 'P' sorts before 'o'.
+    const index = indexNetwork({
+      ...asset,
+      concepts: asset.concepts.map((c) =>
+        c.id === 'follow-up' ? { ...c, label: 'Pain clinic' } : c,
+      ),
+    });
+    expect(topConcepts(index, 3).map((c) => c.id)).toEqual([
+      'acute-pain',
+      'opioid-therapy',
+      'follow-up',
+    ]);
   });
 });
 
@@ -998,9 +1131,15 @@ describe('the shipped asset', () => {
     for (const line of shipped.lines)
       for (const end of new Set([line.source, line.target]))
         count.set(end, (count.get(end) ?? 0) + 1);
+    // M6's reading of a label: case aside, hyphens and runs of spaces as one space.
+    const read = (id: string): string =>
+      (label.get(id) ?? '')
+        .toLowerCase()
+        .replace(/[-\s]+/gu, ' ')
+        .trim();
     const label = new Map(shipped.concepts.map((c) => [c.id, c.label]));
     const want = [...count]
-      .sort(([a, n], [b, m]) => m - n || ((label.get(a) ?? '') < (label.get(b) ?? '') ? -1 : 1))
+      .sort(([a, n], [b, m]) => m - n || (read(a) < read(b) ? -1 : read(a) > read(b) ? 1 : 0))
       .map(([id]) => id);
     expect(topConcepts(index, 12).map((c) => c.id)).toEqual(want.slice(0, 12));
     expect(topConcepts(index, shipped.concepts.length)).toHaveLength(want.length);

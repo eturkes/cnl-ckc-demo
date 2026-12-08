@@ -556,8 +556,9 @@ variant alike.
 - [ ] o2 acceptance suite `wt/tester-7` `cd5e569` (`Intent` + `Decisions` + `gi-interfaces.md`, 75
   cases, each seen red; red commands + counts in the `cd5e569` commit body): each unit merges the cases it turns green
   (merged onto the template refresh, never exact-tree);
-  unmerged after n5: A5.1, A5.2, A8.1–A8.4, A9.2; A8's canvas mock returns `show` + `destroy` alone, so a g5
-  page calling g4b's `zoomTo` or `camera` needs it widened — a grader change in its own unit. Orientation evidence (spikes, MeSH sample, g2 review, loop count,
+  unmerged after g5 part 1: A5.1, A5.2; A8's canvas mock returns `show` + `destroy` alone and its fetch mock refuses
+  the layout route, so A8 grades a page whose drawing failed (reviewer-35 register) — widening both is a grader change
+  in its own unit, before g5 part 2's page calls g4b's `zoomTo` or `camera`. Orientation evidence (spikes, MeSH sample, g2 review, loop count,
   pre-mortem) → `.agent/contracts/gi-orientation.md`; characterization `wt/tester-8` merged `35bbb06`.
 - [x] daa7191 g1 `kernel` frames: `tools/kb/frames.mjs` — a body reader that keeps `\+ (…)` groups and
   negation boxes, one frame per sentence VARIANT (consequent `ref(N)`, antecedent referents by
@@ -629,11 +630,11 @@ variant alike.
   the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit. Timed + fidelity
   runs = `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7`; refuses while the NVIDIA driver is loaded).
   Session 12-08 = the `claude` launcher (GPT lanes + advisor); roster `.scratch/agents/roster.md` (none running).
-  g5 part 1 `5417084` green (run 47988293656, 20 jobs; ci:gate itself re-read the red run, see Tasks cig).
-  NEXT: g5 part 1's owed passes (Tasks g5) → k3u part 2 (`.agent/contracts/k3u.md` P5–P12,
+  g5 part 1 `5417084` green (run 47988293656, 20 jobs); gtf + cig `5239b43` green (run 47988915912); g5b = part 1's
+  owed passes (Tasks g5). NEXT: k3u part 2 (`.agent/contracts/k3u.md` P5–P12,
   part 1 `6b54a56` green (run 47985144822); the D9b overlap check, the three `unmeasured` predicates on every C0
   line + as g4d unit contract rows; at its close
-  one consultant-16 message with every survivor MAIN ruled alone) → requalify + C0 both arms on `:7` with
+  one consultant-16 message with every survivor MAIN ruled alone, GI-9's g5 rows included) → requalify + C0 both arms on `:7` with
   `--keep-traces` (spike tree `wip/g4d-spikes` `d509492` = sigma r2, rebased onto k3u's bytes) → C2 timed (host
   otherwise idle) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the advisor → `Decisions` → the g4d
   unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Worktrees, clean: `g4d-spikes`, `n5` = `wip/g5-page`.
@@ -664,11 +665,11 @@ variant alike.
   static mutant. Fix: a file-level hook marks the left-out cases and each suite they empty `skip` before the file's
   suites start, as vitest's own name filter does. Accept: `tests/stryker-config.test.ts` SK4 (seen red on
   `c78f4ef`'s setup) + SK3, Stryker credit over `narrow.mjs`. `pnpm ci:gate skf2`.
-- [ ] gtf gate defect: the step ledger's tree id missed a same-size edit made in the real index's own second —
+- [x] 5239b43 gtf gate defect: the step ledger's tree id missed a same-size edit made in the real index's own second —
   `workingTree` (`tools/gate-ledger.mjs`) copied the index with a fresh mtime, so git trusted every cached
   stat (racy git); CI run 47987531741 read `tests/gate-ledger.test.ts` L5 red on `5417084`. Fix: the copy keeps
   the real index's stamp, 1 µs early. Accept: L7 (every time pinned to one past second), seen red.
-- [ ] cig gate defect: `pnpm ci:gate` rerun on an unchanged commit watched that commit's earlier red run — its run
+- [x] 5239b43 cig gate defect: `pnpm ci:gate` rerun on an unchanged commit watched that commit's earlier red run — its run
   lookup listed runs by branch + commit before GitHub listed the new push's run. Fix: the runs listed before the
   push are excluded. Accept: `tests/ci-gate.test.ts` "a rerun of an unchanged commit …", seen red.
 - [ ] k3u `kernel` K3 grader repairs before the C0 of record (`.agent/contracts/k3u.md`, review GI-4…GI-7), a grader
@@ -713,10 +714,10 @@ variant alike.
   - Canvas adapter clauses `pnpm layout:check` leaves ungraded, g5's campaign to grade: pinch, wheel
     zoom, the clamps under input, the tap thresholds (6 px, 600 ms, radius + 6 px), a container
     resize's refit, `destroy()`.
-  - Part 1 (`.agent/contracts/g5.md` M1–M16, P1–P13, F1–F3; `wip/g5-page` `b5cc3f5`) landed on `main`; owed
-    before close: a `reviewer` + a blind `tester` on the model, every `model.ts` Stryker survivor ruled
-    (`.scratch/g5/stryker-model.json`: 558 mutants, 396 killed, 68 survived, 90 collection failures, 4
-    uncovered). Part 2 = the R rows after g4d's ruling. Look questions + a deferred-row candidate (a rule
+  - Part 1 (`.agent/contracts/g5.md` M1–M16, P1–P13, F1–F3; `wip/g5-page` `b5cc3f5`) landed on `main`; its
+    owed passes landed as g5b (`g5.md` `## Part 1 credit (g5b)`: reviewer-35, tester-16's blind suite merged, every
+    `model.ts` survivor ruled in `mnt5-stryker.md` `## g5`); the non-author ruling of its open + equivalent rows is
+    `.agent/review.md` GI-9, in consultant-16's batch. Part 2 = the R rows after g4d's ruling. Look questions + a deferred-row candidate (a rule
     view shows no annotation payload) → `.scratch/g5/plan.md`.
 - [x] 0a9369c n4 chat: the guide lands the `high` queue row (`The chat guide names guideline_document/4's
   digests as prose`) and the prototype's draft; supersession facts as KB parts; each turn keeps its

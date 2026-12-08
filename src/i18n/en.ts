@@ -167,9 +167,9 @@ export const DESCRIPTIONS = {
   networkNoKinds: 'No document kind is selected, so no relationship shows.',
   networkEmptyView: 'The selected document kinds hold no relationship for this view.',
   networkHowToRead:
-    'A line starts from a patient situation or from a treatment in course, and it ends at what the rule acts on. Its words say what the rule states. Each relationship shows the whole sentence of its rule, with the full condition.',
+    'A line starts from the concept that a rule is about. This is the subject of the rule when the subject is a clinical concept. Otherwise, the line starts from a patient situation or a treatment in course that the rule names. The line ends at what the rule acts on. Its words say what the rule states. Each relationship shows the whole sentence of its rule, with the full condition.',
   networkLoopNote:
-    'Advice about a concept comes from a rule that names this concept alone. It is not a relationship of the concept to itself.',
+    'Advice about a concept is what a rule states about that concept when the statement ends at no other concept. It is not a relationship of the concept to itself.',
   networkCodebookNote:
     'The knowledge base states no clinical categories. Two coders assigned these categories by hand for this demo.',
   networkNoClass: 'No category fits this concept.',
