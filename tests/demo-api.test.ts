@@ -15,7 +15,8 @@ const SOURCE = fileURLToPath(new URL('../src/demo/DemoController.svelte.ts', imp
 // `CHAT_BUDGET` + `runGoal` = the chat's path onto the one engine queue (`chat-c4.md`, user
 // ruling); the original pin fired on exactly those two names. `marks` = the settled answer's
 // knowledge-base marks (`.agent/contracts/ann-u1.md` Interface, user ruling); the pin fired on it
-// alone.
+// alone. `supersessions` = the corpus browser's date-independent record read
+// (`.agent/contracts/n5.md` R1; approved by the user 12-07).
 const DECLARED_EXPORTS = [
   'CHAT_BUDGET',
   'DEMO_BUDGET',
@@ -44,6 +45,7 @@ const DECLARED_MEMBERS = [
   'selected',
   'solutionIndex',
   'state',
+  'supersessions',
 ];
 
 const parsed = (): { exports: string[]; members: string[] } => {

@@ -1182,3 +1182,16 @@ config's pattern ran every selected case per mutant against a timer sized for it
 skf2 (`narrow`, the file-level marking; SK3 green from birth, SK4 red on `c78f4ef`'s setup): the same command → 41 mutants,
 41 killed, 0 survived, 1.00 tests per mutant (SK2 12, SK3 29). A first run left `suite.tasks ?? []`'s fallback uncovered
 (`NoCoverage`, 40/41); SK3 now narrows a suite holding no task and requires it unchanged.
+
+## n5 — the controller's supersessions read
+
+`tests/corpus-superseded.test.ts` C4 (base-green on the stubs: a stub that never reads holds the three "nothing ran"
+states) over the `DemoController.supersessions` member, on `wip/n5-corpus-marks` `2d81712`:
+`STRYKER_SUITE=tests/corpus-superseded.test.ts STRYKER_MUTATE=src/demo/DemoController.svelte.ts:285-290 pnpm stryker` →
+20 mutants, 20 killed (C1 16, C4 4), 0 survived.
+
+`supersededSentences`'s line key (`lineKey`, replacing a `JSON.stringify` key that `kb:asset-check` refuses in `src/`), U2's
+pinned field-boundary case: `STRYKER_SUITE=tests/corpus-superseded.test.ts STRYKER_MUTATE=src/provenance/superseded.ts:64-65
+pnpm stryker` → 5 mutants, 4 killed, 1 survived: `superseded.ts:65:81` the `join('')` separator → any string —
+equivalent: length-prefixed fields decode one way whatever joins them.
+

@@ -8,6 +8,7 @@
   import LanguageToggle from './demo/LanguageToggle.svelte';
   import RunControls from './demo/RunControls.svelte';
   import CorpusBrowser from './provenance/CorpusBrowser.svelte';
+  import { controllerSource } from './provenance/superseded.js';
   import ThemeToggle from './demo/ThemeToggle.svelte';
   import {
     SemanticGraph,
@@ -40,6 +41,8 @@
   const demo = injected ?? new DemoController();
   // svelte-ignore state_referenced_locally
   const chat = injectedChat ?? new ChatController({ host: demo, client: new HttpChatClient() });
+  // The corpus browser reads the knowledge base's supersession records through this controller.
+  const supersessions = controllerSource(demo);
 
   let graphFocus = $state.raw<SemanticGraphFocus | null>(null);
   let graphFocusRequest = $state(0);
@@ -294,7 +297,7 @@
           {/if}
         </p>
       {/if}
-      <CorpusBrowser />
+      <CorpusBrowser source={supersessions} />
     </div>
 
     <div id="about">

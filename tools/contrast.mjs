@@ -52,6 +52,12 @@ const PAIRS = [
   { fg: '--action', bg: '--surface', min: NORMAL, where: 'the h1 wordmark and links' },
   { fg: '--action', bg: '--surface-raised', min: NORMAL, where: 'disclosure summary marker' },
   { fg: '--warn', bg: '--surface', min: NORMAL, where: 'alert text beside its rule' },
+  {
+    fg: '--warn',
+    bg: '--surface-raised',
+    min: NORMAL,
+    where: 'notice in an opened corpus document',
+  },
   { fg: '--border', bg: '--surface', min: LARGE, where: 'field and panel borders' },
   { fg: '--border', bg: '--surface-raised', min: LARGE, where: 'listbox border against its fill' },
   { fg: '--action', bg: '--surface-raised', min: LARGE, where: 'active option fill boundary' },

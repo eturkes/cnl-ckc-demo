@@ -109,6 +109,9 @@ export const DESCRIPTIONS = {
 
   corpusPassage: 'This is wording from the guideline itself, as this document records it.',
 
+  corpusSupersededNote:
+    "Each statement below is quoted as the knowledge base's controlled-language sentence. The knowledge base records each supersession as a fixed fact, so this list does not depend on the evaluation date.",
+
   graphDerivation:
     'The primary concept is ranked mechanically from terms and semantic roles in the question and deterministic answer.',
 
@@ -243,6 +246,8 @@ export const LABELS = {
   corpusOpen: 'Open',
   corpusClose: 'Close',
   corpusDocumentLoading: 'Loading the document evidence.',
+  corpusSupersededHeading: 'Superseded statements',
+  corpusSupersededOnly: 'Show only documents with superseded statements',
   graphTryAgain: 'Try again',
   graphAnswerMap: 'Answer map',
   graphDerivationSummary: 'How this map was derived',
@@ -416,6 +421,11 @@ export const TEXT = {
     `Region ${region}, physical page ${String(page)}`,
   corpusFailed: (message: string) => `The document list did not load. ${message}`,
   corpusDocumentFailed: (message: string) => `The document evidence did not load. ${message}`,
+  corpusSupersededRow: (statements: number) => plural(statements, 'superseded statement'),
+  corpusSupersededSummary: (statements: number, documents: number) =>
+    `The knowledge base records ${plural(statements, 'superseded statement')} in ${plural(documents, 'document')}.`,
+  corpusSupersededUnavailable: () =>
+    'The superseded marks could not be shown. A statement without a mark can still be superseded.',
   passageHighlighted: (page: number) => `The passage is highlighted on page ${String(page)}.`,
   passageContinues: (page: number) =>
     `The passage starts on page ${String(page)} and continues on page ${String(page + 1)}. ` +

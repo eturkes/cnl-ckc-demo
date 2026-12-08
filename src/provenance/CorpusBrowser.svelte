@@ -1,16 +1,28 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+
   import { messages } from '../i18n/locale.svelte.js';
   import { loadCorpusIndex, loadEvidenceDocument } from './assets.js';
   import type { CorpusEntry, EvidenceDocument } from './model.js';
   import PageViewer from './PageViewer.svelte';
+  import {
+    settleMarks,
+    supersededDocuments,
+    supersededSentences,
+    type SupersessionMarks,
+    type SupersessionSource,
+  } from './superseded.js';
 
   // The document-first view of the explore area: every document's coverage row, each opening its
   // passage and page through the ladder's own resolver. Nothing loads until the reader asks.
+  // `source` = where the superseded marks are read (`.agent/contracts/n5.md`); absent = unavailable.
+  const { source }: { source?: SupersessionSource } = $props();
   const uid = $props.id();
   const headingId = `${uid}-heading`;
   const filterId = `${uid}-filter`;
   const panelId = `${uid}-document`;
   const panelHeadingId = `${uid}-document-heading`;
+  const supersededHeadingId = `${uid}-superseded-heading`;
   const t = $derived(messages.current);
 
   let list = $state.raw<
@@ -27,6 +39,24 @@
     | { kind: 'error'; id: string; message: string }
   >({ kind: 'none' });
   let request: AbortController | undefined;
+  // One read of the knowledge base's supersession records serves the list and every opened
+  // document. A read that could not answer is `unavailable`, never an empty list.
+  let read = $state.raw<SupersessionMarks>({ kind: 'idle' });
+  let reading: AbortController | undefined;
+  let supersededOnly = $state(false);
+
+  const readMarks = async (from: SupersessionSource): Promise<void> => {
+    const controller = new AbortController();
+    reading = controller;
+    read = { kind: 'loading' };
+    let settled: SupersessionMarks;
+    try {
+      settled = settleMarks(await from.read(controller.signal));
+    } catch {
+      settled = { kind: 'unavailable' };
+    }
+    if (reading === controller && !controller.signal.aborted) read = settled;
+  };
 
   const activate = async (): Promise<void> => {
     list = { kind: 'loading' };
@@ -38,6 +68,8 @@
   };
 
   const open = async (id: string): Promise<void> => {
+    // An unavailable read is tried again when the reader next opens a document.
+    if (read.kind === 'unavailable') read = { kind: 'idle' };
     request?.abort();
     const controller = new AbortController();
     request = controller;
@@ -64,25 +96,52 @@
 
   $effect(() => () => {
     request?.abort();
+    reading?.abort();
   });
+
+  // A booting engine is waited for; a failed one, or no source, will never answer.
+  const engine = $derived(source?.engine ?? 'failed');
+  $effect(() => {
+    if (source === undefined || list.kind === 'inactive') return;
+    if (engine === 'ready' && read.kind === 'idle') void untrack(() => readMarks(source));
+  });
+  const marks = $derived<SupersessionMarks>(engine === 'failed' ? { kind: 'unavailable' } : read);
+  const unavailable = $derived(marks.kind === 'unavailable');
+  const marked = $derived(supersededDocuments(marks.kind === 'ready' ? marks.records : []));
+  const markedStatements = $derived([...marked.values()].reduce((sum, count) => sum + count, 0));
+  const onlySuperseded = $derived(supersededOnly && marked.size > 0);
 
   const documents = $derived(list.kind === 'ready' ? list.documents : []);
   const needle = $derived(query.trim().toLowerCase());
   const shown = $derived(
-    needle === ''
-      ? documents
-      : documents.filter((row) =>
+    documents.filter(
+      (row) =>
+        (!onlySuperseded || marked.has(row.id)) &&
+        (needle === '' ||
           [row.id, row.region.id, row.region.section].some((field) =>
             field.toLowerCase().includes(needle),
-          ),
-        ),
+          )),
+    ),
   );
   const openId = $derived(
     opened.kind === 'none' ? undefined : opened.kind === 'ready' ? opened.evidence.id : opened.id,
   );
   const evidence = $derived(opened.kind === 'ready' ? opened.evidence : undefined);
   const openError = $derived(opened.kind === 'error' ? opened.message : '');
+  // `null` = a record names a sentence this document's evidence lacks: no mark, and a notice.
+  const statements = $derived(
+    evidence === undefined || marks.kind !== 'ready'
+      ? []
+      : supersededSentences(evidence, marks.records),
+  );
 </script>
+
+<!-- F1: every opened document says so when the marks are unavailable, whether its evidence loaded or not. -->
+{#snippet unavailableNotice()}
+  <p class="superseded-unavailable" data-superseded-unavailable>
+    {t.TEXT.corpusSupersededUnavailable()}
+  </p>
+{/snippet}
 
 <section class="corpus-browser" aria-labelledby={headingId}>
   <header>
@@ -112,18 +171,39 @@
     </div>
   {:else}
     <p class="counts" data-documents={documents.length}>{t.TEXT.corpusCount(documents.length)}</p>
+    {#if unavailable}
+      {@render unavailableNotice()}
+    {:else if marked.size > 0}
+      <div class="superseded-summary">
+        <p data-superseded-summary>
+          {t.TEXT.corpusSupersededSummary(markedStatements, marked.size)}
+        </p>
+        <button
+          type="button"
+          data-action="filter-superseded"
+          aria-pressed={onlySuperseded}
+          onclick={() => (supersededOnly = !onlySuperseded)}>{t.LABELS.corpusSupersededOnly}</button
+        >
+      </div>
+    {/if}
     <label for={filterId}>{t.LABELS.corpusFilter}</label>
     <input id={filterId} type="search" bind:value={query} autocomplete="off" />
     <p class="shown" role="status">{t.TEXT.corpusShown(shown.length, documents.length)}</p>
 
     <ul class="documents">
       {#each shown as row (row.id)}
+        {@const supersededCount = marked.get(row.id)}
         <li class:open={row.id === openId}>
           <div class="row">
             <div class="facts">
               <code>{row.id}</code>
               <span class="section">{row.region.section}</span>
               <small>{t.TEXT.corpusRegionPage(row.region.id, row.region.page)}</small>
+              {#if supersededCount !== undefined}
+                <small class="superseded-mark" data-superseded-document
+                  >{t.TEXT.corpusSupersededRow(supersededCount)}</small
+                >
+              {/if}
             </div>
             <button
               type="button"
@@ -147,6 +227,34 @@
         {#if evidence !== undefined}
           <p>{t.DESCRIPTIONS.corpusPassage}</p>
           <blockquote>{evidence.source.text}</blockquote>
+          {#if statements === null || unavailable}
+            {@render unavailableNotice()}
+          {:else if statements.length > 0}
+            <section class="superseded" aria-labelledby={supersededHeadingId}>
+              <h4 id={supersededHeadingId}>{t.LABELS.corpusSupersededHeading}</h4>
+              <p>{t.DESCRIPTIONS.corpusSupersededNote}</p>
+              <ul class="superseded-statements">
+                {#each statements as statement (statement.sentence)}
+                  <li data-superseded-sentence={statement.sentence}>
+                    <s class="statement">{statement.text}</s>
+                    <dl class="superseded-facts">
+                      {#each statement.records as record (`${record.date}\n${record.citation}\n${record.url}`)}
+                        <div>
+                          <dt>{t.LABELS.superseded}</dt>
+                          <dd>
+                            <span class="superseded-date" data-superseded-date>{record.date}</span
+                            ><a href={record.url} target="_blank" rel="noreferrer"
+                              >{record.citation}</a
+                            >
+                          </dd>
+                        </div>
+                      {/each}
+                    </dl>
+                  </li>
+                {/each}
+              </ul>
+            </section>
+          {/if}
           <p class="review">
             <strong>{t.TEXT.reviewStatus(evidence.label)}</strong>
             {evidence.label === 'unreviewed'
@@ -163,8 +271,14 @@
           {/key}
         {:else if openError !== ''}
           <p role="alert">{t.TEXT.corpusDocumentFailed(openError)}</p>
+          {#if unavailable}
+            {@render unavailableNotice()}
+          {/if}
         {:else}
           <p role="status">{t.LABELS.corpusDocumentLoading}</p>
+          {#if unavailable}
+            {@render unavailableNotice()}
+          {/if}
         {/if}
       </section>
     {/if}
@@ -325,5 +439,89 @@
     padding-left: 0.75rem;
     font-size: 0.9rem;
     overflow-wrap: anywhere;
+  }
+
+  .superseded-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    align-items: center;
+    max-width: 46rem;
+    margin: 0 0 0.75rem;
+  }
+
+  .superseded-summary p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.86rem;
+    overflow-wrap: anywhere;
+  }
+
+  button[aria-pressed='true'] {
+    border-color: var(--action);
+    background: var(--action);
+    color: var(--action-text);
+  }
+
+  /* After the muted paragraph rule, whose specificity it matches inside an opened document. */
+  p.superseded-unavailable {
+    max-width: 46rem;
+    color: var(--warn);
+    font-size: 0.86rem;
+    overflow-wrap: anywhere;
+  }
+
+  .superseded-mark {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .superseded {
+    max-width: 46rem;
+    margin: 0.75rem 0;
+  }
+
+  h4 {
+    margin: 0;
+    font-size: 0.9rem;
+  }
+
+  .superseded-statements {
+    margin: 0.5rem 0 0;
+    padding-inline-start: 1.1rem;
+  }
+
+  .statement {
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+
+  .superseded-facts {
+    margin: 0.2rem 0 0.5rem;
+    font-size: 0.8rem;
+  }
+
+  .superseded-facts div {
+    display: flex;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  /* The label keeps its width; only the value wraps. */
+  .superseded-facts dt {
+    flex: none;
+    color: var(--text-muted);
+    font-weight: 700;
+  }
+
+  .superseded-facts dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* The facts row's separator: punctuation, not copy, so it stays out of the catalog. */
+  .superseded-date::after {
+    content: ' · ';
   }
 </style>

@@ -106,6 +106,8 @@ record is `.claude/rules/firing.md`.
 | `tests/clinical-proof-live.test.ts` | answer | erased clause retains partial proof | mutate | `inv clinical-proof-live: erased clause retains partial proof` |
 | `tests/clinical-records.test.ts` | off | multiple antecedents admitted within one sentence | mutate | `inv clinical-records: multiple antecedents admitted` |
 | `tests/corpus-browser.dom.test.ts` | off | section omitted from corpus filter | mutate | `inv corpus-browser.dom: section omitted from filter` |
+| `tests/corpus-superseded.dom.test.ts` | off | the corpus browser reads no supersession record, so it shows no mark and no notice | commit | `8a9dabb wip/n5-red: tests/corpus-superseded.dom.test.ts -> 21 failed of 21` |
+| `tests/corpus-superseded.test.ts` | off | a settled read always unavailable, an empty join, a controller read that never runs | commit | `8a9dabb wip/n5-red: tests/corpus-superseded.test.ts -> 8 failed, 1 passed` |
 | `tests/corpus-index.test.ts` | off | unsupported corpus schema admitted | mutate | `inv corpus-index: unsupported schema admitted` |
 | `tests/demo-abort.dom.test.ts` | off | settled run cannot start again after heap limit | mutate | `inv demo-abort.dom: settled run cannot start again` |
 | `tests/demo-api.test.ts` | off | unused public solutions getter revived | mutate | `L28 dead public member revived` |

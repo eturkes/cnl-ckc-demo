@@ -189,6 +189,11 @@ once-per-document-run grade included, and the script maps it to label/value pair
 - Nothing loads until the reader selects Browse every document: the list
   (`corpus-index-*.json`) stays out of the answer path and the offline precache. Its passage note
   says the wording is the document's record — not a Prolog result's, as the answer panel's does.
+- **Superseded marks** (`.agent/contracts/n5.md`): Browse reads `clinical_supersessions/1` once, on the
+  controller's one queue and undated, so a mark states a fixed record whatever the page date. A list row counts
+  its superseded statements, a toggle narrows the list to them, and an opened document strikes each superseded
+  sentence with its `Superseded <date> · <citation>` line. A read that could not answer shows one notice above
+  the list and in every opened document, whether its evidence loaded or not — never "none" (F1).
 
 ## Deep links
 

@@ -277,6 +277,17 @@ export class DemoController {
     return this.#exclusive(() => run(goal, CHAT_BUDGET, context, signal));
   }
 
+  /**
+   * Every supersession record, date-independent, through the same engine queue
+   * (`.agent/contracts/n5.md` R1). `undefined` = nothing ran, as for `runGoal`.
+   */
+  supersessions(signal?: AbortSignal): Promise<SupersessionsOutcome> | undefined {
+    const read = this.#engine.supersessions?.bind(this.#engine);
+    const booted = this.state.kind !== 'booting' && this.state.kind !== 'boot-error';
+    if (read === undefined || !booted || this.#disposed) return undefined;
+    return this.#exclusive(() => read(DEMO_BUDGET, signal));
+  }
+
   dispose(): void {
     this.#disposed = true;
     this.#active?.controller.abort();

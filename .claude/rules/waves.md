@@ -97,7 +97,7 @@ repo's deltas.
   `ca26be9`, `wip/n12-frontmatter` `b52e01f`, `wip/n13-decoder` `eca6aca`,
   `wip/n17-index-control` `f312d8a` (revised on landing), `wip/n18-bounded-settle` `0d3ab54`,
   `wip/n19-review-page` `c1738c5`, `wip/n20-queued-cancel` `adaee3b`, `wip/n33-upstream-ui`
-  `5a3e015`, `wip/n35-error-steps` `9936ffa`, `wip/skf-stryker-filter` `566b8c1` (red `c16f8af`), `wip/g4c-harness` `5c7529b` (+ the Cytoscape arm's bytes
+  `5a3e015`, `wip/n35-error-steps` `9936ffa`, `wip/skf-stryker-filter` `566b8c1` (red `c16f8af`), `wip/n5-corpus-marks` `2d81712` (red `wip/n5-red` `8a9dabb`), `wip/g4c-harness` `5c7529b` (+ the Cytoscape arm's bytes
   `wip/g4b-cytoscape-arm` `9819f7c`); the branches they re-applied stay too (`wip/m8-mutate-timeout`, `wip/m13-copy-sweep`,
   `wip/m14-frontmatter`, `wip/m15-artifacts`, `wip/f4-inventory`).
 - Research probe branches held as evidence, worktrees removed: `wt/res-m1-1` `36cc56f`

@@ -219,6 +219,8 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   approved edit: the facts rows' state is the one member ann-u1 declares.
 - **The controller API pin admits `records`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an
   approved edit (n3): the settled answer's scope and superseded reads are the one member n3 declares.
+- **The controller API pin admits `supersessions`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an
+  approved edit (n5, user 12-07): the corpus browser's undated record read is the one member n5 declares.
 - **A pin edit that a unit forces needs no approval ask** (user, after approving n5's and n4's three:
   "In the future, you don't have to ask me about such kind of approvals"). MAIN rules each such edit — a
   declared-member pin, an allowlist entry, a re-pinned figure or digest — under the evidence bar that
@@ -521,6 +523,10 @@ variant alike.
   `9056d3d` the owned PDF.js page viewer, d43 `db0736f` the document-first provenance browser.
 - [ ] owed (user): live review of the chat panel (c5 V8) — `pnpm chat:dev` + `pnpm dev`, ask a
   question, open a KB tag and a Web source, try Stop and New conversation.
+- [ ] owed (user): live review of the corpus browser's superseded marks (n5, `.claude/rules/ui.md` `Corpus
+  browser`) — `pnpm dev`; select Browse every document; read the summary line, then narrow the list with its
+  toggle; open `cdc2022-opioid-rec12-imp08` and read its three struck sentences with their `Superseded` lines;
+  switch to Japanese and to the dark theme, and narrow the window to phone width.
 - [ ] owed (user): live review of n9's checked-comparisons list in the ladder (`c7b9b7d`,
   `.claude/rules/ui.md` `User review`) — `pnpm dev`, open `/review.html`, expand "Explore the six
   evidence steps" and "1 checked comparison"; switch to Japanese and to the dark theme, and narrow
@@ -538,7 +544,7 @@ variant alike.
 - [ ] o2 acceptance suite `wt/tester-7` `cd5e569` (`Intent` + `Decisions` + `gi-interfaces.md`, 75
   cases, each seen red; red commands + counts in the `cd5e569` commit body): each unit merges the cases it turns green
   (merged onto the template refresh, never exact-tree);
-  unmerged after g4b: 21 (A4–A6, A8, A9.2); A8's canvas mock returns `show` + `destroy` alone, so a g5
+  unmerged after n5: A5.1, A5.2, A8.1–A8.4, A9.2; A8's canvas mock returns `show` + `destroy` alone, so a g5
   page calling g4b's `zoomTo` or `camera` needs it widened — a grader change in its own unit. Orientation evidence (spikes, MeSH sample, g2 review, loop count,
   pre-mortem) → `.agent/contracts/gi-orientation.md`; characterization `wt/tester-8` merged `35bbb06`.
 - [x] daa7191 g1 `kernel` frames: `tools/kb/frames.mjs` — a body reader that keeps `\+ (…)` groups and
@@ -610,21 +616,19 @@ variant alike.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md`. Host =
   the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit. Timed + fidelity
   runs = `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7`; refuses while the NVIDIA driver is loaded).
-  Session 12-08 = the `claude` launcher (GPT lanes + advisor) ⇒ the owed independent passes run now; roster
-  `.scratch/agents/roster.md`. g4h landed `dcf32cc` (ci:gate green); skf lands next (tick in the commit after).
-  IN FLIGHT: the spikes' C0 of record from `wip/g4d-spikes` `584a968` on `:7` →
-  `.scratch/g4c/g4d/c0-record.log` + `rec/`. NEXT: skf (row below) → g4d: C2 timed (`pnpm layout:budget
-  --c2 gl2,sigma --arm gl2`, host otherwise idle), K2 + K5 → MAIN's ruling → ≥ 3 `consultant`s + the advisor
-  → `Decisions` → the unit → g4c's pilot + campaign. Side units, each its own commit + `pnpm ci:gate`: n5
-  `wip/n5-corpus-marks` `2d81712` (`.scratch/n5/plan.md`), n4 `wip/n4-chat` `c546689` (`.scratch/n4/plan.md`),
-  g5 part 1 `wip/g5-page` `b5cc3f5` (`.scratch/g5/plan.md`; its model.ts survivor triage owed). Then g5 part
-  2, g6, g7, r1, d1. Plan log: `.scratch/g4c/g4h-plan.md`, last part. Worktrees, clean + unmerged:
-  `.scratch/worktrees/skf` = `wip/g4h-png-tests` `b30ae24` over `wip/skf-stryker-filter` `566b8c1`;
-  `g4d-spikes`; `n5` = `wip/g5-page`. Spike builders' branches `wt/builder-42` `73203c0`, `wt/builder-43`
-  `4ff4c3c`. User rulings entering `Decisions` at their landings (approved 12-07): `DECLARED_MEMBERS` gains
-  `supersessions` (n5) and `scope` (n4); the read-only allowlist gains `clinical_record_text/3` (n4, 31 →
-  32). Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*`
-  branch absent from `origin`).
+  Session 12-08 = the `claude` launcher (GPT lanes + advisor); roster `.scratch/agents/roster.md` (running:
+  scientist-8 GI-4, consultant-16 GI-5). Harvest rulings + the k3u plan: `.scratch/g4c/k3u-plan.md`. NEXT: n4
+  (`wip/n4-chat` `c546689`, `.scratch/n4/plan.md`; reviewer-34 CHAT-1: the guide + G3 name a corpus display of
+  controlled-language sentences that does not exist → fix at landing) → g5 part 1 (`wip/g5-page` `b5cc3f5`,
+  `.scratch/g5/plan.md`; model.ts survivor triage owed) → k3u (a grader change: the K3 band follows the union's
+  visible contour, tester-15 T6 red at `wt/tester-15` `d13af31`; + P1's W4 reparenting; + GI-4/GI-5 harness
+  finds) → requalify + C0 both arms on `:7` (spike tree `wip/g4d-spikes` `d509492` = sigma r2, reviewer-33 R33-2)
+  → C2 timed (host otherwise idle) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the advisor → `Decisions` → the g4d
+  unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Worktrees, clean: `skf`, `g4d-spikes`, `n5` =
+  `wip/g5-page`, `tester-15`. User rulings entering `Decisions` at their landings (approved 12-07):
+  `DECLARED_MEMBERS` gains `scope` (n4); the read-only allowlist gains `clinical_record_text/3` (n4, 31 → 32).
+  Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*` branch absent
+  from `origin`).
 - [x] dcf32cc g4h `kernel` spike-check harness (`.agent/contracts/g4d.md` K1–K5, `g4d-appraisal.md` rows = the full
   rules), a grader change in its own unit, before any spike grades: (1) K1 arm registry — the page
   refuses an unknown `?arm=` by name (today it falls back to Canvas 2D), `--arm <name>` validated
@@ -645,7 +649,7 @@ variant alike.
   survivors hidden among them). Fix built on `wip/skf-stryker-filter` `566b8c1` (red `c16f8af`): the
   narrowing moves to a setup file that skips the cases left out. Accept: `tests/stryker-config.test.ts` SK1
   (seen red) + SK2, its inventory row, the `pnpm stryker` rule text; lands right after g4h. `pnpm ci:gate skf`.
-- [ ] skf2 gate defect (reviewer-34 SKF-1): skf's setup file skipped a left-out case as it started, so a suite
+- [x] 58f13ae skf2 gate defect (reviewer-34 SKF-1): skf's setup file skipped a left-out case as it started, so a suite
   holding none of the selected cases still ran its hooks — an unrelated `beforeAll` could fail the run or kill a
   static mutant. Fix: a file-level hook marks the left-out cases and each suite they empty `skip` before the file's
   suites start, as vitest's own name filter does. Accept: `tests/stryker-config.test.ts` SK4 (seen red on

@@ -106,6 +106,9 @@ export const DESCRIPTIONS = {
 
   corpusPassage: 'これはガイドライン自体の原文で、この文書が記録しているとおりです。',
 
+  corpusSupersededNote:
+    '以下の各記述は、知識ベースの制御自然言語の文をそのまま引用しています。知識ベースは置き換えを固定の事実として記録しているので、この一覧は評価日によって変わりません。',
+
   graphDerivation:
     '主要概念は、質問と決定的な回答に含まれる語および意味役割から機械的に順位付けされます。',
 
@@ -227,6 +230,8 @@ export const LABELS = {
   corpusOpen: '開く',
   corpusClose: '閉じる',
   corpusDocumentLoading: '文書の根拠を読み込んでいます。',
+  corpusSupersededHeading: '置き換えられた記述',
+  corpusSupersededOnly: '置き換えられた記述のある文書だけを表示',
   graphTryAgain: '再試行',
   graphAnswerMap: '回答マップ',
   graphDerivationSummary: 'このマップの導出方法',
@@ -381,6 +386,11 @@ export const TEXT = {
   corpusRegionPage: (region: string, page: number) => `領域 ${region}、物理ページ${String(page)}`,
   corpusFailed: (message: string) => `文書の一覧を読み込めませんでした。${message}`,
   corpusDocumentFailed: (message: string) => `文書の根拠を読み込めませんでした。${message}`,
+  corpusSupersededRow: (statements: number) => `置き換えられた記述${String(statements)}件`,
+  corpusSupersededSummary: (statements: number, documents: number) =>
+    `知識ベースは、${String(documents)}件の文書で${String(statements)}件の置き換えられた記述を記録しています。`,
+  corpusSupersededUnavailable: () =>
+    '置き換えの印を表示できませんでした。印のない記述も、置き換えられている可能性があります。',
   passageHighlighted: (page: number) => `この一節をページ${String(page)}で強調表示しています。`,
   passageContinues: (page: number) =>
     `この一節はページ${String(page)}で始まり、ページ${String(page + 1)}に続きます。` +
