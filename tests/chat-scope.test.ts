@@ -214,6 +214,8 @@ describe('chat scope read: the turn', () => {
     ['a turn that ends without an answer', turn('one', undefined), 'failed'],
   ] as const)('S3 starts no read for %s', async (_name, recorded, status) => {
     const host = new Host();
+    // A read started by mistake settles at once, so the turn ends and the count below can refuse it.
+    host.answer = () => Promise.resolve(scoped());
     const { chat } = converse([recorded], host);
     await chat.submit('one');
     await tick();
@@ -225,6 +227,7 @@ describe('chat scope read: the turn', () => {
 
   it('S3 starts no read for a cancelled turn', async () => {
     const host = new Host();
+    host.answer = () => Promise.resolve(scoped());
     const entered = deferred<undefined>();
     // Held like the engine's own run: it settles only by the turn's abort.
     const hold: ChatHost['runGoal'] = (_goal, _context, signal) => {
@@ -310,6 +313,29 @@ describe('chat scope read: the turn', () => {
     expect(chat.messages).toBe(before);
     expect(reply(chat).scope).toEqual({ kind: 'loading' });
   });
+
+  it.each(['reset', 'dispose'] as const)(
+    'S7 %s aborts every read still held after another has settled',
+    async (end) => {
+      const host = new Host();
+      const { chat } = converse([turn('one', [KB_PART]), turn('two', [KB_PART])], host);
+      const first = chat.submit('one');
+      await held(host, 1);
+      const second = chat.submit('two');
+      await held(host, 2);
+      host.reads[1]?.result.resolve(scoped());
+      await second;
+      expect(reply(chat, 1).scope).toEqual({ kind: 'ready', goal: GOAL, value: CONDITIONS });
+      expect(host.reads[0]?.signal?.aborted).toBe(false);
+      chat[end]();
+      expect(host.reads[0]?.signal?.aborted).toBe(true);
+      const before = chat.messages;
+      host.reads[0]?.result.resolve(scoped());
+      await first;
+      await tick();
+      expect(chat.messages).toBe(before);
+    },
+  );
 });
 
 const ID = QUESTION_IDS[0];
