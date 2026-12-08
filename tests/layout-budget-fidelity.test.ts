@@ -14,6 +14,7 @@ import {
   R6,
   alphaOf,
   bandCheck,
+  bandFaults,
   beyondClean,
   curve as curveOf,
   curveSlabs,
@@ -1088,6 +1089,147 @@ describe("g4d K3's predicates", () => {
     const edge = { ...image, rgba: image.rgba.slice() };
     edge.rgba[4 * (17 * 80 + 10)] = 0;
     expect(bandCheck(edge, { x: 0, y: 0 }, groups, BG).over).toBe(0);
+  });
+
+  it('F45 a band reading counts, places and names every solid pixel more than one code off its colour, at the image offset and under its own group', () => {
+    const [W, H] = [40, 16];
+    const offset = { x: 100, y: 50 };
+    const stroke = { kind: 'stroke' as const, a: { x: 104, y: 58 }, b: { x: 120, y: 58 }, h: 4 };
+    const disk = { kind: 'disk' as const, c: { x: 131.5, y: 58.5 }, r: 5 };
+    const groups = [
+      { colour: FG, prims: [stroke] },
+      { colour: DOT, prims: [disk], name: 'dot' },
+    ];
+    const image = paint(W, H, [
+      { colour: FG, cover: hStroke(4, 20, 8, 4) },
+      {
+        colour: DOT,
+        cover: fine(
+          (x, y) => Math.hypot(x + offset.x - disk.c.x, y + offset.y - disk.c.y) <= disk.r,
+        ),
+      },
+    ]);
+    const solids = solidsOf(W, H, offset, groups);
+    expect(bandCheck(image, offset, groups, BG)).toMatchObject({
+      over: 0,
+      worst: 0,
+      worstAt: null,
+    });
+    // Planted in scan order: [px, py, channel, codes]; the fourth moves every channel by one code (within the bound).
+    const plants = [
+      [5, 0, 0, -9],
+      [0, 3, 0, 2],
+      [10, 7, 1, -40],
+      [8, 8, -1, 1],
+      [31, 8, 2, 5],
+      [12, 9, 2, 3],
+      [38, 15, 1, -40],
+    ] as const;
+    expect(plants.map(([px, py]) => solids[py * W + px])).toEqual([0, 0, 1, 1, 2, 1, 0]);
+    for (const [px, py, channel, codes] of plants)
+      for (let c = 0; c < 3; c++)
+        if (channel === c || channel < 0) image.rgba[4 * (py * W + px) + c]! += codes;
+    const read = bandCheck(image, offset, groups, BG);
+    expect(read.solid).toBe(Array.from(solids).filter((s) => s >= 0).length);
+    expect([read.over, read.worst]).toEqual([6, 40]);
+    // The worst is the first pixel that far off; the first is the first off pixel of the scan.
+    expect(read.worstAt).toEqual({ x: 110, y: 57, want: 'group 0' });
+    expect(read.first).toEqual({ x: 105, y: 50, want: 'background' });
+    expect(read.off).toEqual([
+      { x: 105.5, y: 50.5 },
+      { x: 100.5, y: 53.5 },
+      { x: 110.5, y: 57.5 },
+      { x: 131.5, y: 58.5 },
+      { x: 112.5, y: 59.5 },
+      { x: 138.5, y: 65.5 },
+    ]);
+    expect([...read.keys]).toEqual([
+      [5, 'background'],
+      [3 * W, 'background'],
+      [7 * W + 10, 'group 0'],
+      [8 * W + 31, 'dot'],
+      [9 * W + 12, 'group 0'],
+      [15 * W + 38, 'background'],
+    ]);
+    expect(read.by).toEqual({
+      background: { n: 3, worst: 40, first: { x: 105, y: 50 } },
+      'group 0': { n: 2, worst: 40, first: { x: 110, y: 57 } },
+      dot: { n: 1, worst: 5, first: { x: 131, y: 58 } },
+    });
+    // One fault per expected solid, each with its own off pixels.
+    expect([...bandFaults(read)]).toEqual([
+      [
+        'band background: 3 solid pixels off by up to 40 codes, first at {"x":105,"y":50}',
+        [5, 3 * W, 15 * W + 38],
+      ],
+      [
+        'band group 0: 2 solid pixels off by up to 40 codes, first at {"x":110,"y":57}',
+        [7 * W + 10, 9 * W + 12],
+      ],
+      ['band dot: 1 solid pixels off by up to 5 codes, first at {"x":131,"y":58}', [8 * W + 31]],
+    ]);
+    // An exempt pixel (label ink) is neither counted nor solid: without the stroke's worst pixel the last one leads.
+    const exempt = new Uint8Array(W * H);
+    exempt[7 * W + 10] = 1;
+    const spared = bandCheck(image, offset, groups, BG, exempt);
+    expect([spared.over, spared.solid]).toEqual([5, read.solid - 1]);
+    expect(spared.worstAt).toEqual({ x: 138, y: 65, want: 'background' });
+    // The listed centres stop at 4096; the count and the index list do not.
+    const flood = bandCheck(
+      paint(80, 60, [{ colour: FG, cover: () => 1 }]),
+      { x: 0, y: 0 },
+      [],
+      BG,
+    );
+    expect([flood.over, flood.solid, flood.keys.size, flood.off.length]).toEqual([
+      4800, 4800, 4800, 4096,
+    ]);
+    expect(flood.off[4095]).toEqual({ x: (4095 % 80) + 0.5, y: Math.floor(4095 / 80) + 0.5 });
+  });
+
+  it('F46 a fault key keeps predicate and place and drops the measured value, for each fault form the checker writes', () => {
+    const rows: [string, string][] = [
+      ['slab 3 width off 0.412 px', 'slab 3 width'],
+      ['curve 0 slab 11 centre off 0.512 px', 'curve 0 slab 11 centre'],
+      ['fan31 line 2 slab 4 width off 0.400 px', 'fan31 line 2 slab 4 width'],
+      ['head: mass off 1.25 px² (limit 0.90)', 'head: mass'],
+      ['dot: centroid off 0.612 px', 'dot: centroid'],
+      ['dot: empty window', 'dot: empty window'],
+      ['camera: reported off the predicted fit by 1.20e-3', 'camera: reported'],
+      [
+        'band edge: 12 solid pixels off by up to 40 codes, first at {"x":1,"y":2}',
+        'band edge: solid pixels',
+      ],
+      [
+        'band group 0: 1 solid pixels off by up to 2 codes, first at {"x":1,"y":2}',
+        'band group 0: solid pixels',
+      ],
+      ["tip p: 3 solid pixels off in its head's reach", 'tip p: solid pixels'],
+      ["tip q: 14 solid pixels off in its head's reach", 'tip q: solid pixels'],
+      ["fan31 tip: 7 solid pixels off in its head's reach", 'fan31 tip: solid pixels'],
+      ["heads: 5 solid pixels off within a head's reach", 'heads: solid pixels'],
+      ['repeat: 12 bytes differ between two showings', 'repeat'],
+      ['repeat: 7 bytes differ between two captures', 'repeat'],
+      ['capture: 30 channels differ from the backing', 'capture'],
+      ['labels input: the reference sheet holds no ink', 'labels input'],
+      ['labels sheet: 4 px differ from the reference sheet, first at (1, 2)', 'labels sheet'],
+      ["labels calls: 3 text calls for the reference's 4", 'labels calls'],
+      [
+        'labels composite: 9 px off the native overlay by up to 3 codes, first at (1, 2)',
+        'labels composite',
+      ],
+      ['premise: the geometry canvas backs 144 × 160 px', 'premise'],
+      ['premise in motion: the geometry canvas backs 144 × 160 px', 'premise in motion'],
+      [
+        'gesture: the frame drawn at the last pointer move differs from the captured one in 4 px by up to 9 codes, first at (1, 2)',
+        'gesture: the frame drawn at the last pointer move differs',
+      ],
+      [
+        'gesture: the frame drawn at the last pointer move is 10 × 10 px for the captured 20 × 20',
+        'gesture: the frame drawn at the last pointer move is',
+      ],
+    ];
+    for (const [fault, key] of rows) expect([fault, faultKey(fault)]).toEqual([fault, key]);
   });
 });
 
