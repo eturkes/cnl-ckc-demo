@@ -556,6 +556,9 @@ export const exampleGroups = (examples: readonly ExampleView[]): ExampleGroup[] 
 export const exampleLabel = (item: string): string =>
   item.replace(/-example$/u, '').replaceAll('-', ' ');
 
+/** M6 + M13's last tie-break: folded labels in code-unit order, 0 for an equal label alone. */
+export const labelOrder = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
 /** M6: concepts by label — an exact match, then the most connected — and example lists by item. */
 export const searchNetwork = (index: NetworkIndex, query: string, limit: number): SearchResult => {
   const wanted = fold(query);
@@ -567,7 +570,7 @@ export const searchNetwork = (index: NetworkIndex, query: string, limit: number)
       (a, b) =>
         Number(b.label === wanted) - Number(a.label === wanted) ||
         (index.degree.get(b.concept.id) ?? 0) - (index.degree.get(a.concept.id) ?? 0) ||
-        (a.label < b.label ? -1 : a.label > b.label ? 1 : 0),
+        labelOrder(a.label, b.label),
     );
   return {
     concepts: hits.slice(0, limit).map(({ concept }) => concept),
@@ -629,7 +632,7 @@ export const topConcepts = (index: NetworkIndex, n: number): readonly NetworkCon
       label: fold(concept.label),
     }))
     .filter(({ lines }) => lines > 0)
-    .sort((a, b) => b.lines - a.lines || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))
+    .sort((a, b) => b.lines - a.lines || labelOrder(a.label, b.label))
     .slice(0, n)
     .map(({ concept }) => concept);
 

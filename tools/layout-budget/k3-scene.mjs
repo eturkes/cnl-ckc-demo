@@ -19,8 +19,8 @@ import {
   massFaults,
   massOf,
   overlapCheck,
+  missSplit,
   resolvedKeys,
-  solidMisses,
   solidsOf,
   standing,
 } from './fidelity.mjs';
@@ -633,6 +633,15 @@ const cameraGap = (a, b) =>
   );
 
 /**
+ * The order the fan assignments left standing are read in.
+ *
+ * @param {{ metric: number, kept: number, unresolved: number }} a
+ * @param {{ metric: number, kept: number, unresolved: number }} b
+ */
+export const fanRank = (a, b) =>
+  a.metric - b.metric || a.kept + a.unresolved - (b.kept + b.unresolved);
+
+/**
  * The page at rest: no frame callback has drawn on a graph canvas for 300 ms — a redraw that follows
  * its input late belongs to the state captured — or 2 s have passed (an arm that redraws every frame).
  * k3u P6: which of the two it saw, `observed` or `capped`; a capped view is unresolved, and its equal
@@ -1171,16 +1180,13 @@ export const sceneCase = async (
           text,
           fan,
           metric: own ? subjectRead().faults.length : 0,
-          misses: solidMisses(
-            local,
-            solidColours,
-            /** @type {Int16Array} */ (solids[k]),
-            localExempt,
-            { offset: { x: left, y: top }, groups: optionGroups[k] ?? [] },
-          ),
+          ...missSplit(local, solidColours, /** @type {Int16Array} */ (solids[k]), localExempt, {
+            offset: { x: left, y: top },
+            groups: optionGroups[k] ?? [],
+          }),
         };
       })
-      .sort((a, b) => a.metric - b.metric || a.misses - b.misses);
+      .sort(fanRank);
     choose(key, p, ranked[0]?.fan ?? NONE);
     fans.set(key.replace('\u0000', '|'), ranked[0]?.text ?? '');
     if (own) subjectFan = ranked[0]?.text ?? null;
