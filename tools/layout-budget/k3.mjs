@@ -786,3 +786,8 @@ export const inventoryCase = async (h, kind) => {
 export const K3_INVENTORY_CONTROLS = Object.freeze({
   dedup: /^inventory: the coincident twin of /u,
 });
+
+// RED STUBS (k3u part 5 red witness): present-but-wrong.
+export const mirroredFan = () => true;
+export const corroborated = () => true;
+export const K3_GL_FAN_CONTROLS = Object.freeze({});
