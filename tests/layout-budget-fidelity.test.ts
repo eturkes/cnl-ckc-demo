@@ -658,7 +658,7 @@ describe('g4d K3 curve slabs', () => {
   );
 
   it(
-    'F49 curve slabs, clause by clause: an exact stroke on an offset crop reads zero at every slab; a slab within 1 px of another primitive, or holding an exempt pixel, is occluded and no other; a tube that leaves the image clips its slab and one that touches the edge does not; a bend tighter than h + 3 is irregular; ink beyond h + 3 is not counted; a curved band reads zero; no ink reads the full width and no centre',
+    'F49 curve slabs, clause by clause: an exact stroke on an offset crop reads zero at every slab; a slab within 1 px of another primitive, or holding an exempt pixel, is occluded and no other; a tube that leaves the image clips its slab and one that touches the edge does not; a bend tighter than h + 3 is irregular; ink beyond h + 3 is not counted; a curved band reads zero; no ink reads the full width and no centre; the last row and column of the tube count; a pixel belongs to the slab its centre projects into; the centre is the offset along the normal',
     { timeout: 30_000 },
     () => {
       const h = 2.25;
@@ -710,6 +710,19 @@ describe('g4d K3 curve slabs', () => {
       expect(flags(hidden, 'occluded')).toEqual([false, true, false, false, true, false]);
       expect(flags(hidden, 'measured')).toEqual([true, false, true, true, false, true]);
       for (const s of hidden.filter((x) => x.measured)) expect(s.width).toBeLessThan(0.02);
+      // Exactly 1 px counts as within: a stroke whose top edge (y = 226.5) lies 1 px below the tube's last
+      // row of centres (225.5), over columns of slab 3 alone, occludes that slab.
+      const under: Prim[] = [
+        { kind: 'stroke', a: { x: 198, y: 229 }, b: { x: 214, y: 229 }, h: 2.5 },
+      ];
+      expect(flags(curveSlabs(crop, offset, flat, under, six), 'occluded')).toEqual([
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+      ]);
 
       // C. Clipping, at exact touch: slabs of 24.5 px along a stroke entering a 35 px image 19.25 px
       // before its edge. The middle slab's tube (h + 3 = 5.25 px) touches both edges and stays inside.
@@ -744,6 +757,19 @@ describe('g4d K3 curve slabs', () => {
       );
       expect(flags(level, 'clipped')).toEqual([true, false, true]);
       expect(level[1]?.width).toBeLessThan(0.02);
+      // One end is enough: a slab that starts 0.75 px inside the image at its near edge (from 20), or
+      // ends 0.75 px inside it at its far edge (from 29), has its tube outside and the rest well inside.
+      for (const [stroke, blank] of [
+        [tall, paint(60, 35, [])],
+        [wide, paint(35, 60, [])],
+      ] as const)
+        for (const from of [20, 29])
+          expect(
+            flags(
+              curveSlabs(blank, zero, stroke, [], { ...touch, from, to: from + 24.5 }),
+              'clipped',
+            ),
+          ).toEqual([true]);
 
       // D. A bulge: an arch whose apex (y = 5) comes within the tube's reach of the top edge while the
       // slab's two ends lie well inside — clipped; the same arch on an image reaching 10 px higher is not.
@@ -756,27 +782,29 @@ describe('g4d K3 curve slabs', () => {
         flags(curveSlabs(paint(120, 70, []), { x: 0, y: -10 }, arch, [], one), 'clipped'),
       ).toEqual([false]);
 
-      // E. A tight bend, turned off the axes: by the curve's own derivatives its radius of curvature
-      // falls below h + 3 over arc 41.9–46.2 alone, inside the fifth and sixth slabs of 8 px.
-      const turn = (p: Point) => ({
-        x: 60 + (p.x - 40) * Math.cos(0.5) - (p.y - 40) * Math.sin(0.5),
-        y: 70 + (p.x - 40) * Math.sin(0.5) + (p.y - 40) * Math.cos(0.5),
-      });
-      const [ta, tc, tb] = [
-        turn({ x: 25, y: 40 }),
-        turn({ x: 40, y: -40 }),
-        turn({ x: 55, y: 40 }),
-      ];
-      const path = quad(ta, tc, tb).walk();
+      // E. A tight bend, turned three ways off the axes: by the curve's own derivatives its radius of
+      // curvature falls below h + 3 over arc 41.9–46.2 alone, inside the fifth and sixth slabs of 8 px.
       const eight = { ...base, slab: 8, from: 4, to: 84 };
-      const want = Array.from({ length: 10 }, (_, i) =>
-        path.some((q) => q.radius < h + 3 && q.s >= 4 + 8 * i && q.s < 12 + 8 * i),
-      );
-      expect(want).toEqual([false, false, false, false, true, true, false, false, false, false]);
-      const bends = curveSlabs(paint(140, 140, []), zero, curveOf(ta, tc, tb, h), [], eight);
-      expect(flags(bends, 'irregular')).toEqual(want);
-      expect(flags(bends, 'clipped')).toEqual(want.map(() => false));
-      expect(flags(bends, 'measured')).toEqual(want.map((tightHere) => !tightHere));
+      for (const angle of [0.5, 0.9, 2.2]) {
+        const turn = (p: Point) => ({
+          x: 70 + (p.x - 40) * Math.cos(angle) - (p.y - 40) * Math.sin(angle),
+          y: 70 + (p.x - 40) * Math.sin(angle) + (p.y - 40) * Math.cos(angle),
+        });
+        const [ta, tc, tb] = [
+          turn({ x: 25, y: 40 }),
+          turn({ x: 40, y: -40 }),
+          turn({ x: 55, y: 40 }),
+        ];
+        const path = quad(ta, tc, tb).walk();
+        const want = Array.from({ length: 10 }, (_, i) =>
+          path.some((q) => q.radius < h + 3 && q.s >= 4 + 8 * i && q.s < 12 + 8 * i),
+        );
+        expect(want).toEqual([false, false, false, false, true, true, false, false, false, false]);
+        const bends = curveSlabs(paint(140, 140, []), zero, curveOf(ta, tc, tb, h), [], eight);
+        expect(flags(bends, 'irregular')).toEqual(want);
+        expect(flags(bends, 'clipped')).toEqual(want.map(() => false));
+        expect(flags(bends, 'measured')).toEqual(want.map((tightHere) => !tightHere));
+      }
 
       // F. A curved band (radius 15 px at its apex): its area sits off its centreline, and an exact
       // capture still reads zero width and centre; with no ink at all a 16 px slab reads the whole
@@ -828,6 +856,70 @@ describe('g4d K3 curve slabs', () => {
         expect(s.measured).toBe(true);
         expect(s.width).toBeLessThan(0.05);
         expect(s.centre).toBeLessThan(0.05);
+      }
+
+      // H. The tube's last row and column of pixels count, at the image's own edge: a stroke whose tube
+      // touches the bottom edge (then the right edge), with one stray pixel of ink in that last row
+      // (column) beside slab 2, reads that pixel's area there and nothing elsewhere.
+      const low = {
+        kind: 'stroke' as const,
+        a: { x: 10.5, y: 34.75 },
+        b: { x: 190.5, y: 34.75 },
+        h,
+      };
+      const stray = (px: number, py: number) =>
+        px === 80 && py === 39 ? 1 : hStroke(10.5, 190.5, 34.75, h)(px, py);
+      const right = {
+        kind: 'stroke' as const,
+        a: { x: 34.75, y: 10.5 },
+        b: { x: 34.75, y: 190.5 },
+        h,
+      };
+      for (const edge of [
+        curveSlabs(paint(200, 40, [{ colour: FG, cover: stray }]), zero, low, [], six),
+        curveSlabs(
+          paint(40, 200, [{ colour: FG, cover: (px, py) => stray(py, px) }]),
+          zero,
+          right,
+          [],
+          six,
+        ),
+      ]) {
+        expect(flags(edge, 'measured')).toEqual([true, true, true, true, true, true]);
+        expect(edge.map((s) => s.width > 0.02)).toEqual([false, false, true, false, false, false]);
+        expect(edge[2]?.width).toBeCloseTo(1 / 24, 3);
+      }
+
+      // I. A pixel belongs to the slab its centre projects into, the slab's first arc length included:
+      // with one column of the stroke missing where slab 0 starts (arc 12) and one where slab 2 starts
+      // (arc 60), those two slabs read the missing column, 2h px² over 24 px, and the others nothing. A
+      // slab's 46 partly covered pixels are each recovered within 0.0032 of their coverage (half a code
+      // over the colour span), 0.006 px of width together.
+      const notched = paint(200, 40, [
+        {
+          colour: FG,
+          cover: (px, py) => (px === 22 || px === 70 ? 0 : hStroke(10.5, 190.5, 20.5, h)(px, py)),
+        },
+      ]);
+      const cut = curveSlabs(notched, offset, flat, [], six);
+      expect(cut.map((s) => s.width > 0.02)).toEqual([true, false, true, false, false, false]);
+      for (const k of [0, 2])
+        expect(Math.abs((cut[k]?.width ?? 0) - (2 * h) / 24)).toBeLessThan(0.006);
+
+      // J. The centre is the offset along the stroke's normal: the slanted stroke drawn 0.6 px along its
+      // normal (−0.6, 0.8) reads centre 0.6 px at every slab, and its width still.
+      const moved = { ...slant, a: { x: slant.a.x - 0.36, y: slant.a.y + 0.48 } };
+      const aside = curveSlabs(
+        paint(200, 170, [{ colour: FG, cover: fine(inside(moved)) }]),
+        zero,
+        slant,
+        [],
+        { ...base, from: 24, to: 168 },
+      );
+      expect(aside.length).toBe(6);
+      for (const s of aside) {
+        expect(s.width).toBeLessThan(0.05);
+        expect(Math.abs(s.centre - 0.6)).toBeLessThan(0.03);
       }
     },
   );
@@ -1248,6 +1340,114 @@ describe("g4d K3's predicates", () => {
         ),
       ),
     ).toContain('dot: empty window');
+  });
+
+  it('F50 mass, clause by clause: an offset crop reads the disk it holds, with or without the box of its window; a window holds the pixels whose centres it holds and no other; pixels within 1 px of an excluded primitive leave both sums, exactly 1 px included; ink without gold refuses as an empty window; the limit is 1 px² while a tenth of the gold is less and a tenth of the gold beyond, both bounds inclusive', () => {
+    const ink = (c: Point, r: number) => fine((x, y) => Math.hypot(x - c.x, y - c.y) <= r);
+    const zero = { x: 0, y: 0 };
+    const area = Math.PI * 81;
+
+    // 1. A crop at offset (100, 200): window and gold in device px, the image in its own.
+    const offset = { x: 100, y: 200 };
+    const disk = { kind: 'disk' as const, c: { x: 120.3, y: 218.4 }, r: 9 };
+    const local = { x: 20.3, y: 18.4 };
+    const crop = paint(44, 40, [{ colour: DOT, cover: ink(local, 9) }]);
+    const window = (x: number, y: number) => Math.hypot(x - disk.c.x, y - disk.c.y) <= 12;
+    const at = { window, gold: [disk], fg: DOT, bg: BG };
+    const whole = massOf(crop, offset, at);
+    let held = 0;
+    for (let py = 0; py < 40; py++)
+      for (let px = 0; px < 44; px++) if (window(px + 100.5, py + 200.5)) held += 1;
+    expect(whole.pixels).toBe(held);
+    expect(Math.abs(whole.gold - area)).toBeLessThan(0.5);
+    expect(Math.abs(whole.mass - area)).toBeLessThan(0.5);
+    expect(whole.centroid).toBeLessThan(0.02);
+    expect(massFaults('dot', whole)).toEqual([]);
+    // The window's own bounds change nothing: its first column (centre 108.5) and first row (206.5)
+    // start less than half a pixel inside them.
+    const box = { left: 108.3, right: 132.3, top: 206.4, bottom: 230.4 };
+    expect(window(108.5, 218.5) && window(120.5, 206.5)).toBe(true);
+    expect(massOf(crop, offset, { ...at, box })).toEqual(whole);
+
+    // 2. A window is read at pixel centres, over the whole image: each half plane through a disk centred
+    // on a pixel corner holds its own columns or rows and half the disk.
+    const centred = { kind: 'disk' as const, c: { x: 20, y: 18 }, r: 9 };
+    const halved = paint(44, 40, [{ colour: DOT, cover: ink(centred.c, 9) }]);
+    const halves: [(x: number, y: number) => boolean, number][] = [
+      [(x) => x < 20, 20 * 40],
+      [(x) => x > 20, 24 * 40],
+      [(_, y) => y < 18, 44 * 18],
+      [(_, y) => y > 18, 44 * 22],
+    ];
+    for (const [side, pixels] of halves) {
+      const m = massOf(halved, zero, { ...at, window: side, gold: [centred] });
+      expect(m.pixels).toBe(pixels);
+      expect(Math.abs(m.gold - area / 2)).toBeLessThan(0.5);
+      expect(Math.abs(m.mass - area / 2)).toBeLessThan(0.5);
+    }
+
+    // 3. An excluded stroke across the disk, butt end inside it: every pixel whose centre lies within
+    // 1 px of the stroke leaves both sums — the rows of centres exactly 1 px from its edges (212.5 and
+    // 217.5) and the column 1 px past its end (127.5) included — and the exact capture still passes.
+    const bar = { kind: 'stroke' as const, a: { x: 100, y: 215 }, b: { x: 126.5, y: 215 }, h: 1.5 };
+    const clear = (x: number, y: number) =>
+      Math.hypot(Math.max(100 - x, 0, x - 126.5), Math.max(Math.abs(y - 215) - 1.5, 0)) > 1;
+    expect([
+      clear(120.5, 212.5),
+      clear(120.5, 211.5),
+      clear(127.5, 215.5),
+      clear(128.5, 215.5),
+    ]).toEqual([false, true, false, true]);
+    const cover = ink(local, 9);
+    const kept = { pixels: 0, gold: 0 };
+    for (let py = 0; py < 40; py++)
+      for (let px = 0; px < 44; px++)
+        if (window(px + 100.5, py + 200.5) && clear(px + 100.5, py + 200.5)) {
+          kept.pixels += 1;
+          kept.gold += cover(px, py);
+        }
+    const part = massOf(crop, offset, { ...at, exclude: [bar] });
+    expect(part.pixels).toBe(kept.pixels);
+    expect(kept.pixels).toBeLessThan(held - 100);
+    expect(Math.abs(part.gold - kept.gold)).toBeLessThan(0.5);
+    expect(Math.abs(part.mass - kept.gold)).toBeLessThan(0.5);
+    expect(massFaults('dot', part)).toEqual([]);
+
+    // 4. Ink where the gold has none: an empty window by name, beside its mass and its missing centroid.
+    expect(massFaults('dot', massOf(crop, offset, { ...at, gold: [] }))).toEqual([
+      'dot: empty window',
+      expect.stringMatching(/^dot: mass off 25\d\.\d\d px² \(limit 1\.00\)$/u),
+      'dot: centroid off Infinity px',
+    ]);
+
+    // 5. The limit. A dot of 7.07 px² (r = 1.5) passes 0.85 px² short and refuses 1.76 px² short: 1 px²,
+    // not a tenth of its gold. The disk of 254.5 px² passes 16.7 px² short and refuses 32.8 px² short.
+    const tiny = { kind: 'disk' as const, c: { x: 20.3, y: 18.6 }, r: 1.5 };
+    const drawn = (gold: typeof tiny, r: number) =>
+      massOf(paint(44, 40, [{ colour: DOT, cover: ink(gold.c, r) }]), zero, {
+        ...at,
+        window: (x, y) => Math.hypot(x - gold.c.x, y - gold.c.y) <= gold.r + 3,
+        gold: [gold],
+      });
+    expect(drawn(tiny, 1.4069).limit).toBe(1);
+    expect(massFaults('dot', drawn(tiny, 1.4069))).toEqual([]);
+    expect(massFaults('dot', drawn(tiny, 1.3))).toEqual([
+      expect.stringMatching(/^dot: mass off 1\.\d\d px² \(limit 1\.00\)$/u),
+    ]);
+    const large = { ...tiny, r: 9 };
+    expect(Math.abs(drawn(large, 8.7).limit - area / 10)).toBeLessThan(0.05);
+    expect(massFaults('dot', drawn(large, 8.7))).toEqual([]);
+    expect(massFaults('dot', drawn(large, 8.4))).toEqual([
+      expect.stringMatching(/^dot: mass off 3\d\.\d\d px² \(limit 25\.4\d\)$/u),
+    ]);
+
+    // 6. Both bounds are inclusive (K3: mass ≤ max(1 px², 10 %), centroid ≤ 0.45 px).
+    const edge = { pixels: 9, mass: 8, gold: 9, error: 1, limit: 1, centroid: 0.45 };
+    expect(massFaults('dot', edge)).toEqual([]);
+    expect(massFaults('dot', { ...edge, error: 1.01 })).toEqual([
+      'dot: mass off 1.01 px² (limit 1.00)',
+    ]);
+    expect(massFaults('dot', { ...edge, centroid: 0.451 })).toEqual(['dot: centroid off 0.451 px']);
   });
 
   it('F8 band: an exact scene passes; +2 codes on a solid pixel refuses there; the 1 px band and hidden contours never exempt a solid pixel', () => {
