@@ -128,6 +128,15 @@ export const gradeControl = (control, cleans) => {
   return { graded, missed, vacuous };
 };
 
+/**
+ * The fan assignment a capture is read under, as at 8c2a200: the first with no fault, else the fewest faults.
+ *
+ * @template {{ faults: readonly string[] }} G
+ * @param {readonly G[]} golds
+ */
+export const bestGold = (golds) =>
+  golds.find((g) => g.faults.length === 0) ?? [...golds].sort((a, b) => a.faults.length - b.faults.length)[0];
+
 /** The C0 predicates no capture here measures (`.agent/contracts/k3u.md` `Unmeasured`): named on every verdict line. */
 export const K3_UNMEASURED = Object.freeze([
   'caps ≤ 0.45 px',
@@ -622,7 +631,7 @@ export const fanCase = async (h, kind, phase) => {
     return { reversed: fan.reverse, faults, measured, band, tips, marks };
   });
   const passing = golds.find((g) => g.faults.length === 0);
-  const best = passing ?? [...golds].sort((a, b) => a.faults.length - b.faults.length)[0];
+  const best = bestGold(golds);
   if (best === undefined) throw new Error('a fan with no legal assignment');
   return {
     name: kind,
