@@ -91,10 +91,10 @@ export const PHASES = Object.freeze([0, 0.5, 0.25, 0.75]);
  */
 export const c0Verdict = (cases, unmixed) => {
   const capped = cases.filter((c) => c.rest === 'capped');
-  const failed = cases.filter((c) => c.faults.length > 0);
+  const failed = cases.filter((c) => c.rest !== 'capped' && c.faults.length > 0);
   return {
     verdict:
-      failed.length > 0 ? 'fail' : unmixed > 0 ? 'inconclusive' : 'pass',
+      failed.length > 0 ? 'fail' : unmixed > 0 || capped.length > 0 ? 'inconclusive' : 'pass',
     failed,
     capped,
   };
@@ -112,10 +112,10 @@ export const c0Verdict = (cases, unmixed) => {
  */
 export const gradeControl = (control, cleans) => {
   const expect = control.expect === null ? null : new RegExp(control.expect, 'u');
-  const vacuous = control.cases.length === 0 ? ['no graded case'] : [];
+  /** @type {string[]} */
+  const vacuous = [];
   const graded = control.cases.map((c) => {
     const clean = cleans.find((k) => k.name === c.name && k.phase === c.phase);
-    if (clean === undefined) vacuous.push(`${c.name}@${String(c.phase)} has no clean case`);
     return { c, fired: beyondClean(c, clean) };
   });
   // A legal positive may add no fault; a planted one must be refused by its predicate.

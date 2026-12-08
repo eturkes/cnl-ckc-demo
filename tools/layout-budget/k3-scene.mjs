@@ -1272,6 +1272,7 @@ export const sceneCase = async (
   }
   return {
     key: view.key,
+    rest: rested,
     // The composite: A/A, the legacy bytes and the label overlay read it; the grade reads `image` above.
     image: composite,
     camera,
