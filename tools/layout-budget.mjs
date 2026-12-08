@@ -241,7 +241,7 @@ const campaignArm = (() => {
 })();
 if (
   !(/** @type {readonly string[]} */ (RENDERERS).includes(campaignArm)) &&
-  !(flag('--fidelity') && campaignArm === 'glref')
+  !(flag('--fidelity') && (campaignArm === 'glref' || campaignArm === 'glsheet'))
 )
   fatal(`arm ${campaignArm} is an untimed fixture`);
 if (flag('--pilot') && campaignArm === 'cytoscape')

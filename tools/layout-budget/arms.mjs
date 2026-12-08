@@ -5,11 +5,12 @@
 /** Timed renderers: the shipped Canvas 2D adapter and the frozen Cytoscape adapter (g4c's pilot). */
 export const RENDERERS = /** @type {const} */ (['canvas', 'cytoscape']);
 /**
- * Every arm the page can load: the renderers plus three untimed fixtures — the two-layer page (g4i W3),
- * the Canvas 2D renderer with one planted defect (g4d K3's controls, `arm-faults.ts`) and an
- * independent WebGL2 rasterizer of K3's expectation (its GL positive, `arm-glref.ts`).
+ * Every arm the page can load: the renderers plus four untimed fixtures — the two-layer page (g4i W3),
+ * the Canvas 2D renderer with one planted defect (g4d K3's controls, `arm-faults.ts`), an independent
+ * WebGL2 rasterizer of K3's expectation (its GL positive, `arm-glref.ts`) and that rasterizer with its
+ * labels composited inside it (k3s's one-surface positive, `arm-glsheet.ts`).
  */
-export const ARMS = /** @type {const} */ ([...RENDERERS, 'fixture2', 'faults', 'glref']);
+export const ARMS = /** @type {const} */ ([...RENDERERS, 'fixture2', 'faults', 'glref', 'glsheet']);
 
 /** @typedef {(typeof ARMS)[number]} Arm */
 

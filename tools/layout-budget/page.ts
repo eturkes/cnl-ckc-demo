@@ -67,6 +67,7 @@ const LOADERS = {
   fixture2: () => import('./arm-fixture2.ts'),
   faults: () => import('./arm-faults.ts'),
   glref: () => import('./arm-glref.ts'),
+  glsheet: () => import('./arm-glsheet.ts'),
 } satisfies Record<Arm, unknown>;
 // g4d K3: the theme is set before anything reads a token — the adapter reads its palette once per scene.
 const theme = params.get('theme');
