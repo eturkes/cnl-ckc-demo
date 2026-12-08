@@ -2033,6 +2033,43 @@ describe('g4d K3 long lines and open fan slots (whole scenes)', () => {
       }
   });
 
+  it('F48 an end is cut across its control-to-tip tangent where the control point shares one coordinate with it; a grid files an atom under the next cell within its reach; coverage is the share of 8 × 8 sample centres', () => {
+    // The control point sits straight above the start and level with the end: out of the stroke is
+    // straight down at the start and straight right at the end, whatever the far end's direction.
+    const [a, c, b] = [
+      { x: 10, y: 50 },
+      { x: 10, y: 10 },
+      { x: 60, y: 10 },
+    ];
+    const bent = curveOf(a, c, b, 2.25);
+    for (const s of [-0.5, 0.25, 0.5, 1])
+      for (const w of [-1.5, 0, 1.5]) {
+        expect([s, w, sdf(bent, a.x + w, a.y + s)]).toEqual([s, w, expect.closeTo(s, 2)]);
+        expect([s, w, sdf(bent, b.x + s, b.y + w)]).toEqual([s, w, expect.closeTo(s, 2)]);
+      }
+    // Cells are 16 px: a disk whose box starts 0.5 px past a cell boundary is read 0.7 px from it in the
+    // cell before (left, above), and one whose box ends 0.5 px short of a boundary in the cell after.
+    const low = gridOf([{ kind: 'disk', c: { x: 19.5, y: 19.5 }, r: 3 }], 1);
+    expect(low.sdf(15.8, 19.5)).toBeCloseTo(0.7, 9);
+    expect(low.sdf(19.5, 15.8)).toBeCloseTo(0.7, 9);
+    const high = gridOf([{ kind: 'disk', c: { x: 28.5, y: 28.5 }, r: 3 }], 1);
+    expect(high.sdf(32.2, 28.5)).toBeCloseTo(0.7, 9);
+    expect(high.sdf(28.5, 32.2)).toBeCloseTo(0.7, 9);
+    // A box over x ≤ 20.25, 5.5 ≤ y ≤ 14.5: a pixel it covers to its quarter or half line reads that share exactly.
+    const box = gridOf([{ kind: 'stroke', a: { x: 0, y: 10 }, b: { x: 20.25, y: 10 }, h: 4.5 }], 0);
+    expect(
+      [
+        [10, 10],
+        [20, 10],
+        [10, 5],
+        [10, 14],
+        [20, 14],
+        [21, 10],
+        [10, 4],
+      ].map(([px = 0, py = 0]) => gridCoverage(box, px, py)),
+    ).toEqual([1, 0.25, 0.5, 0.5, 0.125, 0, 0]);
+  });
+
   it('F41 the solid expectation moves with its offset: an image cut out of a larger one reads the same pixels', () => {
     const groups = [
       {
