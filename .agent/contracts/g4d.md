@@ -116,6 +116,23 @@ pass, the independent appraisal owed (review GI-4):
   axis-aligned isolated cases (half width 0.75 · DPR, phases on the quarter pixel ⇒ edges on the 1/8 grid),
   up to 1/8 px wide off that grid; oblique edges average over a slab (F30: ≤ 0.061 px wide, ≤ 0.029 px off
   centre over 3,000 strokes).
+- **A curve ends at its butt ends.** The gold held a curve as round-jointed pieces and cut only the first and
+  the last at the end planes, so where pieces are shorter than the half width the neighbours' round joints
+  reached past the cap (DPR 3: up to 0.57 px, enough to make a pixel behind the cap a solid one; red F37).
+  Every piece is now cut by both ends' planes — through the end point, across the true end tangent
+  (`Piece.cuts`; the reference rasterizer's `pastEnd`). Limit: ink that crosses an end's plane reads as
+  outside; R6's lines hold none but where the chord is shorter than the line is wide, under the two dots.
+- **A solid without a colour never matches.** `solidMatch` compared a pixel against a missing colour as NaN,
+  which no bound refuses, so the pixel read as matching (red F43). No caller passes such a table, so no
+  earlier reading changes.
+- **The curve slabs' `irregular` flag** takes the Bézier parameter as the arc fraction, at nine samples a
+  slab: conservative for R6's symmetric curves (the speed is least at the apex, so the flagged stretch holds
+  the true tight one); a tight stretch narrower than one sample step can be missed (queue row `The
+  curve-slab check reads the Bézier parameter as the arc fraction`, `.agent/deferred.md`).
+- **A run of record holds for its harness bytes.** A qualification, a C0 or a C2 of record counts while
+  `tools/layout-budget.mjs` + `tools/layout-budget/` equal the bytes it ran on (`git diff --stat <the run's
+  tree> <tree> -- tools/layout-budget.mjs tools/layout-budget/` empty); a change there voids it. A cosmetic
+  find in those files after a run becomes a queue row, never a harness edit.
 
 Canvas 2D against the ideal — `measured`, never a bound or an exemption (candidates grade against the ideal):
 | canvas | theme | repeatability (a control) | within K3's bounds (`measured`) |
@@ -135,13 +152,15 @@ on the desktop cell). Where same-paint strokes cross at shallow angles Canvas 2D
 the union the ideal draws; the cut that named this (`.scratch` runs of 12-07) read up to 2,150 solid px in
 a fan view.
 
-Intel panel qualification (`.scratch/g4c/quiet-run.sh`, tree `cc199f3`): `--arm canvas`
-exit 0 and `--arm glref` exit 0 (12-07, `.scratch/g4c/qual2/run.log`, the harness bytes unchanged
-since). The reference rasterizer reads `primitives, fans + scenes` pass, 60/60 cases, on all six cells;
-the Canvas rows are the table above. Every planted fault was refused in full (n of n) by its named
-predicate beyond its clean case: 204 control lines, 1,092 cases — 144 lines on the Canvas arm's faults
-(978 cases; the mirrored fans read legal 4/4 on every cell), 60 lines on the reference rasterizer's
-label, preview and GL-only faults (114 cases).
+Intel panel qualification of record (`.scratch/g4c/quiet-run.sh`; 12-07 19:55–21:34, run from
+`wip/g4h-png-tests` `79e863b`, whose `tools/layout-budget.mjs` + `tools/layout-budget/` the landing tree
+keeps; log `.scratch/g4c/qual3.log`, records `.scratch/g4c/qual3/<arm>/run.json`): `--arm canvas` exit 0
+and `--arm glref` exit 0. The reference rasterizer reads `primitives, fans + scenes` pass, 60/60 cases, on
+all six cells; the Canvas rows are the table above. Every planted fault was refused in full (n of n) by its
+named predicate beyond its clean case: 204 control lines, 1,092 cases — 144 lines on the Canvas arm's faults
+(978 cases; the mirrored fans read legal 4/4 on every cell), 60 lines on the reference rasterizer's label,
+preview and GL-only faults (114 cases). An earlier run of 12-07 on `cc199f3` read the same counts and is
+void: the gold changed after it (the curve's butt ends, a solid without a colour).
 
 ## K4 state (g4h)
 
@@ -161,6 +180,28 @@ reading of record): both arms pass the path preflight; the Canvas arm's overhead
 clean − busy = −14.65 pp [−15.46, −13.84] over 4 blocks; the endpoint preflight refuses the Cytoscape
 adapter by name (`input: leg 0 zoom changed in a pan`). So the 30-block loop, `endpointFault` between two
 arms that both pan and `c2Reading` on real blocks first run at g4d's start, with a pan-capable second arm.
+A later development run with two panning arms (`--c2 canvas,gl2 --n 2 --no-admission` from `wip/g4d-spikes`):
+the control fired, both arms passed the endpoint preflight, 2 of 2 blocks ran, `inconclusive` by design
+(lead: missed slots Canvas 54 %, gl2 0.4 %). If the first full 30-block run shows a defect of the runner,
+its fix is its own unit, red-first, and the runs of record are taken again on those bytes.
+
+## Spike state (leads — nothing here grades)
+
+The check is fixed before a spike grades; a builder may revise its spike against it, and every revision's C0
+is recorded (MAIN's ruling). Holding branch `wip/g4d-spikes` (worktree `.scratch/worktrees/g4d-spikes`):
+both spikes ported onto this harness's arm registry — `gl2` from `wt/builder-42`, `sigma` from
+`wt/builder-43`, which adds sigma + graphology to that branch's lockfile. Its tip `584a968` carries the
+checker's final bytes; no run of record exists on them yet.
+
+| arm | revision | C0, six cells | reading |
+|---|---|---|---|
+| gl2 | 1 `275ac46` | fail on the first gold: 54, 54, 46, 46, 38, 38 of 60 | a spike defect: its head fragment took the minimum of three half-plane coverages, which inks 1–11 faint pixels past each corner |
+| gl2 | 2 `380767a` (distance to the triangle) | first gold: 320 and 1152 pass, 375 reads 53 of 60 | one solid pixel a view beside a shared fan tip |
+| gl2 | 3 `90669a2` (coverage union under MIN/MAX blending) | first gold: 375 fails 7 of 60 by that one pixel; gold with true butt ends (`3d765fe`'s bytes): pass, 60 of 60 in each cell | the pixel was the gold's defect (F37), never the spike's: the candidate revision |
+| sigma | the port at `275ac46` | pass, 60 of 60 in each cell, on the first gold and on `3d765fe`'s bytes | — |
+
+Revision 2 was not run again on the repaired gold. K2's notes sit in `.scratch/g4c/g4d-k2-notes.md` (gl2
+handles no `webglcontextlost`: an item of the unit's contract).
 
 ## Red witnesses (g4h)
 
@@ -184,7 +225,10 @@ implementation, the command run at that commit.
 | `5a7fedd` | F28, F29 | `-t "F2[89] "` → 2 failed | `648a5a6` |
 | `cc5cc8e` | K1.7 | `pnpm exec vitest run tests/layout-budget-arms.test.ts` → 1 failed | `36590cf` |
 | `229c46b` | K1.8 | the same suite → 1 failed | `93a5d3f` |
+| `9fab195` (`wip/g4h-png-tests`) | F37 | `pnpm exec vitest run tests/layout-budget-fidelity.test.ts -t "F37 "` → 1 failed (a point 0.5 px behind a curve's cap read −1.067; a start point's shrunk counterexample: chord 8, control 15 off, h 1.5) | `3d765fe` |
+| `c948820` (`wip/g4h-png-tests`) | F43 | `-t "F43 "` → 1 failed (expected 2 to be 6: a solid whose index held no colour read as matching) | `eca291d` |
 
 Cases green from birth — modules absent at base (K1.1, K1.2, K1.5, K1.6; S1–S13; F1–F10, F12, F17) and
-readings pinned on a sound tree (F30, F31) — take their credit from `pnpm stryker`'s default operators,
-recorded with every survivor in `.agent/contracts/mnt5-stryker.md` `## g4h`.
+readings pinned on a sound tree (F30–F36, F38–F42, F44–F50, and the rows S16 and S17 gained in the mutation
+triage, `wip/g4h-png-tests`) — take their credit from `pnpm stryker`'s default operators, recorded with
+every survivor in `.agent/contracts/mnt5-stryker.md` `## g4h`.

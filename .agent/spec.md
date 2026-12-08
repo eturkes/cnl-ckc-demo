@@ -608,115 +608,56 @@ variant alike.
   the layer controls, the declared assumption on every verdict; a grader change in its own unit,
   before any g4d spike grades.
 - [ ] RESUME: finish line in force = the IMPLEMENT body's `Met when`, body verbatim in
-  `.scratch/body.md`. Machine = the i7-6820HQ openSUSE host; its gitignored `CLAUDE.local.md` = the
-  first read there (toolchain, agents, display, load, timings, recipes). `pnpm ci:gate <unit>` decides
-  a unit (a local full gate can flake there near vitest's 5 s default). Timed + fidelity runs =
-  `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7` on the Intel panel, resident CPU-bound
-  services frozen per run; it refuses while the NVIDIA driver is loaded). Done earlier: kbc `00a7f8e`,
-  n3 `984a7bb` + `3c39f11`, g4i `2a307f7`.
-  IN FLIGHT: g4h on holding branch `wip/g4h-harness` (the primary tree is checked out on it; main does not
-  hold it): K1 `bc19313` + `5c43611`, K5 `0967553`, K3a `053eb98`, K3b `e25033f`, the pause snapshot
-  `477bf84`, then the 12-07 rulings snapshot `dc63fab` (scientist-7 S2 + S4 adopted, S3a = R6's legal fans
-  `legalFans`, whole scenes reworked: 13 views, tie-aware pinning, scene controls; red witness F11 `7e31be9`;
-  check + lint clean), then F13/F14 `4195e0c` (the gold against the blind lane's R6; red `b7a1cc8`) and
-  the scene-grader repairs `46a030a` (per-slab clipping, fan slots by solid evidence, region grids; red
-  `6d53a29`; budget suites 157/157), the fan reading `8fe7ef3` (a mixed pair read under the standing
-  fan its capture fits best; red F18 `6123148`) and K3c, the label checks, `80a2b1a` (reds `a92be4a` +
-  `8dfcddd`; budget suites 162/162). Dev runs on `:7` (375, both themes): canvas — every scene control
-  fires, A/A exact, the fan views miss up to 2,150 solid px where same-paint strokes cross at shallow angles
-  (a Canvas 2D deviation from the ideal, a measured row); `glref`, the independent GL rasterizer with the
-  shipped label painter on its own layer — 13/13 scene views pass, geometry read without label exemption,
-  label sheet + calls equal, composite equal to the native overlay, 3/3 label controls refused by name.
-  Found + fixed: the page's own `getImageData` moved the reference canvas from GPU to CPU raster at its
-  second read ⇒ the Canvas primitive + fan rows and scientist-7 S1's thin-curve finding get measured again
-  at qualification. K3d gesture states `7456503` (reds `59b4564`, `dc34f3c`: real touch drags + pinches,
-  the camera predicted from the page's delivered pointer log, held + settled captures, resize, view change;
-  13 more views) and K3e GL-only controls `1fe0bbe` (red `b6f17fe`: the submission inventory, a head lost on
-  the GPU, a stray framebuffer) are built and ran live at 375 light on both arms, every new control refused
-  by name. The response frame `4e1f1c1` (red `a5c162b`: the frame drawn at the last pointer move must be the
-  frame captured; the block pan to its last reading) ran live at 375 light on both arms: 0 px between response
-  and capture on every gesture view, its three controls refused by name. K4's C2 block runner (red `635789f`:
-  `pnpm layout:budget --c2 a,b[,c] --arm a`, `tools/layout-budget/c2.mjs`) is built and suite-green; its live
-  development run ran (below). Plan, rulings, numbers +
-  next steps: `.scratch/g4c/g4h-plan.md` `SESSION 12-07`, `part 2`–`part 12` (read first: parts 9–12 = the
-  state). The 12-07 session
-  runs under the `fable` launcher: teammates = one Haiku lane, no advisor ⇒ each fresh-context pass project
-  law fixes (scientist, consultant, reviewer, tester, navigator, advisor) = MAIN's own pass, the independent
-  one owed to a `claude` session and named in the final message. Spike branches, ungraded, never rerun by
-  MAIN (their K2 tables = leads): `wt/builder-42` `73203c0` (own WebGL2 arm `gl2`, report
-  `.scratch/agents/builder-42.md`), `wt/builder-43` `4ff4c3c` (sigma.js arm `sigma`, adds sigma + graphology
-  to the lockfile; `.scratch/agents/builder-43.md`).
-  Qualification run 1 (12-07, tree `4da4646`) found three defects of the checker's own views and controls
-  (fixed after red `5a7fedd`: a miss within any head's reach is named `heads`; a view states its slab
-  requirement); on the fix tree the Canvas cut at 1152 × 660 fires `no-head` 4/4 and `wrong-tangent` 1/1,
-  and the `glref` scene cuts pass (1152 both themes, 320 dark). Since then: F30 + F31 `dba3ea5` (slab
-  readings at oblique angles and on the axes: base-green, Stryker credit owed); C2's first live development
-  runs — the run record lacked the arms it compares (red `cc5cc8e` K1.7, fix `36590cf`), the C2 control
-  fires (clean − busy −14.65 pp over 4 blocks), and the Cytoscape adapter is refused as a second arm
-  (`zoom changed in a pan`) ⇒ the 30-block loop's first live run = g4d's start, with a pan-capable second
-  arm, before any spike grades; the runner's self-review — a candidate's C0 verdict never decided the exit
-  (red `229c46b` K1.8, fix `93a5d3f`).
-  The self-review of the remaining checker modules found no defect and merged three near-duplicate blocks
-  (`cc199f3`), so the qualification restarted on that tree. Both spike arms are ported onto this harness on
-  the holding branch `wip/g4d-spikes` `275ac46` (worktree `.scratch/worktrees/g4d-spikes`; `gl2` + `sigma`
-  in the registry, sigma + graphology in its lockfile; lint, check and the registry suites clean; ungraded).
-  Side units while the display is busy (out of `Tasks` order, each lands after g4h): n5 is BUILT on holding
-  branch `wip/n5-corpus-marks` `2d81712` (worktree `.scratch/worktrees/n5`, a sparse checkout without the
-  instruction files; contract `.agent/contracts/n5.md`; red witness `8a9dabb`; suites, `visual-qa` and the
-  copy checks green there; what is left + the landing checklist: `.scratch/n5/plan.md`); n4 is BUILT on
-  `wip/n4-chat` `89c8d39`, stacked on n5 in the same worktree (contract `.agent/contracts/n4.md`; red witness
-  `72efa1c`; its suites, `visual-qa`, the copy checks and a real-browser run green there; what is left + the
-  landing checklist: `.scratch/n4/plan.md` `STATE 12-07 13:45`). The user approved their three pin
-  edits (12-07, each to enter `Decisions` as an approved edit with its unit's landing): the controller
-  members `supersessions` (n5) and `scope` (n4), and the read-only allowlist entry
-  `clinical_record_text/3` (n4: 31 → 32 entry points). g5's renderer-independent part 1
-  is IN FLIGHT on `wip/g5-page`, stacked on n4 in the same worktree: the page model (`9d31d47`,
-  red witness `89ae332`) and the component (`62a79e5`, red witness `a979a19`) are built there, and the
-  page ran in a real browser (16 states, three widths and a tablet, both themes, both locales; tip `13f8101`,
-  its five later red witnesses in `.agent/contracts/g5.md`: a crash on a sentence with several example
-  lists, rule sentences in relation items, the drawing beside its text on a wide screen); left: visual-qa
-  states, Stryker credit, facts in `.scratch/g5/plan.md`, its last `STATE` section; part 2 (line styles, highlight, the rendered campaign) waits for g4d's ruling.
-  The qualification of record PASSED (12-07 12:25–14:02, tree `cc199f3`: `--arm canvas` rc 0, `--arm glref`
-  rc 0, six cells 60/60, 204 control lines complete) and sits in `.agent/contracts/g4d.md` with K4's
-  development facts and `## Red witnesses (g4h)` (`9da2a7c`); it holds while `tools/layout-budget.mjs` +
-  `tools/layout-budget/` equal `cc199f3`'s. The first C2 development run with two panning arms
-  (`--c2 canvas,gl2 --n 2 --no-admission` from the spikes worktree, log `.scratch/g4c/g4d/c2dev-gl2.log`)
-  ran clean: control fired, both arms passed the endpoint preflight, 2/2 blocks, `inconclusive` by design
-  (lead: missed slots canvas 54 %, gl2 0.4 %). The spikes' C0 runs follow on `:7` (log
-  `.scratch/g4c/g4d/c0.log`, leads until g4h closes on the same harness bytes): gl2 read `fail` in all six
-  cells (54, 54, 46, 46, 38, 38 of 60 cases), sigma `pass` in all six (60 of 60 each). Every gl2
-  failure = 1–11 faint solid pixels beside a head: its head fragment takes the minimum of three half-plane
-  coverages, which inks past each corner (`.scratch/g4c/g4h-plan.md` part 14); gl2 as built keeps that reading,
-  and revision 2 (`wip/g4d-spikes` `380767a`, the Euclidean distance to the triangle; unrun) goes through the
-  same check at g4d before the timed C2. g4h's closing commit body is drafted (`.scratch/g4c/g4h-commit.txt`);
-  `.scratch/g4c/stryker-chain.sh` runs stages 2 + 3 by itself once stage 1 ends (`stryker-chain.log`).
-  The staged mutation run is void for its 760 timeouts: `STRYKER_TESTNAME` switches off Stryker's per-mutant
-  case filter (side unit skf: `wip/skf-stryker-filter` `566b8c1`, red `c16f8af`, lands after g4h); the campaign
-  runs again by source region over the whole suite (`.scratch/g4c/stryker-regions.mjs`, log
-  `stryker-regions.log`, reports `.scratch/g4c/reg/`). gl2 revision 2 passes C0 at 320 and 1152 and fails 7 of
-  60 views at 375 by one blended pixel each; revision 3 (`90669a2`, coverage union) is under C0. State, numbers
-  and the steps after the campaign: `.scratch/g4c/g4h-plan.md` part 15.
-  STATE 12-07 20:10: the region campaign ended (19 reports; with the three chunks whose dry run failed under
-  instrumentation, credited by narrowed runs on the final tree, every one of stage 1's 1,767 mutants is read).
-  Its triage added cases F43–F49 and two rows of the select suite on `wip/g4h-png-tests` (tip `808bfe0`) and
-  found a second fail-open: a solid pixel whose index held no colour read as matching (red F43 `c948820`, fix
-  `eca291d`). On the corrected gold both spikes pass the full C0 as leads (gl2 revision 3 and sigma: six cells,
-  60 of 60 each). The qualification runs since 19:55 from that worktree at `79e863b` (log
-  `.scratch/g4c/qual3.log`): it is the one of record while `tools/layout-budget.mjs` + `tools/layout-budget/`
-  stay as they are there. State, numbers and the list below in full: `.scratch/g4c/g4h-plan.md` part 17.
-  Next action: the curve-slab credit run's reading (`.scratch/g4c/stryker-cs2.json`), the mass case F50 and its
-  credit run, the readings of the kills by timeout; then the cherry-pick of that branch's case and fix commits
-  onto `wip/g4h-harness` (never the two skf commits), `mnt5-stryker.md` `## g4h` from
-  `.scratch/g4c/g4h-triage.md`, review GI-4, `g4d.md` (red witnesses F37 + F43, the base-green list, the new
-  qualification), the spikes' C0 + timed C2 of record on the final harness; g4h's close
-  (claims seed, `waves.md`, cleanup, squash to main, `pnpm ci:gate g4h`, tick).
-  Then g4d: grade the spikes (K2 + K3 C0 + K4
-  C2 + K5), ≥ 3 `consultant`s + the advisor → `Decisions`, g4d's unit, g4c's pilot + campaign; then g5,
-  n4, n5, g6, g7, r1, d1. Owed by the user: the
-  evidence-branch push go at d1 (`wt/tester-7`, `wt/tester-8`, `wt/builder-40`, `wt/builder-41`,
+  `.scratch/body.md`. Machine = the i7-6820HQ openSUSE host; its gitignored `CLAUDE.local.md` = the first
+  read there (toolchain, agents, display, load, timings, recipes). `pnpm ci:gate <unit>` decides a unit (a
+  local full gate can flake there near vitest's 5 s default). Timed + fidelity runs =
+  `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7` on the Intel panel, resident CPU-bound services
+  frozen per run; it refuses while the NVIDIA driver is loaded). The 12-07 session ran under the `fable`
+  launcher: teammates = one Haiku lane, no advisor ⇒ every fresh-context pass project law fixes was MAIN's
+  own; the independent passes are owed to a `claude` session (`.agent/review.md` GI-2…GI-5 + the list
+  below). r1 cannot close those rows from that lane ⇒ ask the user there.
+  PAUSED 12-07 21:35, nothing running. COMMITTED: `main` (`3728fc4`) holds nothing of g4h. The primary tree
+  is checked out on holding branch `wip/g4h-harness`, tip = this commit, working tree clean. g4h is BUILT
+  and CHECKED there, its unit gate not yet run: K1–K5 harness; the mutation triage's cases F32–F50 and two
+  gold fixes, cherry-picked from `wip/g4h-png-tests` `b30ae24` (reds F37 `9fab195`, F43 `c948820`); records —
+  `.agent/contracts/g4d.md` (K3, K4 + spike state, red witnesses), `.agent/contracts/mnt5-stryker.md`
+  `## g4h` (rows H1–H101), review GI-4 + GI-5, one queue row, `docs/claims.md` adjudicated. Qualification
+  of record PASSED (12-07 19:55–21:34, from `79e863b`: `--arm canvas` rc 0, `--arm glref` rc 0, six cells
+  60/60, 204 control lines complete; log `.scratch/g4c/qual3.log`); it holds while
+  `tools/layout-budget.mjs` + `tools/layout-budget/` equal `79e863b`'s, true at this commit. Rerun this
+  session on the cherry-picked tree: the four harness suites 79/79, `mutant-anchors` + `layout-budget` +
+  layers + `lint-directives` 124/124, `pnpm lint`, `format:check`, `pnpm check`, `claims:check`.
+  NEXT ACTION = g4h's close: `git checkout main && git merge --squash wip/g4h-harness`; in that commit
+  `.claude/rules/waves.md` (`Graph IMPLEMENT unit suites` gains `wip/g4h-harness` + its tip and
+  `wip/g4h-png-tests` `b30ae24`), `pnpm claims:seed` + that row's adjudication, this row rewritten; body =
+  `.scratch/g4c/g4h-commit.txt` (placeholders `<<TIP>>`, `<<CLAIMS>>`); `pnpm ci:gate g4h`; the tick in the
+  next commit. Steps + state: `.scratch/g4c/g4h-plan.md` `part 18`.
+  THEN: skf (row below; plan `part 15`); g4d — from `wip/g4d-spikes` `584a968` on `:7`, the spikes' C0 of
+  record (`--fidelity --arm gl2`, `--arm sigma`), then the timed C2 (`pnpm layout:budget --c2 gl2,sigma
+  --arm gl2`, no other load), K2 + K3 + K4 + K5 → MAIN's ruling → `Decisions`, the unit, g4c's pilot +
+  campaign. While the display is busy the built side units land, each its own unit + `pnpm ci:gate`: n5
+  `wip/n5-corpus-marks` `2d81712` (red `8a9dabb`; `.scratch/n5/plan.md`), n4 `wip/n4-chat` `c546689`
+  (red `72efa1c`; `.scratch/n4/plan.md`), g5 part 1 `wip/g5-page` `b5cc3f5` (`.scratch/g5/plan.md`: the
+  triage of its model credit run is owed — 558 mutants, 396 killed, 68 survived, 90 collection failures,
+  4 uncovered; part 2 waits for g4d's ruling). Then g6, g7, r1, d1.
+  Worktrees, each clean, committed, unmerged: `.scratch/worktrees/skf` = `wip/g4h-png-tests` `b30ae24`,
+  stacked on `wip/skf-stryker-filter` `566b8c1` (fidelity suite 50/50 + every credit run rerun this
+  session); `.scratch/worktrees/g4d-spikes` = `wip/g4d-spikes` `584a968` (NOT rerun at that tip: its C0
+  leads ran on `3d765fe`'s checker bytes); `.scratch/worktrees/n5` = `wip/g5-page` `b5cc3f5` (the
+  chat-scope suite 26/26 and n5's + n4's credit runs rerun this session; the other n5, n4 and g5 suites
+  last ran 12-07 15:07). Spike builders' branches, ungraded, never rerun by MAIN: `wt/builder-42`
+  `73203c0`, `wt/builder-43` `4ff4c3c`. No teammate runs.
+  User rulings that enter `Decisions` at their landings (approved 12-07): the controller members
+  `supersessions` (n5) and `scope` (n4) in `tests/demo-api.test.ts` `DECLARED_MEMBERS`; the read-only
+  allowlist entry `clinical_record_text/3` (n4, 31 → 32 entry points). Owed to a `claude` session beside
+  the review rows: tester + reviewer passes on skf, on n5's, n4's and g5's contracts, tests and
+  self-reviews, on the spike revisions; ≥ 3 `consultant`s + the advisor on g4d's ruling. Owed by the user:
+  the evidence-branch push go at d1 (`wt/tester-7`, `wt/tester-8`, `wt/builder-40`, `wt/builder-41`,
   `worktree-agent-abb05350c55c78cb3`, `worktree-agent-a26314cd562a23f56`, `wt/tester-14`,
   `wip/g4c-harness`, `wip/g4b-cytoscape-arm`, `wip/g4c-probe`, `wip/g4c-spike`, `wip/kbc-red`,
-  `wip/n3-red`, `wip/g4i-red`, `wip/g4d-appraisal`, `wt/builder-42`, `wt/builder-43`). No teammate runs.
+  `wip/n3-red`, `wip/g4i-red`, `wip/g4d-appraisal`, `wt/builder-42`, `wt/builder-43`, and from this
+  unit on `wip/g4h-harness`, `wip/g4h-png-tests`, `wip/g4d-spikes`, `wip/skf-stryker-filter`,
+  `wip/n5-corpus-marks`, `wip/n4-chat`, `wip/g5-page`).
 - [ ] g4h `kernel` spike-check harness (`.agent/contracts/g4d.md` K1–K5, `g4d-appraisal.md` rows = the full
   rules), a grader change in its own unit, before any spike grades: (1) K1 arm registry — the page
   refuses an unknown `?arm=` by name (today it falls back to Canvas 2D), `--arm <name>` validated

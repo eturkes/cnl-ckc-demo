@@ -921,3 +921,253 @@ re-walks the DOM per draw), 7 survived. MAIN's readings; the ruling by a non-aut
 | Y5 | `tools/layout-budget/p1.mjs:116:11` | ConditionalExpression | `true` | survived | equivalent: a 2D context reports no `preserveDrawingBuffer`, so the layer test before it never decides |
 | Y6 | `tools/layout-budget/p1.mjs:136:22` | OptionalChaining | `geometry[0].parentElement` | survived | equivalent: the branch runs only with a geometry canvas present |
 | Y7 | `tools/layout-budget/p1.mjs:171:16` | EqualityOperator | `performance.now() <= until` | survived | equivalent within the clock's resolution: the spin lasts one tick longer |
+
+## g4h — the spike-check harness suites over `tools/layout-budget/`
+
+Suites: `tests/layout-budget-fidelity.test.ts` over `fidelity.mjs` + `png.mjs`,
+`tests/layout-budget-arms.test.ts` over `arms.mjs`, `tests/layout-budget-select.test.ts` over `select.mjs`,
+`c2.mjs` and `stats.mjs` `slotCounts`. Their red-first cases sit in `.agent/contracts/g4d.md` `## Red
+witnesses (g4h)`; every case green from birth takes its credit here.
+
+The fidelity suite ran by source region. One run over both files instruments 1,767 mutants and the
+rasterizer then runs about 18 times slower, so cases pass their own timeouts in the dry run; and a first
+staged run under `STRYKER_TESTNAME` read 760 mutants as timeouts, void: the config's pattern switched off
+Stryker's per-mutant case filter (`.agent/spec.md` `Tasks` skf). So: the whole suite, the per-mutant filter
+in force, one region of top-level declarations a run —
+`STRYKER_SUITE=tests/layout-budget-fidelity.test.ts STRYKER_MUTATE=tools/layout-budget/<file>.mjs:<a>-<b>
+pnpm stryker` on the holding branch `wip/g4h-harness` at the harness bytes of `cc199f3` (the region
+runs' lines below). 19 regions hold 1,648 mutants: 1,185 killed, 407 survived, 34 timeout, 17 uncovered, 5
+killed by a case's own timeout. The other 119 (pieceSdf 33, gridOf 64, gridCoverage 22) sit in three
+regions whose dry run failed under instrumentation; the narrowed runs `stryker-core2` and `stryker-core3`
+are their credit. Every one of the 1,767 has a result.
+
+Then the triage, region by region, on `wip/g4h-png-tests` (the tree named per section): a survivor the
+contract specifies became a case (F32–F50, two rows of S16 and S17), green from birth unless it found a
+defect; a narrowed run over the region on that tree — `STRYKER_TESTNAME='<cases> '` beside the two
+variables above, under the repaired filter — credits the new cases. A function unchanged since its region
+run keeps that run's whole-suite result: a narrowed run's further survivors there are artefacts of its case
+set. Two defects came out of it, each closed red-first (`.agent/contracts/g4d.md`): the gold's curve reached
+past its butt ends (F37), and a solid pixel whose index held no colour read as matching (F43).
+
+Standards: a mutant that only ends at the wall (`timeout`, a hang) stays uncredited, and so does a kill by
+a case's own timeout; a mutant under which no test completed (a collection failure) is never credited.
+`equivalent` = no input in the function's domain tells the two apart; `open` = the contract leaves it open,
+or the reading awaits its ruling; `specified → F<n>` = that case now kills it. MAIN's readings — the cases'
+author; the ruling by a non-author is owed (review GI-5; the 23 `open` rows: H2, H10, H11, H12, H13, H16, H17, H31, H32, H42, H56, H60, H61, H64, H69, H70, H77, H80, H83, H85, H87, H89, H90).
+
+### png.mjs 1–90 — whole-suite region run: 174 killed, 3 timeout, 17 survived, 4 uncovered; after F32 + F33 (narrowed 'F(1|2|32|33) '): 198 mutants, 187 killed, 3 timeout, 8 survived
+
+| id | site | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| H1 | png.mjs:13:10 paeth | EqualityOperator | `pa <= pb` → `pa < pb` | survived | equivalent: pa = pb with a ≠ b forces a + b = 2c, so pc = 0 and c wins under either form |
+| H2 | png.mjs:30:9 decodePng | EqualityOperator | `at + 8 > bytes.length` → `>=` | survived | open: differs only for a file cut inside IEND's CRC, which the reader never reads |
+| H3 | png.mjs:59:21 decodePng | EqualityOperator | `i < stride` → `<=` | survived | equivalent: the extra step reads the next row's filter byte and writes that row's first byte, which the row's own pass overwrites before any read; past the last row the read is undefined → 0 and the write is dropped |
+| H4 | png.mjs:61:17 decodePng | ConditionalExpression, EqualityOperator | `y > 0` → `true`, `>=` | survived ×2 | equivalent: at y = 0 the row above reads index < 0 of a typed array, undefined → 0, the same value the guard gives |
+| H5 | png.mjs:62:17 decodePng | ConditionalExpression, EqualityOperator | `y > 0` → `true`, `>=` | survived ×2 | equivalent: as 61:17 (the upper-left byte) |
+| H6 | png.mjs:82:19 decodePng | EqualityOperator | `p < width * height` → `<=` | survived | equivalent: the extra pixel reads undefined → 0 and writes past the output's end, which a typed array drops |
+| H7 | png.mjs:29:12 decodePng | BlockStatement | chunk walk's body → `{}` | timeout | hang: `at` never advances |
+| H8 | png.mjs:59:33 decodePng | UpdateOperator | `i++` → `i--` | timeout | hang |
+| H9 | png.mjs:82:39 decodePng | UpdateOperator | `p++` → `p--` | timeout | hang |
+
+### fidelity.mjs 1–89 — region run: 64 killed, 2 timeout, 17 survived; after F35 (narrowed 'F(34|35) ' over 14–52): the 12 specified syntheticScene mutants killed
+
+| id | site | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| H10 | fidelity.mjs:15:20, 15:33 syntheticScene | ObjectLiteral, StringLiteral | `{ synthetic: 'g4d-k3' }` → `{}`, `'g4d-k3'` → `""` | survived ×2 | open: the contract asks that the two envelopes agree (F35) and names no content |
+| H11 | fidelity.mjs:26:18 syntheticScene | StringLiteral | `'r'` → `""` | survived | open: a synthetic line's reading is never drawn |
+| H12 | fidelity.mjs:36:27 syntheticScene | StringLiteral | `'synthetic'` → `""` | survived | open: the layout digest of a synthetic scene is read by nothing |
+| H13 | fidelity.mjs:84:36 coverage | EqualityOperator | `Math.abs(n) <= s.h` → `<` | survived | open: differs only for a sample centre exactly on the stroke's long edge, a set of zero area |
+| H14 | fidelity.mjs:81:32, 82:34 coverage | UpdateOperator | `i++` → `i--`, `j++` → `j--` | timeout ×2 | hang |
+
+### fidelity.mjs 90–181 — region run: 129 killed, 3 timeout, 6 survived; after F34 + F36: strokeFaults' two bounds and the slab window's far end killed
+
+| id | site | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| H15 | fidelity.mjs:93:19 alphaOf | EqualityOperator | `k < 3` → `k <= 3` | survived | equivalent for three-channel colours: the fourth term is (0 − 0)·0 |
+| H16 | fidelity.mjs:125:11 slabs | EqualityOperator | `t < t0` → `t <= t0` | survived | open: a pixel centre exactly on the window's near end leaves the measured and the gold sum alike |
+| H17 | fidelity.mjs:128:11 slabs | EqualityOperator | `Math.abs(n) > s.h + 3` → `>=` | survived | open: a pixel centre exactly on the tube's rim (half-width + 3 px) holds no gold coverage; whether the rim itself is in the tube Q2 leaves open |
+| H18 | fidelity.mjs:93:26 alphaOf | UpdateOperator | `k++` → `k--` | timeout | hang |
+| H19 | fidelity.mjs:120:39, 121:40 slabs | UpdateOperator | `py++` → `py--`, `px++` → `px--` | timeout ×2 | hang |
+
+### fidelity.mjs 182–286 (curve expectLine legalFans) — region run: 175 killed, 5 timeout, 26 survived, 2 uncovered
+
+curve's rows are STALE (the function changed in 3d765fe + c21cf67): its nine survivors were `start: k === 0`
+and `end: k === n − 1` (every form: no case read a curve's butt ends — the hole behind the gold defect F37
+closed) and the two `a − 2c` signs (F42). Their credit = stryker-core2 + stryker-core3 below.
+
+| id | site | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| H20 | expectLine 211:7, 211:9 ×2, 211:43 | Conditional, Equality, String | the zero-length refusal | survived ×3, uncovered | specified → F40 |
+| H21 | expectLine 236:14 | ObjectLiteral | `tangent` → `{}` | survived | specified → F40 |
+| H22 | expectLine 216:18 | ArithmeticOperator | `2 * bend * side` → `/ side` | survived | equivalent: side is ±1 |
+| H23 | expectLine 218:14 | ConditionalExpression | `bend === 0` → `false` | survived | equivalent: a straight line's control point is its chord's middle, so the control-to-tip direction is the chord |
+| H24 | legalFans 268:14 ×3, 268:38, 270:11 | Conditional, Logical, ArrayDeclaration | the walk's closing count check | survived ×4, uncovered | equivalent: the prune two lines below keeps both counts within their totals and the lengths sum to n |
+| H25 | legalFans 276:11, 276:23 ×2, 276:40 | Conditional, Logical | the middle-offset guard | survived ×4 | equivalent: magnitude 0 occurs once, so neither direction can take two |
+| H26 | legalFans 277:11 (`f.length + toForward > forward` → false), 277:11 +→−, 277:45 +→− | Conditional, Arithmetic | half of the prune | survived ×3 | equivalent in results: the closing count check drops what the prune lets through |
+| H27 | legalFans 277:11 ×2 (whole prune → false, ‖ → &&), 277:45 → false | Conditional, Logical | the prune | timeout ×3 | the walk of a 26-line fan without its prune does not end: uncredited |
+| H28 | legalFans 255:26, 273:49 | UpdateOperator | `k++` → `k--`, `toForward++` → `--` | timeout ×2 | hang |
+
+### fidelity.mjs 287–569 — region runs: boxSdf 26/26, sdf 14/14, atomSdf 5/5 killed; pieceSdf, gridOf, gridCoverage: the dry run failed under instrumentation (their credit = the narrowed runs stryker-core2 + stryker-core3 below)
+
+| id | site | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| H29 | polygonSdf 332:9, 332:21 | EqualityOperator | `a.y > y` → `>=`, `b.y > y` → `>=` | survived ×2 | specified → F39 (killed in stryker-core2) |
+| H30 | polygonSdf 332:32 | EqualityOperator | `x < …` → `x >= …` | survived | equivalent: a closed ring crosses a line an even number of times, so crossings to the left have the parity of those to the right |
+| H31 | polygonSdf 332:32 | EqualityOperator | `x < …` → `x <= …` | survived | open: a point exactly on an edge |
+| H32 | bounds 370–378 (15) + 371:13 | Conditional, String, Arithmetic, Array | the stroke/curve arm and its ± h pad | survived ×15, uncovered | open: reached through the mixed-pair box of k3-scene alone, whose 6 px margin and 2 px slack absorb a half width |
+| H33 | CHUNK 398:15 | ArithmeticOperator | `4 * CELL` → `4 / CELL` | survived | equivalent in results: a filing granularity |
+| H34 | runBoxes 412–436 (36) | various | clip edges dropped, chunk boxes grown | survived | equivalent in results: each files a stretch under more cells than it needs (`region !== undefined` → false, an edge pair → [], the `undefined` guards, n and u0/u1 forms that only grow a box) |
+| H35 | runBoxes 415:12, 417:12 | ArithmeticOperator | `region.right + pad` → `− pad`, `region.bottom + pad` → `− pad` | survived ×2 | specified → F38 (killed in stryker-core2) |
+| H36 | runBoxes 421:13 `q < 0` → `<=`, 425:7 `t0 > t1` → `>=` | EqualityOperator | | survived ×2 | 421:13 specified → F38 (the exact-distance rows); 425:7 open: a run touching the window at one point |
+| H37 | runBoxes 422:30, 423:17, 429:26 | MethodExpression, UpdateOperator | | timeout ×3 | hang (a box without end) |
+| H38 | atomsOf 451:7, 451:18 | Conditional, String | `p.kind === 'stroke'` → false | survived ×2 | equivalent in results: the stroke then files under its whole bounds |
+| H39 | atomsOf 459–463 (18) | Conditional, Logical, Equality, Arithmetic | the polygon/disk cull | survived | `→ false` forms equivalent in results (nothing culled); `region.<edge> ∓ reach` and the `<`/`>` forms specified → F38 (killed in stryker-core2) |
+| H40 | solidsOf 548:20, 549:22 | EqualityOperator | `py < height` → `<=`, `px < width` → `<=` | survived ×2 | equivalent: the extra write lands on the next row's first pixel, rewritten by that row, or past the array |
+| H41 | solidsOf 550:17 | ArithmeticOperator | `px + offset.x` → `−` | survived | specified → F41 (killed in stryker-core2) |
+| H42 | solidsOf 555:13 | EqualityOperator | `Math.abs(d) <= 1` → `< 1` | survived | open: a pixel centre exactly 1 px from a contour; K3 says "outside a 1-px band" |
+| H43 | solidsOf 559:13 | EqualityOperator | `d < 0` → `d <= 0` | survived | equivalent: d = 0 is already in the band |
+| H44 | solidsOf 548:33, 549:34 | UpdateOperator | `py++` → `--`, `px++` → `--` | timeout ×2 | hang |
+
+unionCoverage (383–395, 27 survivors, no caller): dead code, removed in c21cf67.
+Collection failures (`static: true`, no test completed — e.g. curve 190:44 in the narrowed run): split them
+with tools/mutation/survivors.mjs before counting; never credited.
+
+### fidelity.mjs 570–649 (FAN_EVIDENCE solidMatch solidMisses standing) — region run: 64 killed, 3 timeout, 28 survived, 4 uncovered; after F43 (red c948820, fix eca291d) + F44 (narrowed 'F(16|43|44) ' over 570–640 on eca291d): 92 killed, 2 timeout, 5 survived, 3 uncovered
+
+FOUND: solidMatch compared against NaN when the colour table lacked the solid's index, and `NaN > band` is
+false, so such a pixel read as matching (fail-open; no caller passes such a table). Fixed fail-closed
+(`!(… <= band)`); red F43 (expected 6, received 2). No case called solidMisses before F43.
+
+| id | site (lines of eca291d) | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| H45 | solidMatch 579:35 | ArrayDeclaration | `[]` → `["Stryker was here"]` | survived | equivalent: either fallback reads NaN on each channel, a miss |
+| H46 | solidMisses 596:19, standing 621:19, 626:23 | EqualityOperator | `<` → `<=` on the three loop bounds | survived ×3 | equivalent: the extra step reads undefined → −1 (skipped), or an inner loop of no step |
+| H47 | standing 629:33 | ConditionalExpression | `wa === wb` → false | survived | equivalent: the pixel then adds matches(p, wa) − matches(p, wb) = 0 |
+| H48 | solidMisses 597:30, standing 627:28, 628:28 | UnaryOperator | `?? -1` → `?? +1` | uncovered ×3 | unreachable: the index is below the map's length |
+| H49 | solidMisses 596:37, standing 626:37 | UpdateOperator | `p++` → `p--` | timeout ×2 | hang |
+| H50 | (region run, before F43/F44) solidMatch `c < 3` → `<=`, `> band` → `>=`; solidMisses' whole count (9); standing's skip rule (11), `b[p] ?? -1` → `&&`, `net <= -FAN_EVIDENCE` → `<`, the cycle rule (2) | | | survived → killed | specified → F43 (count, 1-code bound, exemption, a solid without a colour), F44 (one-sided ink, band and exempt pixels, ±FAN_EVIDENCE, the cycle) |
+
+### fidelity.mjs 650–742 (bandCheck bandFaults faultKey) — region run: 74 killed, 4 timeout, 51 survived, 2 uncovered; after F45 + F46 (narrowed 'F(8|45|46) ' over 651–743 on 767b173): 113 killed, 3 timeout, 13 survived, 2 uncovered
+
+| id | site (lines of 767b173) | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| H51 | bandCheck 667:20 | EqualityOperator | `py < image.height` → `<=` | survived | equivalent: the extra row reads undefined → −1, skipped |
+| H52 | bandCheck 674:20, 675:21 | ConditionalExpression | `index === 0` → false (colour, label) | survived ×2 | equivalent: `groups[-1]` and `names[-1]` are undefined, so both fall back to the background |
+| H53 | bandCheck 674:40 | OptionalChaining | `groups[index - 1]?.colour` → `.colour` | survived | equivalent: a solid index above 0 always names a group |
+| H54 | bandCheck 672:54, 675:71 | UnaryOperator, StringLiteral | the two fallbacks | uncovered ×2 | unreachable (index inside the map; a group always has a name) |
+| H55 | faultKey 729:14 ×2, 730:14 ×2, 731:14 ×2, 732:14 ×2 | Regex | each pattern without its `^`, or without its `$` | survived ×8 | equivalent on the checker's fault vocabulary (F46 lists it): no fault holds a pattern after a prefix, and none holds a line break |
+| H56 | faultKey 731:14 | Regex | `labels(?: (…))?` → the kind required | survived | open: no fault reads plain `labels: …`; the `?` is unused |
+| H57 | bandCheck 667:39, 668:40, 679:30 | UpdateOperator | `py++`, `px++`, `c++` → `--` | timeout ×3 | hang |
+| H58 | (region run, before F45/F46) the +1-code bound `error > BOUNDS.band` → `>=`; `px <= image.width` (column 0 counted twice); every offset sign in off/worstAt/first/by; the worst reading (5); `solid += 1`; the 4096 cap (4); the unnamed group's label; bandFaults' filter by solid (2); faultKey's split, tip forms (4), repeat/capture (4) | | | survived → killed | specified → F45 (the whole reading at an offset), F46 (each fault form) |
+
+### fidelity.mjs 743–765 (beyondClean) — region run: 13 killed, 1 survived; after F47 (stryker-core3 over 744–766 on 5c91919: killed)
+
+| id | site | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| H59 | beyondClean 748:35 | BooleanLiteral | `!keys.has(faultKey(f))` → `keys.has(…)` | survived | specified → F47 (a metric fault counts only under a key the clean case lacks) |
+
+### Credit runs on the final tree's changed core (narrowed, `wip/g4h-png-tests`; lines of 5c91919)
+
+stryker-core2 ('F(3|4|7|8|9|12|16|17|37|38|39|40|41|42|44|45) ' over 186–263, 317–355, 407–569 on 767b173): 362 killed,
+17 timeout, 93 survived, 5 uncovered — confirms F38–F42's targets dead (polygonSdf's `a.y > y` pair, expectLine's
+refusal + tangent, runBoxes' `region.right/bottom + pad` and `q < 0` → `<=`, atomsOf's cull edges, solidsOf's
+offset); its other survivors in expectLine, polygonSdf, runBoxes, atomsOf and solidsOf are the region runs' rows
+above or artefacts of the narrow case set (the whole-suite region runs killed them; those functions are unchanged
+since). New from it → F48: cutAt's `&&` (3 forms), gridOf's `box.left/top − reach`, gridCoverage's sample centres.
+stryker-core3 ('F(3|4|7|8|9|17|31|37|38|42|47|48) ' over 186–221, 317–331, 478–536, 744–766 on 5c91919): 144 killed,
+4 timeout, 21 survived, 4 uncovered:
+
+| id | site | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| H60 | curve 190:16, 190:65; cutAt 210:10 | MethodExpression, ConditionalExpression | the null cut of a curve of no length kept, or never made | survived ×3 | open: no R6 line has a = c = b (expectLine refuses a line of no length; a bent line's control point lies off its ends) |
+| H61 | pieceSdf 321:7 (+ 321:28, 321:39, 321:50 uncovered) | ConditionalExpression, ArithmeticOperator | the piece of no length | survived, uncovered ×3 | open: two consecutive points of a curve coincide only where its ends coincide exactly |
+| H62 | gridOf 484:29, 486:29 | ArithmeticOperator | `(box.right + reach) / CELL` → `* CELL` (and bottom) | survived ×2 | equivalent in results: the atom is filed under more cells |
+| H63 | gridOf 505:11–509:11 (13) | Conditional, Logical | the box pre-test and the read-once skip, each form that skips less | survived ×13 | equivalent in results up to `reach`: an atom the pre-test would skip lies farther than reach, and a primitive read twice gives the same minimum |
+| H64 | gridCoverage 525:11 | EqualityOperator | `sdf <= 0` → `< 0` | survived | open: a sample centre exactly on a contour (a set of zero area; F31's 1/8 px grid never puts one there) |
+| H65 | beyondClean 745:7 (+ 745:35 uncovered) | ConditionalExpression | `clean === undefined` → false | survived | artefact of the case set (F11 holds it; the region run killed both) → F47 now holds the row too |
+| H66 | gridOf 487:35, 488:37; gridCoverage 523:32, 524:34 | UpdateOperator | `++` → `--` | timeout ×4 | hang |
+
+pieceSdf, gridOf and gridCoverage had no region result (their dry runs failed under instrumentation): the two runs
+above are their credit.
+
+### arms.mjs — `STRYKER_SUITE=tests/layout-budget-arms.test.ts STRYKER_MUTATE=tools/layout-budget/arms.mjs pnpm stryker` (`wip/g4h-png-tests` 0ac7d74; arms.mjs = the holding branch's bytes): 56 mutants, 54 killed, 2 timeout, 0 survived
+
+| id | site | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| H67 | armChunks 32:9, 33:5 | ConditionalExpression, CallExpression | `seen.has(k)` → false; `seen.add(k)` dropped | timeout ×2 | hang: K1.5's import cycle is then walked without end |
+
+### select.mjs + c2.mjs + stats.mjs slotCounts — `STRYKER_SUITE=tests/layout-budget-select.test.ts STRYKER_MUTATE=tools/layout-budget/select.mjs,tools/layout-budget/c2.mjs,tools/layout-budget/stats.mjs:137-147 pnpm stryker` (`wip/g4h-png-tests` 79e863b; the three files = the holding branch's bytes): 315 mutants, 299 killed, 9 timeout, 7 survived
+
+First run over stats.mjs whole (stryker-select2): 319 killed, 9 timeout, 24 survived, 154 uncovered — the 154 and 17
+of the 24 sit in stats.mjs functions this suite never calls or never asserts (guard, quantile's guard call,
+binomialCdf, upperBound, lowerBound, verdictOf, quantileClaim, cadence, clusterBootstrap, combine, missedFraction's
+empty case, generator's arithmetic): g4c's blind suite tests/layout-budget.test.ts grades them (red-first there),
+so they leave this suite's scope. Two specified bounds were alive → S16 (off = 0.5 device px exactly passes), S17
+(block 15 of 30 opens the second half), both killed in the rerun.
+
+| id | site | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| H68 | c2.mjs permutations 22:3 | EqualityOperator | `arms.length <= 1` → `< 1` | survived | equivalent: one arm then takes the general branch, which returns the same single order |
+| H69 | c2.mjs blockOrders 46:35 | EqualityOperator | `i > 0` → `i >= 0` | survived | open: the extra step swaps place 0 with itself and draws one more number, so later rounds shuffle otherwise; S14 fixes the seed, the rounds and the balance, not the stream's position |
+| H70 | c2.mjs endpointFault 72:9 | EqualityOperator | `> 1e-9` → `>= 1e-9` | survived | open: a zoom exactly 1e-9 off in relative terms |
+| H71 | c2.mjs c2Reading 128:17, 129:16 | OptionalChaining | `b.counts[arm]?.` → `.` | survived ×2 | equivalent: a whole block holds every arm's counts |
+| H72 | c2.mjs c2Reading 131:12 | ConditionalExpression | `slots === 0` → false | survived | equivalent: 0 / 0 is NaN either way |
+| H73 | select.mjs pairedContrasts 76:34 | OptionalChaining | `draws[p]?.push` → `.push` | survived | equivalent: every pair has its list |
+| H74 | c2.mjs permutations 22:3, 23:7, 25:26, 25:47, 25:58; blockOrders 44:55, 46:42; select.mjs 69:34, 74:41 | various | the recursion's base and shrink; `round++`, `i--`, `r++`, `n++` reversed | timeout ×9 | hang |
+
+### fidelity.mjs 767–908 (curveSlabs) — region run (old lines 766–907): 181 killed, 3 timeout, 124 survived, 3 uncovered; after F49 (stryker-cs2, 'F(10|15|49) ' on 808bfe0): 264 killed, 4 timeout, 43 survived; after F49's edge clauses + F50 (stryker-cs3, 'F(7|10|15|49|50) ' over 767–969 on dbbbc64): 387 killed, 10 timeout, 34 survived of 431; after F49 C's curve clause (stryker-cs4, 'F49 ' over 819–826 on b30ae24): 23 killed, 1 timeout, 6 survived of 30
+
+No case read curveSlabs at an image offset, beside another primitive or an exempt pixel, at an image edge
+other than left/right, over a tight bend, or on a band whose area sits off its centreline: F49 states each
+clause of K3b (A–G), then the readings its own credit run left alive (B exactly 1 px, C one end + the curve's
+end, E three orientations, H the last row and column, I slab membership, J the centre's value). No defect
+found: every clause is green from birth.
+
+| id | site (lines of 808bfe0 = dbbbc64) | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| H75 | curveSlabs 772:57, 772:68 | BooleanLiteral | `start: true`, `end: true` → false | survived ×2 | equivalent: properties of an earlier Piece shape, read by nothing (a cosmetic leftover; the harness bytes stay as qualified) |
+| H76 | curveSlabs 781:7 | ConditionalExpression | `count < 1` → false | survived | equivalent: with no slab the sums are empty and every pixel is skipped |
+| H77 | curveSlabs 796:9 | ConditionalExpression | `length === 0` → false | survived | open: a piece of no length (as pieceSdf 321:7) |
+| H78 | curveSlabs 801:18, 803:18 | MethodExpression | `Math.max(0, …)` → `Math.min(0, …)` | survived ×2 | equivalent on every measured slab: the scan starts at the image's first column or row, or before it, where a pixel within the tube's reach belongs to a clipped slab |
+| H79 | curveSlabs 802:18, 802:27, 802:54, 804:18, 804:27, 804:55 | MethodExpression, ArithmeticOperator | `Math.min(width − 1, …)` → `Math.max`, `width + 1`, `box.right + offset.x` (and the row forms) | survived ×6 | equivalent on every measured slab: the scan runs farther; a pixel past the image within the tube's reach belongs to a clipped slab (a straight piece is farthest out at an end or a joint) |
+| H80 | curveSlabs 814:38 | EqualityOperator | `d < prior.d` → `<=` | survived | open: a pixel as near one piece as the next takes the later piece's normal coordinate; the two differ by the cosine of half the joint's turn |
+| H81 | pointAt 821:12 ×2, 821:16 | Conditional, Equality, Arithmetic | `k < pieces.length − 1` → true, `<=`, `length + 1` | survived ×3 | equivalent on the domain: they differ only for an arc length past the curve's end, which no caller asks |
+| H82 | pointAt 821:37 | EqualityOperator | `arc[k + 1] < s` → `<=` | survived | equivalent: an arc length on a joint is the same point on either piece |
+| H83 | pointAt 821:42 | ArithmeticOperator | `arc[k + 1]` → `arc[k − 1]` | survived | open: the point is then extrapolated back from two pieces on — off the curve by the square of two piece lengths over twice the radius; it moves a clip only within that of exact touch |
+| H84 | pointAt 823:18, 823:39 | ArithmeticOperator, LogicalOperator | the piece's span: `−` → `+`, `arc[k]` → 0 | survived ×2 → killed | specified → F49 C (a curve's slab end 3.2 px from the edge) |
+| H85 | pointAt 824:15 | ConditionalExpression | `span === 0` → false | survived | open: a piece of no length |
+| H86 | clipped 832:36, 832:58, 832:87 | EqualityOperator, ArrayDeclaration | a joint exactly on a slab end counted; `[]` → a string | survived ×3 | equivalent: such a joint is the slab end's own point; an entry without coordinates never clips |
+| H87 | irregular 848:21 | EqualityOperator | `i <= 8` → `i < 8` | survived | open: the slab's last sample is the next slab's first; the flag then misses a tight stretch confined to a slab's last eighth — inside the flag's stated resolution (one sample step, slab / 8) |
+| H88 | irregular 854:11 ×2 | Conditional, Equality | `cross > 0` → true, `>= 0` | survived ×2 | equivalent: a straight stretch reads an infinite radius either way |
+| H89 | irregular 854:24 | EqualityOperator | `< reach` → `<= reach` | survived | open: a radius of exactly h + 3 |
+| H90 | curveSlabs 868:9 | EqualityOperator | `d > reach` → `>=` | survived | open: a pixel centre exactly on the tube's rim (as slabs 128:11) |
+| H91 | curveSlabs 896:26 ×2 | Conditional, Equality | `c.gold > 0` → true, `>= 0` | survived ×2 | equivalent on every measured slab: an unoccluded slab of the curve's own arc holds gold |
+| H92 | curveSlabs 805:35, 806:37; pointAt 821:60; irregular 848:29 | UpdateOperator, AssignmentOperator | `py++`, `px++`, `k += 1`, `i++` reversed | timeout ×4 | hang |
+| H93 | (stryker-cs2, before the edge clauses) 805:25 `py < y1`, 806:27 `px < x1`; 807:21 the column's centre `− 0.5`; 810:31 `Y / ux`; 835:9, 836:9, 838:9 the left, right and bottom clip's sign; 846:22, 851:55, 853:30 three curvature terms; 868:22 `s <= from`; 874:9 `sdf < 1` | | | survived → killed | specified → F49 H (last row and column), I (slab membership, the first arc length), J (the centre's value), C (one end, four edges), E (three orientations), B (exactly 1 px) |
+
+Readings that are limits, stated in `.agent/contracts/g4d.md` K3 state: `irregular` reads the Bézier parameter as the
+arc fraction (conservative for R6's symmetric curves: the speed is least at the apex, so the true tight zone
+lies inside the flagged one; a zone narrower than one sample step, slab / 8, can be missed) — queue row
+`The curve-slab check reads the Bézier parameter as the arc fraction`.
+
+### fidelity.mjs 909–969 (massOf massFaults) — region run (old lines 908–968): 88 killed, 6 timeout, 26 survived; after F50 (stryker-cs3 on dbbbc64): the 20 specified survivors killed, 3 survived, 6 timeout
+
+F50 states Q2's mass clause by clause (an offset crop with and without the window's box, windows read at
+pixel centres over the whole image, the 1-px exclusion with exactly 1 px included, ink without gold, the
+limit on a small and a large disk, both bounds inclusive). No defect found: green from birth.
+
+| id | site (lines of dbbbc64) | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| H94 | massOf 920:50, 922:51 | ArithmeticOperator | `box.right − offset.x` → `+`, `box.bottom − offset.y` → `+` | survived ×2 | equivalent in results: the scan runs to the image's edge and the window drops the rest |
+| H95 | massFaults 963:7 | ConditionalExpression | `m.pixels === 0` → false | survived | equivalent: a window of no pixel holds no gold, which the second test names |
+| H96 | massOf 919:14, 921:14, 920:14, 922:14 | MethodExpression | the four clamps to the image, min ↔ max | timeout ×4 | hang without a box (the scan runs from −∞ or to ∞); with a box equivalent in results |
+| H97 | massOf 923:31, 924:33 | UpdateOperator | `py++`, `px++` reversed | timeout ×2 | hang |
+| H98 | (region run, before F50) the offset's signs and the box's floor and ceil (919–926); the window's and the exclusion's pixel centre (927–928); the exclusion (`<= 1`, → false); `pixels += 1`; `sums.gold > 0` → true, `>= 0`; the limit (`Math.min`, `0.1 / gold`); massFaults' two bounds `>=` and its empty-window forms | | | survived → killed | specified → F50 |
+
+### Kills by a case's own timeout — region runs, never credited as kills
+
+| id | site (old lines) | run | reading |
+| --- | --- | --- | --- |
+| H99 | fidelity.mjs 84:11, 84:21 coverage | fidelity-1-89 | equivalent in results, slower: the sample test then runs on every sample |
+| H100 | fidelity.mjs 426:35 runBoxes | fidelity-407-449 | equivalent in results, slower: stretches of no length are filed |
+| H101 | fidelity.mjs 453:7, 453:18 atomsOf | fidelity-450-468 | equivalent in results, slower: a stroke is filed under its whole bounds |
