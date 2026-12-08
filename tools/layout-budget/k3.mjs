@@ -293,6 +293,7 @@ const fixture = (dir, s, half) => {
  *   save: (name: string, bytes: Uint8Array, ext?: string) => void,
  *   touch?: (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { id: number, x: number, y: number }[]) => Promise<void>,
  *   gold: (name: string) => number[],
+ *   arm?: string,
  * }} Harness  `touch` (K3d) dispatches one touch step, its points in client px; `gold` = the cell's
  *   theme token as [r, g, b] (`themeGold`)
  */

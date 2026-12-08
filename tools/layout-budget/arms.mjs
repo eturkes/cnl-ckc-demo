@@ -5,13 +5,27 @@
 /** Timed renderers: the shipped Canvas 2D adapter and the frozen Cytoscape adapter (g4c's pilot). */
 export const RENDERERS = /** @type {const} */ (['canvas', 'cytoscape']);
 /**
- * Every arm the page can load: the renderers plus three untimed fixtures — the two-layer page (g4i W3),
- * the Canvas 2D renderer with one planted defect (g4d K3's controls, `arm-faults.ts`) and an
- * independent WebGL2 rasterizer of K3's expectation (its GL positive, `arm-glref.ts`).
+ * Every arm the page can load: the renderers plus four untimed fixtures — the two-layer page (g4i W3),
+ * the Canvas 2D renderer with one planted defect (g4d K3's controls, `arm-faults.ts`), an independent
+ * WebGL2 rasterizer of K3's expectation (its GL positive, `arm-glref.ts`) and that rasterizer with its
+ * labels composited inside it (k3s's one-surface positive, `arm-glsheet.ts`).
  */
-export const ARMS = /** @type {const} */ ([...RENDERERS, 'fixture2', 'faults', 'glref']);
+export const ARMS = /** @type {const} */ ([...RENDERERS, 'fixture2', 'faults', 'glref', 'glsheet']);
 
 /** @typedef {(typeof ARMS)[number]} Arm */
+
+/**
+ * k3s (scientist-11 A1): the layer set each arm the fidelity check grades must show, read off the host's census
+ * at every settled view and response frame (`k3-labels.mjs` `topologyFaults`): the Canvas 2D renderer and its
+ * planted copy draw one 2D canvas, the reference GL rasterizer a WebGL geometry canvas under a 2D label canvas,
+ * its one-surface form one WebGL canvas holding both. An arm absent here is no fidelity arm.
+ */
+export const FIDELITY_TOPOLOGY = /** @type {const} */ ({
+  canvas: 'single-2d',
+  faults: 'single-2d',
+  glref: 'two-layer',
+  glsheet: 'one-surface',
+});
 
 /**
  * Every chunk file an arm's module loads, from Vite's build manifest (g4d K1: a run names and hashes

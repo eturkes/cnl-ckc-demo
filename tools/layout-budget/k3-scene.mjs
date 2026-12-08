@@ -25,7 +25,18 @@ import {
   standing,
 } from './fidelity.mjs';
 import { downAt, gestureCamera, responseFaults } from './k3-gesture.mjs';
-import { callFaults, compositeFaults, sheetFaults } from './k3-labels.mjs';
+import { FIDELITY_TOPOLOGY } from './arms.mjs';
+import {
+  callFaults,
+  compositeFaults,
+  geometryMotionFaults,
+  inMotion,
+  isOneSurface,
+  sheetFaults,
+  tapFaults,
+  topologyFaults,
+  transferFaults,
+} from './k3-labels.mjs';
 import { headReach, lengthOf, offNear } from './k3.mjs';
 import { decodePng } from './png.mjs';
 
@@ -439,8 +450,10 @@ export const views = (s) => {
  *   save: (name: string, bytes: Uint8Array, ext?: string) => void,
  *   touch?: (type: TouchStep['type'], points: TouchPoint[]) => Promise<void>,
  *   gold: (name: string) => number[],
+ *   arm?: string,
  * }} SceneHarness  `touch` dispatches one touch step, its points in client px; `gold` = the theme's
- *   token from `src/app.css`, never the page's (k3u P10)
+ *   token from `src/app.css`, never the page's (k3u P10); `arm` = the arm the page loaded, whose declared
+ *   topology every settled view and response frame must show (k3s, `arms.mjs` `FIDELITY_TOPOLOGY`)
  */
 
 /** R6's slots for every unordered pair of the given lines: k − (n − 1)/2, reverse lines choosable. @param {readonly { id: string, source: string, target: string }[]} lines */
@@ -665,6 +678,16 @@ const rest = async (page) => {
 };
 
 /**
+ * A style or overlay change on the screen: two frames on, then 150 ms for the compositor.
+ *
+ * @param {import('playwright').Page} page
+ */
+const settleLabels = async (page) => {
+  await page.evaluate(() => window.budget.settled());
+  await new Promise((resolve) => setTimeout(resolve, 150));
+};
+
+/**
  * Command one view — show (after `before`), resize, at most one zoom about a point, then its touch
  * script — and predict its camera from what the page commanded and from the pointer events the page
  * logged as delivered (`gestureCamera`), never from the arm's report. A script whose last points are
@@ -711,7 +734,7 @@ const command = async (h, scene, view, film = false) => {
     camera = zoomed.camera;
   }
   let held = false;
-  /** @type {{ width: number, height: number, data: string, premises: string[] } | null | undefined} */
+  /** @type {{ width: number, height: number, data: string, premises: string[], transfer: { canvases: { kind: '2d' | 'webgl' | 'other', visible: boolean }[] } | null, geometry: { width: number, height: number, data: string } | null, sheet: { width: number, height: number, data: string } | null, calls: import('./k3-labels.mjs').TextCall[] | null } | null | undefined} */
   let response;
   const touch = h.touch;
   if (view.touch !== undefined) {
@@ -856,6 +879,21 @@ export const sceneCase = async (
   const cameraOff = cameraGap(reported, camera);
   const clip = { x: box.x, y: box.y, width: box.width, height: box.height };
   const capture = () => page.screenshot({ type: 'png', scale: 'device', clip });
+  // k3s (scientist-11 A1): the layer set the arm declares, read off the census at rest and in motion.
+  const declared =
+    h.arm === undefined
+      ? undefined
+      : /** @type {Record<string, string | undefined>} */ (FIDELITY_TOPOLOGY)[h.arm];
+  if (h.arm !== undefined && declared === undefined)
+    h.refuse(`input: arm ${h.arm} declares no fidelity topology`);
+  // k3s (scientist-11 A3): the settled reads belong to one drawn frame — its callback before the capture
+  // must still be the last drawn once the record's sheet, calls and G are read.
+  const epoch = () =>
+    page.evaluate(() => {
+      const t = window.budget.transfer();
+      return t === null ? null : `${String(t.callback)}:${String(t.writes)}`;
+    });
+  const before = await epoch();
   const png = await capture();
   h.save(view.key, png);
   const composite = decodePng(png);
@@ -878,6 +916,13 @@ export const sceneCase = async (
       rgba: Buffer.from(response.data, 'base64'),
     });
     gestureFaults.push(...read.faults);
+    // k3s: a one-surface response frame carries its own callback's label transfer; every frame its census.
+    if (response.transfer !== null && response.transfer !== undefined)
+      gestureFaults.push(...transferFaults(response.transfer, 'labels transfer in motion'));
+    if (declared !== undefined)
+      gestureFaults.push(
+        ...topologyFaults(declared, response.transfer?.canvases ?? null, 'topology in motion'),
+      );
     responseRead = { differ: read.differ, over: read.over, worst: read.worst };
   }
   // K3c: a two-layer arm's labels are graded apart — its sheet and its text calls against the
@@ -885,11 +930,112 @@ export const sceneCase = async (
   // and its geometry is then read with the label layer hidden, so no label ink exempts a pixel of it.
   /** @type {string[]} */
   const labelFaults = [];
-  /** @type {{ separable: boolean, sheet: string[], calls: string[], composite: { differ: number, over: number, worst: number } | null } | null} */
+  /** @type {{ separable: boolean, sheet: string[], calls: string[], composite: { differ: number, over: number, worst: number } | null, transfer?: string[], geometry?: string[] } | null} */
   let labelRead = null;
   let image = composite;
   let inked = sheet;
-  if (labels !== null) {
+  // k3s (`.agent/contracts/k3s.md`): a host that shows one canvas, WebGL, composites its labels inside it.
+  // Its sheet and calls are those of the upload its last drawn callback composited; its geometry is G, that
+  // canvas copied just before the composite drew, which must equal the screen wherever the reference sheet
+  // is transparent; its composite is read against native overlays of G and the reference sheet.
+  const transfer = await page.evaluate(() => window.budget.transfer());
+  const topologyOff =
+    declared === undefined ? [] : topologyFaults(declared, transfer?.canvases ?? null);
+  /** @type {{ width: number, height: number, rgba: ArrayLike<number> } | null} */
+  let settledG = null;
+  if (labels !== null && isOneSurface(transfer)) {
+    if (sheet === null) h.refuse('input: a label check without its reference sheet');
+    const own = await page.evaluate(() => window.budget.uploadedSheet());
+    const sheetOff = sheetFaults(
+      own === null
+        ? null
+        : { width: own.width, height: own.height, rgba: Buffer.from(own.data, 'base64') },
+      sheet,
+    );
+    const callsOff = callFaults(
+      await page.evaluate(() => window.budget.uploadedCalls()),
+      labels.calls,
+    );
+    const transferOff = transferFaults(transfer);
+    const tap = await page.evaluate(() => window.budget.geometryTap());
+    const tapped =
+      tap === null
+        ? null
+        : { width: tap.width, height: tap.height, rgba: Buffer.from(tap.data, 'base64') };
+    const geometryOff = tapFaults(composite, tapped, sheet);
+    labelFaults.push(...sheetOff, ...callsOff, ...transferOff, ...geometryOff);
+    settledG = tapped;
+    const after = await epoch();
+    if (after !== before)
+      labelFaults.push(
+        `labels transfer: the frame changed between the capture and its reads (callback:writes ${String(before)} → ${String(after)})`,
+      );
+    // k3s (scientist-11 A3): the response frame's own sheet, calls and G, graded as the settled frame's are,
+    // and its G against the settled G, so geometry hidden under opaque ink in motion still shows.
+    if (response !== null && response !== undefined && isOneSurface(response.transfer)) {
+      /** @param {{ width: number, height: number, data: string } | null} p */
+      const decoded = (p) =>
+        p === null
+          ? null
+          : { width: p.width, height: p.height, rgba: Buffer.from(p.data, 'base64') };
+      const moving = decoded(response.geometry);
+      labelFaults.push(
+        ...inMotion(sheetFaults(decoded(response.sheet), sheet)),
+        ...inMotion(callFaults(response.calls ?? [], labels.calls)),
+        ...inMotion(
+          tapFaults(
+            {
+              width: response.width,
+              height: response.height,
+              rgba: Buffer.from(response.data, 'base64'),
+            },
+            moving,
+            sheet,
+          ),
+        ),
+        ...geometryMotionFaults(moving, tapped),
+      );
+    }
+    let overlaid = null;
+    if (tap !== null && tapped !== null) {
+      h.save(view.key, tapped.rgba, 'geometry.rgba');
+      image = tapped;
+      inked = null;
+      await page.evaluate(
+        ([data, w, hh]) => window.budget.overlayGeometry(data, w, hh),
+        /** @type {[string | null, number, number]} */ ([tap.data, tap.width, tap.height]),
+      );
+      await page.evaluate(
+        ([data, w, hh]) => window.budget.overlay(data, w, hh),
+        /** @type {[string | null, number, number]} */ ([
+          Buffer.from(Uint8Array.from(sheet.rgba)).toString('base64'),
+          sheet.width,
+          sheet.height,
+        ]),
+      );
+      await settleLabels(page);
+      const laid = compositeFaults(composite, decodePng(await capture()));
+      await page.evaluate(
+        ([data, w, hh]) => window.budget.overlay(data, w, hh),
+        /** @type {[string | null, number, number]} */ ([null, 0, 0]),
+      );
+      await page.evaluate(
+        ([data, w, hh]) => window.budget.overlayGeometry(data, w, hh),
+        /** @type {[string | null, number, number]} */ ([null, 0, 0]),
+      );
+      await settleLabels(page);
+      labelFaults.push(...laid.faults);
+      overlaid = { differ: laid.differ, over: laid.over, worst: laid.worst };
+    }
+    labelRead = {
+      separable: tapped !== null,
+      sheet: sheetOff,
+      calls: callsOff,
+      composite: overlaid,
+      transfer: transferOff,
+      geometry: geometryOff,
+    };
+  } else if (labels !== null) {
     if (sheet === null) h.refuse('input: a label check without its reference sheet');
     const own = await page.evaluate(() => window.budget.sheet());
     const sheetOff = sheetFaults(
@@ -903,10 +1049,7 @@ export const sceneCase = async (
       labels.calls,
     );
     labelFaults.push(...sheetOff, ...callsOff);
-    const settle = async () => {
-      await page.evaluate(() => window.budget.settled());
-      await new Promise((resolve) => setTimeout(resolve, 150));
-    };
+    const settle = () => settleLabels(page);
     const separable = await page.evaluate((on) => window.budget.hideLabels(on), true);
     let overlaid = null;
     if (!separable)
@@ -948,6 +1091,17 @@ export const sceneCase = async (
   );
   if (!Array.isArray(unmet)) h.refuse('input: the page reports no premises');
   const premises = unmet.map(String);
+  // k3s (scientist-11 A4): where the `hidden` plant landed in G, so its control credits that pixel alone.
+  const at = await page.evaluate(
+    () =>
+      /** @type {Window & { __k3sPlant?: { x: number, y: number } | null }} */ (
+        /** @type {unknown} */ (window)
+      ).__k3sPlant ?? null,
+  );
+  const plant =
+    at === null || settledG === null
+      ? null
+      : { x: at.x, y: at.y, key: at.y * settledG.width + at.x };
   await release();
   const edge = h.gold('--graph-edge');
   const surface = h.gold('--surface-sunken');
@@ -1303,6 +1457,7 @@ export const sceneCase = async (
     subjectFan,
     labels: labelRead,
     response: responseRead,
+    plant,
     compatibility,
     exempted: exempt.reduce((n, v) => n + v, 0),
     faults: [
@@ -1312,6 +1467,7 @@ export const sceneCase = async (
         : []),
       ...premises.map((p) => `premise: ${p}`),
       ...(response?.premises ?? []).map((p) => `premise in motion: ${p}`),
+      ...topologyOff,
       ...gestureFaults,
       ...labelFaults,
       ...faults,
@@ -1383,4 +1539,110 @@ export const K3_GL_CONTROLS = Object.freeze({
   // K3e: the page sees every draw call and the arm reports the right camera — the pixels alone can tell.
   'gpu-no-head': { expect: /^arrow tip: /u, views: ['arrow'] },
   offscreen: { expect: /^band (?:edge|dots)/u, views: ['fit', 'arrow'] },
+});
+
+/**
+ * k3s's sheet controls (`.agent/contracts/k3s.md` S6), planted on the one-surface positive (`glsheet`,
+ * `arm-glref.ts` `mountSheet`): the views each runs on → the predicate that must refuse it beyond the clean
+ * view. A wrong sheet uploaded reads in the sheet; a sheet composited wrong in the overlay; a composite that
+ * moves the geometry beside the labels in the tap; a transfer the screen may hide — one pixel cleared, one
+ * overwritten, an earlier upload — in the record alone; geometry under opaque ink in G alone, where a plant
+ * inside a head's reach is named as the heads'.
+ */
+// k3s (scientist-11 A4): each transfer plant is credited by its own cause, never by the shared prefix.
+const NO_COMPOSITE = /^labels transfer: no draw in the frame composites a 2D label sheet/u;
+const WRITES_AFTER = /^labels transfer: \d+ writes to the shown canvas follow the label composite/u;
+const STALE =
+  /^labels transfer: the composited sheet was uploaded \d+ frame callbacks before its draw/u;
+const REWRITTEN = /^labels transfer: another write reached the sheet's texture after its upload/u;
+const HIDDEN = /^(?:band (?:background|edge)|heads): /u;
+const NO_COMPOSITE_IN_MOTION =
+  /^labels transfer in motion: no draw in the frame composites a 2D label sheet/u;
+export const K3_SHEET_CONTROLS = Object.freeze({
+  decoy: { expect: /^labels sheet: /u, views: ['fit', 'focus-opioid'] },
+  size: { expect: /^labels sheet: /u, views: ['fit'] },
+  late: { expect: /^labels sheet: /u, views: ['drag-held', 'pinch-out-held'] },
+  'stale-labels': { expect: /^labels sheet: /u, views: ['fit', 'focus-opioid'] },
+  'misordered-labels': { expect: /^labels calls: /u, views: ['fit', 'focus-acute'] },
+  shift: { expect: /^labels composite: /u, views: ['zoom1.25', 'focus-opioid'] },
+  flip: { expect: /^labels composite: /u, views: ['fit'] },
+  resample: { expect: /^labels composite: /u, views: ['fit', 'focus-acute'] },
+  straight: { expect: /^labels composite: /u, views: ['fit', 'focus-opioid'] },
+  colour: { expect: /^labels composite: /u, views: ['fit'] },
+  tint: { expect: /^labels geometry: /u, views: ['fit', 'arrow'] },
+  none: { expect: NO_COMPOSITE, views: ['fit'] },
+  offscreen: { expect: NO_COMPOSITE, views: ['fit'] },
+  under: { expect: WRITES_AFTER, views: ['fit'] },
+  cleared: { expect: WRITES_AFTER, views: ['fit', 'focus-rule'] },
+  cached: { expect: STALE, views: ['zoom1.25', 'focus-acute'] },
+  overwrite: { expect: REWRITTEN, views: ['fit'] },
+  'first-stale': {
+    expect:
+      /^labels transfer in motion: the composited sheet was uploaded \d+ frame callbacks before its draw/u,
+    views: ['drag-held', 'pinch-out-held'],
+    /**
+     * The full redraw at rest landed: the settled transfer reads clean, so the lag is the response frame's
+     * alone (scientist-11 r2 A4).
+     *
+     * @param {object} c
+     */
+    landed: (c) =>
+      !(
+        /** @type {{ faults: string[] }} */ (c).faults.some((f) =>
+          f.startsWith('labels transfer: '),
+        )
+      ),
+  },
+  'blank-preview': {
+    expect: NO_COMPOSITE_IN_MOTION,
+    views: ['drag-held', 'pinch-out-held'],
+  },
+  hidden: {
+    expect: HIDDEN,
+    views: ['fit', 'focus-opioid'],
+    /**
+     * The plant's own pixel is among those a matching refusal marks: an unrelated band or heads miss earns
+     * nothing, and a view where no pixel qualified plants nothing (`arm-glref.ts` `hide`).
+     *
+     * @param {object} c @param {object} clean
+     */
+    landed: (c, clean) => {
+      const { plant, marks } =
+        /** @type {{ plant?: { key: number } | null, marks?: Map<string, number[]> }} */ (c);
+      const { off } = /** @type {{ off?: ReadonlySet<number> }} */ (clean);
+      const at = plant?.key;
+      // The plant's pixel itself: one the clean case already misses vouches for nothing (scientist-11 r2 A4).
+      return (
+        at !== undefined &&
+        off !== undefined &&
+        !off.has(at) &&
+        marks !== undefined &&
+        [...marks].some(([f, px]) => HIDDEN.test(f) && px.includes(at))
+      );
+    },
+  },
+  outside: {
+    expect: /^labels transfer: the label composite ran outside a frame callback/u,
+    views: ['fit'],
+  },
+  'outside-write': { expect: WRITES_AFTER, views: ['fit'] },
+  viewport: {
+    expect: /^labels transfer: the composite's viewport .* is not the whole canvas/u,
+    views: ['fit'],
+  },
+  backing: {
+    expect: /^labels transfer: the shown canvas backs \d+ × \d+ px for /u,
+    views: ['fit'],
+  },
+  'two-sources': {
+    expect: /^labels transfer: the label composite also samples a texture no sheet upload wrote/u,
+    views: ['fit'],
+  },
+  'offscreen-upload': {
+    expect: /^labels transfer: an OffscreenCanvas was uploaded, a sheet the page cannot read/u,
+    views: ['fit'],
+  },
+  attached: { expect: REWRITTEN, views: ['fit'] },
+  clearbuffer: { expect: WRITES_AFTER, views: ['fit'] },
+  partial: { expect: NO_COMPOSITE, views: ['fit'] },
 });

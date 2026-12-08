@@ -9,7 +9,7 @@ import type { NetworkCamera, NetworkCanvasView } from '../../src/network/canvas.
 import type { FocusSet } from '../../src/network/focus.ts';
 import { type Arm, resolveArm } from './arms.mjs';
 import type { PointerSample } from './k3-gesture.mjs';
-import type { TextCall } from './k3-labels.mjs';
+import { type TextCall, topologyOf } from './k3-labels.mjs';
 
 type Adapter = {
   show(view: NetworkCanvasView): void;
@@ -67,6 +67,7 @@ const LOADERS = {
   fixture2: () => import('./arm-fixture2.ts'),
   faults: () => import('./arm-faults.ts'),
   glref: () => import('./arm-glref.ts'),
+  glsheet: () => import('./arm-glsheet.ts'),
 } satisfies Record<Arm, unknown>;
 // g4d K3: the theme is set before anything reads a token — the adapter reads its palette once per scene.
 const theme = params.get('theme');
@@ -104,8 +105,91 @@ let glSubmitted: { frame: number; calls: number; vertices: number } | null = nul
 let filming = false;
 const film = new Map<
   number,
-  { width: number; height: number; bytes: Uint8ClampedArray; premises: string[] }
+  {
+    width: number;
+    height: number;
+    bytes: Uint8ClampedArray;
+    premises: string[];
+    transfer?: SheetTransfer;
+    /** k3s: a one-surface frame's G, uploaded sheet and its calls (one composite), else null. */
+    geometry?: Pixels | null;
+    sheet?: Pixels | null;
+    calls?: TextCall[] | null;
+  }
 >();
+/** Base64 RGBA, read off a copy (`readback`). */
+type Pixels = { width: number; height: number; data: string };
+/** k3s: one composite as the page keeps it, until its callback is no longer the last drawn. */
+type SheetUpload = {
+  /** The frame callback it ran in, else the last one before it. */
+  callback: number;
+  snapshot: HTMLCanvasElement;
+  calls: TextCall[];
+  valid: boolean;
+};
+type SheetComposite = {
+  canvas: HTMLCanvasElement;
+  upload: SheetUpload;
+  callback: number;
+  inCallback: boolean;
+  invalidated: boolean;
+  after: number;
+  backing: { width: number; height: number };
+  viewport: number[];
+  box: { width: number; height: number };
+  dpr: number;
+  /** G: the canvas's drawing buffer copied just before the composite drew. */
+  tap: HTMLCanvasElement;
+};
+type SheetTransfer = {
+  /** The frame callback the record belongs to: reads bound to one frame compare it. */
+  callback: number;
+  /** Writes to host canvases' default framebuffers so far, in any callback or none (one-frame reads). */
+  writes: number;
+  canvases: { kind: '2d' | 'webgl' | 'other'; visible: boolean }[];
+  composites: {
+    canvas: number;
+    lag: number;
+    after: number;
+    invalidated: boolean;
+    inCallback: boolean;
+    backing: { width: number; height: number };
+    viewport: number[];
+    box: { width: number; height: number };
+    dpr: number;
+  }[];
+  refusals: string[];
+};
+/**
+ * k3s (`?record=labels`, `.agent/contracts/k3s.md`): a one-surface arm's label transfer, read per frame
+ * callback; every read is inert until the record block installs it.
+ */
+const sheetPath = {
+  begin: (_frame: number): void => undefined,
+  /** Ends a frame callback; true when it wrote to a host canvas's default framebuffer. */
+  end: (_drew: boolean): boolean => false,
+  /** The last drawn callback's transfer record, else null. */
+  transfer: (): SheetTransfer | null => null,
+  /** The last drawn callback's one composite, else null (none, or more than one). */
+  composite: (): SheetComposite | null => null,
+  /** A one-surface host's response frame: its shown canvas alone, with its callback's transfer, G, sheet and calls; else null. */
+  film: (): {
+    width: number;
+    height: number;
+    bytes: Uint8ClampedArray;
+    premises: string[];
+    transfer: SheetTransfer;
+    geometry: Pixels | null;
+    sheet: Pixels | null;
+    calls: TextCall[] | null;
+  } | null => null,
+};
+
+/** A legacy film frame with its callback's census, when the page records one (k3s: topology in motion). */
+const censused = <T extends object>(frame: T): T & { transfer?: SheetTransfer } => {
+  const transfer = sheetPath.transfer();
+  return transfer === null ? frame : { ...frame, transfer };
+};
 /** Whether the frame callback now running drew on a graph canvas; how many callbacks have. */
 let painted = false;
 let paints = 0;
@@ -131,11 +215,20 @@ if (params.get('record') === 'labels') {
     raf((time) => {
       frame += 1;
       painted = false;
-      callback(time);
-      if (!painted) return;
+      sheetPath.begin(frame);
+      let wrote: boolean;
+      try {
+        callback(time);
+      } finally {
+        wrote = sheetPath.end(painted);
+      }
+      // A blit, clearBuffer or extension draw is a frame too: the first response may be one (scientist-11 r2 A3).
+      if (!painted && !wrote) return;
       paints += 1;
       // Taken inside the callback's task: a WebGL drawing buffer is still the frame it just drew.
-      if (filming && !film.has(pointerLog.length)) film.set(pointerLog.length, filmFrame());
+      if (filming && !film.has(pointerLog.length))
+        // Every frame carries its census, so the declared topology is read in motion on any arm (k3s).
+        film.set(pointerLog.length, sheetPath.film() ?? censused(filmFrame()));
     });
   /** A drawing call on a graph canvas marks the frame callback it runs in. */
   const marking = (proto: object, names: readonly string[]) => {
@@ -192,6 +285,8 @@ if (params.get('record') === 'labels') {
       };
     }
   }
+  /** k3s: per canvas, any canvas, the text calls of the frame callback last drawn on it. */
+  const textOf = new WeakMap<HTMLCanvasElement, { frame: number; calls: TextCall[] }>();
   const proto = CanvasRenderingContext2D.prototype;
   for (const op of ['fillText', 'strokeText'] as const) {
     // eslint-disable-next-line @typescript-eslint/unbound-method -- called with its context below
@@ -203,34 +298,482 @@ if (params.get('record') === 'labels') {
       y: number,
       maxWidth?: number,
     ) {
+      const m = this.getTransform();
+      const call: TextCall = {
+        op,
+        text,
+        x,
+        y,
+        font: this.font,
+        textRendering: this.textRendering,
+        // A gradient or pattern is no colour of the renderer's: it reads as itself, never as a token.
+        fillStyle: typeof this.fillStyle === 'string' ? this.fillStyle : 'object',
+        strokeStyle: typeof this.strokeStyle === 'string' ? this.strokeStyle : 'object',
+        lineWidth: this.lineWidth,
+        lineJoin: this.lineJoin,
+        textAlign: this.textAlign,
+        textBaseline: this.textBaseline,
+        globalAlpha: this.globalAlpha,
+        transform: [m.a, m.b, m.c, m.d, m.e, m.f],
+      };
       if (host.contains(this.canvas)) {
         if (textFrame !== frame) {
           textFrame = frame;
           textCalls = [];
         }
-        const m = this.getTransform();
-        textCalls.push({
-          op,
-          text,
-          x,
-          y,
-          font: this.font,
-          textRendering: this.textRendering,
-          // A gradient or pattern is no colour of the renderer's: it reads as itself, never as a token.
-          fillStyle: typeof this.fillStyle === 'string' ? this.fillStyle : 'object',
-          strokeStyle: typeof this.strokeStyle === 'string' ? this.strokeStyle : 'object',
-          lineWidth: this.lineWidth,
-          lineJoin: this.lineJoin,
-          textAlign: this.textAlign,
-          textBaseline: this.textBaseline,
-          globalAlpha: this.globalAlpha,
-          transform: [m.a, m.b, m.c, m.d, m.e, m.f],
-        });
+        textCalls.push(call);
       }
+      const own = textOf.get(this.canvas);
+      if (own?.frame === frame) own.calls.push({ ...call, transform: [...call.transform] });
+      else textOf.set(this.canvas, { frame, calls: [{ ...call, transform: [...call.transform] }] });
       if (maxWidth === undefined) original.call(this, text, x, y);
       else original.call(this, text, x, y, maxWidth);
     };
   }
+
+  // k3s (`.agent/contracts/k3s.md`): each 2D canvas uploaded into a host WebGL texture, and each draw into a
+  // host WebGL canvas's default framebuffer whose program samples such a texture — a label composite —
+  // with G, that canvas's drawing buffer copied just before the composite drew.
+  const kinds = new WeakMap<HTMLCanvasElement, '2d' | 'webgl' | 'other'>();
+  const canvasProto = HTMLCanvasElement.prototype as unknown as Record<string, unknown>;
+  const getContext = canvasProto['getContext'] as (
+    this: HTMLCanvasElement,
+    ...a: unknown[]
+  ) => unknown;
+  canvasProto['getContext'] = function (this: HTMLCanvasElement, ...args: unknown[]) {
+    const context = getContext.apply(this, args);
+    if (context instanceof CanvasRenderingContext2D) kinds.set(this, '2d');
+    else if (context instanceof WebGLRenderingContext || context instanceof WebGL2RenderingContext)
+      kinds.set(this, 'webgl');
+    else if (context !== null) kinds.set(this, 'other');
+    return context;
+  };
+  // Copies are pooled: a capture each upload and composite would otherwise hold a backing a frame.
+  const spare: HTMLCanvasElement[] = [];
+  const taken = new Set<HTMLCanvasElement>();
+  const copyOf = (source: HTMLCanvasElement) => {
+    const copy = spare.pop() ?? document.createElement('canvas');
+    taken.add(copy);
+    copy.width = source.width;
+    copy.height = source.height;
+    const ctx = copy.getContext('2d');
+    if (ctx === null) throw new Error('k3s: no copy context');
+    ctx.globalCompositeOperation = 'copy';
+    ctx.drawImage(source, 0, 0);
+    return copy;
+  };
+  type Callback = {
+    frame: number;
+    composites: SheetComposite[];
+    refusals: string[];
+    /** A write reached a host canvas's default framebuffer (any draw, clear or blit). */
+    wrote: boolean;
+  };
+  const uploads = new Map<WebGLTexture, SheetUpload>();
+  /** Each texture's level-0 size, so a sub-upload at the origin counts as whole only when it covers it. */
+  const extents = new WeakMap<WebGLTexture, { width: number; height: number }>();
+  /** The textures each framebuffer holds attached: a write into the framebuffer rewrites them. */
+  const attached = new WeakMap<WebGLFramebuffer, Map<number, WebGLTexture>>();
+  let current: Callback | null = null;
+  let writes = 0;
+  // Writes outside any callback join the next one, which then cannot read clean.
+  let outside: Callback = { frame: -1, composites: [], refusals: [], wrote: false };
+  let surface: Callback | null = null;
+  const record = () => current ?? outside;
+  const recycle = () => {
+    const live = new Set<HTMLCanvasElement>();
+    for (const u of uploads.values()) live.add(u.snapshot);
+    for (const r of [surface, outside])
+      for (const c of r?.composites ?? []) {
+        live.add(c.upload.snapshot);
+        live.add(c.tap);
+      }
+    for (const c of taken)
+      if (!live.has(c)) {
+        taken.delete(c);
+        spare.push(c);
+      }
+  };
+  type GL = WebGLRenderingContext | WebGL2RenderingContext;
+  const onHost = (gl: GL): gl is GL & { canvas: HTMLCanvasElement } =>
+    gl.canvas instanceof HTMLCanvasElement && host.contains(gl.canvas);
+  const drawTarget = (gl: GL) =>
+    gl.getParameter(
+      gl instanceof WebGL2RenderingContext ? gl.DRAW_FRAMEBUFFER_BINDING : gl.FRAMEBUFFER_BINDING,
+    ) as WebGLFramebuffer | null;
+  const bound = (gl: GL) => gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null;
+  const invalidate = (texture: WebGLTexture | null) => {
+    const upload = texture === null ? undefined : uploads.get(texture);
+    if (upload !== undefined) upload.valid = false;
+  };
+  /** WebGL2's pixel-store offsets apply to canvas sources too: any of them set, no upload is whole. */
+  const offset = (gl: GL) =>
+    gl instanceof WebGL2RenderingContext &&
+    [gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS, gl.UNPACK_ROW_LENGTH].some(
+      (p) => Number(gl.getParameter(p)) !== 0,
+    );
+  const noteUpload = (gl: GL, name: string, args: unknown[]) => {
+    if (args[0] !== gl.TEXTURE_2D) return;
+    const texture = bound(gl);
+    if (texture === null) return;
+    const source = args.find(
+      (a) =>
+        a instanceof HTMLCanvasElement ||
+        (typeof OffscreenCanvas !== 'undefined' && a instanceof OffscreenCanvas),
+    ) as HTMLCanvasElement | OffscreenCanvas | undefined;
+    // [width, height] where the call names them: texImage2D's 9-argument forms, texSubImage2D's.
+    const named =
+      name === 'texImage2D'
+        ? args.length >= 9
+          ? [args[3], args[4]]
+          : null
+        : args.length >= 9
+          ? [args[4], args[5]]
+          : null;
+    const size =
+      named !== null
+        ? { width: Number(named[0]), height: Number(named[1]) }
+        : source === undefined
+          ? null
+          : { width: source.width, height: source.height };
+    if (name === 'texImage2D' && args[1] === 0) {
+      if (size === null) extents.delete(texture);
+      else extents.set(texture, size);
+    }
+    const extent = extents.get(texture);
+    const whole =
+      args[1] === 0 &&
+      !offset(gl) &&
+      size !== null &&
+      source !== undefined &&
+      size.width === source.width &&
+      size.height === source.height &&
+      (name === 'texImage2D' ||
+        (args[2] === 0 &&
+          args[3] === 0 &&
+          extent !== undefined &&
+          extent.width === size.width &&
+          extent.height === size.height));
+    if (source instanceof HTMLCanvasElement && kinds.get(source) === '2d' && whole) {
+      const text = textOf.get(source);
+      uploads.set(texture, {
+        callback: current?.frame ?? frame,
+        snapshot: copyOf(source),
+        calls:
+          text?.frame === frame
+            ? text.calls.map((c) => ({ ...c, transform: [...c.transform] }))
+            : [],
+        valid: true,
+      });
+      return;
+    }
+    if (source !== undefined && !(source instanceof HTMLCanvasElement))
+      record().refusals.push('an OffscreenCanvas was uploaded, a sheet the page cannot read');
+    invalidate(texture);
+  };
+  /** Before a draw, clear or blit into a framebuffer: the textures attached to it are rewritten. */
+  const intoAttached = (target: WebGLFramebuffer) => {
+    for (const texture of attached.get(target)?.values() ?? []) invalidate(texture);
+  };
+  const SAMPLERS = ['SAMPLER_2D', 'INT_SAMPLER_2D', 'UNSIGNED_INT_SAMPLER_2D', 'SAMPLER_2D_SHADOW'];
+  /** Every other sampler class binds a target `TEXTURE_BINDING_2D` never shows (scientist-11 r2 A2). */
+  const OTHER_SAMPLERS = [
+    'SAMPLER_CUBE',
+    'SAMPLER_3D',
+    'SAMPLER_2D_ARRAY',
+    'SAMPLER_2D_ARRAY_SHADOW',
+    'SAMPLER_CUBE_SHADOW',
+    'INT_SAMPLER_3D',
+    'INT_SAMPLER_CUBE',
+    'INT_SAMPLER_2D_ARRAY',
+    'UNSIGNED_INT_SAMPLER_3D',
+    'UNSIGNED_INT_SAMPLER_CUBE',
+    'UNSIGNED_INT_SAMPLER_2D_ARRAY',
+  ];
+  const samplers = new WeakMap<
+    WebGLProgram,
+    { locations: WebGLUniformLocation[]; other: number }
+  >();
+  const samplersOf = (gl: GL, program: WebGLProgram) => {
+    const known = samplers.get(program);
+    if (known !== undefined) return known;
+    const typesOf = (names: readonly string[]) =>
+      new Set(
+        names
+          .map((s) => (gl as unknown as Record<string, unknown>)[s])
+          .filter((t) => typeof t === 'number'),
+      );
+    const types = typesOf(SAMPLERS);
+    const others = typesOf(OTHER_SAMPLERS);
+    const locations: WebGLUniformLocation[] = [];
+    let other = 0;
+    const n = Number(gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS));
+    for (let i = 0; i < n; i++) {
+      const info = gl.getActiveUniform(program, i);
+      if (info === null) continue;
+      if (others.has(info.type)) other += info.size;
+      if (!types.has(info.type)) continue;
+      const base = info.name.replace(/\[0\]$/u, '');
+      for (let k = 0; k < info.size; k++) {
+        const location = gl.getUniformLocation(
+          program,
+          info.size > 1 ? `${base}[${String(k)}]` : info.name,
+        );
+        if (location !== null) locations.push(location);
+      }
+    }
+    const entry = { locations, other };
+    samplers.set(program, entry);
+    return entry;
+  };
+
+  /** The uploads the current program's 2D samplers bind, each texture once, and how many other textures it may sample. */
+  const sampled = (gl: GL) => {
+    const program = gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram | null;
+    if (program === null) return { found: [], foreign: 0 };
+    const { locations, other: classes } = samplersOf(gl, program);
+    if (locations.length === 0) return { found: [], foreign: classes };
+    const active = gl.getParameter(gl.ACTIVE_TEXTURE) as number;
+    const found = new Map<WebGLTexture, SheetUpload>();
+    const other = new Set<WebGLTexture>();
+    for (const location of locations) {
+      gl.activeTexture(gl.TEXTURE0 + Number(gl.getUniform(program, location)));
+      const texture = bound(gl);
+      const upload = texture === null ? undefined : uploads.get(texture);
+      if (texture !== null && upload !== undefined) found.set(texture, upload);
+      else if (texture !== null) other.add(texture);
+    }
+    gl.activeTexture(active);
+    // A sampler of another class counts whatever it binds: the record cannot read its target.
+    return { found: [...found.values()], foreign: other.size + classes };
+  };
+
+  /** Before a write to a host canvas's default framebuffer: count it after that canvas's composites; a draw sampling an upload is one. */
+  const beforeWrite = (gl: GL, draw: boolean) => {
+    if (!onHost(gl)) return;
+    const target = drawTarget(gl);
+    if (target !== null) {
+      intoAttached(target);
+      return;
+    }
+    const canvas = gl.canvas;
+    const r = record();
+    r.wrote = true;
+    writes += 1;
+    for (const c of r.composites) if (c.canvas === canvas) c.after += 1;
+    // Outside any callback, a write changes the frame the last drawn callback left on the screen.
+    if (current === null)
+      for (const c of surface?.composites ?? []) if (c.canvas === canvas) c.after += 1;
+    if (!draw || uploads.size === 0) return;
+    const { found, foreign } = sampled(gl);
+    if (found.length > 0 && foreign > 0)
+      r.refusals.push('the label composite also samples a texture no sheet upload wrote');
+    for (const upload of found)
+      r.composites.push({
+        canvas,
+        upload,
+        callback: current?.frame ?? frame,
+        inCallback: current !== null,
+        invalidated: !upload.valid,
+        after: 0,
+        backing: { width: gl.drawingBufferWidth, height: gl.drawingBufferHeight },
+        viewport: [...(gl.getParameter(gl.VIEWPORT) as Int32Array)],
+        box: { width: canvas.clientWidth, height: canvas.clientHeight },
+        dpr: devicePixelRatio,
+        tap: copyOf(canvas),
+      });
+  };
+  for (const ctor of [WebGLRenderingContext, WebGL2RenderingContext]) {
+    const gl = ctor.prototype as unknown as Record<string, unknown>;
+    /** @param after runs once the original returned, on a host context alone */
+    const wrap = (
+      name: string,
+      before: ((self: GL, args: unknown[]) => void) | null,
+      after: ((self: GL, args: unknown[]) => void) | null,
+    ) => {
+      const original = gl[name];
+      if (typeof original !== 'function') return;
+      gl[name] = function (this: GL, ...args: unknown[]) {
+        before?.(this, args);
+        const result = (original as (...a: unknown[]) => unknown).apply(this, args);
+        if (after !== null && onHost(this)) after(this, args);
+        return result;
+      };
+    };
+    for (const name of DRAWS.map(([n]) => n)) wrap(name, (self) => beforeWrite(self, true), null);
+    for (const name of [
+      'clear',
+      'clearBufferfv',
+      'clearBufferiv',
+      'clearBufferuiv',
+      'clearBufferfi',
+      'blitFramebuffer',
+    ])
+      wrap(name, (self) => beforeWrite(self, false), null);
+    for (const name of ['texImage2D', 'texSubImage2D'])
+      wrap(name, null, (self, args) => noteUpload(self, name, args));
+    for (const name of [
+      'copyTexImage2D',
+      'copyTexSubImage2D',
+      'texStorage2D',
+      'compressedTexImage2D',
+      'compressedTexSubImage2D',
+      'generateMipmap',
+    ])
+      wrap(name, null, (self, args) => {
+        if (args[0] !== self.TEXTURE_2D) return;
+        invalidate(bound(self));
+        const texture = bound(self);
+        if (texture === null) return;
+        // Level 0 redefined: its new size where the call names it, else no size is known (scientist-11 r2 A2).
+        const size =
+          name === 'texStorage2D'
+            ? [args[3], args[4]]
+            : name === 'copyTexImage2D' && args[1] === 0
+              ? [args[5], args[6]]
+              : name === 'compressedTexImage2D' && args[1] === 0
+                ? [args[3], args[4]]
+                : null;
+        if (size !== null)
+          extents.set(texture, { width: Number(size[0]), height: Number(size[1]) });
+      });
+    wrap('framebufferTexture2D', null, (self, args) => {
+      const texture = (args[3] as WebGLTexture | null) ?? null;
+      invalidate(texture);
+      const target = self.getParameter(
+        self instanceof WebGL2RenderingContext && args[0] === self.READ_FRAMEBUFFER
+          ? self.READ_FRAMEBUFFER_BINDING
+          : self instanceof WebGL2RenderingContext
+            ? self.DRAW_FRAMEBUFFER_BINDING
+            : self.FRAMEBUFFER_BINDING,
+      ) as WebGLFramebuffer | null;
+      if (target === null) return;
+      const held = attached.get(target) ?? new Map<number, WebGLTexture>();
+      attached.set(target, held);
+      if (texture === null) held.delete(Number(args[1]));
+      else held.set(Number(args[1]), texture);
+    });
+    // An extension's draw entry points (multi-draw, base-instance) write like the core draws.
+    const getExtension = gl['getExtension'] as (this: GL, name: string) => unknown;
+    const patched = new WeakSet<object>();
+    /** Wraps each draw entry point of `extension`, an extension object `context` returned. */
+    const drawsOf = (context: GL, extension: object) => {
+      const methods = extension as Record<string, unknown>;
+      for (const key of Object.getOwnPropertyNames(Object.getPrototypeOf(extension))) {
+        const original = methods[key];
+        if (!/^(?:multiD|d)raw/u.test(key) || typeof original !== 'function') continue;
+        methods[key] = function (this: unknown, ...args: unknown[]) {
+          beforeWrite(context, true);
+          return (original as (...a: unknown[]) => unknown).apply(this, args);
+        };
+      }
+    };
+    gl['getExtension'] = function (this: GL, name: string) {
+      const extension = getExtension.call(this, name);
+      if (typeof extension !== 'object' || extension === null || patched.has(extension))
+        return extension;
+      patched.add(extension);
+      drawsOf(this, extension);
+      return extension;
+    };
+    wrap('deleteTexture', null, (_self, args) => uploads.delete(args[0] as WebGLTexture));
+    wrap('linkProgram', null, (_self, args) => samplers.delete(args[0] as WebGLProgram));
+  }
+  /** Shown: a non-empty box that no display, visibility or opacity of its own or an ancestor's hides. */
+  const shown = (c: HTMLCanvasElement) => {
+    const r = c.getBoundingClientRect();
+    return (
+      r.width > 0 &&
+      r.height > 0 &&
+      c.checkVisibility({
+        checkOpacity: true,
+        checkVisibilityCSS: true,
+        opacityProperty: true,
+        visibilityProperty: true,
+      })
+    );
+  };
+  const transferOf = (r: Callback): SheetTransfer => {
+    const all = [...host.querySelectorAll('canvas')];
+    return {
+      callback: r.frame,
+      writes,
+      canvases: all.map((c) => ({ kind: kinds.get(c) ?? 'other', visible: shown(c) })),
+      composites: r.composites.map((c) => ({
+        canvas: all.indexOf(c.canvas),
+        lag: c.callback - c.upload.callback,
+        after: c.after,
+        invalidated: c.invalidated,
+        inCallback: c.inCallback,
+        backing: { ...c.backing },
+        viewport: [...c.viewport],
+        box: { ...c.box },
+        dpr: c.dpr,
+      })),
+      refusals: [...r.refusals],
+    };
+  };
+  sheetPath.begin = (f) => {
+    current = {
+      frame: f,
+      composites: outside.composites,
+      refusals: outside.refusals,
+      // Outside writes already count after the last drawn callback's composites; only this callback's own
+      // writes make it a drawn frame.
+      wrote: false,
+    };
+    outside = { frame: -1, composites: [], refusals: [], wrote: false };
+  };
+  sheetPath.end = (drew) => {
+    // A callback that wrote, or carries a composite or refusal made outside any callback, is the frame on the
+    // screen; one that only follows an outside write keeps the last drawn record, whose composites count it.
+    const wrote = current?.wrote ?? false;
+    if (
+      current !== null &&
+      (drew || wrote || current.composites.length > 0 || current.refusals.length > 0)
+    )
+      surface = current;
+    current = null;
+    recycle();
+    return wrote;
+  };
+  // Writes outside any callback since the last one show on the screen already: the reading includes them.
+  const pending = (r: Callback): Callback =>
+    outside.composites.length === 0 && outside.refusals.length === 0
+      ? r
+      : {
+          frame: r.frame,
+          composites: [...r.composites, ...outside.composites],
+          refusals: [...r.refusals, ...outside.refusals],
+          wrote: r.wrote || outside.wrote,
+        };
+  sheetPath.transfer = () => (surface === null ? null : transferOf(pending(surface)));
+  sheetPath.composite = () => {
+    const [only] = surface?.composites ?? [];
+    return surface?.composites.length === 1 && only !== undefined ? only : null;
+  };
+  const pixels = (c: HTMLCanvasElement): Pixels => ({
+    width: c.width,
+    height: c.height,
+    data: readback(c),
+  });
+  sheetPath.film = () => {
+    if (surface === null) return null;
+    const transfer = transferOf(surface);
+    if (topologyOf(transfer.canvases).topology !== 'one-surface') return null;
+    const [only] = surface.composites;
+    const one = surface.composites.length === 1 ? only : undefined;
+    return {
+      ...filmFrame(shown),
+      transfer,
+      geometry: one === undefined ? null : pixels(one.tap),
+      sheet: one === undefined ? null : pixels(one.upload.snapshot),
+      calls:
+        one === undefined
+          ? null
+          : one.upload.calls.map((c) => ({ ...c, transform: [...c.transform] })),
+    };
+  };
 }
 
 /** Controls (BM5): each plants one slowdown or one missing frame; all zero in a real run. */
@@ -532,7 +1075,10 @@ const readback = (canvas: HTMLCanvasElement) => {
  * order, each on its own box — as device-px RGBA, with the premises unmet now.
  */
 let reel: CanvasRenderingContext2D | null = null;
-const filmFrame = () => {
+const filmFrame = (
+  keep: (canvas: HTMLCanvasElement) => boolean = (canvas) =>
+    getComputedStyle(canvas).visibility !== 'hidden',
+) => {
   reel ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   if (reel === null) throw new Error('no film context');
   const box = host.getBoundingClientRect();
@@ -543,7 +1089,7 @@ const filmFrame = () => {
   reel.fillStyle = getComputedStyle(host).backgroundColor;
   reel.fillRect(0, 0, width, height);
   for (const canvas of host.querySelectorAll('canvas')) {
-    if (getComputedStyle(canvas).visibility === 'hidden') continue;
+    if (!keep(canvas)) continue;
     const r = canvas.getBoundingClientRect();
     reel.drawImage(
       canvas,
@@ -627,6 +1173,43 @@ const api = {
   },
   /** g4d K3c: the text calls of the last frame that drew text (`?record=labels`). */
   labelCalls: () => textCalls.map((c) => ({ ...c, transform: [...c.transform] })),
+  /** k3s: the last drawn callback's label transfer (`transferFaults`), else null. */
+  transfer: () => sheetPath.transfer(),
+  /** k3s: the sheet the last drawn callback composited, as its upload's snapshot, else null. */
+  uploadedSheet: () => {
+    const c = sheetPath.composite();
+    return c === null
+      ? null
+      : {
+          width: c.upload.snapshot.width,
+          height: c.upload.snapshot.height,
+          data: readback(c.upload.snapshot),
+        };
+  },
+  /** k3s: the text calls on the composited sheet's canvas in its upload's callback, up to the upload. */
+  uploadedCalls: () =>
+    (sheetPath.composite()?.upload.calls ?? []).map((c) => ({ ...c, transform: [...c.transform] })),
+  /** k3s: G, the composite's canvas copied just before the composite drew, else null. */
+  geometryTap: () => {
+    const c = sheetPath.composite();
+    return c === null ? null : { width: c.tap.width, height: c.tap.height, data: readback(c.tap) };
+  },
+  /** k3s: a native canvas holding G under the sheet overlay, over the host box (null removes it). */
+  overlayGeometry: (data: string | null, width: number, height: number) => {
+    document.getElementById('k3-overlay-geometry')?.remove();
+    if (data === null) return;
+    const canvas = document.createElement('canvas');
+    canvas.id = 'k3-overlay-geometry';
+    canvas.width = width;
+    canvas.height = height;
+    const r = host.getBoundingClientRect();
+    canvas.style.cssText = `position:fixed;left:${String(r.left)}px;top:${String(r.top)}px;width:${String(r.width)}px;height:${String(r.height)}px;pointer-events:none;z-index:2147483646`;
+    const binary = atob(data);
+    const bytes = new Uint8ClampedArray(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    canvas.getContext('2d')?.putImageData(new ImageData(bytes, width, height), 0, 0);
+    document.body.append(canvas);
+  },
   /** g4d K3c: hide or show the label layer; false when the host holds none apart from its geometry. */
   hideLabels: (on: boolean) => {
     const layer = labelLayer();
@@ -672,7 +1255,16 @@ const api = {
     const f = film.get(n);
     return f === undefined
       ? null
-      : { width: f.width, height: f.height, data: base64(f.bytes), premises: f.premises };
+      : {
+          width: f.width,
+          height: f.height,
+          data: base64(f.bytes),
+          premises: f.premises,
+          transfer: f.transfer ?? null,
+          geometry: f.geometry ?? null,
+          sheet: f.sheet ?? null,
+          calls: f.calls ?? null,
+        };
   },
   /** g4d K3d: the frame callbacks that have drawn on a graph canvas so far (`?record=labels`). */
   paints: () => paints,

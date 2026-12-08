@@ -60,8 +60,9 @@ Instrument: `tools/layout-budget/fidelity.mjs` (the gold, band, slabs, curve sla
 `k3-gesture.mjs` (the camera a touch script must reach, the response frame), `k3-labels.mjs` (sheet, text
 calls, composite), `arm-faults.ts` (the Canvas 2D renderer with one planted defect), `arm-glref.ts` (an
 independent WebGL2 rasterizer of the expectation under the shipped label painter = K3's GL positive);
-`pnpm layout:budget --fidelity --arm <arm>`. A qualification = the `--arm canvas` run and the
-`--arm glref` run together, 3 canvases × 2 themes, each planted fault refused by its named predicate.
+`pnpm layout:budget --fidelity --arm <arm>`. A qualification = the `--arm canvas`, `--arm glref` and `--arm
+glsheet` runs together (k3s: `arm-glsheet.ts`, the reference rasterizer with its labels composited inside its one
+WebGL canvas), 3 canvases × 2 themes, each planted fault refused by its named predicate.
 
 Rulings on scientist-7's leads (`.scratch/agents/scientist-7.md`) and on the finds of the build — MAIN's own
 pass, the independent appraisal owed (review GI-4):
@@ -94,6 +95,15 @@ pass, the independent appraisal owed (review GI-4):
   clean captures already read 50–70 % of it. The per-head bound stays the isolated cases'.
 - **A view states its slab requirement** (`View.slabs`, default 1): `fan31-tail` states 0 — the tail tip's
   view, whose hub leaves the pair no measurable stretch on 288 × 320 for either arm.
+- **One-surface labels (k3s, `.agent/contracts/k3s.md`).** Every graded arm declares its layer set (`arms.mjs`
+  `FIDELITY_TOPOLOGY`), read off the host's census at rest and in motion. A host showing one canvas, WebGL, is read
+  through the page's record of each frame callback: the 2D sheet uploaded into a texture, the draw that composites it
+  into the shown canvas (alone, last, in the callback, over the whole device-size buffer), the geometry G copied just
+  before that draw and every write after it. Its sheet and calls are the upload's, graded as K3c grades a label
+  layer; its geometry is G, held equal to the screen wherever the reference sheet is clear; its composite is read
+  against native overlays of G and the reference sheet; the response frame keeps and grades its own G, sheet and
+  calls; the settled reads belong to one frame (`callback:writes`). Limits: the record's sampler binding is a proxy
+  for sampling; the response frame is bounded at 2 codes from the overlay.
 - **Labels (K3c).** A two-layer arm's label sheet equals the reference sheet byte for byte, its last frame's
   text calls equal the reference calls in order (device position, scale, font, styles; 1e-6), and its
   composite equals a native overlay of the reference sheet on its own geometry within 1 code a channel. A
@@ -167,7 +177,9 @@ all six cells; the Canvas rows are the table above. Every planted fault was refu
 named predicate beyond its clean case: 204 control lines, 1,092 cases — 144 lines on the Canvas arm's faults
 (978 cases; the mirrored fans read legal 4/4 on every cell), 60 lines on the reference rasterizer's label,
 preview and GL-only faults (114 cases). An earlier run of 12-07 on `cc199f3` read the same counts and is
-void: the gold changed after it (the curve's butt ends, a solid without a colour).
+void: the gold changed after it (the curve's butt ends, a solid without a colour). This qualification is void in
+turn under the run-of-record rule: k3u parts 1–5 and k3s changed the harness after it, and k3s's requalification of
+record on the spike tree (`.agent/contracts/k3s.md` S7: canvas, glref and glsheet) replaces it.
 
 ## K4 state (g4h)
 
@@ -209,6 +221,35 @@ checker's final bytes; no run of record exists on them yet.
 
 Revision 2 was not run again on the repaired gold. K2's notes sit in `.scratch/g4c/g4d-k2-notes.md` (gl2
 handles no `webglcontextlost`: an item of the unit's contract).
+
+## Arm C (one surface) — scope open, ruling owed (user)
+
+Fact: C (A's geometry + today's Canvas 2D label painter into a hidden full-size sheet, uploaded + composited in
+GL, one visible canvas) was never built (`.scratch/g4c/g4d-k2-notes.md`). C0 cannot grade it on `0cc8d74`'s
+bytes: `tools/layout-budget/page.ts` records text calls only on a canvas inside the host
+(`host.contains(this.canvas)`), `labelLayer()` needs ≥ 2 host canvases, `hideLabels` hides by CSS ⇒ a one-surface
+arm has no readable, hideable sheet → K3c faults it; making those reads optional would pass a broken transfer.
+
+scientist-10 (non-author, `.scratch/agents/scientist-10.md`, validator rc 0; probe `scientist-10/floor.mjs`, rerun
+by MAIN byte-identical) on MAIN's staged screen (C2 on A + B first, build C only if a two-layer arm leaves ≥ 1 pp):
+
+| id | verdict |
+|---|---|
+| Z1 | fail(high): `C ≥ 0` bounds C−X only on the SAME block draws (sharp test there: lower(X−C) > 1.00 pp ⇔ X*₍₈₄₎ > 1.00 % at m = 3, nearest rank); no stage-1 quantile excludes a C win on fresh three-arm blocks (counterexample: stage 1 all fast, U = 0.40 %; a fresh sample of the same law, 5 slow blocks, C dominates both) |
+| Z2 | fail(high): one confirmatory family, one look; a screen = discovery only, no comparative claim; k = K2/C0-ELIGIBLE arms before timing (k = 3 ⇒ m = 3 for A:B too), QUALIFIED = after budgets, never shrinking m |
+| Z3 | fail(high): two visible layers = the user's default, not evidence C is slower; the g4i ruling opens the faithful full-size sheet (not sprites); build + test C, or the user narrows the decision before record timing |
+| Z4 | fail(high): wording per outcome names stacks, metric, profile, intervals + what stays unmeasured; never "cannot win", "equivalent", "the most performant label path" |
+| Z5 | pass: C enters timing only after C-L1–C-L5 below, qualified on the final tree holding every registered arm; A, B and C C0s rerun there |
+
+Draft rows if C is built (unrun; scientist-10 Z5):
+
+| id | observation | positive + planted negatives |
+|---|---|---|
+| C-L1 | source + frame: one visible hardware GL canvas, DPR backing; the real upload call (`texImage2D`/`texSubImage2D`) patched before arm code, its source bound to the texture the visible composite samples; that source snapshotted at upload + its text calls collected by canvas + callback; equal to the reference sheet exactly, calls under the existing tolerance | stale source, wrong size, reordered calls refused; a correct detached decoy beside a wrong sampled texture refused |
+| C-L2 | geometry-only intervention: the same pose replayed with the real upload replaced by an all-transparent sheet (or a tap before the label pass); hide/restore shown to change an inked overlap and restore the final output; G graded everywhere by K3 | a geometry defect a label hides in the normal image refused on G; a no-op hide, a wrong pass, a whole-canvas hide cannot qualify; no inverse-alpha reconstruction, no arm-supplied geometry picture |
+| C-L3 | transfer: native 1:1 overlay of the REFERENCE sheet on G vs the unmodified composite, every pixel + channel ≤ 1 code; translucent ink over background, line + dot; odd DPR-3 backing; held + settled | stale/blank texture, 1-px shift, Y flip, wrong resolution/UV, premultiply/blend/colour-space error, labels under geometry — each refused by its named transfer predicate; resampling planted on known ink |
+| C-L4 | an independent one-surface reference fixture (reference geometry + the real hidden Canvas 2D painter → texture → visible GL), beside the Canvas + glref positives; rosters frozen before C is scored; 3 canvases × 2 themes, motion states | an upload held back (or geometry held back) in motion, repaired at rest; an omitted composite; an upload later overwritten — each beyond the clean fixture on its roster |
+| C-L5 | readbacks + replays on fidelity pages alone (never in timed paths, no preserved buffers); route identity, sizes, no fallback; P1's call observation kept apart from content evidence | a pane drawing offscreen with no final labels fails identity; requal (Canvas, glref, the one-surface reference) on the final tree, then A, B and C C0 |
 
 ## Production unit rows (owed by the g4d unit)
 

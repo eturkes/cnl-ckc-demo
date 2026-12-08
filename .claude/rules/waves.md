@@ -97,7 +97,12 @@ repo's deltas.
   (k3u part 2's reds, `34ce478` then one commit per repair undone; `.agent/contracts/k3u.md` `## Red witnesses`),
   `wip/k3u3-red` `4397d24` (k3u part 3's reds: `81f983f` the GI-10 cases on `8c2a200`'s grader, then the rejected
   chord-only band; same section), `wip/k3u4-red` `8a7f4e5` (k3u part 4's red: F1.1 on part 3's fan order; same section), `wip/k3u5-red` `dc7dca0` (k3u
-  part 5's reds: the part 5 cases on stubs; same section).
+  part 5's reds: the part 5 cases on stubs; same section),
+  `wip/k3s-red` `f9e350d` + `1ba8171` + `191eb30` + `9583d4d` + `4631351` (k3s's reds: the one-surface readers, round 2's
+  readers, K1.7 + K1.8, T21, T25's coerced kind;
+  `.agent/contracts/k3s.md` `## Red witnesses`), `wip/k3s-old-checker` `a964453` (S8: `0cc8d74`'s checker with the glsheet
+  fixture alone, refusing a clean glsheet; same section), `wt/builder-44` `8aaa3dc` (spike C `gl2sheet`, `.agent/contracts/g4d.md`
+  `## Arm C`).
 - MAIN's units landed from branches, each cited by its landing commit: `wip/n1-palette`
   `c774baf`, `wip/n2-replay` `60a74c4`, `wip/n3-mutate-timeout` `2235854`, `wip/n4-artifacts`
   `49b1143`, `wip/n5-inventory` `ee0f5b2`, `wip/n9-comparison` `3cf1d13`, `wip/n11-copy-sweep`

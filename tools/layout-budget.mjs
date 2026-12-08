@@ -71,6 +71,7 @@ import { faultKey } from './layout-budget/fidelity.mjs';
 import {
   K3_GL_CONTROLS,
   K3_LABEL_CONTROLS,
+  K3_SHEET_CONTROLS,
   K3_SCENE_CONTROLS,
   loadAssets,
   sceneCase,
@@ -241,7 +242,7 @@ const campaignArm = (() => {
 })();
 if (
   !(/** @type {readonly string[]} */ (RENDERERS).includes(campaignArm)) &&
-  !(flag('--fidelity') && campaignArm === 'glref')
+  !(flag('--fidelity') && (campaignArm === 'glref' || campaignArm === 'glsheet'))
 )
   fatal(`arm ${campaignArm} is an untimed fixture`);
 if (flag('--pilot') && campaignArm === 'cytoscape')
@@ -411,14 +412,15 @@ const serve = () =>
 /**
  * @param {Browser} browser
  * @param {Viewport} vp
- * @param {{ arm?: string, cold?: boolean, fault?: string, throttle?: boolean, theme?: string, record?: boolean }} [options]
+ * @param {{ arm?: string, cold?: boolean, fault?: string, throttle?: boolean, theme?: string, record?: boolean, sheet?: string }} [options]
  *   `throttle` false = an untimed page (K3) at host CPU speed; `theme` = the shipped theme the page
- *   opens in (K3: before any token is read); `record` = the page keeps each frame's text calls (K3c)
+ *   opens in (K3: before any token is read); `record` = the page keeps each frame's text calls (K3c);
+ *   `sheet` = glsheet's sheet placement (k3s: `detached`)
  */
 const newPage = async (
   browser,
   vp,
-  { arm = campaignArm, cold = false, fault, throttle = true, theme, record = false } = {},
+  { arm = campaignArm, cold = false, fault, throttle = true, theme, record = false, sheet } = {},
 ) => {
   const v = VIEWPORTS[vp];
   const context = await browser.newContext({
@@ -438,7 +440,7 @@ const newPage = async (
   }
   armOfPage.set(page, arm);
   await page.goto(
-    `${origin}/index.html?arm=${arm}&w=${String(v.canvas.w)}&h=${String(v.canvas.h)}${fault === undefined ? '' : `&fault=${encodeURIComponent(fault)}`}${theme === undefined ? '' : `&theme=${theme}`}${record ? '&record=labels' : ''}`,
+    `${origin}/index.html?arm=${arm}&w=${String(v.canvas.w)}&h=${String(v.canvas.h)}${fault === undefined ? '' : `&fault=${encodeURIComponent(fault)}`}${theme === undefined ? '' : `&theme=${theme}`}${record ? '&record=labels' : ''}${sheet === undefined ? '' : `&sheet=${encodeURIComponent(sheet)}`}`,
   );
   // A hidden page is throttled whatever the switches say (researcher-6 T8).
   if ((await page.evaluate(() => document.visibilityState)) !== 'visible')
@@ -2371,22 +2373,29 @@ const fidelityCell = async (vp, theme) => {
        * @param {import('./layout-budget/arms.mjs').Arm} arm
        * @param {string | undefined} fault
        * @param {(h: import('./layout-budget/k3.mjs').Harness) => Promise<T[]>} run
+       * @param {string} [sheet] glsheet's sheet placement (k3s)
        * @returns {Promise<T[]>}
        */
-      const cases = async (arm, fault, run) => {
+      const cases = async (arm, fault, run, sheet) => {
         const { context, page, cdp } = await newPage(
           browser,
           vp,
           // Every fidelity page records its text calls (K3c): the reference's and a candidate's alike.
-          fault === undefined
-            ? { arm, throttle: false, theme, record: true }
-            : { arm, fault, throttle: false, theme, record: true },
+          {
+            arm,
+            throttle: false,
+            theme,
+            record: true,
+            ...(fault === undefined ? {} : { fault }),
+            ...(sheet === undefined ? {} : { sheet }),
+          },
         );
         try {
           await opened(page, cdp, vp);
           /** @type {import('./layout-budget/k3.mjs').Harness} */
           const h = {
             page,
+            arm,
             dpr: VIEWPORTS[vp].dpr,
             show: async (scene) => {
               const gen = await page.evaluate((s) => window.budget.showScene(s), scene);
@@ -2411,7 +2420,7 @@ const fidelityCell = async (vp, theme) => {
               const dir = join(
                 out,
                 'fidelity',
-                `${String(vp)}-${theme}-${arm}${fault === undefined ? '' : `-${fault}`}`,
+                `${String(vp)}-${theme}-${arm}${fault === undefined ? '' : `-${fault}`}${sheet === undefined ? '' : `-${sheet}`}`,
               );
               mkdirSync(dir, { recursive: true });
               writeFileSync(join(dir, `${name}.${ext}`), bytes);
@@ -2490,6 +2499,16 @@ const fidelityCell = async (vp, theme) => {
       const scenePositives = await cases(campaignArm, undefined, (h) =>
         scenes(h, everyView, legacy, labelled),
       );
+      // k3s: the one-surface positive's detached sheet, on the views no gesture or resize reaches it in.
+      const stillViews = sceneViews
+        .filter((v) => v.touch === undefined && v.resize === undefined)
+        .map((v) => v.key);
+      const detached =
+        campaignArm === 'glsheet'
+          ? (
+              await cases('glsheet', undefined, (h) => scenes(h, stillViews, [], true), 'detached')
+            ).map((c) => ({ ...c, key: `detached:${c.key}` }))
+          : [];
       // K3e: a GL arm's submissions follow its instances (the Canvas 2D reference submits none).
       /** @param {import('./layout-budget/k3.mjs').Harness} h */
       const inventories = async (h) => {
@@ -2505,12 +2524,9 @@ const fidelityCell = async (vp, theme) => {
       /** @param {readonly string[]} names @param {readonly number[]} phases */
       const rosterOf = (names, phases) =>
         names.flatMap((n) => phases.map((p) => `${n}@${String(p)}`));
+      // k3s S5: every key a table names stays on its roster, so a key no view carries reads VACUOUS.
       /** @param {readonly string[]} keys */
-      const viewRoster = (keys) =>
-        rosterOf(
-          everyView.filter((v) => keys.includes(v)),
-          [0],
-        );
+      const viewRoster = (keys) => rosterOf(keys, [0]);
       if (campaignArm === 'canvas') {
         for (const [fault, expect] of Object.entries(scenesOnly ? {} : K3_CONTROLS))
           controls.push({
@@ -2547,6 +2563,18 @@ const fidelityCell = async (vp, theme) => {
       }
       // K3c–K3e: the label predicates, the gesture previews and the GL-only defects are qualified on the GL
       // positive, whose own layers take the plants; so is the mirrored-fan positive on every canvas (k3u part 5).
+      // k3s: the sheet controls are qualified on the one-surface positive, whose own transfer takes the plants.
+      if (campaignArm === 'glsheet')
+        for (const [fault, spec] of Object.entries(K3_SHEET_CONTROLS))
+          controls.push({
+            fault,
+            expect: spec.expect.source,
+            roster: viewRoster(spec.views),
+            ...('landed' in spec ? { landed: spec.landed } : {}),
+            cases: (await cases('glsheet', fault, (h) => scenes(h, spec.views, [], true))).map(
+              (c) => ({ name: c.key, phase: 0, faults: c.faults, marks: c.marks, plant: c.plant }),
+            ),
+          });
       if (campaignArm === 'glref') {
         for (const [fault, spec] of Object.entries({ ...K3_LABEL_CONTROLS, ...K3_GL_CONTROLS }))
           controls.push({
@@ -2587,7 +2615,7 @@ const fidelityCell = async (vp, theme) => {
         positives,
         fanPositives,
         inventory,
-        scenePositives: scenePositives.map(({ image: _image, ...c }) => ({
+        scenePositives: [...scenePositives, ...detached].map(({ image: _image, ...c }) => ({
           ...c,
           name: c.key,
           phase: 0,
@@ -2683,6 +2711,19 @@ const fidelityCell = async (vp, theme) => {
         (flag('--scenes-only') ? 0 : Object.keys(K3_CONTROLS).length + fanControlsHere)
   )
     controlFailed = true;
+  if (campaignArm === 'glsheet' && unit.controls.length !== Object.keys(K3_SHEET_CONTROLS).length)
+    controlFailed = true;
+  // k3s (scientist-11 A7): the detached leg holds every still view, named apart, never folded into the count.
+  if (campaignArm === 'glsheet') {
+    const detachedHere = unit.scenePositives.filter((c) => c.key.startsWith('detached:')).length;
+    const still = sceneViews.filter((v) => v.touch === undefined && v.resize === undefined).length;
+    if (detachedHere !== still) {
+      log(
+        `fidelity ${campaignArm} ${cell}: the detached leg graded ${String(detachedHere)} of ${String(still)} still views`,
+      );
+      controlFailed = true;
+    }
+  }
   if (
     campaignArm === 'glref' &&
     unit.controls.length !==

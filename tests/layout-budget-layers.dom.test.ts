@@ -470,6 +470,21 @@ describe('g4i W4 premises', () => {
     expect(premises()).toEqual(['a labels canvas sets a z-index']);
   });
 
+  it('k3s a lone geometry canvas (one surface) must back its box at the device pixel ratio', () => {
+    mount(['geometry']);
+    expect(premises()).toEqual([]);
+    (document.querySelector('#canvas canvas') as HTMLCanvasElement).height = 25 * devicePixelRatio;
+    expect(premises()).toEqual([
+      `the geometry canvas backs ${String(100 * devicePixelRatio)}×${String(25 * devicePixelRatio)} for ${String(100 * devicePixelRatio)}×${String(50 * devicePixelRatio)} device px`,
+    ]);
+  });
+
+  it('k3s a lone label canvas keeps no backing premise: the Canvas 2D renderer is no geometry layer', () => {
+    mount(['labels']);
+    (document.querySelector('#canvas canvas') as HTMLCanvasElement).width = 3;
+    expect(premises()).toEqual([]);
+  });
+
   it('W4 a lone geometry canvas carries no layering premise', () => {
     mount(['geometry']);
     (document.querySelector('#canvas canvas') as HTMLCanvasElement).style.zIndex = '1';

@@ -434,6 +434,13 @@ consultants' tables → `.agent/contracts/gi-orientation.md`.
   and visually appealing option, even at the cost of more work now"): every label drawn exactly as
   today; g4i's instrument proves that both layers of one camera revision show in one presented frame,
   rather than folding labels into the WebGL frame as sprites (a sub-pixel shift per label).
+- **The one-surface label path gets built and measured** (user, 12-08, at g4d's spike stage): the
+  third candidate C — A's geometry with today's Canvas 2D label painter drawing a hidden full-size
+  sheet, copied into the WebGL frame each frame, one visible canvas — is built as a spike and timed
+  against the two two-layer arms in ONE three-arm C2 (k = 3), once the pixel checker grades a sheet
+  inside WebGL (unit k3s, `.agent/contracts/g4d.md` `## Arm C` C-L1–C-L5) and is qualified again on
+  the tree holding every arm. Chosen over timing the two built arms first (no two-arm screen bounds a
+  fresh run: scientist-10 Z1–Z2) and over leaving C unmeasured.
 
 **MAIN (IMPLEMENT orientation)**, the readings three independent navigators share, and the
 consultant-amended method:
@@ -628,15 +635,16 @@ variant alike.
   before any g4d spike grades.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md`. Host =
   the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit. Timed + fidelity
-  runs = `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7`; refuses while the NVIDIA driver is loaded).
-  Session 12-08 = the `claude` launcher (GPT lanes + advisor); roster `.scratch/agents/roster.md` (none running).
-  k3u part 4 `449f427` green (run 48052870133, 20 jobs); its requalification read `--arm canvas` exit 3 (GI-11: the
-  legal positive) → part 5 = the commit after `449f427`, its gate `pnpm ci:gate k3u5`. NEXT: requalify on `:7`
-  (`--arm canvas` then `--arm glref`, no cut, ≈ 3 h; acceptance = review GI-4's row) + C0 both spike arms with
-  `--shots` in the spike tree `wip/g4d-spikes-k3u` (worktree `g4d-c0`: main's harness + the gl2 and sigma arms of
-  `wip/g4d-spikes` `d509492`, rebased onto part 5) → C2 timed (host otherwise idle) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the
-  advisor → `Decisions` → the g4d unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Worktrees, clean:
-  `g4d-spikes`, `g4d-c0`, `n5` = `wip/g5-page`.
+  runs = `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7`; refuses while the NVIDIA driver is loaded; a
+  1152 cell grades ~42 min CPU-bound in one Node thread, so a run of record needs a quiet host). Session 12-08 = the
+  `claude` launcher (GPT lanes + advisor); roster `.scratch/agents/roster.md`. k3s's checker (rounds 1–3, scientist-11
+  + r2) and its Stryker record land before S7; k3u and k3s both close at S7's requalification of record on the spike
+  tree (rebase `wip/g4d-spikes-k3u` onto k3s, register `gl2sheet` from `wt/builder-44` `8aaa3dc` with its declared
+  topology, then canvas + glref + glsheet, which also closes GI-4). NEXT after S7: C0 of A, B and C with `--shots` → C2
+  three arms, timed (host otherwise idle) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the advisor → `Decisions` → the
+  g4d unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Worktrees, clean: `g4d-spikes`, `g4d-c0`
+  (`wip/g4d-spikes-k3u`: main's harness + the gl2 and sigma arms of `wip/g4d-spikes` `d509492`), `n5` = `wip/g5-page`,
+  `requal` (detached `0cc8d74`), `k3s-old` (`wip/k3s-old-checker`); `builder-44` = `wt/builder-44` (stopped).
   Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*` branch absent
   from `origin`).
 - [x] dcf32cc g4h `kernel` spike-check harness (`.agent/contracts/g4d.md` K1–K5, `g4d-appraisal.md` rows = the full
@@ -683,6 +691,13 @@ variant alike.
   legal positive: vouching only beside a settled ideal clean fan under a mirror witness, planted on glref on every
   canvas + on Canvas 2D at 1152, rosters on every control, refusals' corroboration reported (`## Part 5`); then one
   requalification (`--arm canvas` + `--arm glref`) on the panel display and the C0 of record on both spike arms.
+- [ ] k3s `kernel` one-surface label checker (user ruling 12-08; `.agent/contracts/g4d.md` `## Arm C` C-L1–C-L5 →
+  contract `.agent/contracts/k3s.md`), a grader change in its own unit before any spike C0 of record: the census-keyed
+  one-surface branch, the page's upload/composite/tap record, the declared topology per arm, the response frame's own
+  sheet, calls and G, the glsheet fixture + 29 sheet controls (scientist-11 A1–A8 + r2 ruled in rounds 2–3); reds
+  `wip/k3s-red`, the old checker `wip/k3s-old-checker`; Stryker + consultant-19's survivor rulings
+  (`.agent/contracts/mnt5-stryker.md` `## k3s`). Closes at S7: the requalification of record on the spike tree holding
+  all three arms (canvas, glref, glsheet 74/74 a cell; every control n of n), then A, B and C K2 + C0.
 - [ ] g4d `kernel` WebGL geometry layer (user ruling): orientation first — a `researcher` per candidate
   (an own WebGL2 layer, sigma.js), the budget check for spikes (each spike implements the adapter
   `src/network/canvas.ts` exports, timed through the harness's canvas arm) with a `scientist` on the

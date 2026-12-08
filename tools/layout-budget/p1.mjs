@@ -139,8 +139,9 @@ export const P1 = () => {
     }
     const geometry = graph.filter((c) => c.layer === 'geometry').map((c) => c.canvas);
     const labels = graph.filter((c) => c.layer === 'labels').map((c) => c.canvas);
-    if (geometry.length > 0 && labels.length > 0) {
-      // A layer drawn at a lower resolution than its box would buy time with fewer pixels.
+    if (geometry.length > 0) {
+      // A layer drawn at a lower resolution than its box would buy time with fewer pixels — a lone
+      // geometry canvas too, whose labels ride inside it (k3s: one surface).
       for (const { canvas, layer } of graph) {
         const w = Math.round(canvas.clientWidth * devicePixelRatio);
         const h = Math.round(canvas.clientHeight * devicePixelRatio);
@@ -149,6 +150,8 @@ export const P1 = () => {
             `the ${layer} canvas backs ${String(canvas.width)}×${String(canvas.height)} for ${String(w)}×${String(h)} device px`,
           );
       }
+    }
+    if (geometry.length > 0 && labels.length > 0) {
       for (const canvas of [...geometry, ...labels])
         if (getComputedStyle(canvas).zIndex !== 'auto')
           unmet.push(
