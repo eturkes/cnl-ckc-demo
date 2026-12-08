@@ -1365,6 +1365,42 @@ describe("g4d K3's control rule (scientist-7 S4)", () => {
       expect(beyondClean(wrong, undefined)).toEqual([]);
     },
   );
+
+  it('F47 a metric fault counts only under a key its clean case lacks; a pixel fault only through a pixel the clean capture shows right', () => {
+    const none = new Map<string, number[]>();
+    const clean = {
+      faults: ['slab 3 width off 0.360 px', 'dot: empty window'],
+      off: new Set([7, 8]),
+    };
+    // The same predicate at the same place, measured larger: the clean case already reads it.
+    expect(
+      beyondClean(
+        { faults: ['slab 3 width off 0.900 px', 'dot: empty window'], marks: none },
+        clean,
+      ),
+    ).toEqual([]);
+    // Another place, another predicate: each is the plant's.
+    const metric = [
+      'slab 4 width off 0.900 px',
+      'slab 3 centre off 0.500 px',
+      'head: mass off 2.00 px² (limit 1.00)',
+    ];
+    expect(
+      beyondClean({ faults: ['slab 3 width off 0.900 px', ...metric], marks: none }, clean),
+    ).toEqual(metric);
+    // A pixel fault is read by its pixels, never by its key: one the clean capture shows right counts.
+    const band = 'band edge: 2 solid pixels off by up to 40 codes, first at {"x":1,"y":2}';
+    const cleanBand = { faults: [band], off: new Set([7, 8]) };
+    expect(beyondClean({ faults: [band], marks: new Map([[band, [7, 8]]]) }, cleanBand)).toEqual(
+      [],
+    );
+    expect(beyondClean({ faults: [band], marks: new Map([[band, [7, 9]]]) }, cleanBand)).toEqual([
+      band,
+    ]);
+    expect(beyondClean({ faults: [band], marks: new Map([[band, [7, 9]]]) }, clean)).toEqual([
+      band,
+    ]);
+  });
 });
 
 describe("g4d K3 R6's legal fans", () => {
