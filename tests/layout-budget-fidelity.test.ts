@@ -345,6 +345,39 @@ describe("g4d K3 R6's expectation", () => {
       }),
     );
   });
+
+  it('F39 a point level with a polygon vertex reads its true side, under both windings', () => {
+    const ring = [
+      { x: 0, y: 0 },
+      { x: 10, y: 5 },
+      { x: 0, y: 10 },
+    ];
+    for (const p of [ring, [...ring].reverse()]) {
+      const triangle: Prim = { kind: 'polygon', p };
+      // y = 5 is the right vertex's own height; y = 0 and y = 10 the other two.
+      expect(sdf(triangle, 2, 5)).toBeLessThan(0);
+      expect(sdf(triangle, 11, 5)).toBeCloseTo(1, 12);
+      expect(sdf(triangle, -1, 5)).toBeCloseTo(1, 12);
+      expect(sdf(triangle, -3, 0)).toBeCloseTo(3, 12);
+      expect(sdf(triangle, 4, 10)).toBeGreaterThan(0);
+      expect(sdf(triangle, -2, 10)).toBeCloseTo(2, 12);
+    }
+  });
+
+  it('F40 a line of no length is refused by name; the tangent is the chord for a straight line and the control-to-tip direction for a bent one', () => {
+    const at = { a: { x: 10, y: 20 }, radius: 5, dpr: 2, lineWidth: 1.5 };
+    expect(() => expectLine({ ...at, b: { x: 10, y: 20 }, bend: 0 })).toThrow(
+      'a line needs two distinct points',
+    );
+    const straight = expectLine({ ...at, b: { x: 110, y: 20 }, bend: 0 });
+    expect([straight.tangent.x, straight.tangent.y]).toEqual([1, 0]);
+    // Bent one step: the control point sits 20 px off the chord's middle, the end R + 1 short of b.
+    const bent = expectLine({ ...at, b: { x: 110, y: 20 }, bend: 1 });
+    const length = Math.hypot(47, 20);
+    expect(bent.tangent.x).toBeCloseTo(47 / length, 12);
+    expect(bent.tangent.y).toBeCloseTo(-20 / length, 12);
+    expect(bent.tip).toEqual({ x: 208, y: 40 });
+  });
 });
 
 describe('g4d K3 curve gold', () => {
@@ -507,6 +540,30 @@ describe('g4d K3 curve gold', () => {
         },
       ),
     );
+  });
+
+  it('F42 a curve keeps its 0.01 px chord bound with a control point at negative coordinates, and a control point on an end leaves that end cut across the chord', () => {
+    const a = { x: 100, y: 40 };
+    const c = { x: -60, y: -90 };
+    const b = { x: 140, y: 30 };
+    const curve = curveOf(a, c, b, 1.5);
+    if (curve.kind !== 'curve') throw new Error('no curve');
+    const n = curve.pieces.length;
+    for (const [k, piece] of curve.pieces.entries()) {
+      const t = (k + 0.5) / n;
+      const on = {
+        x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
+        y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
+      };
+      const middle = { x: (piece.a.x + piece.b.x) / 2, y: (piece.a.y + piece.b.y) / 2 };
+      expect(Math.hypot(on.x - middle.x, on.y - middle.y)).toBeLessThanOrEqual(0.01);
+    }
+    // Control on the end point: the quadratic is the straight run a → b, so its end is cut across a → b.
+    const flat = curveOf({ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 0 }, 2.25);
+    expect(sdf(flat, 30.4, 0)).toBeCloseTo(0.4, 9);
+    expect(sdf(flat, 29, 1)).toBeCloseTo(-1, 9);
+    const back = curveOf({ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 30, y: 0 }, 2.25);
+    expect(sdf(back, -0.4, 0)).toBeCloseTo(0.4, 9);
   });
 });
 
@@ -1740,6 +1797,78 @@ describe('g4d K3 long lines and open fan slots (whole scenes)', () => {
         },
       ),
     );
+  });
+
+  it('F38 a grid cut to a region keeps what lies just outside each of its edges: a stroke within h + reach, a disk within reach, at that distance exactly too', () => {
+    const region = { left: 40, top: 30, right: 200, bottom: 120 };
+    const h = 2.25;
+    for (const reach of [1, 3])
+      for (const gap of [0.5, reach]) {
+        // Each edge: the primitive's ink sits `gap` outside it; the point read lies on the edge itself.
+        const cases: [Prim, Prim, number, number][] = [
+          [
+            { kind: 'stroke', a: { x: 40 - gap - h, y: -500 }, b: { x: 40 - gap - h, y: 700 }, h },
+            { kind: 'disk', c: { x: 40 - gap - 6, y: 70 }, r: 6 },
+            40,
+            70,
+          ],
+          [
+            {
+              kind: 'stroke',
+              a: { x: 200 + gap + h, y: 700 },
+              b: { x: 200 + gap + h, y: -500 },
+              h,
+            },
+            { kind: 'disk', c: { x: 200 + gap + 6, y: 70 }, r: 6 },
+            200,
+            70,
+          ],
+          [
+            { kind: 'stroke', a: { x: -500, y: 30 - gap - h }, b: { x: 700, y: 30 - gap - h }, h },
+            { kind: 'disk', c: { x: 110, y: 30 - gap - 6 }, r: 6 },
+            110,
+            30,
+          ],
+          [
+            {
+              kind: 'stroke',
+              a: { x: 700, y: 120 + gap + h },
+              b: { x: -500, y: 120 + gap + h },
+              h,
+            },
+            { kind: 'disk', c: { x: 110, y: 120 + gap + 6 }, r: 6 },
+            110,
+            120,
+          ],
+        ];
+        for (const [stroke, disk, x, y] of cases)
+          for (const prim of [stroke, disk])
+            expect([prim.kind, reach, gap, x, y, gridOf([prim], reach, region).sdf(x, y)]).toEqual([
+              prim.kind,
+              reach,
+              gap,
+              x,
+              y,
+              gap,
+            ]);
+      }
+  });
+
+  it('F41 the solid expectation moves with its offset: an image cut out of a larger one reads the same pixels', () => {
+    const groups = [
+      {
+        colour: FG,
+        prims: [
+          { kind: 'stroke', a: { x: 3, y: 5 }, b: { x: 58, y: 31 }, h: 2.25 },
+          { kind: 'disk', c: { x: 40, y: 12 }, r: 6 },
+        ] as Prim[],
+      },
+    ];
+    const whole = solidsOf(64, 40, { x: 0, y: 0 }, groups);
+    const cut = solidsOf(30, 20, { x: 21, y: 9 }, groups);
+    const moved = Array.from(cut, (_, i) => whole[(9 + Math.floor(i / 30)) * 64 + 21 + (i % 30)]);
+    expect(Array.from(cut)).toEqual(moved);
+    expect(new Set(cut)).toEqual(new Set([-1, 0, 1]));
   });
 });
 
