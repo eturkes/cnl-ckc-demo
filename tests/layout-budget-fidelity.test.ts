@@ -1,5 +1,6 @@
 // g4d K3 C0's pure grader (`.agent/contracts/g4d.md` K3, `g4d-appraisal.md` Q2 + K3b): the PNG reader, R6's
 // expectation, and the band / slab / mass predicates over images this suite rasterizes on its own grid.
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 
@@ -58,7 +59,12 @@ import {
   fanCase,
   fidelityPartial,
   headReach,
+  K3_UNMEASURED,
+  c0Summary,
+  c0Verdict,
+  gradeControl,
   inventoryCase,
+  themeGold,
 } from '../tools/layout-budget/k3.mjs';
 import { decodePng } from '../tools/layout-budget/png.mjs';
 import type { Call, State } from '../tools/layout-probe/observe.ts';
@@ -71,6 +77,9 @@ type Prim = Parameters<typeof sdf>[0];
 const FG = [40, 90, 160];
 const BG = [240, 236, 228];
 const DOT = [200, 60, 50];
+/** The colour gold of the shipped theme a fake harness grades against (k3u P10: never the page's). */
+const GOLD = (name: string): number[] =>
+  name === '--graph-edge' ? FG : name === '--surface-sunken' ? BG : DOT;
 
 /** A PNG writer apart from the reader: per-row filters, then zlib (RFC 2083 §6). */
 const encodePng = (
@@ -1711,11 +1720,7 @@ describe("g4d K3's control rule (scientist-7 S4)", () => {
   ) => {
     let shown: Scene | null = null;
     const page = {
-      evaluate: (fn: unknown, arg?: string) => {
-        if (arg !== undefined)
-          return Promise.resolve(
-            arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
-          );
+      evaluate: (fn: unknown) => {
         if (String(fn).includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...CSS });
         return Promise.resolve(frameFull((shown as Scene).layout, CSS));
       },
@@ -1736,6 +1741,7 @@ describe("g4d K3's control rule (scientist-7 S4)", () => {
           shown = scene;
           return Promise.resolve();
         },
+        gold: GOLD,
         refuse: (message) => {
           throw new Error(message);
         },
@@ -2318,12 +2324,8 @@ describe('g4d K3 long lines and open fan slots (whole scenes)', () => {
         ]);
         const png = encodePng(image.width, image.height, 4, image.rgba, [0]);
         const page = {
-          evaluate: (fn: unknown, arg?: unknown) => {
+          evaluate: (fn: unknown) => {
             const source = String(fn);
-            if (source.includes('token'))
-              return Promise.resolve(
-                arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
-              );
             if (source.includes('__budgetPremises')) return Promise.resolve([]);
             if (source.includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...canvas });
             if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
@@ -2337,6 +2339,7 @@ describe('g4d K3 long lines and open fan slots (whole scenes)', () => {
           {
             page: page as never,
             dpr,
+            gold: GOLD,
             refuse: (message) => {
               throw new Error(message);
             },
@@ -2849,10 +2852,6 @@ describe('g4d K3c labels', () => {
         return {
           evaluate: (fn: unknown, arg?: unknown) => {
             const source = String(fn);
-            if (source.includes('token'))
-              return Promise.resolve(
-                arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
-              );
             if (source.includes('__budgetPremises')) return Promise.resolve([]);
             if (source.includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...canvas });
             if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
@@ -2898,6 +2897,7 @@ describe('g4d K3c labels', () => {
           {
             page: arm(plant) as never,
             dpr,
+            gold: GOLD,
             refuse: (message) => {
               throw new Error(message);
             },
@@ -2984,7 +2984,11 @@ describe('g4d K3 scene heads and view requirements (Intel qualification finds)',
     },
   });
   /** The scene's fit view as R6 expects it, less one line's head, or with one line's middle erased. */
-  const drawn = (scene: SceneArg, omit: { head?: string; gap?: string } = {}) => {
+  const drawn = (
+    scene: SceneArg,
+    omit: { head?: string; gap?: string } = {},
+    dot: number[] = DOT,
+  ) => {
     const { camera, nodes } = viewModel(scene, { kind: 'full' }, canvas);
     const { pairs, placed, positions, radius } = expectScene({
       nodes,
@@ -3013,7 +3017,7 @@ describe('g4d K3 scene heads and view requirements (Intel qualification finds)',
     );
     const image: Image = paint(region.right, region.bottom, [
       { colour: FG, cover: (px, py) => gridCoverage(edge, px, py) },
-      { colour: DOT, cover: (px, py) => gridCoverage(dots, px, py) },
+      { colour: dot, cover: (px, py) => gridCoverage(dots, px, py) },
     ]);
     const tips = new Map(all.map((x) => [x.id, x.line.tip]));
     const gap = all.find((x) => x.id === omit.gap)?.line.stroke;
@@ -3033,16 +3037,14 @@ describe('g4d K3 scene heads and view requirements (Intel qualification finds)',
     view: ViewArg,
     named: unknown,
     shown: { image: Image; camera: unknown },
+    resolved: (name: string) => number[] = GOLD,
   ) =>
     sceneCase(
       {
         page: {
           evaluate: (fn: unknown, arg?: unknown) => {
             const source = String(fn);
-            if (source.includes('token'))
-              return Promise.resolve(
-                arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
-              );
+            if (source.includes('token')) return Promise.resolve(resolved(String(arg)));
             if (source.includes('__budgetPremises')) return Promise.resolve([]);
             if (source.includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...canvas });
             if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
@@ -3056,6 +3058,7 @@ describe('g4d K3 scene heads and view requirements (Intel qualification finds)',
             ),
         } as never,
         dpr,
+        gold: GOLD,
         refuse: (message) => {
           throw new Error(message);
         },
@@ -3136,6 +3139,24 @@ describe('g4d K3 scene heads and view requirements (Intel qualification finds)',
           .filter((v) => v.slabs !== undefined)
           .map((v) => [v.key, v.slabs]),
       ).toEqual([['fan31-tail', 0]]);
+    },
+  );
+
+  it(
+    "k3u P10 the colour gold is the shipped theme's token, never the page's: a dot fill the page overrides by +10 red, drawn and resolved alike, is refused by the band; the shipped fill drawn passes",
+    { timeout: 60_000 },
+    async () => {
+      const scene = sceneOf({ a: [0, 0], b: [300, 0] }, [['l1', 'a', 'b']]);
+      // No subject: the dots' band alone reads the fill (a subject's tip reach would name it twice).
+      const view: ViewArg = { key: 'fit', show: 'full' };
+      const named = {};
+      expect((await graded(scene, view, named, drawn(scene))).faults).toEqual([]);
+      const local = [(DOT[0] ?? 0) + 10, DOT[1] ?? 0, DOT[2] ?? 0];
+      const override = (name: string) => (name === '--concept-other' ? local : GOLD(name));
+      const moved = await graded(scene, view, named, drawn(scene, {}, local), override);
+      expect(moved.faults).toEqual([
+        expect.stringMatching(/^band dots concept-other: \d+ solid pixels off by up to 10 codes/u),
+      ]);
     },
   );
 });
@@ -3322,12 +3343,13 @@ describe('g4d K3d gestures', () => {
     });
     /**
      * A page whose arm paints the scene at the camera `paint` names and reports `report`; its pointer
-     * log holds what the harness's touches deliver, less `drop` events at its end.
+     * log holds what the harness's touches deliver, less the step `lose` names.
      */
     const arm = (plant: {
       paint: (size: typeof canvas) => Camera;
       report?: (size: typeof canvas) => Camera;
-      drop?: number;
+      /** k3u P5: the touch step (0-based) the page never receives; every other step lands. */
+      lose?: number;
       premises?: string[];
       touchless?: boolean;
       /** The frame drawn at the last pointer move: null = none, a camera = that frame; default = the painted one. */
@@ -3368,7 +3390,7 @@ describe('g4d K3d gestures', () => {
           if (source.includes('pointerLog')) {
             if (arg === true) from = state.steps.length;
             const log = delivered(state.steps.slice(from), HOST);
-            return Promise.resolve(log.slice(0, log.length - (plant.drop ?? 0)));
+            return Promise.resolve(log);
           }
           if (source.includes('resize')) {
             const [w, h] = arg as [number | null, number | null];
@@ -3386,10 +3408,6 @@ describe('g4d K3d gestures', () => {
             state.order.push('show full');
             return Promise.resolve(2);
           }
-          if (source.includes('token'))
-            return Promise.resolve(
-              arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
-            );
           if (source.includes('hostBox')) return Promise.resolve({ ...HOST, ...state.size });
           if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
           if (source.includes('camera()'))
@@ -3406,8 +3424,10 @@ describe('g4d K3d gestures', () => {
           return Promise.resolve(encodePng(shown.width, shown.height, 4, shown.rgba, [0]));
         },
       };
+      let sent = 0;
       const touch = (type: Step['type'], points: Step['points']) => {
-        state.steps.push({ type, points });
+        if (sent !== plant.lose) state.steps.push({ type, points });
+        sent += 1;
         state.order.push(type);
         return Promise.resolve();
       };
@@ -3416,6 +3436,7 @@ describe('g4d K3d gestures', () => {
         h: {
           page: page as never,
           dpr,
+          gold: GOLD,
           refuse: (message: string): never => {
             throw new Error(message);
           },
@@ -3497,8 +3518,9 @@ describe('g4d K3d gestures', () => {
       );
       expect(misreported.faults.map((f) => f.split(':')[0])).toEqual(['camera']);
 
-      await expect(graded(arm({ paint: () => dragged, drop: 1 }), held, dragged)).rejects.toThrow(
-        'input: the touch script was not delivered as commanded',
+      // The last move never reaches the page (k3u P5: refused by the step it left undelivered).
+      await expect(graded(arm({ paint: () => dragged, lose: 4 }), held, dragged)).rejects.toThrow(
+        'input: step 4 was not delivered as commanded',
       );
       await expect(graded(arm({ paint: () => dragged }), held, fit)).rejects.toThrow(
         'input: the reference sheet was read at another camera',
@@ -3594,6 +3616,20 @@ describe('g4d K3d gestures', () => {
     },
   );
 
+  it(
+    "k3u P5 each touch step is checked as it lands: a drag whose middle move never reaches the page ends on the script's last point and its camera, and is still refused by that step",
+    { timeout: 60_000 },
+    async () => {
+      const { arm, graded, dragged, held } = kit();
+      // Step 0 is the touch-down; steps 1–4 the moves. The page loses move 2 and logs every other step.
+      const lost = arm({ paint: () => dragged, lose: 2 });
+      await expect(graded(lost, held, dragged)).rejects.toThrow(
+        'input: step 2 was not delivered as commanded',
+      );
+      // The steps after the lost one are never sent.
+      expect(lost.state.order).toEqual(['show full', 'touchStart', 'touchMove', 'touchMove']);
+    },
+  );
   it(
     'F27 the frame drawn at the last pointer move is the frame captured: a view whose arm draws nothing after that move, one whose in-motion frame differs from the captured one, and a premise unmet at that draw each refuse by name, held or settled; a view without touch is never filmed',
     { timeout: 120_000 },
@@ -3886,6 +3922,7 @@ describe('g4d K3e GL inventory', () => {
             shows.push(scene);
             return Promise.resolve();
           },
+          gold: GOLD,
           refuse: (message: string): never => {
             throw new Error(message);
           },
@@ -4256,4 +4293,419 @@ describe('k3u P11 a cut run is partial', () => {
     expect(fidelityPartial({ ...whole, views: ['fit'] })).toBe(true);
     expect(fidelityPartial({ ...whole, scenesOnly: true })).toBe(true);
   });
+});
+
+describe('k3u P10 the colour gold reads src/app.css', () => {
+  // An independent reading of the stylesheet: each theme's own rule block, its six-digit hex split by hand.
+  const css = readFileSync(new URL('../src/app.css', import.meta.url), 'utf8');
+  const hexIn = (selector: string, name: string) => {
+    const from = css.indexOf(`${selector} {`);
+    const block = css.slice(from, css.indexOf('}', from));
+    const at = block.indexOf(`${name}: #`);
+    if (from < 0 || at < 0) throw new Error(`no ${name} under ${selector}`);
+    const hex = block.slice(at + name.length + 3, at + name.length + 9);
+    return [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+  };
+  it('P10 each theme reads its own block, and a token the theme lacks is refused by name', () => {
+    const blocks = { light: ':root', dark: ":root[data-theme='dark']" } as const;
+    for (const theme of ['light', 'dark'] as const)
+      for (const name of ['--graph-edge', '--surface-sunken', '--concept-care', '--concept-other'])
+        expect([theme, name, themeGold(theme)(name)]).toEqual([
+          theme,
+          name,
+          hexIn(blocks[theme], name),
+        ]);
+    expect(() => themeGold('dark')('--no-such-token')).toThrow(
+      "gold: src/app.css's dark theme defines no --no-such-token",
+    );
+  });
+});
+
+describe('k3u P12 overlapping dots admit either fill, never a third colour or the background', () => {
+  const RED = [200, 0, 0];
+  const BLUE = [0, 0, 200];
+  const GREEN = [0, 160, 0];
+  const canvas = { width: 64, height: 64 };
+  const dpr = 2;
+  /** Two classed concepts `a` (red) and `b` (blue) `gap` layout units apart, the corners holding the fit. */
+  const sceneOf = (gap: number): SceneArg => {
+    const s = syntheticScene(
+      [
+        { id: 'far1', x: -600, y: -600 },
+        { id: 'far2', x: 600, y: 600 },
+        { id: 'a', x: 0, y: 0 },
+        { id: 'b', x: gap, y: 0 },
+      ],
+      [],
+    ) as unknown as SceneArg;
+    return {
+      ...s,
+      network: {
+        ...s.network,
+        classes: [
+          { id: 'red', filled: true },
+          { id: 'blue', filled: true },
+        ] as SceneArg['network']['classes'],
+        concepts: s.network.concepts.map((c) => ({
+          ...c,
+          class: c.id === 'a' ? 'red' : c.id === 'b' ? 'blue' : null,
+        })),
+      },
+    };
+  };
+  const gold = (name: string) =>
+    name === '--concept-red' ? RED : name === '--concept-blue' ? BLUE : GOLD(name);
+  /** The fit view, each dot painted at its exact coverage in `order`; `lens` paints a and b's shared area last. */
+  const graded = (gap: number, order: ('a' | 'b')[], lens: number[] | null = null) => {
+    const scene = sceneOf(gap);
+    const { camera, nodes } = viewModel(scene, { kind: 'full' }, canvas);
+    const { positions, radius } = expectScene({ nodes, lines: [], camera, dpr });
+    const disk = (id: string) => {
+      const p = positions.get(id) ?? { x: NaN, y: NaN };
+      const r = radius(id) * dpr;
+      return (x: number, y: number) => Math.hypot(x - p.x * dpr, y - p.y * dpr) <= r;
+    };
+    const colourOf = { a: RED, b: BLUE };
+    const image = paint(canvas.width * dpr, canvas.height * dpr, [
+      { colour: DOT, cover: fine((x, y) => disk('far1')(x, y) || disk('far2')(x, y)) },
+      ...order.map((id) => ({ colour: colourOf[id], cover: fine(disk(id)) })),
+      ...(lens === null
+        ? []
+        : [{ colour: lens, cover: fine((x, y) => disk('a')(x, y) && disk('b')(x, y)) }]),
+    ]);
+    const png = encodePng(image.width, image.height, 4, image.rgba, [0]);
+    return sceneCase(
+      {
+        page: {
+          evaluate: (fn: unknown) => {
+            const source = String(fn);
+            if (source.includes('__budgetPremises')) return Promise.resolve([]);
+            if (source.includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...canvas });
+            if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
+            if (source.includes('camera()')) return Promise.resolve(camera);
+            return Promise.resolve(0);
+          },
+          waitForFunction: () => Promise.resolve(),
+          screenshot: () => Promise.resolve(png),
+        } as never,
+        dpr,
+        gold,
+        refuse: (message) => {
+          throw new Error(message);
+        },
+        drawn: () => Promise.resolve(),
+        save: () => undefined,
+      },
+      scene,
+      { key: 'fit', show: 'full' },
+      {} as Parameters<typeof sceneCase>[3],
+      { sheet: null, pinned: new Map() },
+    );
+  };
+  const refused: unknown = expect.stringMatching(
+    /^band dot overlaps: \d+ solid pixels off by up to \d+ codes/u,
+  );
+
+  it(
+    'P12 coincident dots pass in either order and are refused painted a third colour or left out',
+    { timeout: 60_000 },
+    async () => {
+      const redTop = await graded(0, ['b', 'a']);
+      const blueTop = await graded(0, ['a', 'b']);
+      const third = await graded(0, ['b', 'a'], GREEN);
+      // Both dots left out: the lens reads the background, a colour no draw order gives it.
+      const none = await graded(0, []);
+      expect([redTop.faults, blueTop.faults, third.faults, none.faults]).toEqual([
+        [],
+        [],
+        [refused],
+        [refused],
+      ]);
+      expect(redTop.overlaps).toBeGreaterThan(20);
+    },
+  );
+
+  it(
+    'P12 dots overlapping in part pass in either order, a contour inside the other dot left open; the shared area painted a third colour is refused there alone',
+    { timeout: 60_000 },
+    async () => {
+      // 60 layout units at the fit zoom: dots of 10 CSS px about 3 device px apart.
+      const ab = await graded(60, ['a', 'b']);
+      const ba = await graded(60, ['b', 'a']);
+      const third = await graded(60, ['a', 'b'], GREEN);
+      expect([ab.faults, ba.faults, third.faults]).toEqual([[], [], [refused]]);
+      expect([ab.overlaps, ba.overlaps].every((n) => n > 0)).toBe(true);
+    },
+  );
+});
+
+describe('k3u P6 a rest wait reports what it saw', () => {
+  const canvas = { width: 64, height: 64 };
+  const dpr = 1;
+  const scene = syntheticScene(
+    [
+      { id: 'a', x: 0, y: 0 },
+      { id: 'b', x: 300, y: 0 },
+    ],
+    [],
+  ) as unknown as SceneArg;
+  const graded = (repaints: boolean) => {
+    const { camera, nodes } = viewModel(scene, { kind: 'full' }, canvas);
+    const { positions, radius } = expectScene({ nodes, lines: [], camera, dpr });
+    const image = paint(canvas.width, canvas.height, [
+      {
+        colour: DOT,
+        cover: fine((x, y) =>
+          nodes.some((n) => {
+            const p = positions.get(n.id) ?? { x: NaN, y: NaN };
+            return Math.hypot(x - p.x, y - p.y) <= radius(n.id);
+          }),
+        ),
+      },
+    ]);
+    const png = encodePng(image.width, image.height, 4, image.rgba, [0]);
+    let paints = 0;
+    return sceneCase(
+      {
+        page: {
+          evaluate: (fn: unknown) => {
+            const source = String(fn);
+            // A page that redraws every frame paints between any two reads.
+            if (source.includes('paints()')) return Promise.resolve(repaints ? (paints += 1) : 0);
+            if (source.includes('__budgetPremises')) return Promise.resolve([]);
+            if (source.includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...canvas });
+            if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
+            if (source.includes('camera()')) return Promise.resolve(camera);
+            return Promise.resolve(0);
+          },
+          waitForFunction: () => Promise.resolve(),
+          screenshot: () => Promise.resolve(png),
+        } as never,
+        dpr,
+        gold: GOLD,
+        refuse: (message) => {
+          throw new Error(message);
+        },
+        drawn: () => Promise.resolve(),
+        save: () => undefined,
+      },
+      scene,
+      { key: 'fit', show: 'full' },
+      {} as Parameters<typeof sceneCase>[3],
+      { sheet: null, pinned: new Map() },
+    );
+  };
+
+  it(
+    'P6 a page that stops painting reads rest observed; one that paints every frame reads rest capped, its equal captures no fault',
+    { timeout: 30_000 },
+    async () => {
+      const still = await graded(false);
+      const busy = await graded(true);
+      expect([still.rest, still.faults, busy.rest, busy.faults]).toEqual([
+        'observed',
+        [],
+        'capped',
+        [],
+      ]);
+    },
+  );
+
+  it('P6 a capped case is unresolved, never a fail: its faults set apart, the cell inconclusive unless a resolved case fails', () => {
+    const ok = { faults: [], rest: 'observed' as const };
+    const bad = { faults: ['band edge: 3 solid pixels off'], rest: 'observed' as const };
+    const cappedBad = { faults: ['band edge: 3 solid pixels off'], rest: 'capped' as const };
+    const cappedOk = { faults: [], rest: 'capped' as const };
+    const noRest = { faults: [] };
+    expect(c0Verdict([ok, noRest], 0).verdict).toBe('pass');
+    expect(c0Verdict([ok, cappedBad], 0)).toEqual({
+      verdict: 'inconclusive',
+      failed: [],
+      capped: [cappedBad],
+    });
+    expect(c0Verdict([cappedOk], 0).verdict).toBe('inconclusive');
+    expect(c0Verdict([bad, cappedBad], 0)).toEqual({
+      verdict: 'fail',
+      failed: [bad],
+      capped: [cappedBad],
+    });
+    expect(c0Verdict([ok], 1).verdict).toBe('inconclusive');
+  });
+
+  it('k3u every C0 verdict line names the failing, the unresolved and the three predicates C0 leaves unmeasured', () => {
+    const line = c0Summary([{}, {}, {}, {}], {
+      failed: [{ name: 'fit', phase: 0 }],
+      capped: [{ name: 'drag-held' }],
+    });
+    expect(line).toBe(
+      "2/4 cases within K3's bounds; failing: fit@0; rest: capped (unresolved): drag-held; unmeasured: caps ≤ 0.45 px; the continuous centreline/contour maximum ≤ 0.25 px; one fan assignment per pair across a cell's cameras",
+    );
+    expect(K3_UNMEASURED).toHaveLength(3);
+    expect(c0Summary([{}], { failed: [], capped: [] })).toBe(
+      `1/1 cases within K3's bounds; unmeasured: ${K3_UNMEASURED.join('; ')}`,
+    );
+  });
+});
+
+describe('k3u P7 a control is never vacuous', () => {
+  const clean = { name: 'fit', phase: 0, faults: [], off: new Set<number>() };
+  const planted = (faults: string[]) => ({
+    name: 'fit',
+    phase: 0,
+    faults,
+    marks: new Map(faults.map((f) => [f, [7]])),
+  });
+  it('P7 a control with no graded case, or a graded case without its clean case, is named vacuous; one graded over its clean case is not', () => {
+    // No graded case at all: nothing to read, for a planted fault and a legal positive alike.
+    expect(gradeControl({ expect: '^band ', cases: [] }, [clean]).vacuous).toEqual([
+      'no graded case',
+    ]);
+    expect(gradeControl({ expect: null, cases: [] }, [clean]).vacuous).toEqual(['no graded case']);
+    // A legal positive whose clean case is missing adds no fault beyond nothing: named, never a pass.
+    const orphan = gradeControl({ expect: null, cases: [{ ...planted([]), name: 'zoom1.25' }] }, [
+      clean,
+    ]);
+    expect([orphan.missed.length, orphan.vacuous]).toEqual([0, ['zoom1.25@0 has no clean case']]);
+    const lost = gradeControl(
+      { expect: '^band ', cases: [planted(['band edge: 3 solid pixels'])] },
+      [{ ...clean, phase: 0.5 }],
+    );
+    expect([lost.missed.length, lost.vacuous]).toEqual([1, ['fit@0 has no clean case']]);
+    // Graded over its clean case: a refused plant and a legal positive that adds nothing read sound.
+    const refused = gradeControl(
+      { expect: '^band ', cases: [planted(['band edge: 3 solid pixels'])] },
+      [clean],
+    );
+    expect([refused.missed.length, refused.vacuous]).toEqual([0, []]);
+    const legal = gradeControl({ expect: null, cases: [planted([])] }, [clean]);
+    expect([legal.graded.length, legal.missed.length, legal.vacuous]).toEqual([1, 0, []]);
+  });
+});
+
+describe('k3u cap firing: a stroke run on to its target dot', () => {
+  const canvas = { width: 200, height: 140 };
+  const scene = {
+    network: {
+      schemaVersion: 1,
+      envelope: {},
+      classes: [],
+      concepts: ['a', 'b'].map((id) => ({ id, label: id, class: null })),
+      lines: [
+        {
+          id: 'l1',
+          source: 'a',
+          target: 'b',
+          reading: 'l1',
+          kind: 'recommendation' as const,
+          superseded: false,
+          guarded: false,
+          occurrences: [],
+        },
+      ],
+      loops: [],
+    },
+    layout: {
+      schemaVersion: 1,
+      envelope: { digest: '', parts: {}, network: {} },
+      nodes: [
+        ['a', 0, 0],
+        ['b', 300, 40],
+      ].map(([id, x, y]) => ({
+        id: String(id),
+        x: Number(x),
+        y: Number(y),
+        label: [String(id)],
+        W: 20,
+        H: 16,
+        reveal: 2,
+        degree: 1,
+        component: 0,
+      })),
+      blocks: [],
+      focus: {},
+    },
+  } as unknown as SceneArg;
+  /** The fit view at `dpr`; `rim` runs the stroke on past its tip to the target dot's rim (the 1 CSS px gap). */
+  const graded = (dpr: number, rim: boolean) => {
+    const { camera, nodes } = viewModel(scene, { kind: 'full' }, canvas);
+    const { pairs, placed, positions, radius } = expectScene({
+      nodes,
+      lines: scene.network.lines,
+      camera,
+      dpr,
+    });
+    const [pair] = [...pairs.values()];
+    if (pair === undefined) throw new Error('no pair');
+    const [x] = placed(pair, { forward: [0], reverse: [] });
+    if (x === undefined || x.line.stroke.kind !== 'stroke') throw new Error('no straight line');
+    const s = x.line.stroke;
+    const t = positions.get('b') ?? { x: NaN, y: NaN };
+    const n = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
+    const r = radius('b') * dpr;
+    const stroke = rim
+      ? {
+          ...s,
+          b: { x: t.x * dpr - ((s.b.x - s.a.x) / n) * r, y: t.y * dpr - ((s.b.y - s.a.y) / n) * r },
+        }
+      : s;
+    const region = { left: 0, top: 0, right: canvas.width * dpr, bottom: canvas.height * dpr };
+    const edge = gridOf([stroke, x.line.head], 0, region);
+    const dots = gridOf(
+      nodes.map((m) => {
+        const p = positions.get(m.id) ?? { x: 0, y: 0 };
+        return { kind: 'disk' as const, c: { x: p.x * dpr, y: p.y * dpr }, r: radius(m.id) * dpr };
+      }),
+      0,
+      region,
+    );
+    const image = paint(region.right, region.bottom, [
+      { colour: FG, cover: (px, py) => gridCoverage(edge, px, py) },
+      { colour: DOT, cover: (px, py) => gridCoverage(dots, px, py) },
+    ]);
+    const png = encodePng(image.width, image.height, 4, image.rgba, [0]);
+    return sceneCase(
+      {
+        page: {
+          evaluate: (fn: unknown) => {
+            const source = String(fn);
+            if (source.includes('__budgetPremises')) return Promise.resolve([]);
+            if (source.includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...canvas });
+            if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
+            if (source.includes('camera()')) return Promise.resolve(camera);
+            return Promise.resolve(0);
+          },
+          waitForFunction: () => Promise.resolve(),
+          screenshot: () => Promise.resolve(png),
+        } as never,
+        dpr,
+        gold: GOLD,
+        refuse: (message) => {
+          throw new Error(message);
+        },
+        drawn: () => Promise.resolve(),
+        save: () => undefined,
+      },
+      scene,
+      { key: 'fit', show: 'full' },
+      {} as Parameters<typeof sceneCase>[3],
+      { sheet: null, pinned: new Map() },
+    );
+  };
+
+  it(
+    "k3u cap firing: the stroke run on through its 1 CSS px gap to the target's rim is refused at DPR 3 alone (the band's background, named the head's); at DPR 1 and 2 every pixel it adds lies within the band, so caps stay unmeasured",
+    { timeout: 120_000 },
+    async () => {
+      const read = [];
+      for (const dpr of [1, 2, 3]) {
+        const clean = await graded(dpr, false);
+        read.push([dpr, clean.faults, beyondClean(await graded(dpr, true), clean).map(faultKey)]);
+      }
+      expect(read).toEqual([
+        [1, [], []],
+        [2, [], []],
+        [3, [], ['band background: solid pixels', 'heads: solid pixels']],
+      ]);
+    },
+  );
 });

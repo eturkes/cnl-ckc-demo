@@ -94,8 +94,15 @@ export const pairedContrasts = (
   return { ratios, contrasts };
 };
 
-/** @param {readonly string[]} c2Arms @returns {string[]} the two-layer preference order K5 reads */
-export const k5Prefer = (c2Arms) => [...c2Arms];
+/** K5's registered stack order (`.agent/contracts/g4d.md` K5): the own WebGL2 two-layer arm, then sigma.js. */
+export const K5_ORDER = Object.freeze(['gl2', 'sigma']);
+
+/**
+ * @param {readonly string[]} c2Arms
+ * @returns {string[]} the two-layer preference K5 reads: its registered order filtered to the C2 arms,
+ *   never the order the command named them in (k3u P8)
+ */
+export const k5Prefer = (c2Arms) => K5_ORDER.filter((arm) => c2Arms.includes(arm));
 
 /**
  * The K5 choice among arms that passed every required budget (`qualifiers`). `prefer` orders the

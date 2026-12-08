@@ -103,7 +103,9 @@ pass, the independent appraisal owed (review GI-4):
   as commanded refuses `input:`. Held and settled captures, a resize, a view change, the tallest block
   panned to its last reading. **Response frame**: the first frame callback that paints any graph canvas
   after the last pointer move is kept as the host shows it and must equal the capture taken at rest
-  (no graph paint for 300 ms, 2 s cap) within 1 code a channel, P1's premises read at that draw. Limits: a
+  (no graph paint for 300 ms) within 1 code a channel, P1's premises read at that draw. A view whose wait
+  reaches the 2 s cap reads `rest: capped`: unresolved, never a fail, its equal captures sampled agreement
+  only (k3u P6). Limits: a
   draw outside a frame callback is never filmed; a refinement later than the rest wait is outside the
   capture.
 - **GL inventory (K3e).** A coincident twin must add exactly the GL submission its original added (a line,

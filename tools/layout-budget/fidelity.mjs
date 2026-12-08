@@ -743,6 +743,67 @@ export const bandCheck = (image, offset, groups, bg, exempt) => {
 };
 
 /**
+ * k3u P12 (scientist-8 D9b): an unordered overlap of differently filled dots admits any of its dots'
+ * fills, since the renderer may draw them in either order, but never a third colour or the background. A
+ * pixel of `pixels` (the overlaps the band leaves open) is graded only where its centre lies deeper than
+ * `BAND_REACH` inside every dot reaching it, where no draw order leaves a contour; it must then read one of
+ * those dots' colours within `BOUNDS.band` codes.
+ *
+ * @param {Image} image
+ * @param {Iterable<number>} pixels  image indices (py × width + px)
+ * @param {readonly { c: { x: number, y: number }, r: number, colour: readonly number[] }[]} dots  device px
+ * @returns {{ graded: number, keys: number[], worst: number, first: { x: number, y: number } | null }}
+ */
+export const overlapCheck = (image, pixels, dots) => {
+  /** Dots by 32-px cells, each in every cell its reach touches. @type {Map<string, typeof dots[number][]>} */
+  const cells = new Map();
+  for (const d of dots) {
+    const reach = d.r + BAND_REACH;
+    for (let cy = Math.floor((d.c.y - reach) / 32); cy <= Math.floor((d.c.y + reach) / 32); cy++)
+      for (
+        let cx = Math.floor((d.c.x - reach) / 32);
+        cx <= Math.floor((d.c.x + reach) / 32);
+        cx++
+      ) {
+        const key = `${String(cx)},${String(cy)}`;
+        cells.set(key, [...(cells.get(key) ?? []), d]);
+      }
+  }
+  let graded = 0;
+  let worst = 0;
+  /** @type {{ x: number, y: number } | null} */
+  let first = null;
+  /** @type {number[]} */
+  const keys = [];
+  for (const key of pixels) {
+    const px = key % image.width;
+    const py = Math.floor(key / image.width);
+    const x = px + 0.5;
+    const y = py + 0.5;
+    const here = (
+      cells.get(`${String(Math.floor(x / 32))},${String(Math.floor(y / 32))}`) ?? []
+    ).filter((d) => Math.hypot(x - d.c.x, y - d.c.y) <= d.r + BAND_REACH);
+    if (here.length === 0 || here.some((d) => Math.hypot(x - d.c.x, y - d.c.y) >= d.r - BAND_REACH))
+      continue;
+    graded += 1;
+    const error = Math.min(
+      ...here.map((d) => {
+        let e = 0;
+        for (let c = 0; c < 3; c++)
+          e = Math.max(e, Math.abs((image.rgba[4 * key + c] ?? 0) - (d.colour[c] ?? 0)));
+        return e;
+      }),
+    );
+    if (error > BOUNDS.band) {
+      keys.push(key);
+      worst = Math.max(worst, error);
+      first ??= { x: px, y: py };
+    }
+  }
+  return { graded, keys, worst, first };
+};
+
+/**
  * A band reading's faults, one per expected solid — `band edge: …`, `band background: …` — each with
  * the image indices of its off pixels (`marks`), so a control's misses compare with its clean case's
  * pixel by pixel and a planted colour is refused where it was planted.
