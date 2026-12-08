@@ -31,6 +31,7 @@ export const INSTRUCTIONS = {
   chatAsk: 'オピオイドの処方や疼痛ケアについて、ご自身の言葉で質問してください。',
   chatPrivacy: '氏名、日付など、患者を特定できる情報は入力しないでください。',
   chatOrPick: 'または、下にある用意された質問を選択してください。',
+  networkSelect: '図または一覧で概念を選択すると、その関係を読めます。',
 } as const;
 
 export const DESCRIPTIONS = {
@@ -146,6 +147,40 @@ export const DESCRIPTIONS = {
   fonts:
     'このデモは Atkinson Hyperlegible Next、Atkinson Hyperlegible Mono、Literata、BIZ UDPGothic で文字を組んでいます。' +
     '各書体は SIL Open Font License 1.1 で提供されています。',
+
+  networkIntro:
+    '点は臨床概念を表します。線は、ガイドラインの規則が述べる1つの関係を表します。このページの一覧にも同じ関係があります。',
+  networkLoading: '臨床概念ネットワークを読み込んでいます。',
+  networkDrawingLoading: '図を読み込んでいます。',
+  networkDrawingMismatch:
+    '図はネットワークの別の版から作成されたため、表示しません。下の一覧と表に関係があります。',
+  networkNothingDrawn: 'この表示には、図に描く概念がありません。内容は下の一覧にあります。',
+  networkArranging: 'この回答の概念を配置しています。',
+  networkNoKinds: '文書の種類が選択されていないため、関係は表示されません。',
+  networkEmptyView: '選択した種類の文書には、この表示に当てはまる関係がありません。',
+  networkHowToRead:
+    '線は、患者の状況または実施中の治療から始まり、規則が対象とするもので終わります。線の語句は、規則が述べる内容です。それぞれの関係に、条件を含む規則の文全体を示します。',
+  networkLoopNote:
+    '概念についての助言は、その概念だけを挙げる規則から来ています。概念とそれ自身との関係ではありません。',
+  networkCodebookNote:
+    '知識ベースは臨床カテゴリを定めていません。このデモのために、2人のコーダーが手作業でカテゴリを割り当てました。',
+  networkNoClass: 'この概念に当てはまるカテゴリはありません。',
+  networkSharedNote:
+    'この文は、その概念について1つのまとまった主張をしています。ネットワークは、その一部だけの線を描きません。',
+  networkFormGrade:
+    'この文は推奨のグレードを述べています。ネットワークはこの文から線を描きません。',
+  networkFormExclusion: 'この文は適用除外を述べています。「境界」の表示に示されます。',
+  networkFormEventless:
+    'この文は、あるものが存在しないことを述べています。その概念についての記述として表示されます。',
+  networkFormFallback: 'ネットワークはこの文から関係を読み取りません。記述として表示されます。',
+  networkBoundariesIntro:
+    'ガイドラインは、その推奨が適用されない条件を定めています。条件に当てはまらないことは、患者がガイドラインの対象集団に属することの証明にはなりません。',
+  networkSupersededNote:
+    '知識ベースは置き換えを固定の事実として記録しているので、これらの印は評価日によって変わりません。',
+  networkNoSuperseded: '選択した種類の文書には、置き換えられた関係はありません。',
+  networkTraceNote: 'これらの関係は、この回答の証明が使った規則から来ています。',
+  networkTraceEmpty: 'この回答の証明は、ネットワークが描く規則を使っていません。',
+  networkScopeRuleNote: 'この規則には、ガイドラインの適用除外が当てはまります。',
 } as const;
 
 export const LABELS = {
@@ -271,6 +306,57 @@ export const LABELS = {
   chatTagModel: 'モデル',
   chatTagUnverified: '未検証',
   chatGoal: 'ゴール',
+
+  networkHeading: '臨床概念ネットワーク',
+  networkViews: 'ネットワークの表示',
+  networkFull: 'ネットワーク全体',
+  networkBoundaries: '境界',
+  networkTrace: '回答の追跡',
+  networkKinds: '関係を表示する文書',
+  networkKindRecommendation: '推奨',
+  networkKindImplementation: '実施上の注記',
+  networkKindSupporting: '補足説明',
+  networkFromRecommendation: '推奨',
+  networkFromImplementation: '実施上の注記',
+  networkFromSupporting: '補足説明',
+  networkCanvasAria: '臨床概念ネットワークの図。同じ関係をこのページに一覧で示しています。',
+  networkZoomIn: '拡大',
+  networkZoomOut: '縮小',
+  networkZoomFit: '全体が収まるように表示',
+  networkLegend: '臨床カテゴリ',
+  networkClassCondition: '痛みと病態',
+  networkClassOpioid: 'オピオイド治療と用量',
+  networkClassNonopioid: 'その他の治療',
+  networkClassSubstance: 'その他の医薬品と物質',
+  networkClassWeighing: '利益、リスク、害、目標',
+  networkClassSafeguard: '検査と安全対策',
+  networkClassPeople: '人と組織',
+  networkClassTrait: '患者の特性と希望',
+  networkClassCare: 'ケアの過程と判断',
+  networkClassAccess: 'アクセスと公平性',
+  networkClassGuideline: 'ガイドラインと根拠',
+  networkClassMeasure: '指標、単位、ツール',
+  networkClassOther: 'その他のカテゴリと、カテゴリのない概念',
+  networkSearchLabel: '臨床概念を探す',
+  networkSearchResults: '一致した概念',
+  networkSearchExamples: 'それを挙げる例の一覧',
+  networkTryAgain: '再試行',
+  networkScope: '適用除外あり',
+  networkScopeOpen: '適用除外を表示',
+  networkAdviceAbout: '助言の対象',
+  networkNoStart: '起点の概念なし',
+  networkGradeSentence: 'この文書のグレードの文',
+  networkMostConnected: 'つながりの多い概念',
+  networkTable: 'この表示の関係を表で見る',
+  networkColFrom: '起点',
+  networkColSays: '規則の内容',
+  networkColTo: '対象',
+  networkColKind: '文書の種類',
+  networkColRule: '規則',
+  networkQuestion: '質問',
+  networkStatedIn: '記載箇所',
+  networkConditionConcepts: 'この条件の概念',
+  networkSuperseded: '置き換えられた関係',
 } as const;
 
 export const TEXT = {
@@ -469,6 +555,35 @@ export const TEXT = {
   chatCodex: (message: string) => `チャットのモデルがエラーを報告しました。${message}`,
   chatTimeout: () => 'チャットのモデルの回答に時間がかかりすぎました。もう一度送信してください。',
   chatInterrupted: () => '回答が中断されました。もう一度送信してください。',
+
+  networkLoadFailed: (message: string) => `臨床概念ネットワークを読み込めませんでした。${message}`,
+  networkDrawingUnavailable: (message: string) =>
+    `図を表示できません。下の一覧と表に同じ関係があります。${message}`,
+  networkCategory: (name: string) => `カテゴリ: ${name}`,
+  networkFromHeading: (label: string, n: number) => `${label} から始まる線 ${String(n)}件`,
+  networkAboutHeading: (label: string, n: number) => `${label} についての助言 ${String(n)}件`,
+  networkToHeading: (label: string, n: number) => `${label} に至る線 ${String(n)}件`,
+  networkStatementsHeading: (n: number) => `記述 ${String(n)}件`,
+  networkRelationsHeading: (n: number) => `関係 ${String(n)}件`,
+  networkExamplesHeading: (n: number) => `例の一覧 ${String(n)}件`,
+  networkRule: (document: string, sentence: number) => `${document} 第${String(sentence)}文`,
+  networkOpenRule: (document: string, sentence: number) =>
+    `規則を読む: ${document} 第${String(sentence)}文`,
+  networkRuleHeading: (document: string, sentence: number) =>
+    `規則: ${document} 第${String(sentence)}文`,
+  networkStarts: (labels: readonly string[]) =>
+    `これは1つの規則で、次のそれぞれから線を描いています: ${labels.join('、')}。これらの線は、概念どうしの関係を述べるものではありません。`,
+  networkExamples: (items: readonly string[]) => `この文が挙げる例: ${items.join('、')}。`,
+  networkFullCounts: (concepts: number, relations: number, documents: number) =>
+    `ネットワークには概念が${String(concepts)}個あります。この表示には、${String(documents)}件の文書からの関係が${String(relations)}件あります。`,
+  networkBoundaryCondition: (span: string | null, sentence: string) =>
+    span === null ? `次の文が述べる条件に当てはまる場合: ${sentence}` : `「${span}」場合`,
+  networkSearchCount: (shown: number, total: number) =>
+    total === 0
+      ? '一致する概念はありません。'
+      : `一致した概念${String(total)}個のうち${String(shown)}個を表示しています。`,
+  networkShowMore: (shown: number, total: number) =>
+    `さらに表示（${String(total)}件中${String(shown)}件を表示中）`,
 } as const;
 
 export const JA: Messages = { INSTRUCTIONS, DESCRIPTIONS, LABELS, TEXT };

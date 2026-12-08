@@ -60,5 +60,10 @@ paths:
   (`focus.ts`, headless fcose); the page loads it for a trace's view. Rendered output is graded by
   `pnpm layout:check` alone, which observes the Canvas 2D calls and the bitmap, never the
   renderer's own records.
+- **The page** = `src/network/ClinicalNetwork.svelte` over `NetworkController.svelte.ts` and the pure
+  model `src/network/model.ts` (contract `.agent/contracts/g5.md`, the model `kernel`): text first —
+  every relationship the canvas draws is also a list item and a table row, so a failed drawing costs
+  the picture, never the content. The canvas's scene type (`asset.ts` `CanvasNetwork`) holds only the
+  fields the canvas reads; the page's whole asset is one. `App.svelte` switches to it at g6.
 - The linguistic graph (`tools/kb/graph.mjs`, `.claude/rules/graph.md`) ships beside the network
   until g7 retires it.

@@ -629,8 +629,7 @@ variant alike.
   the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit. Timed + fidelity
   runs = `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7`; refuses while the NVIDIA driver is loaded).
   Session 12-08 = the `claude` launcher (GPT lanes + advisor); roster `.scratch/agents/roster.md` (none running).
-  NEXT: g5 part 1 (`wip/g5-page`
-  `b5cc3f5`, `.scratch/g5/plan.md`; model.ts survivor triage owed) → k3u part 2 (`.agent/contracts/k3u.md` P5–P12,
+  NEXT: g5 part 1's owed passes (Tasks g5) → k3u part 2 (`.agent/contracts/k3u.md` P5–P12,
   part 1 `6b54a56` green (run 47985144822); the D9b overlap check, the three `unmeasured` predicates on every C0
   line + as g4d unit contract rows; at its close
   one consultant-16 message with every survivor MAIN ruled alone) → requalify + C0 both arms on `:7` with
@@ -706,7 +705,12 @@ variant alike.
   - Canvas adapter clauses `pnpm layout:check` leaves ungraded, g5's campaign to grade: pinch, wheel
     zoom, the clamps under input, the tap thresholds (6 px, 600 ms, radius + 6 px), a container
     resize's refit, `destroy()`.
-- [ ] n4 chat: the guide lands the `high` queue row (`The chat guide names guideline_document/4's
+  - Part 1 (`.agent/contracts/g5.md` M1–M16, P1–P13, F1–F3; `wip/g5-page` `b5cc3f5`) landed on `main`; owed
+    before close: a `reviewer` + a blind `tester` on the model, every `model.ts` Stryker survivor ruled
+    (`.scratch/g5/stryker-model.json`: 558 mutants, 396 killed, 68 survived, 90 collection failures, 4
+    uncovered). Part 2 = the R rows after g4d's ruling. Look questions + a deferred-row candidate (a rule
+    view shows no annotation payload) → `.scratch/g5/plan.md`.
+- [x] 0a9369c n4 chat: the guide lands the `high` queue row (`The chat guide names guideline_document/4's
   digests as prose`) and the prototype's draft; supersession facts as KB parts; each turn keeps its
   captured date; the exclusion line under a reply with a KB part.
 - [x] 8128c44 n5 corpus browser: superseded marks from the live records, independent of the date.

@@ -73,6 +73,7 @@ record is `.claude/rules/firing.md`.
 |---|---|---|---|---|
 | `tests/about-copy.dom.test.ts` | off | corpus count written into copy | mutate | `E03 corpus count written back into copy` |
 | `tests/acceptance-gi-context.test.ts` | off | the run context API absent: every dated read, refusal and restore | text | `.agent/contracts/n1.md 32/32 RED at base `7caec35`` |
+| `tests/acceptance-gi-network.dom.test.ts` | off | a page that renders a bare network element: no first view, chips, boundaries, scope note or codebook sentence (A8, A9.2) | commit | `a979a19 acceptance-gi-network 5 of 5` |
 | `tests/acceptance-gi-network.test.ts` | off | a boundary condition drifting from the live scope read | mutate | `inv acceptance-gi-network: a boundary condition drifts from the live scope read` |
 | `tests/acceptance-gi-records.test.ts` | off | the scope and superseded reads absent | text | `.agent/contracts/n2.md 16/16 RED at base` |
 | `tests/acceptance-gi-surfaces.dom.test.ts` | off | the answer panel shows no scope-exclusion line and no superseded group (A4) | commit | `984a7bb Red: blind A4 (wt/tester-7 cd5e569, A4 merged alone` |
@@ -184,6 +185,8 @@ record is `.claude/rules/firing.md`.
 | `tests/layout-budget-fidelity.blind.test.ts` | off | K3's band read off each primitive's own contour (`solidsOf` before k3u) | text | `.agent/contracts/k3u.md `d13af31`, `pnpm exec vitest run tests/layout-budget-fidelity.blind.test.ts` → 3` |
 | `tests/layout-budget-select.test.ts` | off | a block schedule of no orders, slot counts of zero, an endpoint check that never refuses and a reading that computes nothing | commit | `635789f Red here: pnpm exec vitest run tests/layout-budget-select.test.ts -> 4 failed` |
 | `tests/network-layout.test.ts` | off | a cache hit with its anchors off one row; a child holding a timer after its layout; a focus edge pointing up; a separation zoom without the pair gap | mutate | `inv network-layout: a cache hit with its anchors off one row passes` |
+| `tests/network-model.test.ts` | off | a page model that admits any asset, indexes nothing and returns empty views | commit | `89ae332 tests/network-model.test.ts -> 55 failed, 5 passed of 60` |
+| `tests/network-page.dom.test.ts` | off | a page that renders a bare network element and none of its views, lists, notices or canvas calls | commit | `a979a19 network-page 67 of 67` |
 | `tests/network-projection.test.ts` | off | a negated or negation-as-failure condition starting a line | mutate | `inv network-projection: a negated or negation-as-failure condition starts a line` |
 | `tests/page-viewer.dom.test.ts` | off | failed page draw leaves retry button disabled | mutate | `C3 a failed page draw keeps Load page viewer disabled` |
 | `tests/palette-check.test.ts` | off | protan simulated with the identity matrix | mutate | `inv palette-check: protan simulated with the identity matrix` |

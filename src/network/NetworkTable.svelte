@@ -1,0 +1,140 @@
+<script lang="ts">
+  // The current view's relationships as rows (.agent/contracts/g5.md P11), 200 at a time.
+  import { messages } from '../i18n/locale.svelte.js';
+
+  import type { NetworkIndex, Relation } from './model.ts';
+  import { kindName } from './names.ts';
+
+  interface Props {
+    index: NetworkIndex;
+    relations: readonly Relation[];
+    onrule: (sentence: string) => void;
+  }
+  let { index, relations, onrule }: Props = $props();
+  const t = $derived(messages.current);
+
+  const PAGE = 200;
+  let shown = $state(PAGE);
+  const label = (id: string): string => index.concepts.get(id)?.label ?? id;
+  const rows = $derived(
+    relations.slice(0, shown).map((relation) => ({
+      id: relation.id,
+      from: relation.source === null ? t.LABELS.networkNoStart : label(relation.source),
+      says: relation.reading,
+      struck: relation.superseded !== null,
+      to: label(relation.target),
+      kind: kindName(t, relation.kind),
+      rules: relation.rules.map((rule) => ({
+        sentence: rule.sentence,
+        label: t.TEXT.networkRule(rule.document, rule.number),
+      })),
+    })),
+  );
+  const more = $derived(
+    relations.length > shown ? t.TEXT.networkShowMore(shown, relations.length) : null,
+  );
+</script>
+
+<div class="scroll">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">{t.LABELS.networkColFrom}</th>
+        <th scope="col">{t.LABELS.networkColSays}</th>
+        <th scope="col">{t.LABELS.networkColTo}</th>
+        <th scope="col">{t.LABELS.networkColKind}</th>
+        <th scope="col">{t.LABELS.networkColRule}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {#each rows as row (row.id)}
+        <tr data-table-row={row.id}>
+          <td>{row.from}</td>
+          <td>
+            {#if row.struck}<s>{row.says}</s>{:else}{row.says}{/if}
+          </td>
+          <td>{row.to}</td>
+          <td>{row.kind}</td>
+          <td>
+            {#each row.rules as rule (rule.sentence)}
+              <button
+                type="button"
+                data-rule-control={rule.sentence}
+                onclick={() => {
+                  onrule(rule.sentence);
+                }}>{rule.label}</button
+              >
+            {/each}
+          </td>
+        </tr>
+      {/each}
+    </tbody>
+  </table>
+</div>
+{#if more !== null}
+  <button
+    type="button"
+    class="more"
+    data-action="network-table-more"
+    onclick={() => {
+      shown += PAGE;
+    }}>{more}</button
+  >
+{/if}
+
+<style>
+  .scroll {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+  }
+
+  th,
+  td {
+    border-bottom: 1px solid var(--border);
+    padding: 0.35rem 0.6rem 0.35rem 0;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  th {
+    color: var(--text-muted);
+    font-weight: 700;
+  }
+
+  td button {
+    display: block;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--action);
+    font: inherit;
+    text-align: left;
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  .more {
+    margin-top: 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 0.2rem;
+    padding: 0.4rem 0.65rem;
+    background: transparent;
+    color: var(--action);
+    font: inherit;
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+</style>

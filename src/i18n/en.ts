@@ -30,6 +30,7 @@ export const INSTRUCTIONS = {
   chatAsk: 'Ask a question about opioid prescribing or pain care in your own words.',
   chatPrivacy: 'Leave out names, dates and other details that identify a patient.',
   chatOrPick: 'Or select a prepared question below.',
+  networkSelect: 'Select a concept in the drawing or in a list to read its relationships.',
 } as const;
 
 /** Explanatory text. */
@@ -154,6 +155,41 @@ export const DESCRIPTIONS = {
   fonts:
     'This demo sets text in Atkinson Hyperlegible Next, Atkinson Hyperlegible Mono, Literata and BIZ UDPGothic. ' +
     'Each typeface ships under the SIL Open Font License 1.1.',
+
+  networkIntro:
+    'Each dot is a clinical concept. Each line is one relationship that a rule of the guideline states. The lists on this page hold the same relationships.',
+  networkLoading: 'Loading the clinical concept network.',
+  networkDrawingLoading: 'Loading the drawing.',
+  networkDrawingMismatch:
+    'The drawing was built from another version of the network, so it is not shown. The lists and the table below hold the relationships.',
+  networkNothingDrawn: 'This view draws no concept. Its content is listed below.',
+  networkArranging: 'Arranging the concepts of this answer.',
+  networkNoKinds: 'No document kind is selected, so no relationship shows.',
+  networkEmptyView: 'The selected document kinds hold no relationship for this view.',
+  networkHowToRead:
+    'A line starts from a patient situation or from a treatment in course, and it ends at what the rule acts on. Its words say what the rule states. Each relationship shows the whole sentence of its rule, with the full condition.',
+  networkLoopNote:
+    'Advice about a concept comes from a rule that names this concept alone. It is not a relationship of the concept to itself.',
+  networkCodebookNote:
+    'The knowledge base states no clinical categories. Two coders assigned these categories by hand for this demo.',
+  networkNoClass: 'No category fits this concept.',
+  networkSharedNote:
+    'This sentence makes one joint claim about its concepts. The network draws no separate line for a part of it.',
+  networkFormGrade:
+    'This sentence states the grade of its recommendation. The network draws no line from it.',
+  networkFormExclusion: 'This sentence states a scope exclusion. The boundaries view shows it.',
+  networkFormEventless:
+    'This sentence states that something does not exist. It shows as a statement on its concept.',
+  networkFormFallback:
+    'The network reads no relationship from this sentence. It shows as a statement.',
+  networkBoundariesIntro:
+    'The guideline states conditions under which its recommendations do not apply. The absence of a condition is no proof that a patient belongs to the population of the guideline.',
+  networkSupersededNote:
+    'The knowledge base records each supersession as a fixed fact, so these marks do not depend on the evaluation date.',
+  networkNoSuperseded: 'No relationship of the selected document kinds is superseded.',
+  networkTraceNote: 'These relationships come from the rules that the proof of this answer used.',
+  networkTraceEmpty: 'The proof of this answer used no rule that the network draws.',
+  networkScopeRuleNote: 'The scope exclusions of the guideline apply to this rule.',
 } as const;
 
 /**
@@ -289,6 +325,58 @@ export const LABELS = {
   chatTagModel: 'Model',
   chatTagUnverified: 'Unverified',
   chatGoal: 'Goal',
+
+  networkHeading: 'Clinical concept network',
+  networkViews: 'Network view',
+  networkFull: 'Full network',
+  networkBoundaries: 'Boundaries',
+  networkTrace: 'Answer trace',
+  networkKinds: 'Show relationships from',
+  networkKindRecommendation: 'Recommendations',
+  networkKindImplementation: 'Implementation notes',
+  networkKindSupporting: 'Supporting text',
+  networkFromRecommendation: 'Recommendation',
+  networkFromImplementation: 'Implementation note',
+  networkFromSupporting: 'Supporting text',
+  networkCanvasAria:
+    'Drawing of the clinical concept network. The same relationships are listed on this page.',
+  networkZoomIn: 'Zoom in',
+  networkZoomOut: 'Zoom out',
+  networkZoomFit: 'Fit the network',
+  networkLegend: 'Clinical categories',
+  networkClassCondition: 'Pain and conditions',
+  networkClassOpioid: 'Opioid treatment and dosing',
+  networkClassNonopioid: 'Other treatment',
+  networkClassSubstance: 'Other medicines and substances',
+  networkClassWeighing: 'Benefits, risks, harms and goals',
+  networkClassSafeguard: 'Tests and safeguards',
+  networkClassPeople: 'People and organizations',
+  networkClassTrait: 'Patient characteristics and preferences',
+  networkClassCare: 'Care process and decisions',
+  networkClassAccess: 'Access and equity',
+  networkClassGuideline: 'Guideline and evidence',
+  networkClassMeasure: 'Measures, units and tools',
+  networkClassOther: 'Other categories, and concepts that fit no category',
+  networkSearchLabel: 'Find a clinical concept',
+  networkSearchResults: 'Matching concepts',
+  networkSearchExamples: 'Example lists that name it',
+  networkTryAgain: 'Try again',
+  networkScope: 'Scope exclusions apply',
+  networkScopeOpen: 'Show the scope exclusions',
+  networkAdviceAbout: 'Advice about',
+  networkNoStart: 'No starting concept',
+  networkGradeSentence: 'Grade sentence of this document',
+  networkMostConnected: 'Most connected concepts',
+  networkTable: 'Relationships in this view as a table',
+  networkColFrom: 'Starts from',
+  networkColSays: 'Rule says',
+  networkColTo: 'Acts on, or is about',
+  networkColKind: 'Document kind',
+  networkColRule: 'Rule',
+  networkQuestion: 'Question',
+  networkStatedIn: 'Stated in',
+  networkConditionConcepts: 'Concepts in this condition',
+  networkSuperseded: 'Superseded relationships',
 } as const;
 
 /** English plural agreement. Japanese has no equivalent, so `ja.ts` omits it. */
@@ -511,6 +599,36 @@ export const TEXT = {
   chatCodex: (message: string) => `The chat model reported an error. ${message}`,
   chatTimeout: () => 'The chat model took too long to answer. Send again.',
   chatInterrupted: () => 'The reply was interrupted. Send again.',
+
+  networkLoadFailed: (message: string) => `The clinical concept network did not load. ${message}`,
+  networkDrawingUnavailable: (message: string) =>
+    `The drawing is unavailable. The lists and the table below hold the same relationships. ${message}`,
+  networkCategory: (name: string) => `Category: ${name}`,
+  networkFromHeading: (label: string, n: number) => `Lines from ${label} (${String(n)})`,
+  networkAboutHeading: (label: string, n: number) => `Advice about ${label} (${String(n)})`,
+  networkToHeading: (label: string, n: number) => `Lines to ${label} (${String(n)})`,
+  networkStatementsHeading: (n: number) => `Statements (${String(n)})`,
+  networkRelationsHeading: (n: number) => `Relationships (${String(n)})`,
+  networkExamplesHeading: (n: number) => `Example lists (${String(n)})`,
+  networkRule: (document: string, sentence: number) => `${document}, sentence ${String(sentence)}`,
+  networkOpenRule: (document: string, sentence: number) =>
+    `Read the rule: ${document}, sentence ${String(sentence)}`,
+  networkRuleHeading: (document: string, sentence: number) =>
+    `Rule: ${document}, sentence ${String(sentence)}`,
+  networkStarts: (labels: readonly string[]) =>
+    `This is one rule, drawn from each of: ${labels.join(', ')}. Its lines state no relationship between these concepts.`,
+  networkExamples: (items: readonly string[]) =>
+    `Examples this sentence lists: ${items.join(', ')}.`,
+  networkFullCounts: (concepts: number, relations: number, documents: number) =>
+    `The network holds ${plural(concepts, 'concept')}. This view lists ${plural(relations, 'relationship')} from ${plural(documents, 'document')}.`,
+  networkBoundaryCondition: (span: string | null, sentence: string) =>
+    span === null ? `under the condition that this sentence states: ${sentence}` : `if ${span}`,
+  networkSearchCount: (shown: number, total: number) =>
+    total === 0
+      ? 'No concept matches.'
+      : `Showing ${String(shown)} of ${plural(total, 'matching concept')}.`,
+  networkShowMore: (shown: number, total: number) =>
+    `Show more (${String(shown)} of ${String(total)} shown)`,
 } as const;
 
 /**

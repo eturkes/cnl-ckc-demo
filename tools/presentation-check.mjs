@@ -138,6 +138,16 @@ const CONTAINMENT = [
     file: 'src/provenance/CorpusBrowser.svelte',
     selectors: ['.statement', '.superseded-facts dd'],
   },
+  {
+    file: 'src/network/ClinicalNetwork.svelte',
+    selectors: ['h3', '.meta', '.failure p', '.notice', '.condition', '.plain p', 'blockquote'],
+  },
+  { file: 'src/network/ConceptControl.svelte', selectors: ['.concept'] },
+  {
+    file: 'src/network/NetworkRelations.svelte',
+    selectors: ['.reading', '.facts', '.sentence', '.open', '.starts'],
+  },
+  { file: 'src/network/NetworkTable.svelte', selectors: ['td'] },
 ];
 
 /**

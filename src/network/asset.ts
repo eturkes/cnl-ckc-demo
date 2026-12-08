@@ -38,13 +38,87 @@ export interface NetworkLoop {
   readonly occurrences: readonly string[];
 }
 
+export type SentenceForm = 'advice' | 'exclusion' | 'grade' | 'eventless' | 'fallback';
+
+export interface NetworkDocument {
+  readonly id: string;
+  readonly kind: DocumentKind;
+}
+
+/** One `% S<n>:` sentence of the bag: its controlled-language text and what the network made of it. */
+export interface NetworkSentence {
+  readonly document: string;
+  readonly sentence: number;
+  readonly text: string;
+  readonly form: SentenceForm;
+  readonly occurrences: readonly string[];
+}
+
+export interface NetworkSupersession {
+  readonly law: string;
+  readonly url: string;
+  /** yyyymmdd. */
+  readonly date: number;
+}
+
+/** One main event of one sentence variant; key `document:sentence#variant@ref(N)`. */
+export interface NetworkOccurrence {
+  readonly key: string;
+  readonly document: string;
+  readonly sentence: number;
+  readonly kind: DocumentKind;
+  readonly bucket: 'line' | 'loop' | 'shared' | 'statement' | 'example';
+  readonly reading: string;
+  /** The concepts its lines start from; more than one = one rule drawn from each. */
+  readonly sources: readonly string[];
+  /** Every clause line it owns: what a live proof's lines join against. */
+  readonly lines: readonly number[];
+  readonly guards: { readonly scope: string | null; readonly supersession: string | null };
+  readonly superseded: NetworkSupersession | null;
+}
+
+export interface NetworkStatement {
+  readonly id: string;
+  readonly form: 'statement' | 'eventless' | 'fallback' | 'shared';
+  /** `document:sentence`. */
+  readonly sentence: string;
+  readonly occurrences: readonly string[];
+  readonly concepts: readonly string[];
+  readonly document: string | null;
+}
+
+export interface NetworkExample {
+  readonly occurrence: string;
+  readonly sentence: string;
+  /** The KB's own example nouns, each ending `-example`. */
+  readonly items: readonly string[];
+}
+
+export interface NetworkBoundaries {
+  /** The KB's own `recommendation` concept. */
+  readonly concept: string;
+  readonly reading: string;
+  readonly conditions: readonly {
+    readonly id: string;
+    readonly text: string;
+    readonly sources: readonly { readonly document: string; readonly sentence: number }[];
+  }[];
+  readonly lines: readonly { readonly condition: string; readonly source: string }[];
+}
+
 export interface NetworkAsset {
   readonly schemaVersion: 1;
   readonly envelope: Readonly<Record<string, string>>;
-  readonly classes: readonly NetworkClass[];
-  readonly concepts: readonly NetworkConcept[];
+  readonly documents: readonly NetworkDocument[];
+  readonly coverage: readonly NetworkSentence[];
+  readonly occurrences: readonly NetworkOccurrence[];
   readonly lines: readonly NetworkLine[];
   readonly loops: readonly NetworkLoop[];
+  readonly statements: readonly NetworkStatement[];
+  readonly examples: readonly NetworkExample[];
+  readonly concepts: readonly NetworkConcept[];
+  readonly boundaries: NetworkBoundaries;
+  readonly classes: readonly NetworkClass[];
 }
 
 export interface LayoutNode {
@@ -84,7 +158,13 @@ export interface LayoutAsset {
   readonly focus: Readonly<Record<string, readonly (readonly [string, number, number])[]>>;
 }
 
+/** What the canvas reads of the network (`g4.md` `## Canvas adapter`); the page's whole asset is one. */
+export type CanvasNetwork = Pick<
+  NetworkAsset,
+  'schemaVersion' | 'envelope' | 'classes' | 'concepts' | 'lines' | 'loops'
+>;
+
 export interface NetworkScene {
-  readonly network: NetworkAsset;
+  readonly network: CanvasNetwork;
   readonly layout: LayoutAsset;
 }
