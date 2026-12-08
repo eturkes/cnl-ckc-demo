@@ -309,10 +309,14 @@ export const transferFaults = (t, where = 'labels transfer') => {
       ...refused,
       `${where}: no draw in the frame composites a 2D label sheet into the shown canvas`,
     ];
+  // Several composites still name one that ran outside any callback: a timer task can draw two (k3s dev3).
   if (composites.length > 1)
     return [
       ...refused,
       `${where}: ${String(composites.length)} draws composite a 2D label sheet in one frame`,
+      ...(composites.some((c) => !c.inCallback)
+        ? [`${where}: the label composite ran outside a frame callback`]
+        : []),
     ];
   /** @type {string[]} */
   const out = [...refused];

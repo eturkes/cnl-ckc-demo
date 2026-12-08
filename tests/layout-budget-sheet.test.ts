@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   geometryMotionFaults,
   inMotion,
+  isOneSurface,
   tapFaults,
   topologyFaults,
   topologyOf,
@@ -436,5 +437,132 @@ describe('k3s round 2 (scientist-11 A1–A3) the declared topology, record shape
     expect(transferFaults(record([composite(), composite()]))).toEqual([
       'labels transfer: 2 draws composite a 2D label sheet in one frame',
     ]);
+  });
+
+  it('T22 a composite or census entry the page could not have written refuses by name', () => {
+    const malformed = 'labels transfer: the page recorded a malformed composite';
+    for (const bad of [null, 42, composite({ box: { width: Infinity, height: 440 } })])
+      expect(transferFaults(record([bad]))).toEqual([malformed]);
+    expect(transferFaults(record([composite({ box: { width: 343, height: 0 } })]))).toEqual([
+      malformed,
+    ]);
+    expect(
+      transferFaults(record([composite()], [canvas('webgl'), canvas('other', false)])),
+    ).toEqual([]);
+    expect(transferFaults(record([composite()], [{ kind: 'webgl' }]))).toEqual([
+      'labels transfer: the page recorded no readable canvas census',
+    ]);
+  });
+
+  it('T23 the backing must equal the box at the ratio on each axis and hold at least 1 device px', () => {
+    const backs = (b: [number, number], e: [number, number]) =>
+      `labels transfer: the shown canvas backs ${String(b[0])} × ${String(b[1])} px for ${String(e[0])} × ${String(e[1])} device px`;
+    expect(
+      transferFaults(
+        record([composite({ backing: { width: 685, height: 880 }, viewport: [0, 0, 685, 880] })]),
+      ),
+    ).toEqual([backs([685, 880], [686, 880])]);
+    expect(
+      transferFaults(
+        record([composite({ backing: { width: 686, height: 879 }, viewport: [0, 0, 686, 879] })]),
+      ),
+    ).toEqual([backs([686, 879], [686, 880])]);
+    expect(
+      transferFaults(
+        record([
+          composite({
+            box: { width: 0.2, height: 440 },
+            dpr: 1,
+            backing: { width: 0, height: 440 },
+            viewport: [0, 0, 0, 440],
+          }),
+        ]),
+      ),
+    ).toEqual([backs([0, 440], [0, 440])]);
+    expect(
+      transferFaults(
+        record([
+          composite({
+            box: { width: 343, height: 0.2 },
+            dpr: 1,
+            backing: { width: 343, height: 0 },
+            viewport: [0, 0, 343, 0],
+          }),
+        ]),
+      ),
+    ).toEqual([backs([343, 0], [343, 0])]);
+  });
+
+  it('T23b a backing of exactly 1 device px on either axis is no fault', () => {
+    for (const [box, backing] of [
+      [
+        { width: 0.5, height: 440 },
+        { width: 1, height: 880 },
+      ],
+      [
+        { width: 343, height: 0.5 },
+        { width: 686, height: 1 },
+      ],
+    ] as const)
+      expect(
+        transferFaults(
+          record([
+            composite({ box, dpr: 2, backing, viewport: [0, 0, backing.width, backing.height] }),
+          ]),
+        ),
+      ).toEqual([]);
+  });
+
+  it('T24 one composite outside any callback among several in the frame is named', () => {
+    expect(transferFaults(record([composite(), composite({ inCallback: false })]))).toEqual([
+      'labels transfer: 2 draws composite a 2D label sheet in one frame',
+      'labels transfer: the label composite ran outside a frame callback',
+    ]);
+  });
+
+  it('T25 a census holding any entry the page could not write reads no topology', () => {
+    const none = ['topology: the page recorded no readable canvas census'];
+    expect(topologyFaults('one-surface', [canvas('webgl'), null])).toEqual(none);
+    expect(topologyFaults('one-surface', [{ kind: 'foo', visible: true }])).toEqual(none);
+    expect(topologyFaults('one-surface', [{ kind: 'webgl' }])).toEqual(none);
+    expect(topologyFaults('one-surface', 'webgl')).toEqual(none);
+    // A kind of another type never coerces into a kind (consultant-19).
+    const coerced = [canvas('webgl'), { kind: ['webgl'], visible: false }];
+    expect(topologyFaults('one-surface', coerced)).toEqual(none);
+    expect(isOneSurface(record([], coerced))).toBe(false);
+    expect(transferFaults(record([composite()], coerced))).toEqual([
+      'labels transfer: the page recorded no readable canvas census',
+    ]);
+  });
+
+  it('T26 the response geometry differs by height alone, or at one channel on a pixel boundary', () => {
+    const at = (w: number, h: number) => ({
+      width: w,
+      height: h,
+      rgba: new Uint8ClampedArray(4 * w * h).fill(10),
+    });
+    expect(geometryMotionFaults(at(3, 1), at(3, 2))).toEqual([
+      'labels geometry in motion: the response geometry is 3 × 1 px, the settled 3 × 2',
+    ]);
+    const red = at(3, 2);
+    red.rgba[4] = 20;
+    expect(geometryMotionFaults(red, at(3, 2))).toEqual([
+      'labels geometry in motion: 1 px differ from the settled geometry by up to 10 codes, first at {"x":1,"y":0}',
+    ]);
+  });
+
+  it('T27 a record is one-surface iff its census is readable and shows one canvas, WebGL', () => {
+    expect(isOneSurface(record())).toBe(true);
+    expect(isOneSurface(record([], [canvas('webgl')]))).toBe(true);
+    for (const canvases of [
+      [canvas('webgl'), canvas('2d')],
+      [canvas('2d')],
+      [],
+      [canvas('webgl'), null],
+      [{ kind: 'webgl' }],
+    ])
+      expect(isOneSurface(record([], canvases))).toBe(false);
+    for (const t of [null, undefined, 0, 'x', {}, { canvases: 'webgl' }])
+      expect(isOneSurface(t)).toBe(false);
   });
 });
