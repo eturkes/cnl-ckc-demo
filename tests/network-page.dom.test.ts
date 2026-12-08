@@ -834,6 +834,35 @@ describe('P6 views', () => {
     ).toEqual(['s1:1']);
   });
 
+  it('P6.13 a guarded sentence keeps its scope note and boundaries control whatever the kinds', async () => {
+    await open();
+    tap(one('[data-relation="line:1"] [data-rule-control="r1:1"]'));
+    one('[data-action="network-open-boundaries"]');
+    tap(one('[data-kind-filter="recommendation"]'));
+    expect(network().getAttribute('data-rule')).toBe('r1:1');
+    expect(text(one('[data-rule-sentence]'))).toBe(TEXT['r1:1']);
+    one('[data-action="network-open-boundaries"]');
+  });
+
+  it('P6.13 a guarded sentence whose occurrences are statements alone keeps its scope note', async () => {
+    const asset = pageAsset();
+    await open(
+      {},
+      {
+        asset: {
+          ...asset,
+          occurrences: asset.occurrences.map((o) =>
+            o.bucket === 'shared' ? { ...o, guards: { ...o.guards, scope: "'g'" } } : o,
+          ),
+        },
+      },
+    );
+    select('naloxone');
+    tap(one('[data-statement="st:2"] [data-rule-control="s1:4"]'));
+    expect(network().getAttribute('data-rule')).toBe('s1:4');
+    one('[data-action="network-open-boundaries"]');
+  });
+
   it('P6.8 the full view counts the network and offers the most connected concepts', async () => {
     await open();
     view('full');

@@ -129,6 +129,21 @@ describe('M1 asset gate', () => {
       }),
     ).toBeNull();
   });
+
+  it('M1.5 makes no scene from a layout whose nodes or focus views name a concept the network lacks', () => {
+    const network = tiny();
+    const layout = tinyLayout(network);
+    const [node] = layout.nodes;
+    if (node === undefined) throw new Error('fixture layout');
+    const held = layout.focus['concept:acute-pain'] ?? [];
+    expect(held.length).toBeGreaterThan(0);
+    const focusGhost = {
+      ...layout,
+      focus: { ...layout.focus, 'concept:acute-pain': [...held, ['ghost', 1, 2] as const] },
+    };
+    expect(sceneOf(network, focusGhost)).toBeNull();
+    expect(sceneOf(network, { ...layout, nodes: [...layout.nodes, { ...node, id: 'ghost' }] })).toBeNull();
+  });
 });
 
 describe('M2 index', () => {
@@ -185,6 +200,28 @@ describe('M2 index', () => {
       'an occurrence document',
       (a: NetworkAsset) => ({ ...a, documents: a.documents.filter((d) => d.id !== 's1') }),
       /s1/u,
+    ],
+    [
+      'a coverage occurrence',
+      (a: NetworkAsset) => ({
+        ...a,
+        coverage: a.coverage.map((c) =>
+          c.document === 'r1' && c.sentence === 1
+            ? { ...c, occurrences: [...c.occurrences, 'r1:1#9@ref(9)'] }
+            : c,
+        ),
+      }),
+      /r1:1 .*r1:1#9@ref\(9\)/u,
+    ],
+    [
+      'an occurrence source',
+      (a: NetworkAsset) => ({
+        ...a,
+        occurrences: a.occurrences.map((o) =>
+          o.key === O.o2.key ? { ...o, sources: ['acute-pain', 'ghost'] } : o,
+        ),
+      }),
+      /r1:2#1@ref\(1\).*ghost/u,
     ],
   ] as const)('M2.1 refuses a dangling reference: %s', (_name, breakIt, message) => {
     expect(() => indexNetwork(breakIt(tiny()))).toThrow(NetworkDataError);
@@ -635,6 +672,8 @@ describe('M11 trace drawing', () => {
     });
     expect(canvasOf(spec, traced, scene)).toBeNull();
     expect(canvasOf(spec, traced, scene, null)).toBeNull();
+    // M8: every id handed over exists in the scene.
+    expect(canvasOf(spec, traced, scene, [...nodes, ['ghost', 1, 1]])).toBeNull();
   });
 
   it('M11.3 laid-out nodes change no other view', () => {
@@ -672,6 +711,20 @@ describe('M13 most connected', () => {
     expect(top(3)).toEqual(['acute-pain', 'follow-up', 'opioid-therapy']);
     expect(top(10)).toEqual(['acute-pain', 'follow-up', 'opioid-therapy', 'naloxone']);
     expect(top(0)).toEqual([]);
+  });
+
+  it('M13.1 breaks a tie by the label read as search reads it, case aside', () => {
+    const asset = tiny();
+    // follow-up and opioid-therapy hold two lines each; by code unit alone 'P' sorts before 'o'.
+    const index = indexNetwork({
+      ...asset,
+      concepts: asset.concepts.map((c) => (c.id === 'follow-up' ? { ...c, label: 'Pain clinic' } : c)),
+    });
+    expect(topConcepts(index, 3).map((c) => c.id)).toEqual([
+      'acute-pain',
+      'opioid-therapy',
+      'follow-up',
+    ]);
   });
 });
 
@@ -998,9 +1051,12 @@ describe('the shipped asset', () => {
     for (const line of shipped.lines)
       for (const end of new Set([line.source, line.target]))
         count.set(end, (count.get(end) ?? 0) + 1);
+    // M6's reading of a label: case aside, hyphens and runs of spaces as one space.
+    const read = (id: string): string =>
+      (label.get(id) ?? '').toLowerCase().replace(/[-\s]+/gu, ' ').trim();
     const label = new Map(shipped.concepts.map((c) => [c.id, c.label]));
     const want = [...count]
-      .sort(([a, n], [b, m]) => m - n || ((label.get(a) ?? '') < (label.get(b) ?? '') ? -1 : 1))
+      .sort(([a, n], [b, m]) => m - n || (read(a) < read(b) ? -1 : read(a) > read(b) ? 1 : 0))
       .map(([id]) => id);
     expect(topConcepts(index, 12).map((c) => c.id)).toEqual(want.slice(0, 12));
     expect(topConcepts(index, shipped.concepts.length)).toHaveLength(want.length);
