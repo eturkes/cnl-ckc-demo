@@ -630,12 +630,10 @@ variant alike.
   the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit. Timed + fidelity
   runs = `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7`; refuses while the NVIDIA driver is loaded).
   Session 12-08 = the `claude` launcher (GPT lanes + advisor); roster `.scratch/agents/roster.md` (none running).
-  k3u part 2 `8c2a200` green (run 48015917598, 20 jobs). Part 3 (GI-10: glref composites each paint group's union;
-  the band waives a missed solid only on a gap of R6 within 1 px, an undecided one `unresolved`; `k3u.md` `## Part 3`,
-  ruled by scientist-9 r1 + r2, reds `wip/k3u3-red` `82ff691`) = the commit after `8c2a200`, its gate `pnpm ci:gate
-  k3u3`. NEXT: k3u part 3b (`mnt5-stryker.md` `## k3u part 3`: property cases against independent oracles, Stryker A + B
-  rerun; the fan-ranking rescue, ruled by MAIN alone, joins the batch) → one consultant-16 message with every survivor MAIN ruled alone
-  (`mnt5-stryker.md` `## k3u`, `## k3u part 2` + `## k3u part 3`, GI-9's g5 rows included) → requalify (a 1152 cell runs
+  k3u part 3 `7c0ddba` green (run 48040951815, 20 jobs). Part 3b (oracle cases Q1–Q9 + K1–K4; Stryker A 315 killed, 59
+  survivors read equivalent, B 121 killed; `mnt5-stryker.md` `## k3u part 3b`) = the commit after `7c0ddba`, its gate
+  `pnpm ci:gate k3u3b`. NEXT: one consultant-16 message with every survivor MAIN ruled alone (`mnt5-stryker.md` `## k3u`,
+  `## k3u part 2`, `## k3u part 3b`; the fan-ranking rescue; GI-9's g5 rows V7–V21 + M6) → requalify (a 1152 cell runs
   well past 10 min: DPR 1's thin lines put most line pixels in the lattice's reach) + C0 both arms on `:7` with
   `--keep-traces` (spike tree `wip/g4d-spikes` `d509492` = sigma r2, rebased onto k3u's bytes) → C2 timed (host
   otherwise idle) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the advisor → `Decisions` → the g4d
@@ -680,7 +678,8 @@ variant alike.
   by step, rest observed or capped (capped = unresolved), non-vacuous controls, K5's fixed order, P1's drawn-canvas
   set, colour gold from `src/app.css`, cut runs partial, overlapping dots; caps, the continuous 0.25 px bound and
   cross-camera fan identity read `unmeasured` on every C0 verdict + become g4d unit contract rows; part 3 (GI-10) =
-  glref composites each paint group's union + the band waives a missed solid only on a gap of R6 (`## Part 3`); then one
+  glref composites each paint group's union + the band waives a missed solid only on a gap of R6 (`## Part 3`), its
+  readers held to independent oracles (`## Part 3b`); then one
   requalification (`--arm canvas` + `--arm glref`) on the panel display and the C0 of record on both spike arms.
 - [ ] g4d `kernel` WebGL geometry layer (user ruling): orientation first — a `researcher` per candidate
   (an own WebGL2 layer, sigma.js), the budget check for spikes (each spike implements the adapter

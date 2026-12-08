@@ -742,12 +742,13 @@ const stationary = (q, x, y) => {
   /** @param {number} t */
   const off = (t) => Math.hypot(mx - 2 * t * ax - t * t * bx, my - 2 * t * ay - t * t * by);
   const cuts = [0, 1];
+  // k3 = −|B″/2|² vanishes only with B″, and k2 with it: a straight curve's g is linear.
   if (k3 !== 0) {
     const disc = k2 * k2 - 3 * k1 * k3;
     if (disc >= 0)
       for (const t of [(-k2 - Math.sqrt(disc)) / (3 * k3), (-k2 + Math.sqrt(disc)) / (3 * k3)])
         if (t > 0 && t < 1) cuts.push(t);
-  } else if (k2 !== 0 && -k1 / (2 * k2) > 0 && -k1 / (2 * k2) < 1) cuts.push(-k1 / (2 * k2));
+  }
   cuts.sort((u, v) => u - v);
   /** @type {number[]} */
   const roots = [];
@@ -784,7 +785,7 @@ const stationary = (q, x, y) => {
  * @param {{ a: Point, c: Point, b: Point, h: number }} q @param {number} x @param {number} y
  * @returns {'in' | 'out' | 'edge'}
  */
-const quadraticHolds = (q, x, y) => {
+export const quadraticHolds = (q, x, y) => {
   const { roots, touch, off } = stationary(q, x, y);
   let edge = touch.some((t) => off(t) <= q.h + EDGE);
   for (const t of roots) {
@@ -802,7 +803,7 @@ const quadraticHolds = (q, x, y) => {
  *
  * @param {{ a: Point, c: Point, b: Point, h: number }} q @param {number} x @param {number} y
  */
-const quadraticDepth = (q, x, y) => {
+export const quadraticDepth = (q, x, y) => {
   const { roots, touch, off } = stationary(q, x, y);
   const near = Math.min(off(0), off(1), ...roots.map(off), ...touch.map(off));
   let depth = q.h - near;
@@ -968,12 +969,7 @@ export const bandCheck = (image, offset, groups, bg, exempt) => {
         gaps += 1;
         continue;
       }
-      const label =
-        read === 'floor'
-          ? 'unresolved'
-          : index === 0
-            ? 'background'
-            : (names[index - 1] ?? 'background');
+      const label = read === 'floor' ? 'unresolved' : (names[index - 1] ?? 'background');
       solid += 1;
       if (error > worst) {
         worst = error;

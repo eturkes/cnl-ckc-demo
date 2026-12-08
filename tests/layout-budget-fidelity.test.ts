@@ -28,7 +28,11 @@ import {
   legalFans,
   massFaults,
   massOf,
+  gapWithin,
   overlapCheck,
+  quadraticDepth,
+  quadraticHolds,
+  resolvedKeys,
   sdf,
   slabs,
   solidMisses,
@@ -4400,6 +4404,549 @@ describe('g4d K3 band waives a miss only on a gap of R6 within 1 px (k3u GI-10)'
   it('F64 a miss on the seam of two rectangles that only touch reads unresolved, never waived: no depth bound certifies a seam', () => {
     const b = read([rect(-5, -5, 0.5, 5), rect(0.5, -5, 5, 5)]);
     expect([verdict(b), b.gaps, Object.keys(b.by)]).toEqual(['unresolved', 0, ['unresolved']]);
+  });
+});
+
+// k3u part 3b: GI-10's readers against oracles of their own — R6's stroke read from its definition by dense
+// sampling, depth bounds probed around their point, gap searches over geometry built with its answer, and the
+// band's bookkeeping against a pixel count of its own.
+describe('k3u 3b the band and its gap search against independent oracles', () => {
+  type Quad = { a: Point; c: Point; b: Point; h: number };
+  type Prims = Parameters<typeof gridOf>[0];
+  const fg = [120, 131, 143];
+  const fill = [40, 160, 90];
+  const bg = [238, 241, 244];
+  const rect = (l: number, t: number, r: number, b: number) => ({
+    kind: 'polygon' as const,
+    p: [
+      { x: l, y: t },
+      { x: r, y: t },
+      { x: r, y: b },
+      { x: l, y: b },
+    ],
+  });
+  const on = (q: Quad, t: number): Point => ({
+    x: (1 - t) ** 2 * q.a.x + 2 * t * (1 - t) * q.c.x + t * t * q.b.x,
+    y: (1 - t) ** 2 * q.a.y + 2 * t * (1 - t) * q.c.y + t * t * q.b.y,
+  });
+  /** B′(t) / |B′(t)|, B′ linear in t, so read past both ends alike. */
+  const tangent = (q: Quad, t: number): Point => {
+    const x = (1 - t) * (q.c.x - q.a.x) + t * (q.b.x - q.c.x);
+    const y = (1 - t) * (q.c.y - q.a.y) + t * (q.b.y - q.c.y);
+    const n = Math.hypot(x, y);
+    return { x: x / n, y: y / n };
+  };
+  /** B(t) moved `s` along the normal and `u` along the tangent. */
+  const off = (q: Quad, t: number, s: number, u = 0): Point => {
+    const p = on(q, t);
+    const d = tangent(q, t);
+    return { x: p.x - s * d.y + u * d.x, y: p.y + s * d.x + u * d.y };
+  };
+  /**
+   * R6's stroke from its definition — the closed normal segments ±h along B(t), t ∈ [0, 1] — read by
+   * sampling (x, y)'s offset along the tangent 2048 times and bisecting each sign change. Null where two
+   * roots could hide between samples (a dip of the offset short of zero within the sampling's own steps) or
+   * where (x, y) lies within 1e-7 px of deciding.
+   */
+  const inStroke = (q: Quad, x: number, y: number): boolean | null => {
+    const N = 2048;
+    const margin = 1e-7;
+    // Unnormalized: B′ never vanishes, so the sign is the offset's and the dip guard scales with it.
+    const f = (t: number) => {
+      const p = on(q, t);
+      return (
+        (x - p.x) * ((1 - t) * (q.c.x - q.a.x) + t * (q.b.x - q.c.x)) +
+        (y - p.y) * ((1 - t) * (q.c.y - q.a.y) + t * (q.b.y - q.c.y))
+      );
+    };
+    const v = Array.from({ length: N + 1 }, (_, i) => f(i / N));
+    const at = (i: number) => v[i] ?? NaN;
+    if (Math.abs(at(0)) < margin || Math.abs(at(N)) < margin) return null;
+    let near = Infinity;
+    for (let i = 0; i < N; i++) {
+      const u = at(i);
+      const w = at(i + 1);
+      if (Math.sign(u) !== Math.sign(w)) {
+        let lo = i / N;
+        let hi = (i + 1) / N;
+        for (let k = 0; k < 60; k++) {
+          const mid = (lo + hi) / 2;
+          if (Math.sign(f(mid)) === Math.sign(u)) lo = mid;
+          else hi = mid;
+        }
+        const p = on(q, (lo + hi) / 2);
+        near = Math.min(near, Math.hypot(x - p.x, y - p.y));
+      } else if (
+        i > 0 &&
+        Math.sign(at(i - 1)) === Math.sign(u) &&
+        Math.abs(u) <= Math.min(Math.abs(at(i - 1)), Math.abs(w)) &&
+        Math.abs(u) < 2 * Math.max(Math.abs(u - at(i - 1)), Math.abs(w - u)) + margin
+      )
+        return null;
+    }
+    return Math.abs(near - q.h) < margin ? null : near < q.h;
+  };
+  const num = (lo: number, hi: number) =>
+    fc.integer({ min: Math.round(lo * 1000), max: Math.round(hi * 1000) }).map((i) => i / 1000);
+  const point = (r: number) => fc.record({ x: num(-r, r), y: num(-r, r) });
+  const whole = (r: number) =>
+    fc.record({ x: fc.integer({ min: -r, max: r }), y: fc.integer({ min: -r, max: r }) });
+  /** B′ never near zero: no cusp. */
+  const regular = (q: Quad) =>
+    Array.from({ length: 101 }, (_, i) => i / 100).every(
+      (t) =>
+        Math.hypot(
+          (1 - t) * (q.c.x - q.a.x) + t * (q.b.x - q.c.x),
+          (1 - t) * (q.c.y - q.a.y) + t * (q.b.y - q.c.y),
+        ) > 0.5,
+    );
+  /** Any regular quadratic, bends tighter than its half width included, or a straight one: its control point at the chord's midpoint exactly. */
+  const anyQuad: fc.Arbitrary<Quad> = fc
+    .oneof(
+      fc.record({ a: point(30), c: point(30), b: point(30), h: num(0.3, 4) }),
+      fc
+        .record({ a: whole(30), b: whole(30), h: num(0.3, 4) })
+        .map(({ a, b, h }) => ({ a, c: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, b, h })),
+    )
+    .filter(regular);
+  /** A mild bend, R6's kind: a 20–80 px chord, the control point within a quarter span of its midpoint. */
+  const mildQuad: fc.Arbitrary<Quad> = fc
+    .record({
+      x: num(-20, 20),
+      y: num(-20, 20),
+      span: num(20, 80),
+      turn: num(0, 2 * Math.PI),
+      sag: num(-0.25, 0.25),
+      lean: num(-0.2, 0.2),
+      h: num(0.3, 3),
+    })
+    .map(({ x, y, span, turn, sag, lean, h }) => {
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      const at = (u: number, v: number) => ({ x: x + u * c - v * s, y: y + u * s + v * c });
+      return { a: at(0, 0), c: at(span * (0.5 + lean), span * sag), b: at(span, 0), h };
+    });
+  const gap = (prims: Prims, x: number, y: number) =>
+    gapWithin(gridOf(prims, 1, { left: x - 3, top: y - 3, right: x + 3, bottom: y + 3 }), x, y);
+
+  it('3b Q1 quadraticHolds reads every regular quadratic as R6 defines its stroke: near the line, past its ends and across its bend', () => {
+    const seen = { in: 0, out: 0 };
+    holds(
+      fc.property(
+        anyQuad,
+        num(-0.15, 1.15),
+        num(-2, 2),
+        num(-1, 1),
+        num(0, 1),
+        num(0, 1),
+        fc.boolean(),
+        (q, t, s, u, fx, fy, far) => {
+          // Near: B(t) moved up to 2h across the line and h along it. Far: anywhere in its box grown by h + 2.
+          const xs = [q.a.x, q.c.x, q.b.x];
+          const ys = [q.a.y, q.c.y, q.b.y];
+          const grow = q.h + 2;
+          const p = far
+            ? {
+                x: Math.min(...xs) - grow + fx * (Math.max(...xs) - Math.min(...xs) + 2 * grow),
+                y: Math.min(...ys) - grow + fy * (Math.max(...ys) - Math.min(...ys) + 2 * grow),
+              }
+            : off(q, t, s * q.h, u * q.h);
+          const want = inStroke(q, p.x, p.y);
+          fc.pre(want !== null);
+          seen[want ? 'in' : 'out'] += 1;
+          return quadraticHolds(q, p.x, p.y) === (want ? 'in' : 'out');
+        },
+      ),
+    );
+    expect(Math.min(seen.in, seen.out)).toBeGreaterThan(25);
+  });
+
+  it('3b Q1b on hairpins tighter than h, up to three normals through a point, quadraticHolds still reads R6', () => {
+    const hairpin: fc.Arbitrary<Quad> = fc
+      .record({
+        x: num(-20, 20),
+        y: num(-20, 20),
+        L: num(0.3, 4),
+        k: num(1, 20),
+        lean: num(-1, 1),
+        turn: num(0, 2 * Math.PI),
+        h: num(0.3, 4),
+      })
+      .map(({ x, y, L, k, lean, turn, h }) => {
+        const [c, s] = [Math.cos(turn), Math.sin(turn)];
+        const at = (u: number, v: number) => ({ x: x + u * c - v * s, y: y + u * s + v * c });
+        return { a: at(-L, k), c: at(lean * L, -k), b: at(L, k), h };
+      })
+      .filter(regular);
+    const seen = { in: 0, out: 0 };
+    holds(
+      fc.property(
+        hairpin,
+        num(-0.15, 1.15),
+        num(-2, 2),
+        num(-1, 1),
+        num(0, 1),
+        num(0, 1),
+        fc.boolean(),
+        (q, t, s, u, fx, fy, far) => {
+          const xs = [q.a.x, q.c.x, q.b.x];
+          const ys = [q.a.y, q.c.y, q.b.y];
+          const grow = q.h + 1;
+          const p = far
+            ? {
+                x: Math.min(...xs) - grow + fx * (Math.max(...xs) - Math.min(...xs) + 2 * grow),
+                y: Math.min(...ys) - grow + fy * (Math.max(...ys) - Math.min(...ys) + 2 * grow),
+              }
+            : off(q, t, s * q.h, u * q.h);
+          const want = inStroke(q, p.x, p.y);
+          fc.pre(want !== null);
+          seen[want ? 'in' : 'out'] += 1;
+          return quadraticHolds(q, p.x, p.y) === (want ? 'in' : 'out');
+        },
+      ),
+    );
+    expect(Math.min(seen.in, seen.out)).toBeGreaterThan(25);
+  });
+
+  it("3b Q2 a point on an end's normal is inside within h, outside past it or behind the end: the closed segment at t = 0", () => {
+    // B′(0) runs along x, so the point's offset along it is exactly 0 on the end's normal.
+    const q = { a: { x: 0, y: 0 }, c: { x: 10, y: 0 }, b: { x: 20, y: 7 }, h: 2 };
+    expect([
+      quadraticHolds(q, 0, 1.5),
+      quadraticHolds(q, 0, -1.5),
+      quadraticHolds(q, 0, 2.5),
+      quadraticHolds(q, -0.001, 1.5),
+    ]).toEqual(['in', 'in', 'out', 'out']);
+    // Exactly h off — on the end's normal, and on a straight line's midpoint normal — is within EDGE of deciding.
+    const flat = { a: { x: 0, y: 0 }, c: { x: 10, y: 0 }, b: { x: 20, y: 0 }, h: 2 };
+    expect([quadraticHolds(q, 0, 2), quadraticHolds(flat, 10, 2)]).toEqual(['edge', 'edge']);
+  });
+
+  it("3b Q2c a point only the curve's extension past its end reaches along a normal lies outside", () => {
+    // A critical point of the offset past t = 1 bounds no root of R6's own: the extension's normal at t ≈ 1.025
+    // passes 3.46 px from the point, inside h, while no normal over [0, 1] passes through it (probe750).
+    const q = {
+      a: { x: 0.29, y: 1.29 },
+      c: { x: -0.45, y: -0.74 },
+      b: { x: 0.93, y: -0.94 },
+      h: 3.88,
+    };
+    expect([quadraticHolds(q, 1.37, 2.49), inStroke(q, 1.37, 2.49)]).toEqual(['out', false]);
+  });
+
+  it('3b Q2b at the centre of curvature of a bend tighter than h, where two normals merge, the point never reads outside', () => {
+    // y = αx² as a quadratic over x ∈ [−L, L]; the point sits ρ(x0) < h along x0's normal, R6 inside.
+    const reads = [
+      [1, 0.45, 0.3, 3],
+      [2, 0.3, 0.2, 2],
+      [1, 0.45, -0.3, 3],
+    ].map(([alpha = 0, L = 0, x0 = 0, h = 0]) => {
+      const k = alpha * L * L;
+      const q = { a: { x: -L, y: k }, c: { x: 0, y: -k }, b: { x: L, y: k }, h };
+      const m = 2 * alpha * x0;
+      const n = Math.hypot(1, m);
+      const rho = (1 + m * m) ** 1.5 / (2 * alpha);
+      return quadraticHolds(q, x0 - (m / n) * rho, alpha * x0 * x0 + rho / n);
+    });
+    expect(reads.filter((r) => r === 'out')).toEqual([]);
+  });
+
+  it('3b Q3 quadraticDepth bounds depth soundly on any regular quadratic: every point within it lies inside', () => {
+    let deep = 0;
+    holds(
+      fc.property(anyQuad, num(0, 1), num(-1, 1), num(-0.5, 0.5), (q, t, s, u) => {
+        const p = off(q, t, s * q.h, u * q.h);
+        const depth = quadraticDepth(q, p.x, p.y);
+        fc.pre(depth > 1e-3);
+        deep += 1;
+        const ring = Array.from({ length: 8 }, (_, k) => ({
+          x: p.x + 0.98 * depth * Math.cos((k * Math.PI) / 4),
+          y: p.y + 0.98 * depth * Math.sin((k * Math.PI) / 4),
+        }));
+        return [p, ...ring].every((r) => inStroke(q, r.x, r.y) !== false);
+      }),
+    );
+    expect(deep).toBeGreaterThan(100);
+  });
+
+  it("3b Q4 on a mild bend, R6's kind, the bound is tight: a point 3 % past it lies outside", () => {
+    // Directions by bit-reversed index, so the outside arc turns up within a few reads.
+    const ring = Array.from({ length: 256 }, (_, k) => {
+      let r = 0;
+      for (let b = 0; b < 8; b++) r |= ((k >> b) & 1) << (7 - b);
+      return (2 * Math.PI * r) / 256;
+    });
+    holds(
+      fc.property(mildQuad, num(0, 1), num(-1, 1), num(-0.5, 0.5), (q, t, s, u) => {
+        const p = off(q, t, s * q.h, u * q.h);
+        const depth = quadraticDepth(q, p.x, p.y);
+        fc.pre(depth > 1e-3);
+        const r = 1.03 * depth + 1e-6;
+        return ring.some(
+          (a) => inStroke(q, p.x + r * Math.cos(a), p.y + r * Math.sin(a)) === false,
+        );
+      }),
+    );
+  });
+
+  it('3b Q5 gapWithin finds a slit between straight shapes exactly when its near edge lies within 1 px, in any direction, at any position', () => {
+    const seen = { gap: 0, none: 0 };
+    holds(
+      fc.property(
+        num(0, 64),
+        num(0, 64),
+        num(0, 2 * Math.PI),
+        fc.oneof(num(0, 0.99), num(1.01, 1.45)),
+        num(0.01, 0.1),
+        fc.boolean(),
+        fc.boolean(),
+        (x, y, turn, delta, w, nearStroke, farStroke) => {
+          const [c, s] = [Math.cos(turn), Math.sin(turn)];
+          const at = (u: number, v: number) => ({ x: x + u * c - v * s, y: y + u * s + v * c });
+          // One shape across v ∈ [v0, v1], 8 px long: a polygon, or a stroke along its centreline.
+          const across = (v0: number, v1: number, stroke: boolean): Prims[number] =>
+            stroke
+              ? {
+                  kind: 'stroke',
+                  a: at(-4, (v0 + v1) / 2),
+                  b: at(4, (v0 + v1) / 2),
+                  h: (v1 - v0) / 2,
+                }
+              : { kind: 'polygon', p: [at(-4, v0), at(4, v0), at(4, v1), at(-4, v1)] };
+          const want = delta < 1 ? 'gap' : 'none';
+          seen[want] += 1;
+          const prims = [
+            across(delta - 4, delta, nearStroke),
+            across(delta + w, delta + w + 4, farStroke),
+          ];
+          return gap(prims, x, y) === want;
+        },
+      ),
+    );
+    expect(Math.min(seen.gap, seen.none)).toBeGreaterThan(40);
+  });
+
+  it("3b Q5b across overlapping shapes, whose own depths understate the union's, the search finds the slit exactly when it lies within 1 px", () => {
+    const seen = { gap: 0, none: 0 };
+    holds(
+      fc.property(
+        num(0, 64),
+        num(0, 64),
+        num(0, 2 * Math.PI),
+        fc.oneof(num(0.3, 0.99), num(1.01, 1.4)),
+        num(0.01, 0.1),
+        num(0.05, 0.6),
+        num(0, 1),
+        (x, y, turn, delta, w, split, overlap) => {
+          const [c, s] = [Math.cos(turn), Math.sin(turn)];
+          const at = (u: number, v: number) => ({ x: x + u * c - v * s, y: y + u * s + v * c });
+          const across = (v0: number, v1: number) => ({
+            kind: 'polygon' as const,
+            p: [at(-4, v0), at(4, v0), at(4, v1), at(-4, v1)],
+          });
+          // The near side = two shapes overlapping between v0 and v1, both short of the slit: the point's own
+          // depth (v1) understates the union's (delta), so the search runs and must certify the rest.
+          const v0 = split * delta;
+          const v1 = v0 + 0.02 + overlap * (delta - v0 - 0.04);
+          const want = delta < 1 ? 'gap' : 'none';
+          seen[want] += 1;
+          const prims = [across(-4, v1), across(v0, delta), across(delta + w, delta + w + 4)];
+          return gap(prims, x, y) === want;
+        },
+      ),
+    );
+    expect(Math.min(seen.gap, seen.none)).toBeGreaterThan(40);
+  });
+
+  it("3b Q6 inside one mild bend, gapWithin finds R6's outside exactly when the stroke's side or an end lies within 1 px", () => {
+    const seen = { gap: 0, none: 0 };
+    holds(
+      fc.property(mildQuad, num(0, 1), num(-1, 1), (q, t, s) => {
+        // Built with its answer: the point sits s·h off B(t) along t's normal, so its side lies h(1 − |s|)
+        // away; each butt end cuts across its end's tangent.
+        const p = off(q, t, s * q.h);
+        const [t0, t1] = [tangent(q, 0), tangent(q, 1)];
+        const reach = Math.min(
+          q.h * (1 - Math.abs(s)),
+          (p.x - q.a.x) * t0.x + (p.y - q.a.y) * t0.y,
+          (q.b.x - p.x) * t1.x + (q.b.y - p.y) * t1.y,
+        );
+        fc.pre(reach > 0 && Math.abs(reach - 1) > 0.01);
+        const want = reach < 1 ? 'gap' : 'none';
+        seen[want] += 1;
+        return gap([curveOf(q.a, q.c, q.b, q.h)], p.x, p.y) === want;
+      }),
+    );
+    expect(Math.min(seen.gap, seen.none)).toBeGreaterThan(20);
+  });
+
+  it('3b Q7 a seam no depth bound certifies reads floor, past the cell budget or down at the floor cell size; a slit beside it reads gap', () => {
+    // 0.99995 px off, 0.02 px of seam inside the disc outruns GAP_BUDGET; 0.999995 px off, 0.006 px of it
+    // reaches GAP_FLOOR first.
+    const seam = (d: number) => [rect(-5, -5, 5, 0.5 + d), rect(-5, 0.5 + d, 5, 5)];
+    const slit = [rect(-5, -5, 5, 1.49995), rect(-5, 1.5, 5, 5)];
+    expect([
+      gap(seam(0.99995), 0.5, 0.5),
+      gap(seam(0.999995), 0.5, 0.5),
+      gap(slit, 0.5, 0.5),
+    ]).toEqual(['floor', 'floor', 'gap']);
+  });
+
+  it('3b Q8 the band counts each miss once by its own solid, and solidMisses with its rescue keeps exactly what the band keeps, at any offset', () => {
+    const seen = { gaps: 0, edge: 0, care: 0, background: 0, exact: 0 };
+    holds(
+      fc.property(
+        fc.record({
+          W: fc.integer({ min: 3, max: 6 }),
+          H: fc.integer({ min: 3, max: 6 }),
+          ox: fc.integer({ min: -10, max: 60 }),
+          oy: fc.integer({ min: -10, max: 60 }),
+        }),
+        fc.record({
+          fx: num(0.2, 0.8),
+          fy: num(0.2, 0.8),
+          turn: num(0, 2 * Math.PI),
+          w: num(0.01, 0.1),
+          long: num(1, 5),
+          second: fc.boolean(),
+          gx: num(0, 1),
+          gy: num(0, 1),
+        }),
+        fc.array(fc.integer({ min: 0, max: 4 }), { minLength: 36, maxLength: 36 }),
+        fc.array(fc.integer({ min: 0, max: 4 }), { minLength: 36, maxLength: 36 }),
+        ({ W, H, ox, oy }, { fx, fy, turn, w, long, second, gx, gy }, paint, skip) => {
+          // The edge group: two shapes split by a slit thinner than the gold lattice sees, across the image.
+          const [c, s] = [Math.cos(turn), Math.sin(turn)];
+          const [cx, cy] = [ox + fx * W, oy + fy * H];
+          const at = (u: number, v: number) => ({ x: cx + u * c - v * s, y: cy + u * s + v * c });
+          const across = (v0: number, v1: number) => ({
+            kind: 'polygon' as const,
+            p: [at(-long, v0), at(long, v0), at(long, v1), at(-long, v1)],
+          });
+          const [gl, gt] = [ox + gx * (W - 3), oy + gy * (H - 3)];
+          const groups = [
+            { name: 'edge', colour: fg, prims: [across(-6, 0), across(w, w + 6)] },
+            ...(second
+              ? [{ name: 'care', colour: fill, prims: [rect(gl, gt, gl + 3.4, gt + 3.4)] }]
+              : []),
+          ];
+          const offset = { x: ox, y: oy };
+          const solid = solidsOf(W, H, offset, groups);
+          const colours = [bg, ...groups.map((g) => g.colour)];
+          const names = ['background', 'edge', 'care'] as const;
+          const exempt = Uint8Array.from({ length: W * H }, (_, k) => (skip[k] === 0 ? 1 : 0));
+          const rgba = new Uint8Array(4 * W * H);
+          const count = { background: 0, edge: 0, care: 0, graded: 0 };
+          for (let k = 0; k < W * H; k++) {
+            const want = solid[k] ?? -1;
+            const [r = 0, g = 0, b = 0] = colours[Math.max(want, 0)] ?? bg;
+            // Exact, 1 code off (within the band's tolerance), 2 codes off, another solid's colour, black.
+            const shown = [
+              [r, g, b],
+              [r + (r > 127 ? -1 : 1), g, b],
+              [r, g + (g > 127 ? -2 : 2), b],
+              colours[(Math.max(want, 0) + 1) % colours.length] ?? bg,
+              [0, 0, 0],
+            ][paint[k] ?? 0] ?? [r, g, b];
+            rgba.set([...shown, 255], 4 * k);
+            if (want < 0 || exempt[k] === 1) continue;
+            count.graded += 1;
+            const error = Math.max(...[r, g, b].map((v, i) => Math.abs((shown[i] ?? 0) - v)));
+            const name = names[want];
+            if (error > BOUNDS.band && name !== undefined) count[name] += 1;
+          }
+          const image = { width: W, height: H, rgba };
+          const band = bandCheck(image, offset, groups, bg, exempt);
+          const n = (label: string) => band.by[label]?.n ?? 0;
+          seen.gaps += band.gaps;
+          seen.edge += n('edge');
+          seen.care += n('care');
+          seen.background += n('background');
+          seen.exact += band.solid;
+          return (
+            n('background') === count.background &&
+            n('care') === count.care &&
+            n('edge') + n('unresolved') + band.gaps === count.edge &&
+            band.unresolved === n('unresolved') &&
+            band.over === count.background + count.care + n('edge') + n('unresolved') &&
+            band.solid + band.gaps === count.graded &&
+            solidMisses(image, colours, solid, exempt, { offset, groups }) === band.over
+          );
+        },
+      ),
+    );
+    expect(Object.values(seen).every((v) => v > 0)).toBe(true);
+  });
+
+  it('3b Q9 resolvedKeys leaves out exactly the misses filed unresolved', () => {
+    // Pixel 0 sits on two rectangles' touching seam, pixel 2 two px inside the right one.
+    const image = {
+      width: 3,
+      height: 1,
+      rgba: Uint8Array.from([...bg, 255, ...fg, 255, ...bg, 255]),
+    };
+    const band = bandCheck(
+      image,
+      { x: 0, y: 0 },
+      [{ name: 'edge', colour: fg, prims: [rect(-5, -5, 0.5, 5), rect(0.5, -5, 8, 5)] }],
+      bg,
+    );
+    expect([[...band.keys].sort(([a], [b]) => a - b), resolvedKeys(band)]).toEqual([
+      [
+        [0, 'unresolved'],
+        [2, 'edge'],
+      ],
+      [2],
+    ]);
+  });
+});
+
+describe('k3u 3b the C0 verdict and control reads keep unresolved misses apart', () => {
+  const clean = { name: 'fit', phase: 0, faults: [], off: new Set<number>() };
+  const planted = (faults: string[]) => ({
+    name: 'fit',
+    phase: 0,
+    faults,
+    marks: new Map(faults.map((f) => [f, [7]])),
+  });
+  const open = 'band unresolved: 1 solid pixels off by up to 2 codes';
+
+  it('3b K1 a capped case is capped alone, whatever its faults: never also undecided', () => {
+    const capped = { faults: [open], rest: 'capped' as const };
+    expect(c0Verdict([capped], 0)).toEqual({
+      verdict: 'inconclusive',
+      failed: [],
+      capped: [capped],
+      undecided: [],
+    });
+  });
+
+  it('3b K2 unresolved misses make a control vacuous only as a legal positive, and only when they are all it adds', () => {
+    expect([
+      gradeControl({ expect: '^band ', cases: [planted([open])] }, [clean]).vacuous,
+      gradeControl({ expect: null, cases: [planted([open, 'band edge: 3 solid pixels'])] }, [clean])
+        .vacuous,
+    ]).toEqual([[], []]);
+  });
+
+  it('3b K3 among faulted fans the fewest resolved faults rank first, then the fewest faults, in either order; the first faultless one wins', () => {
+    const three = { faults: [open, open, 'band edge: 1 solid pixels off'] };
+    const two = { faults: ['band edge: 1 solid pixels off', open] };
+    const none = { faults: [] };
+    const again = { faults: [] };
+    expect([bestGold([three, two]), bestGold([two, three])]).toEqual([two, two]);
+    expect(bestGold([three, none, again])).toBe(none);
+  });
+
+  it('3b K4 the verdict line names every undecided case, comma-separated', () => {
+    expect(
+      c0Summary([{}, {}, {}], {
+        failed: [],
+        capped: [],
+        undecided: [{ name: 'fit' }, { name: 'zoom2' }],
+      }),
+    ).toBe(
+      `1/3 cases within K3's bounds; band unresolved: fit, zoom2; unmeasured: ${K3_UNMEASURED.join('; ')}`,
+    );
   });
 });
 

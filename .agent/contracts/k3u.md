@@ -192,6 +192,15 @@ case pins the grader as it stands, base-green by design: a firing record, uncred
 - **Cases** (`tests/layout-budget-fidelity.test.ts`): F59–F65; GI-10's `c0Verdict`, control and `bestGold` cases;
   F56–F58, B1 and tester-15's blind suite unchanged and green.
 
+## Part 3b (the GI-10 readers against independent oracles)
+
+- Cases "k3u 3b" Q1–Q9 + K1–K4 (`tests/layout-budget-fidelity.test.ts`): R6's stroke read from its definition,
+  depth bounds probed around their point, gap searches over geometry built with its answer, the band's counts against
+  a pixel count of its own, and the verdict reads' unresolved arms. Oracles + kills → `mnt5-stryker.md`
+  `## k3u part 3b`; its 59 survivors, read equivalent by MAIN, ride consultant-16's batch.
+- Behaviour-preserving cuts on the way: `stationary`'s straight-curve `else if`, `bandCheck`'s `index === 0` label
+  arm, `bestGold`'s `find`; `quadraticHolds` + `quadraticDepth` exported for the cases.
+
 ## Red witnesses
 
 - P1: `wt/tester-15` `d13af31`, `pnpm exec vitest run tests/layout-budget-fidelity.blind.test.ts` → 3
@@ -220,3 +229,6 @@ case pins the grader as it stands, base-green by design: a firing record, uncred
   `[1,1,1]`, the `c0Verdict`, control `[0,0,1,0]` and `bestGold` cases, each an assertion; `4397d24` (+ the rejected
   chord-only band), `-t 'F62'` → 1 failed, `['waived','waived']`. The glref repair's red = `devcut/glref-375.log`
   (scenes 5/30, 25–29 codes; `## Development cuts (part 2)`).
+- Part 3b: every case passes on part 3's bytes by design (the part 3 readers against oracles of their own); credit =
+  `pnpm stryker` (`mnt5-stryker.md` `## k3u part 3b`). Q2c is probe750's input: on the `750:22` mutant
+  `quadraticHolds` reads `'in'` (`.scratch/g4c/k3u3b/red2c.mjs`).

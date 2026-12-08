@@ -1609,3 +1609,43 @@ missed background solid (the `index > 0` survivor) — reruns A and B, and rules
 | `tools/layout-budget/k3.mjs:167:23` | ConditionalExpression | "false" | Survived |
 | `tools/layout-budget/k3.mjs:168:58` | ArithmeticOperator | "a.faults.length + b.faults.length" | NoCoverage |
 | `tools/layout-budget/k3.mjs:189:466` | StringLiteral | "\"\"" | Survived |
+
+## k3u part 3b — the GI-10 readers against independent oracles
+
+Runs alone over `tests/layout-budget-fidelity.test.ts` (`.scratch/g4c/k3u3b/run.sh`, `runA2.sh`, logs beside them), on
+the part 3b bytes. Three dead branches went first, each behaviour-preserving: `stationary`'s straight-curve `else if`
+(k3 = −|B″/2|² vanishes only with B″, and k2 with it), `bandCheck`'s `index === 0` label arm (`names[-1]` is
+undefined → `'background'`), `bestGold`'s `find` (a faultless gold sorts first; `sort` is stable).
+
+- **A** — `STRYKER_TESTNAME='GI-10|3b Q'`, `STRYKER_MUTATE` = part 3's line set: Killed 315, Survived 60, NoCoverage 3,
+  Timeout 54 (uncredited); part 3 read 217 / 146 / 66 / 29. Then `-t '3b Q2c'` over `fidelity.mjs:750` kills
+  `750:22` `t < 1` → `true`: a critical point of the offset past t = 1 bisected into a root of the curve's extension
+  (`.scratch/g4c/k3u3b/probe750.mjs`, 1 input in 400,000 hairpins; pinned as Q2c).
+- **B** — `STRYKER_TESTNAME='GI-10|P6|P7|k3u every C0|3b K'`, `STRYKER_MUTATE` = part 3's `k3.mjs` line set: Killed 121,
+  Survived 0.
+
+The 3b cases pass on part 3's bytes by design, so their credit is these kills. Oracles: Q1 + Q1b `quadraticHolds`
+against R6's normals sampled 2048 times and bisected (any regular quadratic; hairpins tighter than h, up to three
+normals); Q2, Q2b, Q2c pinned points (an end's normal, exactly h off, a tight bend's centre of curvature, the extension
+past an end); Q3 + Q4 `quadraticDepth` sound on any regular quadratic and within 3 % on a mild bend; Q5, Q5b, Q6
+`gapWithin` against geometry built with its answer (a slit between straight shapes; overlapping near shapes whose own
+depths understate the union's, so the search runs and certifies; one mild bend); Q7 one seam past `GAP_BUDGET`, one
+down to `GAP_FLOOR`; Q8 the band's per-solid counts against a pixel count of its own, `solidMisses` with its rescue =
+the band's `over`; Q9 `resolvedKeys`; K1–K4 `c0Verdict`, `gradeControl`, `bestGold`, `c0Summary`.
+
+Survivors (59: A's 63 less `750:22` `true`), read by MAIN alone; the non-author ruling rides consultant-16's batch:
+
+| id | site | replacement | reading |
+| --- | --- | --- | --- |
+| T1 | fidelity.mjs:526:11 ×8, 527:11 ×2, 528:11 ×2, 529:11 ×2 `near`; 524:98 (NoCoverage) | the box filter → `true`, open bounds, `\|\|`; an empty cell's list | equivalent: a superset of the cell's atoms adds only primitives beyond reach, whose exact reading is outside and whose depth is negative; a gap question asks a point inside its group, within reach of a filed atom, so no queried cell is empty |
+| T2 | 658:32, 662:34, 669:19; 670:30 (NoCoverage) `solidMisses` | `at` → `{}`; the region → `{}`; `p <= solid.length`; `?? +1` | equivalent: without a rescue `at` is never read; an empty region files every atom (a superset, as T1); the extra index reads undefined → −1, skipped; inside the loop `solid[p]` is never undefined |
+| T3 | 746:7 → `true`; 748:9 → `true`, `> 0` | g′'s roots taken on a straight curve, on a negative discriminant, without its double root | equivalent: k3 = 0 gives t = −0/0, a negative discriminant √ of it, both NaN, which fails `t > 0`; a double root of g′ is an inflection of g, no extremum, so no interval gains a second root |
+| T4 | 750:13 `>= 0`, 750:22 `<= 1` | the cut's bounds closed | equivalent: a root exactly at 0 or 1 repeats a cut already listed |
+| T5 | 761:32, 761:45 (speed); 762:11 `<`, 762:12 → `false`, 762:35 `*`; 790:32 → `true`, `<`, `q.h - EDGE` | the tangency arm's speed, threshold and edge read | equivalent up to a null set: each moves which points within EDGE × speed of a tangency read `touch`, or reads every touch as `edge`; Q2b's points stay `edge`; `speed` is never 0 on a regular curve |
+| T6 | 768:19, 769:19, 769:32, 769:47, 770:21, 772:11 (bisection) | `<=`, the exact-zero skips → `false`, 101 steps | equivalent: each differs only where g is exactly 0 at a bracket or a midpoint — a root already listed, or reached either way |
+| T7 | 793:9 `<=`, 794:9 `<` | EDGE's own bounds | equivalent: d exactly ±EDGE, a null set |
+| T8 | 815:9 → `true` | `cut !== null` | equivalent: `cutAt` returns null only for a curve of no length, which no regular quadratic is |
+| T9 | 829:77 `>=` | `sdf > EDGE` → `>=` | equivalent: a point exactly EDGE off |
+| T10 | 871:26 `+sdf`; 876:9 `>`; 882:9 `>= R`; 883:9 → `false`, `<=`; 885:9 → `true`, `>=`; 885:23 `< R`; 887:9 → `false`, `>`, `+d`; 887:32 `>`; 888:9 → `false`, `<`; 888:25 `{}` | the search's prunes, certificates, budget and floor at their bounds or off | equivalent in verdict: each prunes or certifies less, or stops one cell later — slower, or past the budget `floor` as before (Q7's floor-size seam then reads floor by the budget); no cell centre or nearest point lies exactly on the circle up to rounding (dyadic a² + b² = 4ᵏ only with a or b = 0, and no cell reaches past the root square); straight shapes' chordal and exact depths agree |
+| T11 | 910:9 → `true`, 911:21, 912:7; 911:41 (NoCoverage) | `gapReader`'s cache | equivalent: a grid rebuilt per question reads the same; k is always a group's index |
+| T12 | 967:80 `''` | `'none'` → `''` | equivalent: `bandCheck` reads `''` as it reads `'none'`, neither a gap nor unresolved |

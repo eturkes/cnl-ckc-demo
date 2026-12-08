@@ -163,10 +163,8 @@ export const gradeControl = (control, cleans) => {
 export const bestGold = (golds) => {
   /** @param {G} g */
   const decided = (g) => g.faults.filter((f) => !f.startsWith('band unresolved: ')).length;
-  return (
-    golds.find((g) => g.faults.length === 0) ??
-    [...golds].sort((a, b) => decided(a) - decided(b) || a.faults.length - b.faults.length)[0]
-  );
+  // A gold with no fault sorts first; the sort is stable, so the first such in option order.
+  return [...golds].sort((a, b) => decided(a) - decided(b) || a.faults.length - b.faults.length)[0];
 };
 
 /** The C0 predicates no capture here measures (`.agent/contracts/k3u.md` `Unmeasured`): named on every verdict line. */
