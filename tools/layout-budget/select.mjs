@@ -94,6 +94,9 @@ export const pairedContrasts = (
   return { ratios, contrasts };
 };
 
+/** @param {readonly string[]} c2Arms @returns {string[]} the two-layer preference order K5 reads */
+export const k5Prefer = (c2Arms) => [...c2Arms];
+
 /**
  * The K5 choice among arms that passed every required budget (`qualifiers`). `prefer` orders the
  * two-layer arms (own WebGL2 before sigma.js); `oneSurface` names arms that composite the label sheet

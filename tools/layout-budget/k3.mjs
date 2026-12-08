@@ -77,6 +77,15 @@ export const offNear = (keys, width, tip, reach) =>
 /** Graded phases, then the held-out ones (K3b). */
 export const PHASES = Object.freeze([0, 0.5, 0.25, 0.75]);
 
+/**
+ * A development cut of a fidelity run, never a qualification: the scenes alone, one theme, some views.
+ *
+ * @param {{ scenesOnly: boolean, theme: string | undefined, views: readonly string[] | undefined, viewports: readonly string[] }} cut
+ * @returns {boolean}
+ */
+export const fidelityPartial = ({ scenesOnly, theme, views }) =>
+  scenesOnly || theme !== undefined || views !== undefined;
+
 /** Half the measured line's length between the two points, CSS px: its stroke outruns the 8 middle slabs by ≥ 15 px past the source dot and the head on each canvas. */
 const HALF_CSS = 55;
 const anchorId = /** @type {string} */ (ANCHORS[0]);

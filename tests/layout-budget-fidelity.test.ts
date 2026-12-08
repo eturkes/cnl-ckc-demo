@@ -56,6 +56,7 @@ import {
   INVENTORY,
   K3_FAN_CONTROLS,
   fanCase,
+  fidelityPartial,
   headReach,
   inventoryCase,
 } from '../tools/layout-budget/k3.mjs';
@@ -4241,5 +4242,18 @@ describe('g4d K3 band on the union (k3u P1)', () => {
         },
       ),
     );
+  });
+});
+
+describe('k3u P11 a cut run is partial', () => {
+  const whole = { scenesOnly: false, theme: undefined, views: undefined, viewports: [] };
+  it('P11 a viewport cut is a development run; the three viewports named or none named are whole', () => {
+    expect(fidelityPartial(whole)).toBe(false);
+    expect(fidelityPartial({ ...whole, viewports: ['375'] })).toBe(true);
+    expect(fidelityPartial({ ...whole, viewports: ['320', '375'] })).toBe(true);
+    expect(fidelityPartial({ ...whole, viewports: ['1152', '320', '375'] })).toBe(false);
+    expect(fidelityPartial({ ...whole, theme: 'light' })).toBe(true);
+    expect(fidelityPartial({ ...whole, views: ['fit'] })).toBe(true);
+    expect(fidelityPartial({ ...whole, scenesOnly: true })).toBe(true);
   });
 });

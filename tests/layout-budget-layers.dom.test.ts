@@ -514,6 +514,43 @@ describe('g4i W4 premises', () => {
     expect(marks(GEN)).toBe(1);
   });
 
+  it('D9a a canvas that drew and then left the host earns nothing: an emptied host counts no draw', () => {
+    const { labels } = mount(['labels']);
+    frame(() => {
+      labels?.['fillText']?.();
+    });
+    expect(marks(GEN)).toBe(1);
+    frame(() => {
+      labels?.['fillText']?.();
+      (labels as unknown as { canvas: HTMLCanvasElement }).canvas.remove();
+    });
+    expect(marks(GEN)).toBe(1);
+  });
+
+  it('D9a a drawn canvas replaced by an undrawn one of its layer earns nothing', () => {
+    const { labels } = mount(['labels']);
+    frame(() => {
+      labels?.['fillText']?.();
+      (labels as unknown as { canvas: HTMLCanvasElement }).canvas.remove();
+      mount(['labels']);
+    });
+    expect(marks(GEN)).toBe(0);
+  });
+
+  it('D9a every canvas the host holds must draw: one of two geometry canvases is no graph draw', () => {
+    const { geometry } = mount(['geometry']);
+    const { geometry: second } = mount(['geometry']);
+    frame(() => {
+      geometry?.['drawArrays']?.();
+    });
+    expect(marks(GEN)).toBe(0);
+    frame(() => {
+      geometry?.['drawArrays']?.();
+      second?.['drawArrays']?.();
+    });
+    expect(marks(GEN)).toBe(1);
+  });
+
   it('D2 a text update between two graph draws keeps each canvas role: the DOM is asked once per canvas', () => {
     const closest = vi.spyOn(Element.prototype, 'closest');
     try {

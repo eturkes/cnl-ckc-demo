@@ -37,7 +37,7 @@ import {
   slotCounts,
 } from './layout-budget/stats.mjs';
 import { BLOCKS, blockOrders, c2Reading, endpointFault } from './layout-budget/c2.mjs';
-import { selectArm } from './layout-budget/select.mjs';
+import { k5Prefer, selectArm } from './layout-budget/select.mjs';
 import {
   CLOCK_MAP,
   clockMap,
@@ -57,6 +57,7 @@ import {
   K3_INVENTORY_CONTROLS,
   PHASES,
   fanCase,
+  fidelityPartial,
   inventoryCase,
   primitiveCase,
 } from './layout-budget/k3.mjs';
@@ -2327,7 +2328,12 @@ const fidelity = async () => {
 /** Development cuts of a fidelity run (never a qualification): one theme, some scene views, the scenes alone. */
 const themeCut = value('--theme');
 const viewCut = value('--views')?.split(',');
-const PARTIAL = flag('--scenes-only') || themeCut !== undefined || viewCut !== undefined;
+const PARTIAL = fidelityPartial({
+  scenesOnly: flag('--scenes-only'),
+  theme: themeCut,
+  views: viewCut,
+  viewports: list('--viewport'),
+});
 
 /** K3's whole scenes: the shipped assets this tree built, their in-situ subjects and the view script. */
 const assets = loadAssets(ROOT);
@@ -3218,7 +3224,7 @@ const c2 = async () => {
   const choice =
     reading.conclusion === null && qualified.length > 0
       ? selectArm(reading.contrasts, qualified, {
-          prefer: c2Arms,
+          prefer: k5Prefer(c2Arms),
           oneSurface: list('--one-surface'),
         })
       : null;
