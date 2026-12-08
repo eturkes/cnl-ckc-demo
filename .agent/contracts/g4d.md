@@ -35,8 +35,8 @@ scientist-6's six amendments, all adopted (MAIN; record `.agent/contracts/g4d-ap
   Q3. Controls, each failing its named predicate on the actual path: 1-device-px normal/tangential
   shifts, ±1 width, a missing head/stroke, +2-code colour, wrong fan/tangent, a stale camera, stale or
   misordered labels, one coincident instance removed, a head omitted on the GPU while reported, a draw
-  into an uncomposited framebuffer. Headless qualification: 216/216 clean, 684/684 faults refused; the
-  Intel panel qualification is mandatory before spikes grade.
+  into an uncomposited framebuffer. Its qualification = the two Intel panel runs under `## K3 qualification
+  state (g4h)`.
 - **K4 timing** (Q4). Selection ≠ certification. C2 compares every C0-eligible GL arm directly on one
   primary — 375 × 812 @ 3, B2(a) full-fit pan, missed slots / total slots — in 30 complete balanced blocks
   (three arms: five rounds of all six orders; two: fifteen rounds of both), order shuffled with a
@@ -52,3 +52,183 @@ scientist-6's six amendments, all adopted (MAIN; record `.agent/contracts/g4d-ap
   unique winner dominates every other qualifier, else the undominated set reads "no demonstrated speed
   winner" → two visible layers first (A before B); C over a viable two-layer arm only on demonstrated C2
   superiority (user ruling). Missing comparisons or failed controls = unresolved, never a tie.
+
+## K3 qualification state (g4h)
+
+Instrument: `tools/layout-budget/fidelity.mjs` (the gold, band, slabs, curve slabs, mass, legal fans),
+`k3.mjs` (isolated primitives, fans, inventory), `k3-scene.mjs` (whole views of the shipped asset),
+`k3-gesture.mjs` (the camera a touch script must reach, the response frame), `k3-labels.mjs` (sheet, text
+calls, composite), `arm-faults.ts` (the Canvas 2D renderer with one planted defect), `arm-glref.ts` (an
+independent WebGL2 rasterizer of the expectation under the shipped label painter = K3's GL positive);
+`pnpm layout:budget --fidelity --arm <arm>`. A qualification = the `--arm canvas` run and the
+`--arm glref` run together, 3 canvases × 2 themes, each planted fault refused by its named predicate.
+
+Rulings on scientist-7's leads (`.scratch/agents/scientist-7.md`) and on the finds of the build — MAIN's own
+pass, the independent appraisal owed (review GI-4):
+
+- **S2 adopted — the Canvas arm is no positive of the ideal.** Its cell reads `repeatability` (a second
+  showing and the backing byte-equal: a control that must hold) and `nominal accuracy` (`measured`, never
+  pass or fail); a candidate reads pass or fail against the ideal, its raw-byte difference from the Canvas
+  capture `measured` beside it as legacy compatibility. A `measured` line never decides an exit.
+- **S4 adopted — a control counts beyond its clean case** (`beyondClean`): a metric fault by a key the clean
+  case lacks; a pixel fault only through a pixel the clean capture shows right; no clean case, no credit.
+- **S3a — the gold is R6 as the blind lane reads it.** `legalFans(forward, reverse)` = n distinct paths over
+  the multiset |k − (n − 1)/2|, reflection free, a forward and a reverse line free to share a signed offset
+  (1/1 → 4 fans, 3/1 → 8, one-way → 1); F13 holds it equal to the placements `tools/layout-probe/oracle.ts`
+  accepts and F14 passes the scene gold of every K3 view through that oracle's R6 + R3. R6 and the oracle
+  state no head direction: the gold takes the last tangent (queue row `layout:check reads no arrowhead
+  direction`).
+- **A mixed pair reads under its best standing fan.** `standing` drops a legal fan the capture refutes in ≥ 4
+  solid pixels where two fans differ (`FAN_EVIDENCE`); among those standing the pair is read under the fan
+  with the fewest subject-metric faults, then the fewest solid misses; `pinned` = the fans standing at every
+  camera of the cell, empty → fault. Why: fans that swap a forward and a reverse line lie 0.57–0.59 device px
+  apart on the phone canvases — inside the band, past the centre bound — and a 1.5-px stroke at DPR 1 has no
+  solid core to refute one.
+- **Heads in a whole scene.** A tip's mass window holds the hub's other lines, so its 10 % limit hides one
+  head: at DPR 1 a missing head moved 2.9–4.8 px² against a limit 6.4–6.5, a head off its tangent 3.3 px²
+  against 18.9, and no solid pixel inside the subject tip's reach moved. A line or background band miss
+  within `headReach` (√(7² + 3²) · DPR + 1 device px) of any drawn line's tip is therefore also named
+  `heads:` — a name on pixels that already fault as band, never a new verdict. Rejected: a limit of 10 % of
+  the subject heads' own mass; a hub's window lies almost wholly in the free 1-px band, and the Canvas
+  clean captures already read 50–70 % of it. The per-head bound stays the isolated cases'.
+- **A view states its slab requirement** (`View.slabs`, default 1): `fan31-tail` states 0 — the tail tip's
+  view, whose hub leaves the pair no measurable stretch on 288 × 320 for either arm.
+- **Labels (K3c).** A two-layer arm's label sheet equals the reference sheet byte for byte, its last frame's
+  text calls equal the reference calls in order (device position, scale, font, styles; 1e-6), and its
+  composite equals a native overlay of the reference sheet on its own geometry within 1 code a channel. A
+  separable arm's geometry is read with its labels hidden, so no label ink exempts a geometry pixel; an arm
+  without a readable, hideable label layer faults.
+- **Gestures (K3d).** Real touch drags and pinches through CDP; the camera is predicted from the pointer
+  log the page DELIVERED under `g4.md`'s input clause, never from the arm's report; a script not delivered
+  as commanded refuses `input:`. Held and settled captures, a resize, a view change, the tallest block
+  panned to its last reading. **Response frame**: the first frame callback that paints any graph canvas
+  after the last pointer move is kept as the host shows it and must equal the capture taken at rest
+  (no graph paint for 300 ms, 2 s cap) within 1 code a channel, P1's premises read at that draw. Limits: a
+  draw outside a frame callback is never filmed; a refinement later than the rest wait is outside the
+  capture.
+- **GL inventory (K3e).** A coincident twin must add exactly the GL submission its original added (a line,
+  both fans, a dot). Assumption: an arm's submissions follow its instances one for one. Limit: a positional
+  drop that other paint covers at every K3 camera stays unseen.
+- **Readback.** `getImageData` on a live default 2D canvas moves it from GPU to CPU raster at its second
+  call; the page reads a `drawImage` copy instead. `layout:check`'s probe reads the live canvas (queue row
+  `layout:check's bitmap sample reads the live canvas through getImageData`).
+- **The gold's resolution.** 8 × 8 samples a pixel resolve an axis-aligned edge to 1/16 px: exact for the
+  axis-aligned isolated cases (half width 0.75 · DPR, phases on the quarter pixel ⇒ edges on the 1/8 grid),
+  up to 1/8 px wide off that grid; oblique edges average over a slab (F30: ≤ 0.061 px wide, ≤ 0.029 px off
+  centre over 3,000 strokes).
+- **A curve ends at its butt ends.** The gold held a curve as round-jointed pieces and cut only the first and
+  the last at the end planes, so where pieces are shorter than the half width the neighbours' round joints
+  reached past the cap (DPR 3: up to 0.57 px, enough to make a pixel behind the cap a solid one; red F37).
+  Every piece is now cut by both ends' planes — through the end point, across the true end tangent
+  (`Piece.cuts`; the reference rasterizer's `pastEnd`). Limit: ink that crosses an end's plane reads as
+  outside; R6's lines hold none but where the chord is shorter than the line is wide, under the two dots.
+- **A solid without a colour never matches.** `solidMatch` compared a pixel against a missing colour as NaN,
+  which no bound refuses, so the pixel read as matching (red F43). No caller passes such a table, so no
+  earlier reading changes.
+- **The curve slabs' `irregular` flag** takes the Bézier parameter as the arc fraction, at nine samples a
+  slab: conservative for R6's symmetric curves (the speed is least at the apex, so the flagged stretch holds
+  the true tight one); a tight stretch narrower than one sample step can be missed (queue row `The
+  curve-slab check reads the Bézier parameter as the arc fraction`, `.agent/deferred.md`).
+- **A run of record holds for its harness bytes.** A qualification, a C0 or a C2 of record counts while
+  `tools/layout-budget.mjs` + `tools/layout-budget/` equal the bytes it ran on (`git diff --stat <the run's
+  tree> <tree> -- tools/layout-budget.mjs tools/layout-budget/` empty); a change there voids it. A cosmetic
+  find in those files after a run becomes a queue row, never a harness edit.
+
+Canvas 2D against the ideal — `measured`, never a bound or an exemption (candidates grade against the ideal):
+| canvas | theme | repeatability (a control) | within K3's bounds (`measured`) |
+|---|---|---|---|
+| 288 × 320 @ 2 | light | 56/56 | 35/56 |
+| 288 × 320 @ 2 | dark | 56/56 | 35/56 |
+| 343 × 440 @ 3 | light | 56/56 | 34/56 |
+| 343 × 440 @ 3 | dark | 56/56 | 35/56 |
+| 1152 × 660 @ 1 | light | 56/56 | 43/56 |
+| 1152 × 660 @ 1 | dark | 56/56 | 43/56 |
+
+Every isolated stroke, head and dot case is inside the bounds on all six cells. Off the ideal: the 26-line
+fan's curve slab widths at both pixel phases on the two phone canvases (`wide26`), and whole views alone —
+solid pixels of dots and lines (`band dots <class>`, `band edge`) and pixels within a head's reach
+(`heads`, `fan26 tip`) in the still, fan and gesture views (19 of the 21 off cases on a phone cell, all 13
+on the desktop cell). Where same-paint strokes cross at shallow angles Canvas 2D's coverage differs from
+the union the ideal draws; the cut that named this (`.scratch` runs of 12-07) read up to 2,150 solid px in
+a fan view.
+
+Intel panel qualification of record (`.scratch/g4c/quiet-run.sh`; 12-07 19:55–21:34, run from
+`wip/g4h-png-tests` `79e863b`, whose `tools/layout-budget.mjs` + `tools/layout-budget/` the landing tree
+keeps; log `.scratch/g4c/qual3.log`, records `.scratch/g4c/qual3/<arm>/run.json`): `--arm canvas` exit 0
+and `--arm glref` exit 0. The reference rasterizer reads `primitives, fans + scenes` pass, 60/60 cases, on
+all six cells; the Canvas rows are the table above. Every planted fault was refused in full (n of n) by its
+named predicate beyond its clean case: 204 control lines, 1,092 cases — 144 lines on the Canvas arm's faults
+(978 cases; the mirrored fans read legal 4/4 on every cell), 60 lines on the reference rasterizer's label,
+preview and GL-only faults (114 cases). An earlier run of 12-07 on `cc199f3` read the same counts and is
+void: the gold changed after it (the curve's butt ends, a solid without a colour).
+
+## K4 state (g4h)
+
+`pnpm layout:budget --c2 a,b[,c] --arm a` (`tools/layout-budget/c2.mjs`): 30 blocks from `blockOrders`
+(rounds of every arm order, shuffled by seed 20261117), one full-fit pan per arm per block on 375 × 812.
+Before the blocks: the clock and layer controls, the path preflight and the overhead read per arm; a
+control — the first arm against itself slowed by 40 ms in every graph draw, 4 blocks, must read the clean
+arm dominant by K5's rule; an endpoint preflight — the first arm's leg ends are the common endpoints
+(Chromium's synthetic touch pan adds its slop to the pointer path, so the command alone does not predict
+the camera), another arm ending > 0.5 device px off, at another zoom or on other content is refused. The
+reading (`c2Reading`) = missed display slots / total per arm with K5's paired contrasts, `measured`;
+fewer than 30 whole admitted blocks → no speed conclusion. Order and drift readings (by place, by half)
+are reported for a ruling, never graded. MAIN's reading of Q4; appraisal owed (review GI-4).
+Development runs (12-07, `--n 2 --no-admission`, Canvas with the Cytoscape adapter as second arm — no
+reading of record): both arms pass the path preflight; the Canvas arm's overhead reads −3.00 ms against
+31.7 ms, the Cytoscape adapter's is unread (its fit tap selects another concept); the control fires —
+clean − busy = −14.65 pp [−15.46, −13.84] over 4 blocks; the endpoint preflight refuses the Cytoscape
+adapter by name (`input: leg 0 zoom changed in a pan`). So the 30-block loop, `endpointFault` between two
+arms that both pan and `c2Reading` on real blocks first run at g4d's start, with a pan-capable second arm.
+A later development run with two panning arms (`--c2 canvas,gl2 --n 2 --no-admission` from `wip/g4d-spikes`):
+the control fired, both arms passed the endpoint preflight, 2 of 2 blocks ran, `inconclusive` by design
+(lead: missed slots Canvas 54 %, gl2 0.4 %). If the first full 30-block run shows a defect of the runner,
+its fix is its own unit, red-first, and the runs of record are taken again on those bytes.
+
+## Spike state (leads — nothing here grades)
+
+The check is fixed before a spike grades; a builder may revise its spike against it, and every revision's C0
+is recorded (MAIN's ruling). Holding branch `wip/g4d-spikes` (worktree `.scratch/worktrees/g4d-spikes`):
+both spikes ported onto this harness's arm registry — `gl2` from `wt/builder-42`, `sigma` from
+`wt/builder-43`, which adds sigma + graphology to that branch's lockfile. Its tip `584a968` carries the
+checker's final bytes; no run of record exists on them yet.
+
+| arm | revision | C0, six cells | reading |
+|---|---|---|---|
+| gl2 | 1 `275ac46` | fail on the first gold: 54, 54, 46, 46, 38, 38 of 60 | a spike defect: its head fragment took the minimum of three half-plane coverages, which inks 1–11 faint pixels past each corner |
+| gl2 | 2 `380767a` (distance to the triangle) | first gold: 320 and 1152 pass, 375 reads 53 of 60 | one solid pixel a view beside a shared fan tip |
+| gl2 | 3 `90669a2` (coverage union under MIN/MAX blending) | first gold: 375 fails 7 of 60 by that one pixel; gold with true butt ends (`3d765fe`'s bytes): pass, 60 of 60 in each cell | the pixel was the gold's defect (F37), never the spike's: the candidate revision |
+| sigma | the port at `275ac46` | pass, 60 of 60 in each cell, on the first gold and on `3d765fe`'s bytes | — |
+
+Revision 2 was not run again on the repaired gold. K2's notes sit in `.scratch/g4c/g4d-k2-notes.md` (gl2
+handles no `webglcontextlost`: an item of the unit's contract).
+
+## Red witnesses (g4h)
+
+Holding branch `wip/g4h-harness` (`.claude/rules/waves.md`); each red is its suite on a present-but-wrong
+implementation, the command run at that commit.
+
+| red | cases | command → reading | fix |
+|---|---|---|---|
+| `7acce34` (base) | K1.3, K1.4 | `pnpm exec vitest run tests/layout-budget-arms.test.ts` → both red: the page fell back to Canvas 2D, the harness hard-coded its arm | `bc19313` |
+| `7e31be9` | F11 | `pnpm exec vitest run tests/layout-budget-fidelity.test.ts` → F11 red on 3 assertions (a pixel past any head's reach earned tip credit) | `dc63fab` |
+| `b7a1cc8` | F13, F14 | the same suite → 3 failed, 11 passed of 14 | `4195e0c` |
+| `6d53a29` | F15, F16 | `-t "F15\|F16"` → 2 failed | `46a030a` |
+| `6123148` | F18 | the suite → 1 failed (a mixed pair graded under the first standing fan) | `8fe7ef3` |
+| `a92be4a` | F19–F21 | `-t "F19\|F20\|F21"` → 3 failed (label predicates reporting nothing) | `9dd0051` |
+| `8dfcddd` | F22 | the suite → 1 failed | `80a2b1a` |
+| `59b4564` | F23 | the suite → 1 failed, a shrunk counterexample | `3bacf5b` |
+| `dc34f3c` | F24, F25 | `-t "F2[45]"` → 2 failed | `7456503` |
+| `b6f17fe` | F26 | `-t F26` → 1 failed | `1fe0bbe` |
+| `a5c162b` | F27, F25 | `-t "F2[57]"` → 2 failed | `4e1f1c1` |
+| `635789f` | S14–S17 | `pnpm exec vitest run tests/layout-budget-select.test.ts` → 4 failed | `4243d49` |
+| `5a7fedd` | F28, F29 | `-t "F2[89] "` → 2 failed | `648a5a6` |
+| `cc5cc8e` | K1.7 | `pnpm exec vitest run tests/layout-budget-arms.test.ts` → 1 failed | `36590cf` |
+| `229c46b` | K1.8 | the same suite → 1 failed | `93a5d3f` |
+| `9fab195` (`wip/g4h-png-tests`) | F37 | `pnpm exec vitest run tests/layout-budget-fidelity.test.ts -t "F37 "` → 1 failed (a point 0.5 px behind a curve's cap read −1.067; a start point's shrunk counterexample: chord 8, control 15 off, h 1.5) | `3d765fe` |
+| `c948820` (`wip/g4h-png-tests`) | F43 | `-t "F43 "` → 1 failed (expected 2 to be 6: a solid whose index held no colour read as matching) | `eca291d` |
+
+Cases green from birth — modules absent at base (K1.1, K1.2, K1.5, K1.6; S1–S13; F1–F10, F12, F17) and
+readings pinned on a sound tree (F30–F36, F38–F42, F44–F50, and the rows S16 and S17 gained in the mutation
+triage, `wip/g4h-png-tests`) — take their credit from `pnpm stryker`'s default operators, recorded with
+every survivor in `.agent/contracts/mnt5-stryker.md` `## g4h`.

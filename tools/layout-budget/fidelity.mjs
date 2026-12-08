@@ -1,0 +1,968 @@
+// g4d K3 C0 fidelity maths (`.agent/contracts/g4d.md` K3, `g4d-appraisal.md` Q2). Pure. The gold is
+// the IDEAL primitive's exact coverage (8 × 8 samples per device pixel) from the harness's own
+// expectation — never a renderer's pixels; Canvas 2D is the positive control that must pass it.
+
+export const SAMPLES = 8;
+
+/**
+ * A synthetic scene the adapter can show (g4d K3's isolated primitives): bare concepts, recommendation
+ * lines, no labels (each reveals past the maximum zoom), the two envelopes in agreement.
+ *
+ * @param {readonly { id: string, x: number, y: number }[]} nodes
+ * @param {readonly (readonly [string, string])[]} lines
+ */
+export const syntheticScene = (nodes, lines) => {
+  const envelope = { synthetic: 'g4d-k3' };
+  return {
+    network: {
+      schemaVersion: /** @type {const} */ (1),
+      envelope,
+      classes: [],
+      concepts: nodes.map((n) => ({ id: n.id, label: n.id, class: null })),
+      lines: lines.map(([source, target], k) => ({
+        id: `l${String(k)}`,
+        source,
+        target,
+        reading: 'r',
+        kind: /** @type {const} */ ('recommendation'),
+        superseded: false,
+        guarded: false,
+        occurrences: [],
+      })),
+      loops: [],
+    },
+    layout: {
+      schemaVersion: /** @type {const} */ (1),
+      envelope: { digest: 'synthetic', parts: {}, network: envelope },
+      nodes: nodes.map((n) => ({
+        id: n.id,
+        x: n.x,
+        y: n.y,
+        label: [],
+        W: 0,
+        H: 0,
+        reveal: 99,
+        degree: 1,
+        component: 0,
+      })),
+      blocks: [],
+      focus: {},
+    },
+  };
+};
+/** Q2 bounds, device px (width, centre, caps) and codes (outside the 1-px boundary band). */
+export const BOUNDS = { width: 0.35, centre: 0.45, cap: 0.45, band: 1 };
+
+/** @typedef {{ x: number, y: number }} Point */
+/** A butt-capped stroke: centreline from `a` to `b` (device px), half width `h`. */
+/** @typedef {{ a: Point, b: Point, h: number }} Stroke */
+
+/** @param {Stroke} s */
+const frame = (s) => {
+  const dx = s.b.x - s.a.x;
+  const dy = s.b.y - s.a.y;
+  const length = Math.hypot(dx, dy);
+  if (!(length > 0)) throw new RangeError('a stroke needs two distinct ends');
+  return { ux: dx / length, uy: dy / length, length };
+};
+
+/** Tangential + normal coordinates of a device point in the stroke's frame. @param {Stroke} s @param {number} x @param {number} y */
+export const along = (s, x, y) => {
+  const { ux, uy } = frame(s);
+  const X = x - s.a.x;
+  const Y = y - s.a.y;
+  return { t: X * ux + Y * uy, n: -X * uy + Y * ux };
+};
+
+/** Exact coverage of device pixel (px, py) by the stroke, from SAMPLES² sample centres. @param {Stroke} s @param {number} px @param {number} py */
+export const coverage = (s, px, py) => {
+  const { length } = frame(s);
+  let inside = 0;
+  for (let i = 0; i < SAMPLES; i++)
+    for (let j = 0; j < SAMPLES; j++) {
+      const { t, n } = along(s, px + (i + 0.5) / SAMPLES, py + (j + 0.5) / SAMPLES);
+      if (t >= 0 && t <= length && Math.abs(n) <= s.h) inside += 1;
+    }
+  return inside / (SAMPLES * SAMPLES);
+};
+
+/** A pixel's colour read as coverage between solid endpoints (sRGB codes). @param {readonly number[]} rgb @param {readonly number[]} fg @param {readonly number[]} bg */
+export const alphaOf = (rgb, fg, bg) => {
+  let num = 0;
+  let den = 0;
+  for (let k = 0; k < 3; k++) {
+    const d = (fg[k] ?? 0) - (bg[k] ?? 0);
+    num += ((rgb[k] ?? 0) - (bg[k] ?? 0)) * d;
+    den += d * d;
+  }
+  if (den === 0) throw new RangeError('foreground and background are the same colour');
+  return Math.min(1, Math.max(0, num / den));
+};
+
+/**
+ * @typedef {{ width: number, height: number, rgba: ArrayLike<number> }} Image
+ * @typedef {{ x: number, y: number }} Offset  device px of the image's (0, 0) in the stroke's frame
+ */
+
+/**
+ * Q2's slab metrics over [t0, t1] of a stroke: per slab of `slab` device px, width = Σa / slab and
+ * normal centre = Σ a·n / Σ a, for the capture and for the gold, inside the tube |n| ≤ h + 3.
+ *
+ * @param {Image} image
+ * @param {Offset} offset
+ * @param {Stroke} s
+ * @param {{ t0: number, t1: number, slab: number, fg: readonly number[], bg: readonly number[] }} at
+ */
+export const slabs = (image, offset, s, { t0, t1, slab, fg, bg }) => {
+  const count = Math.floor((t1 - t0) / slab);
+  if (count < 1) throw new RangeError('no whole slab between t0 and t1');
+  const sums = Array.from({ length: count }, () => ({ got: 0, gold: 0, gotN: 0, goldN: 0 }));
+  for (let py = 0; py < image.height; py++)
+    for (let px = 0; px < image.width; px++) {
+      const x = px + offset.x;
+      const y = py + offset.y;
+      const { t, n } = along(s, x + 0.5, y + 0.5);
+      if (t < t0 || t >= t0 + count * slab) continue;
+      const i = 4 * (py * image.width + px);
+      const rgb = [image.rgba[i] ?? 0, image.rgba[i + 1] ?? 0, image.rgba[i + 2] ?? 0];
+      if (Math.abs(n) > s.h + 3) continue;
+      const cell = /** @type {(typeof sums)[number]} */ (sums[Math.floor((t - t0) / slab)]);
+      const got = alphaOf(rgb, fg, bg);
+      const gold = coverage(s, x, y);
+      cell.got += got;
+      cell.gold += gold;
+      cell.gotN += got * n;
+      cell.goldN += gold * n;
+    }
+  return {
+    slabs: sums.map((c) => ({
+      width: Math.abs(c.got - c.gold) / slab,
+      centre: c.got > 0 && c.gold > 0 ? Math.abs(c.gotN / c.got - c.goldN / c.gold) : Infinity,
+    })),
+  };
+};
+
+/** Q2's verdict over slab metrics: every slab within width + centre. @param {ReturnType<typeof slabs>} m */
+export const strokeFaults = (m) => [
+  ...m.slabs.flatMap((s, k) => [
+    ...(s.width > BOUNDS.width ? [`slab ${String(k)} width off ${s.width.toFixed(3)} px`] : []),
+    ...(s.centre > BOUNDS.centre ? [`slab ${String(k)} centre off ${s.centre.toFixed(3)} px`] : []),
+  ]),
+];
+
+/** R6's numbers (`.agent/contracts/g4.md` R6), CSS px: the gap past the target's rim, the fan step, the head. */
+export const R6 = Object.freeze({ rimGap: 1, step: 10, arrowLength: 7, arrowHalfWidth: 3 });
+
+/**
+ * A device-px primitive: a butt-capped straight stroke, a quadratic stroke (held as short butt pieces,
+ * each its own centreline chord within 0.01 device px), a polygon, a disk.
+ *
+ * @typedef {{ kind: 'stroke', a: Point, b: Point, h: number }
+ *   | { kind: 'curve', a: Point, c: Point, b: Point, h: number, pieces: Piece[] }
+ *   | { kind: 'polygon', p: Point[] }
+ *   | { kind: 'disk', c: Point, r: number }} Primitive
+ * @typedef {{ x: number, y: number, ux: number, uy: number }} Cut  a curve's butt end: its point and the unit tangent out of the stroke there
+ * @typedef {{ a: Point, b: Point, h: number, cuts: Cut[] }} Piece  a curve piece under its curve's butt ends
+ * @typedef {{ colour: readonly number[], prims: Primitive[], name?: string }} Group  one paint colour, union of its primitives; `name` = what a band miss there is filed under (default `group <k>`)
+ */
+
+/** @param {Point} a @param {Point} c @param {Point} b @param {number} t */
+const bezier = (a, c, b, t) => ({
+  x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
+  y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
+});
+
+/**
+ * A quadratic stroke = the union of the normal segments ±h along the curve, butt-capped at its two ends.
+ * Held as equal parametric pieces, each chord within ‖a − 2c + b‖ / (4N²) ≤ 0.01 device px of the
+ * curve: round at the joints between pieces (a capsule) — so a bend tighter than h leaves no wedge gap
+ * on its outer side — and every piece cut by both ends' planes (through the end point, across the true
+ * end tangent): a joint's round reaches h, so on pieces shorter than h it would otherwise pass the cap.
+ * Limit: ink that crosses an end's plane reads as outside; R6's lines hold none but where the chord is
+ * shorter than the line is wide, under the two dots.
+ *
+ * @param {Point} a @param {Point} c @param {Point} b @param {number} h @returns {Primitive}
+ */
+export const curve = (a, c, b, h) => {
+  const bend = Math.hypot(a.x - 2 * c.x + b.x, a.y - 2 * c.y + b.y);
+  const n = Math.max(1, Math.ceil(Math.sqrt(bend / 0.04)));
+  const at = Array.from({ length: n + 1 }, (_, k) => bezier(a, c, b, k / n));
+  const cuts = [cutAt(a, c, b), cutAt(b, c, a)].filter((cut) => cut !== null);
+  return {
+    kind: 'curve',
+    a,
+    c,
+    b,
+    h,
+    pieces: at.slice(1).map((q, k) => ({ a: /** @type {Point} */ (at[k]), b: q, h, cuts })),
+  };
+};
+
+/**
+ * The butt end at `tip`: the tangent out of the stroke runs from the control point to the tip — from
+ * the far end where the control point sits on the tip. Null for a curve of no length.
+ *
+ * @param {Point} tip @param {Point} control @param {Point} far @returns {Cut | null}
+ */
+const cutAt = (tip, control, far) => {
+  const from = control.x === tip.x && control.y === tip.y ? far : control;
+  const length = Math.hypot(tip.x - from.x, tip.y - from.y);
+  return length === 0
+    ? null
+    : { x: tip.x, y: tip.y, ux: (tip.x - from.x) / length, uy: (tip.y - from.y) / length };
+};
+
+/**
+ * R6's expectation for one line, device px: from the source's point to R_target + 1 from the target's,
+ * its midpoint `bend × 10` off the chord (control point twice that), one 7 × 6 head along the last
+ * tangent, tip at the end. `side` = ±1, the reflection R6 leaves open.
+ *
+ * @param {{ a: Point, b: Point, radius: number, bend: number, side?: number, dpr: number, lineWidth: number }} line
+ */
+export const expectLine = ({ a, b, radius, bend, side = 1, dpr, lineWidth }) => {
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  if (!(length > 0)) throw new RangeError('a line needs two distinct points');
+  const ux = (b.x - a.x) / length;
+  const uy = (b.y - a.y) / length;
+  const rim = radius + R6.rimGap;
+  const e = { x: b.x - ux * rim, y: b.y - uy * rim };
+  const offset = 2 * bend * side * R6.step;
+  const c = { x: (a.x + e.x) / 2 - uy * offset, y: (a.y + e.y) / 2 + ux * offset };
+  const tl = bend === 0 ? 0 : Math.hypot(e.x - c.x, e.y - c.y);
+  const tx = tl > 0 ? (e.x - c.x) / tl : ux;
+  const ty = tl > 0 ? (e.y - c.y) / tl : uy;
+  const { arrowLength: L, arrowHalfWidth: W } = R6;
+  /** @param {Point} p */
+  const d = (p) => ({ x: p.x * dpr, y: p.y * dpr });
+  const h = (lineWidth / 2) * dpr;
+  const head = [
+    e,
+    { x: e.x - tx * L - ty * W, y: e.y - ty * L + tx * W },
+    { x: e.x - tx * L + ty * W, y: e.y - ty * L - tx * W },
+  ];
+  return {
+    stroke: /** @type {Primitive} */ (
+      bend === 0 ? { kind: 'stroke', a: d(a), b: d(e), h } : curve(d(a), d(c), d(e), h)
+    ),
+    head: /** @type {Primitive} */ ({ kind: 'polygon', p: head.map(d) }),
+    tip: d(e),
+    tangent: { x: tx, y: ty },
+  };
+};
+
+/**
+ * R6's legal fans for one unordered pair (`.agent/contracts/g4.md` R6): its n lines draw as n distinct
+ * paths whose midpoint offsets form the multiset |k − (n − 1)/2| steps; reflection is free and which
+ * line takes which offset is unobserved. A path = its direction + its signed offset in the pair's frame,
+ * so two lines of one direction never share a signed offset, while a forward and a reverse line may.
+ * Each fan = the signed offsets (steps, pair frame) its forward lines take and those its reverse lines
+ * take; a one-way pair has exactly one.
+ *
+ * @param {number} forward @param {number} reverse
+ * @returns {{ forward: number[], reverse: number[] }[]}
+ */
+export const legalFans = (forward, reverse) => {
+  const n = forward + reverse;
+  /** Each distinct magnitude with how many lines take it (1 at the middle of an odd fan, else 2). @type {[number, number][]} */
+  const magnitudes = [];
+  for (let k = 0; k < n; k++) {
+    const m = Math.abs(k - (n - 1) / 2);
+    const row = magnitudes.find(([v]) => v === m);
+    if (row === undefined) magnitudes.push([m, 1]);
+    else row[1] += 1;
+  }
+  /** The signed sets `count` lines of one direction can take at magnitude m. @param {number} m @param {number} count @returns {number[][]} */
+  const signed = (m, count) =>
+    count === 0 ? [[]] : m === 0 ? [[0]] : count === 1 ? [[m], [-m]] : [[-m, m]];
+  /** @param {number} i @param {number[]} f @param {number[]} r @returns {{ forward: number[], reverse: number[] }[]} */
+  const walk = (i, f, r) => {
+    const row = magnitudes[i];
+    if (row === undefined)
+      return f.length === forward && r.length === reverse
+        ? [{ forward: [...f].sort((a, b) => a - b), reverse: [...r].sort((a, b) => a - b) }]
+        : [];
+    const [m, count] = row;
+    const out = [];
+    for (let toForward = 0; toForward <= count; toForward++) {
+      const toReverse = count - toForward;
+      // The middle offset (0) is one path per direction at most; so is each signed side.
+      if (m === 0 && (toForward > 1 || toReverse > 1)) continue;
+      if (f.length + toForward > forward || r.length + toReverse > reverse) continue;
+      for (const a of signed(m, toForward))
+        for (const b of signed(m, toReverse)) out.push(...walk(i + 1, [...f, ...a], [...r, ...b]));
+    }
+    return out;
+  };
+  return walk(0, [], []);
+};
+
+/** Signed distance to a butt-capped box from a to b, half width h. @param {{ a: Point, b: Point, h: number }} s @param {number} x @param {number} y */
+const boxSdf = (s, x, y) => {
+  const length = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
+  const ux = (s.b.x - s.a.x) / length;
+  const uy = (s.b.y - s.a.y) / length;
+  const X = x - s.a.x;
+  const Y = y - s.a.y;
+  const qx = Math.abs(X * ux + Y * uy - length / 2) - length / 2;
+  const qy = Math.abs(-X * uy + Y * ux) - s.h;
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0);
+};
+
+/**
+ * A curve piece: a capsule (round at the joints), intersected with the half-plane behind each of its curve's
+ * butt ends. The intersection's max reads at most the true distance outside a corner, so the band only widens.
+ *
+ * @param {Piece} s @param {number} x @param {number} y
+ */
+const pieceSdf = (s, x, y) => {
+  const ex = s.b.x - s.a.x;
+  const ey = s.b.y - s.a.y;
+  const length = Math.hypot(ex, ey);
+  if (length === 0) return Math.hypot(x - s.a.x, y - s.a.y) - s.h;
+  const ux = ex / length;
+  const uy = ey / length;
+  const t = (x - s.a.x) * ux + (y - s.a.y) * uy;
+  const clamped = Math.min(length, Math.max(0, t));
+  let d = Math.hypot(x - s.a.x - ux * clamped, y - s.a.y - uy * clamped) - s.h;
+  for (const cut of s.cuts) d = Math.max(d, (x - cut.x) * cut.ux + (y - cut.y) * cut.uy);
+  return d;
+};
+
+/** Signed distance to a simple polygon. @param {Point[]} p @param {number} x @param {number} y */
+const polygonSdf = (p, x, y) => {
+  let d = Infinity;
+  let inside = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const a = /** @type {Point} */ (p[j]);
+    const b = /** @type {Point} */ (p[i]);
+    const ex = b.x - a.x;
+    const ey = b.y - a.y;
+    const wx = x - a.x;
+    const wy = y - a.y;
+    const t = Math.min(1, Math.max(0, (wx * ex + wy * ey) / (ex * ex + ey * ey)));
+    d = Math.min(d, Math.hypot(wx - ex * t, wy - ey * t));
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside ? -d : d;
+};
+
+/**
+ * Signed device-px distance from (x, y) to a primitive's contour, negative inside. A curve's pieces join
+ * as a union (exact outside; inside it reads at most the true depth, so the band can only widen).
+ *
+ * @param {Primitive} p @param {number} x @param {number} y
+ * @returns {number}
+ */
+export const sdf = (p, x, y) => {
+  switch (p.kind) {
+    case 'stroke':
+      return boxSdf(p, x, y);
+    case 'curve': {
+      let d = Infinity;
+      for (const piece of p.pieces) d = Math.min(d, pieceSdf(piece, x, y));
+      return d;
+    }
+    case 'polygon':
+      return polygonSdf(p.p, x, y);
+    case 'disk':
+      return Math.hypot(x - p.c.x, y - p.c.y) - p.r;
+  }
+};
+
+/** Axis-aligned bounds of a primitive, device px. @param {Primitive} p */
+export const bounds = (p) => {
+  const points =
+    p.kind === 'polygon'
+      ? p.p
+      : p.kind === 'disk'
+        ? [
+            { x: p.c.x - p.r, y: p.c.y - p.r },
+            { x: p.c.x + p.r, y: p.c.y + p.r },
+          ]
+        : p.kind === 'stroke'
+          ? [p.a, p.b]
+          : [p.a, p.c, p.b];
+  const pad = p.kind === 'stroke' || p.kind === 'curve' ? p.h : 0;
+  return {
+    left: Math.min(...points.map((q) => q.x)) - pad,
+    right: Math.max(...points.map((q) => q.x)) + pad,
+    top: Math.min(...points.map((q) => q.y)) - pad,
+    bottom: Math.max(...points.map((q) => q.y)) + pad,
+  };
+};
+
+/** A device-px rectangle: the only part of the plane a grid is asked about. @typedef {{ left: number, top: number, right: number, bottom: number }} Region */
+
+const CELL = 16;
+/** The longest stretch of a straight run one grid entry files: a long diagonal's own bounds would file it under every cell of a huge box. */
+const CHUNK = 4 * CELL;
+
+/**
+ * The bounds (grown by h) of a straight run a → b, cut into stretches no longer than CHUNK and, given a
+ * region, to the stretch within `pad` of it (Liang–Barsky): the boxes a long run is filed or scanned by.
+ *
+ * @param {Point} a @param {Point} b @param {number} h @param {Region | undefined} region @param {number} pad
+ * @returns {Region[]}
+ */
+const runBoxes = (a, b, h, region, pad) => {
+  const ex = b.x - a.x;
+  const ey = b.y - a.y;
+  let t0 = 0;
+  let t1 = 1;
+  if (region !== undefined)
+    for (const [p, q] of [
+      [-ex, a.x - (region.left - pad)],
+      [ex, region.right + pad - a.x],
+      [-ey, a.y - (region.top - pad)],
+      [ey, region.bottom + pad - a.y],
+    ]) {
+      if (p === undefined || q === undefined) continue;
+      if (p === 0) {
+        if (q < 0) return [];
+      } else if (p < 0) t0 = Math.max(t0, q / p);
+      else t1 = Math.min(t1, q / p);
+    }
+  if (t0 > t1) return [];
+  const n = Math.max(1, Math.ceil(((t1 - t0) * Math.hypot(ex, ey)) / CHUNK));
+  /** @type {Region[]} */
+  const out = [];
+  for (let k = 0; k < n; k++) {
+    const u0 = t0 + ((t1 - t0) * k) / n;
+    const u1 = t0 + ((t1 - t0) * (k + 1)) / n;
+    out.push({
+      left: Math.min(a.x + ex * u0, a.x + ex * u1) - h,
+      right: Math.max(a.x + ex * u0, a.x + ex * u1) + h,
+      top: Math.min(a.y + ey * u0, a.y + ey * u1) - h,
+      bottom: Math.max(a.y + ey * u0, a.y + ey * u1) + h,
+    });
+  }
+  return out;
+};
+
+/**
+ * A primitive's atoms: each straight stroke, curve piece, polygon or disk under the boxes it is filed
+ * by — a run's stretches, so a long line costs only the cells it passes; the distance is always the
+ * whole primitive's (or piece's), so the cut changes no value.
+ *
+ * @param {Primitive} p @param {number} reach @param {Region} [region]
+ * @returns {{ p: Primitive | { kind: 'piece', s: Piece }, box: Region }[]}
+ */
+const atomsOf = (p, reach, region) => {
+  if (p.kind === 'stroke')
+    return runBoxes(p.a, p.b, p.h, region, p.h + reach).map((box) => ({ p, box }));
+  if (p.kind === 'curve')
+    return p.pieces.flatMap((s) => {
+      const piece = /** @type {const} */ ({ kind: 'piece', s });
+      return runBoxes(s.a, s.b, s.h, region, s.h + reach).map((box) => ({ p: piece, box }));
+    });
+  const box = bounds(p);
+  return region !== undefined &&
+    (box.right < region.left - reach ||
+      box.left > region.right + reach ||
+      box.bottom < region.top - reach ||
+      box.top > region.bottom + reach)
+    ? []
+    : [{ p, box }];
+};
+
+/** @param {ReturnType<typeof atomsOf>[number]['p']} a @param {number} x @param {number} y */
+const atomSdf = (a, x, y) => (a.kind === 'piece' ? pieceSdf(a.s, x, y) : sdf(a, x, y));
+
+/**
+ * A uniform grid over atoms, each filed under every cell its box + `reach` meets: a query returns
+ * every atom whose signed distance at a point of that cell can be ≤ reach. With a `region`, only what
+ * can reach it is filed, and a query outside it is undefined.
+ *
+ * @param {readonly Primitive[]} prims @param {number} reach @param {Region} [region]
+ */
+export const gridOf = (prims, reach, region) => {
+  /** @type {Map<number, ReturnType<typeof atomsOf>>} */
+  const cells = new Map();
+  for (const p of prims)
+    for (const atom of atomsOf(p, reach, region)) {
+      const x0 = Math.floor((atom.box.left - reach) / CELL);
+      const x1 = Math.floor((atom.box.right + reach) / CELL);
+      const y0 = Math.floor((atom.box.top - reach) / CELL);
+      const y1 = Math.floor((atom.box.bottom + reach) / CELL);
+      for (let cy = y0; cy <= y1; cy++)
+        for (let cx = x0; cx <= x1; cx++) {
+          const key = cy * 65536 + cx;
+          const list = cells.get(key);
+          if (list === undefined) cells.set(key, [atom]);
+          else list.push(atom);
+        }
+    }
+  return {
+    /** The union's signed distance at (x, y), exact up to `reach`; Infinity past it. @param {number} x @param {number} y */
+    sdf: (x, y) => {
+      const list = cells.get(Math.floor(y / CELL) * 65536 + Math.floor(x / CELL));
+      if (list === undefined) return Infinity;
+      let d = Infinity;
+      /** One primitive's stretches sit together in a cell's list: its distance is read once. @type {unknown} */
+      let read = null;
+      for (const { p, box } of list) {
+        if (
+          p === read ||
+          x < box.left - reach ||
+          x > box.right + reach ||
+          y < box.top - reach ||
+          y > box.bottom + reach
+        )
+          continue;
+        read = p;
+        d = Math.min(d, atomSdf(p, x, y));
+      }
+      return d;
+    },
+  };
+};
+
+/** Exact coverage of device pixel (px, py) by a grid's union, SAMPLES² sample centres. @param {ReturnType<typeof gridOf>} grid @param {number} px @param {number} py */
+export const gridCoverage = (grid, px, py) => {
+  let inside = 0;
+  for (let i = 0; i < SAMPLES; i++)
+    for (let j = 0; j < SAMPLES; j++)
+      if (grid.sdf(px + (i + 0.5) / SAMPLES, py + (j + 0.5) / SAMPLES) <= 0) inside += 1;
+  return inside / (SAMPLES * SAMPLES);
+};
+
+/**
+ * The solid expectation of every pixel of a width × height image at `offset`: −1 where the centre lies
+ * within 1 device px of a VISIBLE contour (the band, ungraded), 0 = background, k + 1 = `groups[k]`
+ * (paint order, bottom first; a group covering the centre by more than 1 px hides those beneath).
+ *
+ * @param {number} width @param {number} height @param {Offset} offset @param {readonly Group[]} groups
+ * @returns {Int16Array}
+ */
+export const solidsOf = (width, height, offset, groups) => {
+  const region = {
+    left: offset.x,
+    top: offset.y,
+    right: offset.x + width,
+    bottom: offset.y + height,
+  };
+  const layers = groups
+    .map((g, k) => ({ grid: gridOf(g.prims, 1, region), index: k + 1 }))
+    .reverse();
+  const out = new Int16Array(width * height);
+  for (let py = 0; py < height; py++)
+    for (let px = 0; px < width; px++) {
+      const x = px + offset.x + 0.5;
+      const y = py + offset.y + 0.5;
+      let want = 0;
+      for (const layer of layers) {
+        const d = layer.grid.sdf(x, y);
+        if (Math.abs(d) <= 1) {
+          want = -1;
+          break;
+        }
+        if (d < 0) {
+          want = layer.index;
+          break;
+        }
+      }
+      out[py * width + px] = want;
+    }
+  return out;
+};
+
+/** The net solid pixels by which a capture must favour one expectation before it refutes another (`standing`). */
+export const FAN_EVIDENCE = 4;
+
+/**
+ * Whether pixel p reads its expected solid colour within `BOUNDS.band` codes. A solid whose index the
+ * colour table lacks never matches (`!(NaN <= band)`): an expectation nothing can confirm is a miss.
+ *
+ * @param {Image} image @param {readonly (readonly number[])[]} colours @param {number} p @param {number} want
+ */
+const solidMatch = (image, colours, p, want) => {
+  const colour = colours[want] ?? [];
+  for (let c = 0; c < 3; c++)
+    if (!(Math.abs((image.rgba[4 * p + c] ?? 0) - (colour[c] ?? NaN)) <= BOUNDS.band)) return false;
+  return true;
+};
+
+/**
+ * How many solid pixels of one expectation the capture misses (the band check's count, on a `solidsOf`
+ * map already made): what ranks the expectations left `standing`, where none refutes another.
+ *
+ * @param {Image} image
+ * @param {readonly (readonly number[])[]} colours  by solid index: background, then each group
+ * @param {Int16Array} solid
+ * @param {Uint8Array} [exempt]
+ */
+export const solidMisses = (image, colours, solid, exempt) => {
+  let misses = 0;
+  for (let p = 0; p < solid.length; p++) {
+    const want = solid[p] ?? -1;
+    if (want >= 0 && exempt?.[p] !== 1 && !solidMatch(image, colours, p, want)) misses += 1;
+  }
+  return misses;
+};
+
+/**
+ * Which of several expectations of one capture stand (R6 leaves a mixed pair's slots open, so the grader
+ * infers them). Two expectations are compared only on the pixels where both are solid and differ: one
+ * falls when the capture matches the other on FAN_EVIDENCE more of those pixels than it matches it. A
+ * pixel solid in one and in the other's band decides nothing — two fans whose golds lie within the band
+ * of each other at this camera both stand. None standing (a cycle) = all stand.
+ *
+ * @param {Image} image
+ * @param {readonly (readonly number[])[]} colours  by solid index: background, then each group
+ * @param {readonly Int16Array[]} solids  one `solidsOf` map per expectation, the image's size
+ * @param {Uint8Array} [exempt]
+ * @returns {number[]} the indices standing, ascending
+ */
+export const standing = (image, colours, solids, exempt) => {
+  /** @param {number} p @param {number} want */
+  const matches = (p, want) => solidMatch(image, colours, p, want);
+  /** @type {Set<number>} */
+  const fallen = new Set();
+  for (let i = 0; i < solids.length; i++)
+    for (let j = i + 1; j < solids.length; j++) {
+      const a = /** @type {Int16Array} */ (solids[i]);
+      const b = /** @type {Int16Array} */ (solids[j]);
+      let net = 0;
+      for (let p = 0; p < a.length; p++) {
+        const wa = a[p] ?? -1;
+        const wb = b[p] ?? -1;
+        if (wa < 0 || wb < 0 || wa === wb || exempt?.[p] === 1) continue;
+        net += (matches(p, wa) ? 1 : 0) - (matches(p, wb) ? 1 : 0);
+      }
+      if (net >= FAN_EVIDENCE) fallen.add(j);
+      else if (net <= -FAN_EVIDENCE) fallen.add(i);
+    }
+  const all = solids.map((_, k) => k);
+  const left = all.filter((k) => !fallen.has(k));
+  return left.length > 0 ? left : all;
+};
+
+/**
+ * Q2's solid check over a whole capture: every pixel whose centre lies farther than 1 device px from
+ * each VISIBLE contour (groups in paint order, bottom first; a group covering the centre by more than
+ * 1 px hides those beneath) must equal its expected solid colour within `BOUNDS.band` codes.
+ *
+ * @param {Image} image
+ * @param {Offset} offset
+ * @param {readonly Group[]} groups  paint order, bottom first
+ * @param {readonly number[]} bg
+ * @param {Uint8Array} [exempt]  1 per image pixel graded elsewhere (label ink, unordered dot overlaps)
+ */
+export const bandCheck = (image, offset, groups, bg, exempt) => {
+  const solids = solidsOf(image.width, image.height, offset, groups);
+  const names = groups.map((g, k) => g.name ?? `group ${String(k)}`);
+  let worst = 0;
+  /** @type {{ x: number, y: number, want: string } | null} */
+  let worstAt = null;
+  let over = 0;
+  let solid = 0;
+  /** @type {{ x: number, y: number, want: string } | null} */
+  let first = null;
+  /** Pixel centres off their solid colour, device px (the first 4096), so a caller can localize them. @type {{ x: number, y: number }[]} */
+  const off = [];
+  /** Every off pixel's image index (py × width + px) with what it should have shown: a control's misses compare with its clean case's pixel by pixel. @type {Map<number, string>} */
+  const keys = new Map();
+  /** Per expected solid (`background` or a group's name): its off pixels, their worst error, the first. @type {Record<string, { n: number, worst: number, first: { x: number, y: number } }>} */
+  const by = {};
+  for (let py = 0; py < image.height; py++)
+    for (let px = 0; px < image.width; px++) {
+      if (exempt?.[py * image.width + px] === 1) continue;
+      const x = px + offset.x + 0.5;
+      const y = py + offset.y + 0.5;
+      const index = solids[py * image.width + px] ?? -1;
+      if (index < 0) continue;
+      const want = index === 0 ? bg : (groups[index - 1]?.colour ?? bg);
+      const label = index === 0 ? 'background' : (names[index - 1] ?? 'background');
+      solid += 1;
+      const i = 4 * (py * image.width + px);
+      let error = 0;
+      for (let c = 0; c < 3; c++)
+        error = Math.max(error, Math.abs((image.rgba[i + c] ?? 0) - (want[c] ?? 0)));
+      if (error > worst) {
+        worst = error;
+        worstAt = { x: px + offset.x, y: py + offset.y, want: label };
+      }
+      if (error > BOUNDS.band) {
+        over += 1;
+        first ??= { x: px + offset.x, y: py + offset.y, want: label };
+        if (off.length < 4096) off.push({ x, y });
+        keys.set(py * image.width + px, label);
+        const row = (by[label] ??= {
+          n: 0,
+          worst: 0,
+          first: { x: px + offset.x, y: py + offset.y },
+        });
+        row.n += 1;
+        row.worst = Math.max(row.worst, error);
+      }
+    }
+  return { worst, worstAt, over, solid, first, off, keys, by };
+};
+
+/**
+ * A band reading's faults, one per expected solid — `band edge: …`, `band background: …` — each with
+ * the image indices of its off pixels (`marks`), so a control's misses compare with its clean case's
+ * pixel by pixel and a planted colour is refused where it was planted.
+ *
+ * @param {ReturnType<typeof bandCheck>} band
+ */
+export const bandFaults = (band) => {
+  /** @type {Map<string, number[]>} */
+  const marks = new Map();
+  for (const [label, row] of Object.entries(band.by))
+    marks.set(
+      `band ${label}: ${String(row.n)} solid pixels off by up to ${String(row.worst)} codes, first at ${JSON.stringify(row.first)}`,
+      [...band.keys].filter(([, want]) => want === label).map(([key]) => key),
+    );
+  return marks;
+};
+
+/**
+ * A fault's predicate and place without its measured value — `curve 0 slab 11 width`, `head: mass`,
+ * `band edge: solid pixels`, `heads: solid pixels`, `labels sheet`, `premise in motion` — so a control's faults compare with its
+ * clean case's.
+ *
+ * @param {string} fault
+ */
+export const faultKey = (fault) =>
+  (fault.split(' off ')[0] ?? fault)
+    .replace(/^(band [^:]+|[^:]*tip(?: [pq])?|heads): \d+ solid pixels.*$/u, '$1: solid pixels')
+    .replace(/^(repeat|capture): \d+ .*$/u, '$1')
+    .replace(/^(labels(?: (?:sheet|calls|composite|input))?|premise(?: in motion)?): .*$/u, '$1')
+    .replace(/^(gesture: the frame drawn at the last pointer move (?:differs|is)) .*$/u, '$1');
+
+/**
+ * The faults a control case reports BEYOND its clean case (scientist-7 S4) — same fixture, phase and
+ * cell, the plant its only difference. A metric fault counts under a key the clean case lacks; a pixel
+ * fault (a band or tip-reach miss, listed in `marks`) counts only through an off pixel the clean
+ * capture shows right, so a miss the reference already makes, or one elsewhere in the image, vouches
+ * for nothing. A control without its clean case fires nothing.
+ *
+ * @param {{ faults: readonly string[], marks: ReadonlyMap<string, readonly number[]> }} control
+ * @param {{ faults: readonly string[], off: ReadonlySet<number> } | undefined} clean
+ */
+export const beyondClean = (control, clean) => {
+  if (clean === undefined) return [];
+  const keys = new Set(clean.faults.map(faultKey));
+  return control.faults.filter((f) => {
+    const pixels = control.marks.get(f);
+    return pixels === undefined ? !keys.has(faultKey(f)) : pixels.some((k) => !clean.off.has(k));
+  });
+};
+
+/**
+ * Q2's local slabs along a curve (K3b): pixels within h + 3 of its centreline, each placed by its
+ * nearest piece at arc length s and signed normal n; per slab of `slab` device px of arc from `from`
+ * to `to`, width = Σa / slab and centre = Σa·n / Σa for the capture and for the gold (this curve
+ * alone). A slab meeting another primitive within 1 device px, or an `exempt` pixel (label ink), is
+ * occluded; one whose radius of curvature falls below h + 3 is irregular; one whose tube leaves the
+ * image is clipped — none is measured (K3b: unmeasurable ≠ zero deviation).
+ *
+ * @param {Image} image
+ * @param {Offset} offset
+ * @param {Primitive} curve  a 'curve' or 'stroke' primitive
+ * @param {readonly Primitive[]} others
+ * @param {{ from: number, to: number, slab: number, fg: readonly number[], bg: readonly number[], exempt?: Uint8Array }} at  `exempt`: 1 per image pixel another check grades
+ */
+export const curveSlabs = (image, offset, curve, others, { from, to, slab, fg, bg, exempt }) => {
+  const pieces =
+    curve.kind === 'curve'
+      ? curve.pieces
+      : curve.kind === 'stroke'
+        ? [{ a: curve.a, b: curve.b, h: curve.h, start: true, end: true }]
+        : [];
+  if (pieces.length === 0) throw new RangeError('curveSlabs takes a stroke or a curve');
+  const h = /** @type {Piece} */ (pieces[0]).h;
+  const reach = h + 3;
+  /** @type {number[]} */
+  const arc = [0];
+  for (const p of pieces) arc.push((arc.at(-1) ?? 0) + Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y));
+  const count = Math.floor((to - from) / slab);
+  if (count < 1) return [];
+  const region = {
+    left: offset.x,
+    top: offset.y,
+    right: offset.x + image.width,
+    bottom: offset.y + image.height,
+  };
+  const own = gridOf([curve], 0, region);
+  const near = gridOf(others, 1, region);
+  /** @type {Map<number, { d: number, s: number, n: number }>} */
+  const best = new Map();
+  for (const [k, p] of pieces.entries()) {
+    const ex = p.b.x - p.a.x;
+    const ey = p.b.y - p.a.y;
+    const length = Math.hypot(ex, ey);
+    if (length === 0) continue;
+    const ux = ex / length;
+    const uy = ey / length;
+    // The piece's tube, scanned by its stretches on the image: a long piece's own bounds hold the whole image.
+    for (const box of runBoxes(p.a, p.b, reach, region, reach)) {
+      const x0 = Math.max(0, Math.floor(box.left - offset.x));
+      const x1 = Math.min(image.width - 1, Math.ceil(box.right - offset.x));
+      const y0 = Math.max(0, Math.floor(box.top - offset.y));
+      const y1 = Math.min(image.height - 1, Math.ceil(box.bottom - offset.y));
+      for (let py = y0; py <= y1; py++)
+        for (let px = x0; px <= x1; px++) {
+          const X = px + offset.x + 0.5 - p.a.x;
+          const Y = py + offset.y + 0.5 - p.a.y;
+          const t = Math.min(length, Math.max(0, X * ux + Y * uy));
+          const n = -X * uy + Y * ux;
+          const d = Math.hypot(X - ux * t, Y - uy * t);
+          const key = py * image.width + px;
+          const prior = best.get(key);
+          if (prior === undefined || d < prior.d) best.set(key, { d, s: (arc[k] ?? 0) + t, n });
+        }
+    }
+  }
+  /** The centreline point at arc length s. @param {number} s */
+  const pointAt = (s) => {
+    let k = 0;
+    while (k < pieces.length - 1 && (arc[k + 1] ?? 0) < s) k += 1;
+    const p = /** @type {Piece} */ (pieces[k]);
+    const span = (arc[k + 1] ?? 0) - (arc[k] ?? 0);
+    const t = span === 0 ? 0 : (s - (arc[k] ?? 0)) / span;
+    return { x: p.a.x + (p.b.x - p.a.x) * t, y: p.a.y + (p.b.y - p.a.y) * t };
+  };
+  /** A slab is clipped by its own stretch alone: the tube around it leaves the image. @param {number} s0 @param {number} s1 */
+  const clipped = (s0, s1) =>
+    [
+      pointAt(s0),
+      pointAt(s1),
+      ...pieces.flatMap((p, k) => ((arc[k] ?? 0) > s0 && (arc[k] ?? 0) < s1 ? [p.a] : [])),
+    ].some(
+      (q) =>
+        q.x - reach < region.left ||
+        q.x + reach > region.right ||
+        q.y - reach < region.top ||
+        q.y + reach > region.bottom,
+    );
+  // Radius of curvature per slab, from the curve's own control polygon (a stroke never bends).
+  /** @param {number} s0 @param {number} s1 */
+  const irregular = (s0, s1) => {
+    if (curve.kind !== 'curve') return false;
+    const { a, c, b } = curve;
+    const ddx = 2 * (a.x - 2 * c.x + b.x);
+    const ddy = 2 * (a.y - 2 * c.y + b.y);
+    const total = arc.at(-1) ?? 0;
+    for (let i = 0; i <= 8; i++) {
+      const t = (s0 + ((s1 - s0) * i) / 8) / total;
+      const dx = 2 * (1 - t) * (c.x - a.x) + 2 * t * (b.x - c.x);
+      const dy = 2 * (1 - t) * (c.y - a.y) + 2 * t * (b.y - c.y);
+      const speed = Math.hypot(dx, dy);
+      const cross = Math.abs(dx * ddy - dy * ddx);
+      if (cross > 0 && speed ** 3 / cross < reach) return true;
+    }
+    return false;
+  };
+  const sums = Array.from({ length: count }, (_, i) => ({
+    got: 0,
+    gold: 0,
+    gotN: 0,
+    goldN: 0,
+    occluded: false,
+    irregular: irregular(from + i * slab, from + (i + 1) * slab),
+    clipped: clipped(from + i * slab, from + (i + 1) * slab),
+  }));
+  for (const [key, { d, s, n }] of best) {
+    if (d > reach || s < from || s >= from + count * slab) continue;
+    const cell = /** @type {(typeof sums)[number]} */ (sums[Math.floor((s - from) / slab)]);
+    const px = key % image.width;
+    const py = Math.floor(key / image.width);
+    const x = px + offset.x;
+    const y = py + offset.y;
+    if (near.sdf(x + 0.5, y + 0.5) <= 1 || exempt?.[key] === 1) {
+      cell.occluded = true;
+      continue;
+    }
+    const i = 4 * key;
+    const got = alphaOf(
+      [image.rgba[i] ?? 0, image.rgba[i + 1] ?? 0, image.rgba[i + 2] ?? 0],
+      fg,
+      bg,
+    );
+    const gold = gridCoverage(own, x, y);
+    cell.got += got;
+    cell.gold += gold;
+    cell.gotN += got * n;
+    cell.goldN += gold * n;
+  }
+  return sums.map((c) => ({
+    measured: !c.occluded && !c.irregular && !c.clipped,
+    occluded: c.occluded,
+    irregular: c.irregular,
+    clipped: c.clipped,
+    width: Math.abs(c.got - c.gold) / slab,
+    centre: c.got > 0 && c.gold > 0 ? Math.abs(c.gotN / c.got - c.goldN / c.gold) : Infinity,
+  }));
+};
+
+/**
+ * Q2's mass + centroid of one isolated primitive: inside the window, capture coverage (recovered
+ * between solid fg and bg) against the gold union's exact coverage; pixels within 1 device px of an
+ * `exclude` primitive leave both sums.
+ *
+ * @param {Image} image
+ * @param {Offset} offset
+ * @param {{ window: (x: number, y: number) => boolean, gold: readonly Primitive[], exclude?: readonly Primitive[], fg: readonly number[], bg: readonly number[], box?: { left: number, right: number, top: number, bottom: number } }} at  `box` = the window's device-px bounds, when known
+ */
+export const massOf = (image, offset, { window, gold, exclude = [], fg, bg, box }) => {
+  const region = {
+    left: offset.x,
+    top: offset.y,
+    right: offset.x + image.width,
+    bottom: offset.y + image.height,
+  };
+  const goldGrid = gridOf(gold, 0, region);
+  const excludeGrid = gridOf(exclude, 1, region);
+  const sums = { got: 0, gold: 0, gx: 0, gy: 0, ox: 0, oy: 0, pixels: 0 };
+  const x0 = Math.max(0, Math.floor((box?.left ?? -Infinity) - offset.x));
+  const x1 = Math.min(image.width - 1, Math.ceil((box?.right ?? Infinity) - offset.x));
+  const y0 = Math.max(0, Math.floor((box?.top ?? -Infinity) - offset.y));
+  const y1 = Math.min(image.height - 1, Math.ceil((box?.bottom ?? Infinity) - offset.y));
+  for (let py = y0; py <= y1; py++)
+    for (let px = x0; px <= x1; px++) {
+      const x = px + offset.x;
+      const y = py + offset.y;
+      if (!window(x + 0.5, y + 0.5)) continue;
+      if (excludeGrid.sdf(x + 0.5, y + 0.5) <= 1) continue;
+      const i = 4 * (py * image.width + px);
+      const got = alphaOf(
+        [image.rgba[i] ?? 0, image.rgba[i + 1] ?? 0, image.rgba[i + 2] ?? 0],
+        fg,
+        bg,
+      );
+      const want = gridCoverage(goldGrid, x, y);
+      sums.pixels += 1;
+      sums.got += got;
+      sums.gold += want;
+      sums.gx += got * (x + 0.5);
+      sums.gy += got * (y + 0.5);
+      sums.ox += want * (x + 0.5);
+      sums.oy += want * (y + 0.5);
+    }
+  const centroid =
+    sums.got > 0 && sums.gold > 0
+      ? Math.hypot(
+          sums.gx / sums.got - sums.ox / sums.gold,
+          sums.gy / sums.got - sums.oy / sums.gold,
+        )
+      : Infinity;
+  return {
+    pixels: sums.pixels,
+    mass: sums.got,
+    gold: sums.gold,
+    error: Math.abs(sums.got - sums.gold),
+    limit: Math.max(1, 0.1 * sums.gold),
+    centroid,
+  };
+};
+
+/** Q2's verdict over one mass reading. @param {string} name @param {ReturnType<typeof massOf>} m */
+export const massFaults = (name, m) => [
+  ...(m.pixels === 0 || !(m.gold > 0) ? [`${name}: empty window`] : []),
+  ...(m.error > m.limit
+    ? [`${name}: mass off ${m.error.toFixed(2)} px² (limit ${m.limit.toFixed(2)})`]
+    : []),
+  ...(m.centroid > BOUNDS.centre ? [`${name}: centroid off ${m.centroid.toFixed(3)} px`] : []),
+];

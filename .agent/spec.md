@@ -219,6 +219,13 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   approved edit: the facts rows' state is the one member ann-u1 declares.
 - **The controller API pin admits `records`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an
   approved edit (n3): the settled answer's scope and superseded reads are the one member n3 declares.
+- **A pin edit that a unit forces needs no approval ask** (user, after approving n5's and n4's three:
+  "In the future, you don't have to ask me about such kind of approvals"). MAIN rules each such edit — a
+  declared-member pin, an allowlist entry, a re-pinned figure or digest — under the evidence bar that
+  already binds: the edit named in its unit's contract and commit body with the original check's firing,
+  its entry here, and its line in the session's final message. MAIN's reading, told to the user: g7's
+  old-check → new-check mapping is of this kind. Direction, taste and `Intent` questions still go to the
+  user.
 - **The missing-annotations notice says the annotations could not be shown** — never that the
   knowledge base returned none — and that no statement shows annotations from the documents
   concerned, because `missing` also counts marks that returned unusable, and a statement shared
@@ -467,8 +474,8 @@ consultant-amended method:
   six keep their hue and the largest class gains green, leaving 307 concepts (23%) on the grey.
   The fills come from a search under the gate's bounds near the prototype's colours; the choice is
   a `FILLED` list + tokens, open to change at g5's live review.
-- **The linguistic graph retires at g7**, after the new graders land; the user approves the
-  old-check → new-check mapping before then. Until g7, the pre-overhaul graph rulings above
+- **The linguistic graph retires at g7**, after the new graders land; MAIN rules the
+  old-check → new-check mapping before then, in g7's contract (user ruling above: no approval ask). Until g7, the pre-overhaul graph rulings above
   (polarity as edge state, Cytoscape's zoom floor, spanning scopes, reader-relative labels, orphan
   contexts, kind fills) bind the shipped linguistic graph alone; polarity's duty — no line reads
   as a claim the source denies — carries to the new network.
@@ -578,32 +585,6 @@ variant alike.
   three canvases, the shown-label set at every reveal boundary, zero rendered overlaps, screen-fixed
   sizes read back, a pixel sample, the tallest subject block panned to its last reading; blind
   lane from a `tester`; before g5.
-- [ ] RESUME: finish line in force = the IMPLEMENT body's `Met when`, body verbatim in
-  `.scratch/body.md`. Machine = the i7-6820HQ openSUSE host; its gitignored `CLAUDE.local.md` = the
-  first read there (toolchain, agents, display, load, timings, recipes). `pnpm ci:gate <unit>` decides
-  a unit (a local full gate can flake there near vitest's 5 s default). Timed runs = `.scratch/g4c/quiet-run.sh
-  <cmd>` (private X server `:7` on the Intel panel, resident CPU-bound services frozen per run; it
-  refuses while the NVIDIA driver is loaded). Done this resume: kbc `00a7f8e`, n3 `984a7bb` (its
-  missing firing rows + moved mutant anchor fixed `3c39f11`, ci:gate green), g4i (`.agent/contracts/g4i.md`).
-  IN FLIGHT: g4h on holding branch `wip/g4h-harness` (K1 `bc19313`, K5 `0967553` done; plan + next
-  steps `.scratch/g4c/g4h-plan.md`: C2 block runner, K3 fidelity lane, Intel qualification, close).
-  Next = g4d's orientation: (1) the spike check — RULED (`.agent/contracts/g4d.md` K1–K5 from scientist-6,
-  `g4d-appraisal.md`); next its harness = unit g4h (Tasks row). The 12-03 reboot
-  loaded the whole NVIDIA driver (an alias on nvidia-drm) → fixed host-side; host facts in `CLAUDE.local.md`. Draft it held: each spike = one more `pnpm layout:budget` arm implementing `src/network/canvas.ts`'s
-  adapter (the layer gate + premises apply); scientist-4's C0 cameras (`g4.md` `### Results` g4d spike
-  check) moving + settled, a GL-primitive + final-pixel oracle against the Canvas 2D reference on the
-  same backend; a missing feature = `ineligible: <feature>`; the C2 tie rule declared (draft: C0 +
-  every eligible budget pass; then the lower B2 missed-fraction upper bound; overlapping = tie → the own
-  WebGL2 layer over sigma.js, two canvases over a one-surface label sheet); (2) one builder teammate
-  per spike in its own worktree — own WebGL2 layer (`.scratch/agents/researcher-7.md`), sigma.js 4.0.6
-  through custom layer programs (`researcher-8.md`), a one-surface label-sheet variant (the user's
-  most-performant ruling); (3) ≥ 3 `consultant`s + the advisor on the ruling → `Decisions`; then g4d's
-  unit, then g4c's admitted pilot (S7 recalibration first) + campaign on the new renderer. Then g5,
-  n4, n5, g6, g7, r1, d1. Owed by the user: the g7 old-check → new-check mapping approval; the
-  evidence-branch push go at d1 (`wt/tester-7`, `wt/tester-8`, `wt/builder-40`, `wt/builder-41`,
-  `worktree-agent-abb05350c55c78cb3`, `worktree-agent-a26314cd562a23f56`, `wt/tester-14`,
-  `wip/g4c-harness`, `wip/g4b-cytoscape-arm`, `wip/g4c-probe`, `wip/g4c-spike`, `wip/kbc-red`,
-  `wip/n3-red`, `wip/g4i-red`). No teammate runs.
 - [ ] g4c `kernel` phone interaction budgets B1–B4 (`pnpm layout:budget`, scientist-2's protocols in
   `.scratch/agents/scientist-2.md` + r3 M5/M6, harness + B4 appraised before the runs): cold open,
   pan/zoom, selection-to-paint and a trace's focus layout timed on the full asset at 4× CPU in a
@@ -626,6 +607,24 @@ variant alike.
   ruling: co-presentation declared, premises enforced): P1's layer gate, the per-run premise read-back,
   the layer controls, the declared assumption on every verdict; a grader change in its own unit,
   before any g4d spike grades.
+- [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md`. Host =
+  the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit. Timed + fidelity
+  runs = `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7`; refuses while the NVIDIA driver is loaded).
+  Session 12-08 = the `claude` launcher (GPT lanes + advisor) ⇒ the owed independent passes run now; roster
+  `.scratch/agents/roster.md`. g4h landed from `wip/g4h-harness` `ffbbe78` (tick in the next commit).
+  IN FLIGHT: the spikes' C0 of record from `wip/g4d-spikes` `584a968` on `:7` →
+  `.scratch/g4c/g4d/c0-record.log` + `rec/`. NEXT: skf (row below) → g4d: C2 timed (`pnpm layout:budget
+  --c2 gl2,sigma --arm gl2`, host otherwise idle), K2 + K5 → MAIN's ruling → ≥ 3 `consultant`s + the advisor
+  → `Decisions` → the unit → g4c's pilot + campaign. Side units, each its own commit + `pnpm ci:gate`: n5
+  `wip/n5-corpus-marks` `2d81712` (`.scratch/n5/plan.md`), n4 `wip/n4-chat` `c546689` (`.scratch/n4/plan.md`),
+  g5 part 1 `wip/g5-page` `b5cc3f5` (`.scratch/g5/plan.md`; its model.ts survivor triage owed). Then g5 part
+  2, g6, g7, r1, d1. Plan log: `.scratch/g4c/g4h-plan.md`, last part. Worktrees, clean + unmerged:
+  `.scratch/worktrees/skf` = `wip/g4h-png-tests` `b30ae24` over `wip/skf-stryker-filter` `566b8c1`;
+  `g4d-spikes`; `n5` = `wip/g5-page`. Spike builders' branches `wt/builder-42` `73203c0`, `wt/builder-43`
+  `4ff4c3c`. User rulings entering `Decisions` at their landings (approved 12-07): `DECLARED_MEMBERS` gains
+  `supersessions` (n5) and `scope` (n4); the read-only allowlist gains `clinical_record_text/3` (n4, 31 →
+  32). Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*`
+  branch absent from `origin`).
 - [ ] g4h `kernel` spike-check harness (`.agent/contracts/g4d.md` K1–K5, `g4d-appraisal.md` rows = the full
   rules), a grader change in its own unit, before any spike grades: (1) K1 arm registry — the page
   refuses an unknown `?arm=` by name (today it falls back to Canvas 2D), `--arm <name>` validated
@@ -640,6 +639,12 @@ variant alike.
   published seed) + K5 statistics (`tools/layout-budget/stats.mjs`: paired block bootstrap, 10,000
   draws, seed 20261117, tails .025/m, −1.00 pp dominance), red-first tests; (5) its Intel panel
   qualification via `quiet-run.sh`. `pnpm ci:gate g4h`.
+- [ ] skf gate defect: `STRYKER_TESTNAME` switches off Stryker's per-mutant case filter — the config's
+  `testNamePattern` outranks the pattern Stryker's runner sets per mutant, so every mutant runs every
+  selected case against a timeout sized for its covering cases (g4h's staged run: 760 false timeouts, 17
+  survivors hidden among them). Fix built on `wip/skf-stryker-filter` `566b8c1` (red `c16f8af`): the
+  narrowing moves to a setup file that skips the cases left out. Accept: `tests/stryker-config.test.ts` SK1
+  (seen red) + SK2, its inventory row, the `pnpm stryker` rule text; lands right after g4h. `pnpm ci:gate skf`.
 - [ ] g4d `kernel` WebGL geometry layer (user ruling): orientation first — a `researcher` per candidate
   (an own WebGL2 layer, sigma.js), the budget check for spikes (each spike implements the adapter
   `src/network/canvas.ts` exports, timed through the harness's canvas arm) with a `scientist` on the
@@ -683,8 +688,8 @@ variant alike.
   the offline cache's lazy set (`browser:check`: no graph request before activation); `smoke`,
   `browser:check` + `visual-qa` network states.
 - [ ] g7 retire the linguistic graph (`semantic-graph.json`, `src/graph/`, `tools/kb/graph.mjs`,
-  `tools/graph-probe/`, its suites, census rows and mutants) once the user approves the old-check →
-  new-check mapping; `.claude/rules/graph.md` rewritten; the pre-overhaul graph rulings leave
+  `tools/graph-probe/`, its suites, census rows and mutants) once the old-check →
+  new-check mapping sits in g7's contract (MAIN's ruling, no approval ask); `.claude/rules/graph.md` rewritten; the pre-overhaul graph rulings leave
   `Decisions`.
 - [ ] r1 closing review → `.agent/review.md` rows, none open.
 - [ ] d1 README; live-review click paths for n3 + g5 written before the prototypes leave;

@@ -1,0 +1,3951 @@
+// g4d K3 C0's pure grader (`.agent/contracts/g4d.md` K3, `g4d-appraisal.md` Q2 + K3b): the PNG reader, R6's
+// expectation, and the band / slab / mass predicates over images this suite rasterizes on its own grid.
+import { fileURLToPath } from 'node:url';
+import { deflateSync } from 'node:zlib';
+
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+
+import type { NetworkScene } from '../src/network/asset.ts';
+import { focusSets } from '../src/network/focus.ts';
+import { METRICS, boxOf, frameFull } from '../src/network/geometry.ts';
+import {
+  BOUNDS,
+  R6,
+  alphaOf,
+  bandCheck,
+  bandFaults,
+  beyondClean,
+  curve as curveOf,
+  curveSlabs,
+  expectLine,
+  faultKey,
+  gridCoverage,
+  gridOf,
+  legalFans,
+  massFaults,
+  massOf,
+  sdf,
+  slabs,
+  solidMisses,
+  solidsOf,
+  standing,
+  strokeFaults,
+  syntheticScene,
+} from '../tools/layout-budget/fidelity.mjs';
+import {
+  expectScene,
+  loadAssets,
+  sceneCase,
+  sheetOf,
+  subjects,
+  viewModel,
+  views,
+  zoomOf,
+} from '../tools/layout-budget/k3-scene.mjs';
+import { TAP_SLOP, gestureCamera, pointersDown } from '../tools/layout-budget/k3-gesture.mjs';
+import {
+  type TextCall,
+  callFaults,
+  compositeFaults,
+  sheetFaults,
+} from '../tools/layout-budget/k3-labels.mjs';
+import {
+  INVENTORY,
+  K3_FAN_CONTROLS,
+  fanCase,
+  headReach,
+  inventoryCase,
+} from '../tools/layout-budget/k3.mjs';
+import { decodePng } from '../tools/layout-budget/png.mjs';
+import type { Call, State } from '../tools/layout-probe/observe.ts';
+import { grade } from '../tools/layout-probe/oracle.ts';
+import { holds } from './support/property';
+
+type Point = { x: number; y: number };
+type Prim = Parameters<typeof sdf>[0];
+
+const FG = [40, 90, 160];
+const BG = [240, 236, 228];
+const DOT = [200, 60, 50];
+
+/** A PNG writer apart from the reader: per-row filters, then zlib (RFC 2083 §6). */
+const encodePng = (
+  width: number,
+  height: number,
+  channels: 3 | 4,
+  px: Uint8Array,
+  filters: number[],
+) => {
+  const stride = width * channels;
+  const raw = Buffer.alloc(height * (stride + 1));
+  for (let y = 0; y < height; y++) {
+    const f = filters[y % filters.length] ?? 0;
+    raw[y * (stride + 1)] = f;
+    for (let i = 0; i < stride; i++) {
+      const x = px[y * stride + i] ?? 0;
+      const a = i >= channels ? (px[y * stride + i - channels] ?? 0) : 0;
+      const b = y > 0 ? (px[(y - 1) * stride + i] ?? 0) : 0;
+      const c = y > 0 && i >= channels ? (px[(y - 1) * stride + i - channels] ?? 0) : 0;
+      const p = a + b - c;
+      const [pa, pb, pc] = [Math.abs(p - a), Math.abs(p - b), Math.abs(p - c)];
+      const paeth = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      const predicted = [0, a, b, (a + b) >> 1, paeth][f] ?? 0;
+      raw[y * (stride + 1) + 1 + i] = (x - predicted) & 0xff;
+    }
+  }
+  const chunk = (type: string, body: Buffer) => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(body.length);
+    head.write(type, 4, 'latin1');
+    return Buffer.concat([head, body, Buffer.alloc(4)]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = channels === 4 ? 6 : 2;
+  return new Uint8Array(
+    Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      chunk('IHDR', ihdr),
+      chunk('IDAT', deflateSync(raw)),
+      chunk('IEND', Buffer.alloc(0)),
+    ]),
+  );
+};
+
+/** An image whose pixel colours mix fg over bg by `cover(px, py)`, rounded to codes. */
+const paint = (
+  width: number,
+  height: number,
+  layers: { colour: number[]; cover: (px: number, py: number) => number }[],
+) => {
+  const rgba = new Uint8Array(width * height * 4);
+  for (let py = 0; py < height; py++)
+    for (let px = 0; px < width; px++) {
+      let rgb = [...BG];
+      for (const { colour, cover } of layers) {
+        const a = cover(px, py);
+        rgb = rgb.map((v, k) => v + ((colour[k] ?? 0) - v) * a);
+      }
+      const i = 4 * (py * width + px);
+      rgb.forEach((v, k) => (rgba[i + k] = Math.round(v)));
+      rgba[i + 3] = 255;
+    }
+  return { width, height, rgba };
+};
+
+/** Coverage on a 16 × 16 grid — finer than, and offset from, the grader's 8 × 8. */
+const fine = (inside: (x: number, y: number) => boolean) => (px: number, py: number) => {
+  let n = 0;
+  for (let i = 0; i < 16; i++)
+    for (let j = 0; j < 16; j++) if (inside(px + (i + 0.5) / 16, py + (j + 0.5) / 16)) n += 1;
+  return n / 256;
+};
+/** A horizontal butt stroke's exact box-filter coverage: overlap of the pixel with [y0 − h, y0 + h]. */
+const hStroke = (x0: number, x1: number, y0: number, h: number) => (px: number, py: number) =>
+  Math.max(0, Math.min(px + 1, x1) - Math.max(px, x0)) *
+  Math.max(0, Math.min(py + 1, y0 + h) - Math.max(py, y0 - h));
+
+describe('g4d K3 PNG reader', () => {
+  it('F1 decodes every filter type, RGB and RGBA, to the bytes encoded', () => {
+    holds(
+      fc.property(
+        fc.integer({ min: 1, max: 9 }),
+        fc.integer({ min: 1, max: 7 }),
+        fc.constantFrom<3 | 4>(3, 4),
+        fc.array(fc.integer({ min: 0, max: 4 }), { minLength: 1, maxLength: 7 }),
+        fc.infiniteStream(fc.nat(255)),
+        (width, height, channels, filters, bytes) => {
+          const px = Uint8Array.from(bytes.take(width * height * channels));
+          const image = decodePng(encodePng(width, height, channels, px, filters));
+          expect([image.width, image.height]).toEqual([width, height]);
+          for (let p = 0; p < width * height; p++)
+            for (let k = 0; k < 4; k++)
+              expect(image.rgba[4 * p + k]).toBe(k < channels ? px[channels * p + k] : 255);
+        },
+      ),
+    );
+  });
+
+  it('F2 refuses a non-PNG, an unsupported depth and a truncated chunk by name', () => {
+    expect(() => decodePng(new Uint8Array(16))).toThrow('png: no PNG signature');
+    const png = encodePng(2, 2, 3, new Uint8Array(12), [0]);
+    const deep = png.slice();
+    deep[24] = 16; // IHDR bit depth
+    expect(() => decodePng(deep)).toThrow('png: depth 16, colour type 2, interlace 0 unsupported');
+    expect(() => decodePng(png.slice(0, 40))).toThrow('png: truncated before IEND');
+    expect(() => decodePng(png.slice(0, 44))).toThrow('png: truncated IDAT chunk');
+  });
+
+  /** A PNG file from its chunks, each CRC left zero as `encodePng` leaves it. */
+  const pngOf = (chunks: [type: string, body: Uint8Array][]) =>
+    new Uint8Array(
+      Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        ...chunks.map(([type, body]) => {
+          const head = Buffer.alloc(8);
+          head.writeUInt32BE(body.length);
+          head.write(type, 4, 'latin1');
+          return Buffer.concat([head, body, Buffer.alloc(4)]);
+        }),
+      ]),
+    );
+  /** The chunks of a PNG `encodePng` wrote: IHDR, IDAT, IEND. */
+  const chunksOf = (png: Uint8Array) => {
+    const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+    const chunks: [type: string, body: Uint8Array][] = [];
+    for (let at = 8; at < png.length; at += 12 + view.getUint32(at))
+      chunks.push([
+        String.fromCharCode(...png.subarray(at + 4, at + 8)),
+        png.slice(at + 8, at + 8 + view.getUint32(at)),
+      ]);
+    return chunks;
+  };
+
+  it('F32 refuses by name: a signature one byte off, a colour type or interlace it does not read, a missing IHDR, a wrong inflated size and an unknown row filter', () => {
+    const px = Uint8Array.from({ length: 12 }, (_, i) => 20 * i);
+    const png = encodePng(2, 2, 3, px, [0]);
+    // One byte of the signature wrong: the other seven still match.
+    const signed = png.slice();
+    signed[1] = 0x51;
+    expect(() => decodePng(signed)).toThrow('png: no PNG signature');
+    // IHDR byte 9 = colour type, byte 12 = interlace (file offsets 25 and 28).
+    for (const colour of [0, 3, 4]) {
+      const other = png.slice();
+      other[25] = colour;
+      expect(() => decodePng(other)).toThrow(
+        `png: depth 8, colour type ${String(colour)}, interlace 0 unsupported`,
+      );
+    }
+    const laced = png.slice();
+    laced[28] = 1;
+    expect(() => decodePng(laced)).toThrow('png: depth 8, colour type 2, interlace 1 unsupported');
+    const [ihdr, idat, iend] = chunksOf(png);
+    if (ihdr === undefined || idat === undefined || iend === undefined) throw new Error('chunks');
+    expect(() => decodePng(pngOf([idat, iend]))).toThrow('png: no IHDR');
+    // One row short: 7 inflated bytes where 2 rows of 1 + 6 are due.
+    const short = deflateSync(Buffer.from([0, 1, 2, 3, 4, 5, 6]));
+    expect(() => decodePng(pngOf([ihdr, ['IDAT', short], iend]))).toThrow(
+      'png: 7 inflated bytes for 2×2',
+    );
+    // Row 1 names filter 5: the standard defines 0–4.
+    const rows = Buffer.alloc(14);
+    rows[7] = 5;
+    expect(() => decodePng(pngOf([ihdr, ['IDAT', deflateSync(rows)], iend]))).toThrow(
+      'png: row 1 filter 5',
+    );
+  });
+
+  it('F33 reads past chunks it does not know and joins split IDAT chunks, to the bytes of the plain file', () => {
+    const px = Uint8Array.from({ length: 3 * 4 * 4 }, (_, i) => (37 * i + 11) & 0xff);
+    const png = encodePng(3, 4, 4, px, [4, 1, 2, 3]);
+    const plain = decodePng(png);
+    expect([...plain.rgba]).toEqual([...px]);
+    const [ihdr, idat, iend] = chunksOf(png);
+    if (ihdr === undefined || idat === undefined || iend === undefined) throw new Error('chunks');
+    const text: [string, Uint8Array] = ['tEXt', Uint8Array.from([65, 0, 66])];
+    const halves: [string, Uint8Array][] = [
+      ['IDAT', idat[1].slice(0, 5)],
+      ['IDAT', idat[1].slice(5)],
+    ];
+    const split = decodePng(
+      pngOf([ihdr, ['sRGB', Uint8Array.from([0])], text, ...halves, text, iend]),
+    );
+    expect([split.width, split.height, ...split.rgba]).toEqual([3, 4, ...px]);
+  });
+});
+
+describe("g4d K3 R6's expectation", () => {
+  const point = fc.record({
+    x: fc.double({ min: -400, max: 400, noNaN: true }),
+    y: fc.double({ min: -400, max: 400, noNaN: true }),
+  });
+  it('F3 a line ends R + 1 off its target along the chord, under a 7 × 6 head along its last tangent', () => {
+    holds(
+      fc.property(
+        point,
+        point,
+        fc.constantFrom(5, 9),
+        fc.constantFrom(-1.5, -0.5, 0, 0.5, 1.5, 12.5),
+        fc.constantFrom(1, -1),
+        fc.constantFrom(1, 2, 3),
+        (a, b, radius, bend, side, dpr) => {
+          const length = Math.hypot(b.x - a.x, b.y - a.y);
+          fc.pre(length > radius + 20);
+          const line = expectLine({ a, b, radius, bend, side, dpr, lineWidth: 1.5 });
+          const e = {
+            x: b.x - ((b.x - a.x) / length) * (radius + 1),
+            y: b.y - ((b.y - a.y) / length) * (radius + 1),
+          };
+          expect(line.tip.x).toBeCloseTo(e.x * dpr, 9);
+          expect(line.tip.y).toBeCloseTo(e.y * dpr, 9);
+          if (line.head.kind !== 'polygon') throw new Error('head is no polygon');
+          const [tip, l, r] = line.head.p as [Point, Point, Point];
+          expect(Math.hypot(l.x - r.x, l.y - r.y)).toBeCloseTo(6 * dpr, 9);
+          const base = { x: (l.x + r.x) / 2, y: (l.y + r.y) / 2 };
+          expect(Math.hypot(tip.x - base.x, tip.y - base.y)).toBeCloseTo(7 * dpr, 9);
+          // The head points along the stroke's own last tangent.
+          const s = line.stroke;
+          const last = s.kind === 'curve' ? s.c : s.kind === 'stroke' ? s.a : null;
+          if (last === null) throw new Error('stroke is neither straight nor curved');
+          const t = { x: tip.x - last.x, y: tip.y - last.y };
+          const cross = (t.x * (tip.y - base.y) - t.y * (tip.x - base.x)) / Math.hypot(t.x, t.y);
+          expect(Math.abs(cross)).toBeLessThan(1e-6 * dpr * 7 + 1e-9);
+          expect(s.kind).toBe(bend === 0 ? 'stroke' : 'curve');
+          if (s.kind === 'curve') {
+            // R6: the curve's middle sits |bend| × 10 off the chord's middle, across it.
+            const mid = {
+              x: 0.25 * s.a.x + 0.5 * s.c.x + 0.25 * s.b.x,
+              y: 0.25 * s.a.y + 0.5 * s.c.y + 0.25 * s.b.y,
+            };
+            const chord = { x: (s.a.x + s.b.x) / 2, y: (s.a.y + s.b.y) / 2 };
+            expect(Math.hypot(mid.x - chord.x, mid.y - chord.y)).toBeCloseTo(
+              Math.abs(bend) * 10 * dpr,
+              6,
+            );
+            // Equal parametric pieces: each chord's middle within 0.01 device px of the curve there.
+            const n = s.pieces.length;
+            for (const [k, piece] of s.pieces.entries()) {
+              const u = (k + 0.5) / n;
+              const q = {
+                x: (1 - u) ** 2 * s.a.x + 2 * (1 - u) * u * s.c.x + u * u * s.b.x,
+                y: (1 - u) ** 2 * s.a.y + 2 * (1 - u) * u * s.c.y + u * u * s.b.y,
+              };
+              const m = { x: (piece.a.x + piece.b.x) / 2, y: (piece.a.y + piece.b.y) / 2 };
+              expect(Math.hypot(q.x - m.x, q.y - m.y)).toBeLessThanOrEqual(0.01 + 1e-9);
+            }
+          }
+        },
+      ),
+    );
+  });
+
+  it('F4 signed distance: negative inside, the disk exact, 1-Lipschitz across primitives', () => {
+    const prims: Prim[] = [
+      { kind: 'disk', c: { x: 3, y: 4 }, r: 6 },
+      { kind: 'stroke', a: { x: -10, y: 2 }, b: { x: 30, y: 14 }, h: 2.25 },
+      {
+        kind: 'polygon',
+        p: [
+          { x: 0, y: 0 },
+          { x: 12, y: 3 },
+          { x: 2, y: 9 },
+        ],
+      },
+    ];
+    expect(sdf(prims[0] as Prim, 3, 4)).toBe(-6);
+    expect(sdf(prims[0] as Prim, 3, 14)).toBeCloseTo(4, 12);
+    expect(sdf(prims[1] as Prim, 10, 8)).toBeCloseTo(-2.25, 9); // the centreline's middle
+    expect(sdf(prims[2] as Prim, 5, 4)).toBeLessThan(0);
+    expect(sdf(prims[2] as Prim, -5, 4)).toBeGreaterThan(0);
+    holds(
+      fc.property(fc.constantFrom(...prims), point, point, (p, u, v) => {
+        const d = Math.hypot(u.x - v.x, u.y - v.y);
+        expect(Math.abs(sdf(p, u.x, u.y) - sdf(p, v.x, v.y))).toBeLessThanOrEqual(d + 1e-9);
+      }),
+    );
+  });
+
+  it('F39 a point level with a polygon vertex reads its true side, under both windings', () => {
+    const ring = [
+      { x: 0, y: 0 },
+      { x: 10, y: 5 },
+      { x: 0, y: 10 },
+    ];
+    for (const p of [ring, [...ring].reverse()]) {
+      const triangle: Prim = { kind: 'polygon', p };
+      // y = 5 is the right vertex's own height; y = 0 and y = 10 the other two.
+      expect(sdf(triangle, 2, 5)).toBeLessThan(0);
+      expect(sdf(triangle, 11, 5)).toBeCloseTo(1, 12);
+      expect(sdf(triangle, -1, 5)).toBeCloseTo(1, 12);
+      expect(sdf(triangle, -3, 0)).toBeCloseTo(3, 12);
+      expect(sdf(triangle, 4, 10)).toBeGreaterThan(0);
+      expect(sdf(triangle, -2, 10)).toBeCloseTo(2, 12);
+    }
+  });
+
+  it('F40 a line of no length is refused by name; the tangent is the chord for a straight line and the control-to-tip direction for a bent one', () => {
+    const at = { a: { x: 10, y: 20 }, radius: 5, dpr: 2, lineWidth: 1.5 };
+    expect(() => expectLine({ ...at, b: { x: 10, y: 20 }, bend: 0 })).toThrow(
+      'a line needs two distinct points',
+    );
+    const straight = expectLine({ ...at, b: { x: 110, y: 20 }, bend: 0 });
+    expect([straight.tangent.x, straight.tangent.y]).toEqual([1, 0]);
+    // Bent one step: the control point sits 20 px off the chord's middle, the end R + 1 short of b.
+    const bent = expectLine({ ...at, b: { x: 110, y: 20 }, bend: 1 });
+    const length = Math.hypot(47, 20);
+    expect(bent.tangent.x).toBeCloseTo(47 / length, 12);
+    expect(bent.tangent.y).toBeCloseTo(-20 / length, 12);
+    expect(bent.tip).toEqual({ x: 208, y: 40 });
+  });
+});
+
+describe('g4d K3 curve gold', () => {
+  it('F9 a curve = the swept normal segments ±h, butt at both ends, at tight and nearly reversing bends', () => {
+    holds(
+      fc.property(
+        fc.double({ min: 8, max: 120, noNaN: true }),
+        fc.double({ min: -250, max: 250, noNaN: true }),
+        fc.constantFrom(0.75, 1.5, 2.25),
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        (chord, offset, h, u, v) => {
+          const a = { x: 0, y: 0 };
+          const b = { x: chord, y: 0 };
+          const c = { x: chord / 2, y: offset };
+          const curve = curveOf(a, c, b, h);
+          const B = (t: number) => ({
+            x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
+            y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
+          });
+          const D = (t: number) => ({
+            x: 2 * (1 - t) * (c.x - a.x) + 2 * t * (b.x - c.x),
+            y: 2 * (1 - t) * (c.y - a.y) + 2 * t * (b.y - c.y),
+          });
+          // A point anywhere in the curve's box, padded by h + 2.
+          const xs = [a.x, b.x, c.x];
+          const ys = [a.y, b.y, c.y];
+          const p = {
+            x: Math.min(...xs) - h - 2 + u * (Math.max(...xs) - Math.min(...xs) + 2 * h + 4),
+            y: Math.min(...ys) - h - 2 + v * (Math.max(...ys) - Math.min(...ys) + 2 * h + 4),
+          };
+          // Oracle: p lies on the normal segment at t iff (p − B(t))·B'(t) = 0 and |p − B(t)| ≤ h.
+          const f = (t: number) => {
+            const q = B(t);
+            const d = D(t);
+            return (p.x - q.x) * d.x + (p.y - q.y) * d.y;
+          };
+          let inside = false;
+          const steps = 4000;
+          for (let i = 0; i < steps && !inside; i++) {
+            let lo = i / steps;
+            let hi = (i + 1) / steps;
+            if (f(lo) === 0 || f(lo) * f(hi) < 0) {
+              for (let k = 0; k < 40 && f(lo) !== 0; k++) {
+                const mid = (lo + hi) / 2;
+                if (f(lo) * f(mid) <= 0) hi = mid;
+                else lo = mid;
+              }
+              const q = B(lo);
+              inside = Math.hypot(p.x - q.x, p.y - q.y) <= h;
+            }
+          }
+          const d = sdf(curve, p.x, p.y);
+          if (Math.abs(d) > 0.05) expect(d <= 0).toBe(inside);
+        },
+      ),
+    );
+    // Points on a normal segment just inside its end, where a piecewise gold opens wedge gaps at tight bends.
+    holds(
+      fc.property(
+        fc.double({ min: 8, max: 40, noNaN: true }),
+        fc.double({ min: 100, max: 250, noNaN: true }),
+        fc.constantFrom(0.75, 1.5, 2.25),
+        fc.double({ min: 0.02, max: 0.98, noNaN: true }),
+        fc.double({ min: 0.06, max: 0.4, noNaN: true }),
+        fc.constantFrom(1, -1),
+        (chord, offset, h, t, inset, side) => {
+          const a = { x: 0, y: 0 };
+          const b = { x: chord, y: 0 };
+          const c = { x: chord / 2, y: offset };
+          const curve = curveOf(a, c, b, h);
+          const q = {
+            x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
+            y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
+          };
+          const dx = 2 * (1 - t) * (c.x - a.x) + 2 * t * (b.x - c.x);
+          const dy = 2 * (1 - t) * (c.y - a.y) + 2 * t * (b.y - c.y);
+          const length = Math.hypot(dx, dy);
+          const s = side * (h - inset);
+          // On the normal segment at t, |s| < h: inside by definition.
+          expect(sdf(curve, q.x - (dy / length) * s, q.y + (dx / length) * s)).toBeLessThanOrEqual(
+            0,
+          );
+        },
+      ),
+    );
+  });
+
+  // R6 strokes are butt-capped (Canvas 2D's default cap): past its end point's plane a curve holds no ink,
+  // however short its pieces are against its half width.
+  it('F37 a curve ends at its end planes: no ink past a tip, and the distance to the cap read there, when the pieces are shorter than the half width', () => {
+    // The 375 × 812 full view's line:3 at zoom 1.6 (device px, half width 2.25, pieces 1.68 px long).
+    const a = { x: 657.3807127872219, y: 840.6296020933282 };
+    const c = { x: 688.7129086744505, y: 828.740464060753 };
+    const b = { x: 679.3134600299281, y: 860.9073487008961 };
+    const pinned = curveOf(a, c, b, 2.25);
+    const reach = Math.hypot(b.x - c.x, b.y - c.y);
+    const out = { x: (b.x - c.x) / reach, y: (b.y - c.y) / reach };
+    for (const s of [-0.5, 0, 0.25, 0.5, 1])
+      expect([s, sdf(pinned, b.x + s * out.x, b.y + s * out.y)]).toEqual([s, expect.closeTo(s, 2)]);
+    // The property's shrunk counterexample: a start point itself read 0.4 px inside.
+    expect(sdf(curveOf({ x: 0, y: 0 }, { x: 4, y: 15 }, { x: 8, y: 0 }, 1.5), 0, 0)).toBeCloseTo(
+      0,
+      2,
+    );
+    holds(
+      fc.property(
+        fc.double({ min: 8, max: 60, noNaN: true }),
+        fc.double({ min: 15, max: 90, noNaN: true }),
+        fc.constantFrom(1, -1),
+        fc.constantFrom(1.5, 2.25),
+        fc.boolean(),
+        fc.double({ min: -1.5, max: 2.5, noNaN: true }),
+        fc.double({ min: -1, max: 1, noNaN: true }),
+        (chord, size, sign, h, atEnd, s, v) => {
+          const p0 = { x: 0, y: 0 };
+          const p2 = { x: chord, y: 0 };
+          const p1 = { x: chord / 2, y: sign * size };
+          const curve = curveOf(p0, p1, p2, h);
+          const B = (t: number) => ({
+            x: (1 - t) ** 2 * p0.x + 2 * (1 - t) * t * p1.x + t * t * p2.x,
+            y: (1 - t) ** 2 * p0.y + 2 * (1 - t) * t * p1.y + t * t * p2.y,
+          });
+          const D = (t: number) => ({
+            x: 2 * (1 - t) * (p1.x - p0.x) + 2 * t * (p2.x - p1.x),
+            y: 2 * (1 - t) * (p1.y - p0.y) + 2 * t * (p2.y - p1.y),
+          });
+          // A point beside one end: s along the tangent out of the stroke, w across it.
+          const tip = atEnd ? p2 : p0;
+          const from = D(atEnd ? 1 : 0);
+          const speed = Math.hypot(from.x, from.y) * (atEnd ? 1 : -1);
+          const u = { x: from.x / speed, y: from.y / speed };
+          const w = v * (h + 1);
+          const p = { x: tip.x + s * u.x - w * u.y, y: tip.y + s * u.y + w * u.x };
+          // Oracle (F9's): p lies on the normal segment at t iff (p − B(t))·B'(t) = 0 and |p − B(t)| ≤ h.
+          const f = (t: number) => {
+            const q = B(t);
+            const d = D(t);
+            return (p.x - q.x) * d.x + (p.y - q.y) * d.y;
+          };
+          let inside = false;
+          const steps = 4000;
+          for (let i = 0; i < steps && !inside; i++) {
+            let lo = i / steps;
+            let hi = (i + 1) / steps;
+            if (f(lo) === 0 || f(lo) * f(hi) < 0) {
+              for (let k = 0; k < 40 && f(lo) !== 0; k++) {
+                const mid = (lo + hi) / 2;
+                if (f(lo) * f(mid) <= 0) hi = mid;
+                else lo = mid;
+              }
+              const q = B(lo);
+              inside = Math.hypot(p.x - q.x, p.y - q.y) <= h;
+            }
+          }
+          const d = sdf(curve, p.x, p.y);
+          if (Math.abs(d) > 0.05) expect(d <= 0).toBe(inside);
+          // Past the cap, within the stroke's width, the nearest ink is the cap's own face.
+          if (s >= 0.05 && Math.abs(w) <= h - 0.25) expect(d).toBeCloseTo(s, 1);
+        },
+      ),
+    );
+  });
+
+  it('F42 a curve keeps its 0.01 px chord bound with a control point at negative coordinates, and a control point on an end leaves that end cut across the chord', () => {
+    const a = { x: 100, y: 40 };
+    const c = { x: -60, y: -90 };
+    const b = { x: 140, y: 30 };
+    const curve = curveOf(a, c, b, 1.5);
+    if (curve.kind !== 'curve') throw new Error('no curve');
+    const n = curve.pieces.length;
+    for (const [k, piece] of curve.pieces.entries()) {
+      const t = (k + 0.5) / n;
+      const on = {
+        x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
+        y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
+      };
+      const middle = { x: (piece.a.x + piece.b.x) / 2, y: (piece.a.y + piece.b.y) / 2 };
+      expect(Math.hypot(on.x - middle.x, on.y - middle.y)).toBeLessThanOrEqual(0.01);
+    }
+    // Control on the end point: the quadratic is the straight run a → b, so its end is cut across a → b.
+    const flat = curveOf({ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 0 }, 2.25);
+    expect(sdf(flat, 30.4, 0)).toBeCloseTo(0.4, 9);
+    expect(sdf(flat, 29, 1)).toBeCloseTo(-1, 9);
+    const back = curveOf({ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 30, y: 0 }, 2.25);
+    expect(sdf(back, -0.4, 0)).toBeCloseTo(0.4, 9);
+  });
+});
+
+describe('g4d K3 curve slabs', () => {
+  // A quadratic tube rasterized by this suite alone: 16 × 16 samples per pixel, each inside when it lies
+  // within h of the curve by its own distance — the true stroke, independent of the gold's pieces.
+  const quad = (a: Point, c: Point, b: Point) => {
+    const B = (t: number) => ({
+      x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
+      y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
+    });
+    const D = (t: number) => ({
+      x: 2 * (1 - t) * (c.x - a.x) + 2 * t * (b.x - c.x),
+      y: 2 * (1 - t) * (c.y - a.y) + 2 * t * (b.y - c.y),
+    });
+    const dd = { x: 2 * (a.x - 2 * c.x + b.x), y: 2 * (a.y - 2 * c.y + b.y) };
+    // Distance to the curve: the best of 64 samples, then Newton on (B(t) − p)·B'(t) = 0 within [0, 1].
+    const distance = (x: number, y: number) => {
+      let t = 0;
+      let best = Infinity;
+      for (let i = 0; i <= 64; i++) {
+        const q = B(i / 64);
+        const d = Math.hypot(q.x - x, q.y - y);
+        if (d < best) [best, t] = [d, i / 64];
+      }
+      for (let k = 0; k < 8; k++) {
+        const q = B(t);
+        const v = D(t);
+        const f = (q.x - x) * v.x + (q.y - y) * v.y;
+        const df = v.x * v.x + v.y * v.y + (q.x - x) * dd.x + (q.y - y) * dd.y;
+        t = Math.min(1, Math.max(0, t - f / df));
+      }
+      const q = B(t);
+      return Math.hypot(q.x - x, q.y - y);
+    };
+    /** The curve's ink at half width h on a width × height image, moved `shift` px down. */
+    const tube = (width: number, height: number, h: number, shift = 0) => {
+      const sample = fine((x, y) => distance(x, y - shift) <= h);
+      // A pixel centre farther than h + 1 px from the curve is empty, nearer than h − 1 px full.
+      const cover = (px: number, py: number) => {
+        const d = distance(px + 0.5, py + 0.5 - shift);
+        return d > h + 1 ? 0 : d < h - 1 ? 1 : sample(px, py);
+      };
+      return paint(width, height, [{ colour: FG, cover }]);
+    };
+    /** Arc length and radius of curvature at 4,001 parameters, from the curve's own derivatives. */
+    const walk = () => {
+      const out = [{ t: 0, s: 0, radius: Infinity, at: B(0) }];
+      for (let i = 1; i <= 4000; i++) {
+        const [t, last] = [i / 4000, out[i - 1]!];
+        const [p, v] = [B(t), D(t)];
+        const speed = Math.hypot(v.x, v.y);
+        const cross = Math.abs(v.x * dd.y - v.y * dd.x);
+        out.push({
+          t,
+          s: last.s + Math.hypot(p.x - last.at.x, p.y - last.at.y),
+          radius: cross === 0 ? Infinity : speed ** 3 / cross,
+          at: p,
+        });
+      }
+      return out;
+    };
+    return { tube, walk };
+  };
+  const a = { x: 20, y: 100 };
+  const c = { x: 150, y: -60 };
+  const b = { x: 280, y: 100 };
+  const tube = (h: number, shift = 0) => quad(a, c, b).tube(300, 130, h, shift);
+  const gold = curveOf(a, c, b, 2.25);
+  const at = { from: 40, to: 300, slab: 24, fg: FG, bg: BG };
+  const measured = (image: ReturnType<typeof paint>) =>
+    curveSlabs(image, { x: 0, y: 0 }, gold, [], at).filter((s) => s.measured);
+
+  it(
+    'F10 a stroke as wide as the gold reads within 0.05 px; 0.5 px thinner reads ≈ 0.5; 1 px off reads its centre',
+    { timeout: 30_000 },
+    () => {
+      const exact = measured(tube(2.25));
+      expect(exact.length).toBeGreaterThanOrEqual(8);
+      expect(Math.max(...exact.map((s) => s.width))).toBeLessThan(0.05);
+      expect(Math.max(...exact.map((s) => s.centre))).toBeLessThan(0.05);
+      const thin = measured(tube(2));
+      for (const s of thin) expect(s.width).toBeGreaterThan(0.45);
+      for (const s of thin) expect(s.width).toBeLessThan(0.55);
+      // Moved 1 px down: the curve's normal turns along it, so the centre reads |cos| of 1 px, ≥ 0.5 here.
+      const moved = measured(tube(2.25, 1));
+      expect(Math.max(...moved.map((s) => s.centre))).toBeGreaterThan(0.9);
+      expect(Math.min(...moved.map((s) => s.centre))).toBeGreaterThan(0.45);
+    },
+  );
+
+  it(
+    'F49 curve slabs, clause by clause: an exact stroke on an offset crop reads zero at every slab; a slab within 1 px of another primitive, or holding an exempt pixel, is occluded and no other; a tube that leaves the image clips its slab and one that touches the edge does not; a bend tighter than h + 3 is irregular; ink beyond h + 3 is not counted; a curved band reads zero; no ink reads the full width and no centre; the last row and column of the tube count; a pixel belongs to the slab its centre projects into; the centre is the offset along the normal',
+    { timeout: 30_000 },
+    () => {
+      const h = 2.25;
+      const base = { slab: 24, fg: FG, bg: BG };
+      type Flag = 'measured' | 'occluded' | 'irregular' | 'clipped';
+      const flags = (slabs: ReturnType<typeof curveSlabs>, key: Flag) => slabs.map((s) => s[key]);
+      const zero = { x: 0, y: 0 };
+
+      // A. A horizontal stroke through pixel centres, on a crop at offset (100, 200): every pixel centre
+      // sits on a whole arc length, so each slab end falls on a column of centres.
+      const offset = { x: 100, y: 200 };
+      const flat = {
+        kind: 'stroke' as const,
+        a: { x: 110.5, y: 220.5 },
+        b: { x: 290.5, y: 220.5 },
+        h,
+      };
+      const crop = paint(200, 40, [{ colour: FG, cover: hStroke(10.5, 190.5, 20.5, h) }]);
+      const six = { ...base, from: 12, to: 156 };
+      const read = curveSlabs(crop, offset, flat, [], six);
+      expect(read.length).toBe(6);
+      for (const s of read) {
+        expect(s).toMatchObject({
+          measured: true,
+          occluded: false,
+          irregular: false,
+          clipped: false,
+        });
+        expect(s.width).toBeLessThan(0.02);
+        expect(s.centre).toBeLessThan(0.02);
+      }
+      // Less than one slab of arc reads nothing, exactly one reads one; a primitive without a centreline refuses.
+      expect(curveSlabs(crop, offset, flat, [], { ...base, from: 12, to: 35 })).toEqual([]);
+      expect(curveSlabs(crop, offset, flat, [], { ...base, from: 12, to: 36 }).length).toBe(1);
+      expect(() =>
+        curveSlabs(crop, offset, { kind: 'disk', c: { x: 150, y: 220 }, r: 5 }, [], six),
+      ).toThrow('curveSlabs takes a stroke or a curve');
+
+      // B. Occlusion. A disk on the line comes within 1 px of the pixel centres 156.5–169.5, all of slab 1
+      // (centres 146.5–169.5); a disk above slab 3 stays 1.5 px clear of the tube's top row; one exempt
+      // pixel sits at arc 118, in slab 4.
+      const others: Prim[] = [
+        { kind: 'disk', c: { x: 163.1, y: 220.5 }, r: 6 },
+        { kind: 'disk', c: { x: 206.5, y: 208 }, r: 6 },
+      ];
+      const exempt = new Uint8Array(200 * 40);
+      exempt[20 * 200 + 128] = 1;
+      const hidden = curveSlabs(crop, offset, flat, others, { ...six, exempt });
+      expect(flags(hidden, 'occluded')).toEqual([false, true, false, false, true, false]);
+      expect(flags(hidden, 'measured')).toEqual([true, false, true, true, false, true]);
+      for (const s of hidden.filter((x) => x.measured)) expect(s.width).toBeLessThan(0.02);
+      // Exactly 1 px counts as within: a stroke whose top edge (y = 226.5) lies 1 px below the tube's last
+      // row of centres (225.5), over columns of slab 3 alone, occludes that slab.
+      const under: Prim[] = [
+        { kind: 'stroke', a: { x: 198, y: 229 }, b: { x: 214, y: 229 }, h: 2.5 },
+      ];
+      expect(flags(curveSlabs(crop, offset, flat, under, six), 'occluded')).toEqual([
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+      ]);
+
+      // C. Clipping, at exact touch: slabs of 24.5 px along a stroke entering a 35 px image 19.25 px
+      // before its edge. The middle slab's tube (h + 3 = 5.25 px) touches both edges and stays inside.
+      const touch = { ...base, slab: 24.5, from: 0, to: 73.5 };
+      const tall = {
+        kind: 'stroke' as const,
+        a: { x: 30.5, y: -19.25 },
+        b: { x: 30.5, y: 78.75 },
+        h,
+      };
+      const upright = curveSlabs(
+        paint(60, 35, [{ colour: FG, cover: (px, py) => hStroke(-19.25, 78.75, 30.5, h)(py, px) }]),
+        zero,
+        tall,
+        [],
+        touch,
+      );
+      expect(flags(upright, 'clipped')).toEqual([true, false, true]);
+      expect(upright[1]?.width).toBeLessThan(0.02);
+      const wide = {
+        kind: 'stroke' as const,
+        a: { x: -19.25, y: 30.5 },
+        b: { x: 78.75, y: 30.5 },
+        h,
+      };
+      const level = curveSlabs(
+        paint(35, 60, [{ colour: FG, cover: hStroke(-19.25, 78.75, 30.5, h) }]),
+        zero,
+        wide,
+        [],
+        touch,
+      );
+      expect(flags(level, 'clipped')).toEqual([true, false, true]);
+      expect(level[1]?.width).toBeLessThan(0.02);
+      // One end is enough: a slab that starts 0.75 px inside the image at its near edge (from 20), or
+      // ends 0.75 px inside it at its far edge (from 29), has its tube outside and the rest well inside.
+      for (const [stroke, blank] of [
+        [tall, paint(60, 35, [])],
+        [wide, paint(35, 60, [])],
+      ] as const)
+        for (const from of [20, 29])
+          expect(
+            flags(
+              curveSlabs(blank, zero, stroke, [], { ...touch, from, to: from + 24.5 }),
+              'clipped',
+            ),
+          ).toEqual([true]);
+      // On a curve too the slab's own end decides: a shallow curve whose slab ends (arc 64) 3.2 px from
+      // the right edge, every earlier point farther from it, is clipped; on an image 3 px wider it is not.
+      const [la, lc, lb] = [
+        { x: 10, y: 30 },
+        { x: 60, y: 20 },
+        { x: 110, y: 30 },
+      ];
+      const endX =
+        quad(la, lc, lb)
+          .walk()
+          .find((q) => q.s >= 64)?.at.x ?? 0;
+      const across = (p: Point) => ({ x: p.x + 76.8 - endX, y: p.y });
+      const lean = curveOf(across(la), across(lc), across(lb), h);
+      const last = { ...base, from: 40, to: 64 };
+      expect(flags(curveSlabs(paint(80, 60, []), zero, lean, [], last), 'clipped')).toEqual([true]);
+      expect(flags(curveSlabs(paint(83, 60, []), zero, lean, [], last), 'clipped')).toEqual([
+        false,
+      ]);
+
+      // D. A bulge: an arch whose apex (y = 5) comes within the tube's reach of the top edge while the
+      // slab's two ends lie well inside — clipped; the same arch on an image reaching 10 px higher is not.
+      const arch = curveOf({ x: 10, y: 30 }, { x: 60, y: -20 }, { x: 110, y: 30 }, h);
+      const span =
+        quad({ x: 10, y: 30 }, { x: 60, y: -20 }, { x: 110, y: 30 }).walk().at(-1)?.s ?? 0;
+      const one = { ...base, slab: span / 2, from: 0.3 * span, to: 0.925 * span };
+      expect(flags(curveSlabs(paint(120, 60, []), zero, arch, [], one), 'clipped')).toEqual([true]);
+      expect(
+        flags(curveSlabs(paint(120, 70, []), { x: 0, y: -10 }, arch, [], one), 'clipped'),
+      ).toEqual([false]);
+
+      // E. A tight bend, turned three ways off the axes: by the curve's own derivatives its radius of
+      // curvature falls below h + 3 over arc 41.9–46.2 alone, inside the fifth and sixth slabs of 8 px.
+      const eight = { ...base, slab: 8, from: 4, to: 84 };
+      for (const angle of [0.5, 0.9, 2.2]) {
+        const turn = (p: Point) => ({
+          x: 70 + (p.x - 40) * Math.cos(angle) - (p.y - 40) * Math.sin(angle),
+          y: 70 + (p.x - 40) * Math.sin(angle) + (p.y - 40) * Math.cos(angle),
+        });
+        const [ta, tc, tb] = [
+          turn({ x: 25, y: 40 }),
+          turn({ x: 40, y: -40 }),
+          turn({ x: 55, y: 40 }),
+        ];
+        const path = quad(ta, tc, tb).walk();
+        const want = Array.from({ length: 10 }, (_, i) =>
+          path.some((q) => q.radius < h + 3 && q.s >= 4 + 8 * i && q.s < 12 + 8 * i),
+        );
+        expect(want).toEqual([false, false, false, false, true, true, false, false, false, false]);
+        const bends = curveSlabs(paint(140, 140, []), zero, curveOf(ta, tc, tb, h), [], eight);
+        expect(flags(bends, 'irregular')).toEqual(want);
+        expect(flags(bends, 'clipped')).toEqual(want.map(() => false));
+        expect(flags(bends, 'measured')).toEqual(want.map((tightHere) => !tightHere));
+      }
+
+      // F. A curved band (radius 15 px at its apex): its area sits off its centreline, and an exact
+      // capture still reads zero width and centre; with no ink at all a 16 px slab reads the whole
+      // width, 2h, and no centre.
+      const [ba, bc, bb] = [
+        { x: 20, y: 60 },
+        { x: 50, y: 0 },
+        { x: 80, y: 60 },
+      ];
+      const round = quad(ba, bc, bb);
+      const mid = { ...base, slab: 16, from: 12, to: (round.walk().at(-1)?.s ?? 0) - 12 };
+      const drawn = curveSlabs(round.tube(100, 70, h), zero, curveOf(ba, bc, bb, h), [], mid);
+      expect(drawn.length).toBeGreaterThanOrEqual(3);
+      for (const s of drawn) {
+        expect(s.measured).toBe(true);
+        expect(s.width).toBeLessThan(0.05);
+        expect(s.centre).toBeLessThan(0.05);
+      }
+      for (const s of curveSlabs(paint(100, 70, []), zero, curveOf(ba, bc, bb, h), [], mid)) {
+        // A slab holds the pixels whose centres project into it: each end moves the sum by half a pixel row at most.
+        expect(Math.abs(s.width - 2 * h)).toBeLessThan((2 * h) / 16);
+        expect(s.centre).toBe(Infinity);
+      }
+
+      // G. The tube ends at h + 3: a second stroke 12 px beside a slanted one, in the same colour and
+      // inside its stretches' boxes, changes no slab of it.
+      const slant = {
+        kind: 'stroke' as const,
+        a: { x: 20.3, y: 20.7 },
+        b: { x: 180.3, y: 140.7 },
+        h,
+      };
+      const beside = {
+        kind: 'stroke' as const,
+        a: { x: 13.1, y: 30.3 },
+        b: { x: 173.1, y: 150.3 },
+        h,
+      };
+      const inside = (s: typeof slant) => (x: number, y: number) => {
+        const t = (x - s.a.x) * 0.8 + (y - s.a.y) * 0.6;
+        return t >= 0 && t <= 200 && Math.abs(-(x - s.a.x) * 0.6 + (y - s.a.y) * 0.8) <= h;
+      };
+      const pair = paint(200, 170, [
+        { colour: FG, cover: fine((x, y) => inside(slant)(x, y) || inside(beside)(x, y)) },
+      ]);
+      const apart = curveSlabs(pair, zero, slant, [beside], { ...base, from: 24, to: 168 });
+      expect(apart.length).toBe(6);
+      for (const s of apart) {
+        expect(s.measured).toBe(true);
+        expect(s.width).toBeLessThan(0.05);
+        expect(s.centre).toBeLessThan(0.05);
+      }
+
+      // H. The tube's last row and column of pixels count, at the image's own edge: a stroke whose tube
+      // touches the bottom edge (then the right edge), with one stray pixel of ink in that last row
+      // (column) beside slab 2, reads that pixel's area there and nothing elsewhere.
+      const low = {
+        kind: 'stroke' as const,
+        a: { x: 10.5, y: 34.75 },
+        b: { x: 190.5, y: 34.75 },
+        h,
+      };
+      const stray = (px: number, py: number) =>
+        px === 80 && py === 39 ? 1 : hStroke(10.5, 190.5, 34.75, h)(px, py);
+      const right = {
+        kind: 'stroke' as const,
+        a: { x: 34.75, y: 10.5 },
+        b: { x: 34.75, y: 190.5 },
+        h,
+      };
+      for (const edge of [
+        curveSlabs(paint(200, 40, [{ colour: FG, cover: stray }]), zero, low, [], six),
+        curveSlabs(
+          paint(40, 200, [{ colour: FG, cover: (px, py) => stray(py, px) }]),
+          zero,
+          right,
+          [],
+          six,
+        ),
+      ]) {
+        expect(flags(edge, 'measured')).toEqual([true, true, true, true, true, true]);
+        expect(edge.map((s) => s.width > 0.02)).toEqual([false, false, true, false, false, false]);
+        expect(edge[2]?.width).toBeCloseTo(1 / 24, 3);
+      }
+
+      // I. A pixel belongs to the slab its centre projects into, the slab's first arc length included:
+      // with one column of the stroke missing where slab 0 starts (arc 12) and one where slab 2 starts
+      // (arc 60), those two slabs read the missing column, 2h px² over 24 px, and the others nothing. A
+      // slab's 46 partly covered pixels are each recovered within 0.0032 of their coverage (half a code
+      // over the colour span), 0.006 px of width together.
+      const notched = paint(200, 40, [
+        {
+          colour: FG,
+          cover: (px, py) => (px === 22 || px === 70 ? 0 : hStroke(10.5, 190.5, 20.5, h)(px, py)),
+        },
+      ]);
+      const cut = curveSlabs(notched, offset, flat, [], six);
+      expect(cut.map((s) => s.width > 0.02)).toEqual([true, false, true, false, false, false]);
+      for (const k of [0, 2])
+        expect(Math.abs((cut[k]?.width ?? 0) - (2 * h) / 24)).toBeLessThan(0.006);
+
+      // J. The centre is the offset along the stroke's normal: the slanted stroke drawn 0.6 px along its
+      // normal (−0.6, 0.8) reads centre 0.6 px at every slab, and its width still.
+      const moved = { ...slant, a: { x: slant.a.x - 0.36, y: slant.a.y + 0.48 } };
+      const aside = curveSlabs(
+        paint(200, 170, [{ colour: FG, cover: fine(inside(moved)) }]),
+        zero,
+        slant,
+        [],
+        { ...base, from: 24, to: 168 },
+      );
+      expect(aside.length).toBe(6);
+      for (const s of aside) {
+        expect(s.width).toBeLessThan(0.05);
+        expect(Math.abs(s.centre - 0.6)).toBeLessThan(0.03);
+      }
+    },
+  );
+});
+
+describe('g4d K3 synthetic scenes', () => {
+  // The adapter's input (src/network/asset.ts NetworkScene) and K3's isolated primitives: nothing but the
+  // concepts and lines asked for, in the plain recommendation style, no label below the maximum zoom.
+  it('F35 a synthetic scene holds the given concepts and lines alone, as plain recommendation lines, with no label up to the maximum zoom and its two envelopes in agreement', () => {
+    const scene: NetworkScene = syntheticScene(
+      [
+        { id: 'a', x: 1, y: 2 },
+        { id: 'b', x: -3, y: 4.5 },
+      ],
+      [
+        ['a', 'b'],
+        ['b', 'a'],
+      ],
+    );
+    const { network, layout } = scene;
+    expect(layout.envelope.network).toEqual(network.envelope);
+    expect(network.classes).toEqual([]);
+    expect(network.loops).toEqual([]);
+    expect(network.concepts.map((c) => [c.id, c.class])).toEqual([
+      ['a', null],
+      ['b', null],
+    ]);
+    expect(network.lines.map((l) => [l.source, l.target])).toEqual([
+      ['a', 'b'],
+      ['b', 'a'],
+    ]);
+    expect(new Set(network.lines.map((l) => l.id)).size).toBe(2);
+    for (const line of network.lines)
+      expect([line.kind, line.superseded, line.guarded, line.occurrences]).toEqual([
+        'recommendation',
+        false,
+        false,
+        [],
+      ]);
+    expect(layout.nodes.map((n) => [n.id, n.x, n.y])).toEqual([
+      ['a', 1, 2],
+      ['b', -3, 4.5],
+    ]);
+    for (const node of layout.nodes) {
+      expect(node.label).toEqual([]);
+      expect(node.reveal).toBeGreaterThan(METRICS.maxZoom);
+    }
+    expect(layout.blocks).toEqual([]);
+    expect(layout.focus).toEqual({});
+  });
+});
+
+describe("g4d K3's predicates", () => {
+  it('F5 alpha recovery: fg → 1, bg → 0, the midpoint → 0.5; equal endpoints refuse', () => {
+    expect(alphaOf(FG, FG, BG)).toBe(1);
+    expect(alphaOf(BG, FG, BG)).toBe(0);
+    expect(alphaOf([140, 163, 194], FG, BG)).toBeCloseTo(0.5, 2);
+    expect(() => alphaOf(FG, BG, BG)).toThrow('foreground and background are the same colour');
+  });
+
+  it('F6 slabs: an exact stroke passes; 1 px across, ±1 px width and an absent stroke each refuse', () => {
+    const y0 = 20.5;
+    const h = 2.25;
+    const image = paint(120, 40, [{ colour: FG, cover: hStroke(5, 115, y0, h) }]);
+    const at = { t0: 12, t1: 108, slab: 12, fg: FG, bg: BG };
+    const stroke = { a: { x: 5, y: y0 }, b: { x: 115, y: y0 }, h };
+    const clean = slabs(image, { x: 0, y: 0 }, stroke, at);
+    expect(strokeFaults(clean)).toEqual([]);
+    expect(Math.max(...clean.slabs.map((s) => s.width))).toBeLessThan(0.05);
+    const across = strokeFaults(
+      slabs(
+        image,
+        { x: 0, y: 0 },
+        { ...stroke, a: { x: 5, y: y0 + 1 }, b: { x: 115, y: y0 + 1 } },
+        at,
+      ),
+    );
+    expect(across.some((f) => /^slab \d+ centre off/u.test(f))).toBe(true);
+    for (const dh of [0.5, -0.5])
+      expect(
+        strokeFaults(slabs(image, { x: 0, y: 0 }, { ...stroke, h: h + dh }, at)).some((f) =>
+          /^slab \d+ width off/u.test(f),
+        ),
+      ).toBe(true);
+    const empty = paint(120, 40, []);
+    expect(strokeFaults(slabs(empty, { x: 0, y: 0 }, stroke, at))).toContain(
+      'slab 0 width off 4.500 px',
+    );
+  });
+
+  // K3's bounds are inclusive ("slab width ≤ 0.35 and centre ≤ 0.45 device px", g4d.md K3).
+  it('F34 slab bounds are inclusive: a slab exactly at 0.35 px width and 0.45 px centre passes, one past either is refused by name', () => {
+    expect(strokeFaults({ slabs: [{ width: 0.35, centre: 0.45 }] })).toEqual([]);
+    expect(
+      strokeFaults({
+        slabs: [
+          { width: 0.351, centre: 0 },
+          { width: 0, centre: 0.451 },
+        ],
+      }),
+    ).toEqual(['slab 0 width off 0.351 px', 'slab 1 centre off 0.451 px']);
+  });
+
+  it('F36 slab windows partition the span: a stroke whose pixel centres fall on every slab end still reads eight exact slabs', () => {
+    const y0 = 20.5;
+    const h = 2.25;
+    const image = paint(120, 40, [{ colour: FG, cover: hStroke(4.5, 115.5, y0, h) }]);
+    const stroke = { a: { x: 4.5, y: y0 }, b: { x: 115.5, y: y0 }, h };
+    const read = slabs(image, { x: 0, y: 0 }, stroke, {
+      t0: 12,
+      t1: 108,
+      slab: 12,
+      fg: FG,
+      bg: BG,
+    });
+    expect(read.slabs).toHaveLength(8);
+    expect(strokeFaults(read)).toEqual([]);
+    expect(Math.max(...read.slabs.map((s) => s.width))).toBeLessThan(0.05);
+  });
+
+  // F30 + F31 paint with colours whose blue carries a third of the alpha, so a misread channel moves a reading.
+  const INK = [30, 60, 220];
+  const PAPER = [240, 230, 20];
+  type Box = { x0: number; y0: number; x1: number; y1: number };
+  /** The image of true coverages (one array per shape, summed) over PAPER, cropped to `box`. */
+  const shot = (covers: Float64Array[], box: Box) => {
+    const [width, height] = [box.x1 - box.x0, box.y1 - box.y0];
+    const rgba = new Uint8Array(width * height * 4);
+    for (let i = 0; i < width * height; i++) {
+      const alpha = Math.min(
+        1,
+        covers.reduce((sum, cover) => sum + (cover[i] ?? 0), 0),
+      );
+      INK.forEach(
+        (v, k) => (rgba[4 * i + k] = Math.round((PAPER[k] ?? 0) * (1 - alpha) + v * alpha)),
+      );
+      rgba[4 * i + 3] = 255;
+    }
+    return { image: { width, height, rgba }, offset: { x: box.x0, y: box.y0 } };
+  };
+
+  it(
+    'F30 slabs at oblique angles on an offset crop: an exact stroke reads zero at every slab, its caps included; measured d to one side and 2δ wider it reads d and 2δ; ink outside the tube and a crop through the stroke never count',
+    { timeout: 60_000 },
+    () => {
+      const slab = 6;
+      const t0 = -9;
+      // Bounds with headroom over 3,000 runs: an exact stroke read ≤ 0.061 wide and ≤ 0.029 off centre; against a
+      // moved, resized gold ≤ 0.224 and ≤ 0.150 — two unlike shapes file their rim pixels apart at the slab ends.
+      const EXACT = { width: 0.1, centre: 0.05 };
+      const MOVED = { width: 0.3, centre: 0.2 };
+      /** A butt stroke as its own rectangle, by its four sides' half-planes: each device pixel's coverage, 16 × 16 samples at the rim. */
+      const rect = (a: Point, theta: number, length: number, h: number, box: Box) => {
+        const [ux, uy] = [Math.cos(theta), Math.sin(theta)];
+        const b = { x: a.x + length * ux, y: a.y + length * uy };
+        const corners = [
+          [a.x - h * uy, a.y + h * ux],
+          [b.x - h * uy, b.y + h * ux],
+          [b.x + h * uy, b.y - h * ux],
+          [a.x + h * uy, a.y - h * ux],
+        ];
+        // Per side: a point on it and its unit direction; a point's depth = its distance inside that line.
+        const sides = new Float64Array(
+          corners.flatMap(([px = 0, py = 0], k) => {
+            const [qx = 0, qy = 0] = corners[(k + 1) % 4] ?? [];
+            const run = Math.hypot(qx - px, qy - py);
+            return [px, py, (qx - px) / run, (qy - py) / run];
+          }),
+        );
+        const depth = (x: number, y: number) => {
+          let least = Infinity;
+          for (let k = 0; k < 16; k += 4) {
+            const inside =
+              (sides[k + 3] ?? 0) * (x - (sides[k] ?? 0)) -
+              (sides[k + 2] ?? 0) * (y - (sides[k + 1] ?? 0));
+            if (inside < least) least = inside;
+          }
+          return least;
+        };
+        const width = box.x1 - box.x0;
+        const cover = new Float64Array(width * (box.y1 - box.y0));
+        for (let i = 0; i < cover.length; i++) {
+          const [X, Y] = [box.x0 + (i % width), box.y0 + Math.floor(i / width)];
+          // A pixel reaches 0.71 px from its centre: deeper than that it is full, farther out empty.
+          const centre = depth(X + 0.5, Y + 0.5);
+          if (centre >= 0.75) cover[i] = 1;
+          else if (centre > -0.75) {
+            let n = 0;
+            for (let u = 0; u < 16; u++)
+              for (let v = 0; v < 16; v++)
+                if (depth(X + (u + 0.5) / 16, Y + (v + 0.5) / 16) >= 0) n += 1;
+            cover[i] = n / 256;
+          }
+        }
+        return cover;
+      };
+      holds(
+        fc.property(
+          // Every measure on an integer grid: a red shrinks in a bounded number of steps to a short counterexample.
+          fc.record({
+            quadrant: fc.integer({ min: 0, max: 3 }),
+            // Clear of the axes: there the 8 × 8 gold resolves an edge to 1/16 px (F31 takes the axes on its grid).
+            lean: fc
+              .integer({ min: 0, max: 400 })
+              .map((k) => 0.2 + (k * (Math.PI / 2 - 0.4)) / 400),
+            h: fc.integer({ min: 0, max: 80 }).map((k) => 1 + k / 40),
+            ax: fc.integer({ min: -3000, max: 3000 }).map((k) => k / 10),
+            ay: fc.integer({ min: -3000, max: 3000 }).map((k) => k / 10),
+            length: fc.integer({ min: 240, max: 360 }).map((k) => k / 10),
+            d: fc.integer({ min: 60, max: 150 }).map((k) => k / 100),
+            dh: fc.integer({ min: 30, max: 60 }).map((k) => k / 100),
+            left: fc.boolean(),
+            thin: fc.boolean(),
+            beside: fc.boolean(),
+          }),
+          ({ quadrant, lean, h, ax, ay, length, d, dh, left, thin, beside }) => {
+            const theta = (quadrant * Math.PI) / 2 + lean;
+            const [ux, uy] = [Math.cos(theta), Math.sin(theta)];
+            const a = { x: ax, y: ay };
+            const end = (from: Point, t: number) => ({ x: from.x + t * ux, y: from.y + t * uy });
+            const across = (from: Point, n: number) => ({ x: from.x - n * uy, y: from.y + n * ux });
+            const stroke = (from: Point, half: number) => ({
+              a: from,
+              b: end(from, length),
+              h: half,
+            });
+            // The neighbour's near edge lies 3.5 px past this stroke's tube, clear of the moved reading's too.
+            const reach = h + 3 + 3.5 + 1.5;
+            const hull = [-12, length + 12].flatMap((t) =>
+              [-(reach + 4), reach + 4].map((n) => across(end(a, t), n)),
+            );
+            const box = {
+              x0: Math.floor(Math.min(...hull.map((p) => p.x))),
+              y0: Math.floor(Math.min(...hull.map((p) => p.y))),
+              x1: Math.ceil(Math.max(...hull.map((p) => p.x))),
+              y1: Math.ceil(Math.max(...hull.map((p) => p.y))),
+            };
+            const whole = shot(
+              [
+                rect(a, theta, length, h, box),
+                rect(across(end(a, 3), (beside ? 1 : -1) * reach), theta, length - 6, 1.5, box),
+              ],
+              box,
+            );
+            const at = { t0, t1: length + 9, slab, fg: INK, bg: PAPER };
+            /** The length of slab k that lies on the stroke. */
+            const on = (k: number) =>
+              Math.max(0, Math.min(t0 + (k + 1) * slab, length) - Math.max(t0 + k * slab, 0));
+
+            const exact = slabs(whole.image, whole.offset, stroke(a, h), at).slabs;
+            expect(exact).toHaveLength(Math.floor((length + 18) / slab));
+            exact.forEach((s, k) => {
+              expect(s.width).toBeLessThan(EXACT.width);
+              if (on(k) === slab) expect(s.centre).toBeLessThan(EXACT.centre);
+              if (t0 + (k + 1) * slab <= -1) expect(s.centre).toBe(Infinity);
+            });
+
+            const moved = slabs(
+              whole.image,
+              whole.offset,
+              stroke(across(a, left ? d : -d), h + (thin ? dh : -dh)),
+              at,
+            ).slabs;
+            moved.forEach((s, k) => {
+              expect(Math.abs(s.width - (2 * dh * on(k)) / slab)).toBeLessThan(MOVED.width);
+              if (on(k) === slab) expect(Math.abs(s.centre - d)).toBeLessThan(MOVED.centre);
+            });
+
+            // A crop through the stroke's middle cuts the capture and the gold alike.
+            const middle = end(a, length / 2);
+            const width = Math.floor(middle.x) - box.x0;
+            const height = Math.floor(middle.y) - box.y0;
+            const rgba = new Uint8Array(width * height * 4);
+            for (let y = 0; y < height; y++)
+              rgba.set(
+                whole.image.rgba.subarray(
+                  4 * y * whole.image.width,
+                  4 * (y * whole.image.width + width),
+                ),
+                4 * y * width,
+              );
+            for (const s of slabs({ width, height, rgba }, whole.offset, stroke(a, h), at).slabs)
+              expect(s.width).toBeLessThan(EXACT.width);
+          },
+        ),
+      );
+    },
+  );
+
+  it(
+    'F31 slabs along the axes, on the 1/8 px grid the gold resolves exactly: a stroke cut short, either way round, reads the length one side lacks at each slab and no centre where one side holds nothing',
+    { timeout: 60_000 },
+    () => {
+      const slab = 8;
+      const t0 = -12;
+      /** An axis-aligned butt stroke's exact box-filter coverage over `box`: from (x0, y0) to (x1, y1), device px. */
+      const bar = (x0: number, y0: number, x1: number, y1: number, box: Box) => {
+        const width = box.x1 - box.x0;
+        const cover = new Float64Array(width * (box.y1 - box.y0));
+        for (let i = 0; i < cover.length; i++) {
+          const [X, Y] = [box.x0 + (i % width), box.y0 + Math.floor(i / width)];
+          cover[i] =
+            Math.max(0, Math.min(X + 1, x1) - Math.max(X, x0)) *
+            Math.max(0, Math.min(Y + 1, y1) - Math.max(Y, y0));
+        }
+        return cover;
+      };
+      holds(
+        fc.property(
+          fc.record({
+            turn: fc.integer({ min: 0, max: 3 }),
+            eighths: fc.integer({ min: 8, max: 24 }),
+            phase: fc.integer({ min: 0, max: 7 }),
+            ax: fc.integer({ min: -300, max: 300 }),
+            ay: fc.integer({ min: -300, max: 300 }),
+            length: fc.integer({ min: 24, max: 40 }),
+            cut: fc.integer({ min: 30, max: 70 }),
+          }),
+          ({ turn, eighths, phase, ax, ay, length, cut }) => {
+            // The stroke runs +x, +y, −x or −y from a pixel corner, its centreline `phase` eighths off the grid.
+            const [ux = 1, uy = 0] =
+              [
+                [1, 0],
+                [0, 1],
+                [-1, 0],
+                [0, -1],
+              ][turn] ?? [];
+            const h = eighths / 8;
+            const a = { x: ax + (uy === 0 ? 0 : phase / 8), y: ay + (ux === 0 ? 0 : phase / 8) };
+            const short = Math.round((cut / 100) * length * 8) / 8;
+            const stroke = (to: number) => ({ a, b: { x: a.x + to * ux, y: a.y + to * uy }, h });
+            const box = { x0: ax - 60, y0: ay - 60, x1: ax + 60, y1: ay + 60 };
+            const drawn = (to: number) => {
+              const b = stroke(to).b;
+              return shot(
+                [
+                  bar(
+                    Math.min(a.x, b.x) - Math.abs(uy) * h,
+                    Math.min(a.y, b.y) - Math.abs(ux) * h,
+                    Math.max(a.x, b.x) + Math.abs(uy) * h,
+                    Math.max(a.y, b.y) + Math.abs(ux) * h,
+                    box,
+                  ),
+                ],
+                box,
+              );
+            };
+            const at = { t0, t1: length + 12, slab, fg: INK, bg: PAPER };
+            const on = (k: number, to: number) =>
+              Math.max(0, Math.min(t0 + (k + 1) * slab, to) - Math.max(t0 + k * slab, 0));
+            const whole = drawn(length);
+            const cutShort = drawn(short);
+            const lacking = slabs(cutShort.image, cutShort.offset, stroke(length), at).slabs;
+            const extra = slabs(whole.image, whole.offset, stroke(short), at).slabs;
+            for (const read of [lacking, extra]) {
+              expect(read).toHaveLength(Math.floor((length + 24) / slab));
+              read.forEach((s, k) => {
+                expect(
+                  Math.abs(s.width - (2 * h * (on(k, length) - on(k, short))) / slab),
+                ).toBeLessThan(0.02);
+                if (on(k, short) > 0) expect(s.centre).toBeLessThan(0.02);
+                else expect(s.centre).toBe(Infinity);
+              });
+            }
+          },
+        ),
+      );
+
+      const one = shot([bar(10, 18, 70, 22, { x0: 0, y0: 0, x1: 80, y1: 40 })], {
+        x0: 0,
+        y0: 0,
+        x1: 80,
+        y1: 40,
+      });
+      const stroke = { a: { x: 10, y: 20 }, b: { x: 70, y: 20 }, h: 2 };
+      const at = { slab, fg: INK, bg: PAPER };
+      expect(slabs(one.image, one.offset, stroke, { ...at, t0: 20, t1: 28 }).slabs).toHaveLength(1);
+      expect(() => slabs(one.image, one.offset, stroke, { ...at, t0: 20, t1: 27.9 })).toThrow(
+        'no whole slab between t0 and t1',
+      );
+      expect(() =>
+        slabs(one.image, one.offset, { ...stroke, b: stroke.a }, { ...at, t0: 20, t1: 28 }),
+      ).toThrow('a stroke needs two distinct ends');
+    },
+  );
+
+  it('F7 mass: an exact disk passes; moved 1 px it refuses on its centroid, absent on its mass', () => {
+    const disk = { kind: 'disk' as const, c: { x: 20.3, y: 18.6 }, r: 9 };
+    const window = (x: number, y: number) => Math.hypot(x - disk.c.x, y - disk.c.y) <= disk.r + 3;
+    const read = (cx: number, cy: number) =>
+      massOf(
+        paint(44, 40, [
+          { colour: DOT, cover: fine((x, y) => Math.hypot(x - cx, y - cy) <= disk.r) },
+        ]),
+        { x: 0, y: 0 },
+        { window, gold: [disk], fg: DOT, bg: BG },
+      );
+    expect(massFaults('dot', read(20.3, 18.6))).toEqual([]);
+    expect(massFaults('dot', read(21.3, 18.6))).toEqual([
+      expect.stringMatching(/^dot: centroid off/u),
+    ]);
+    const absent = massOf(
+      paint(44, 40, []),
+      { x: 0, y: 0 },
+      { window, gold: [disk], fg: DOT, bg: BG },
+    );
+    expect(massFaults('dot', absent)).toEqual([
+      expect.stringMatching(/^dot: mass off/u),
+      'dot: centroid off Infinity px',
+    ]);
+    expect(
+      massFaults(
+        'dot',
+        massOf(
+          paint(44, 40, []),
+          { x: 0, y: 0 },
+          { window: () => false, gold: [disk], fg: DOT, bg: BG },
+        ),
+      ),
+    ).toContain('dot: empty window');
+  });
+
+  it('F50 mass, clause by clause: an offset crop reads the disk it holds, with or without the box of its window; a window holds the pixels whose centres it holds and no other; pixels within 1 px of an excluded primitive leave both sums, exactly 1 px included; ink without gold refuses as an empty window; the limit is 1 px² while a tenth of the gold is less and a tenth of the gold beyond, both bounds inclusive', () => {
+    const ink = (c: Point, r: number) => fine((x, y) => Math.hypot(x - c.x, y - c.y) <= r);
+    const zero = { x: 0, y: 0 };
+    const area = Math.PI * 81;
+
+    // 1. A crop at offset (100, 200): window and gold in device px, the image in its own.
+    const offset = { x: 100, y: 200 };
+    const disk = { kind: 'disk' as const, c: { x: 120.3, y: 218.4 }, r: 9 };
+    const local = { x: 20.3, y: 18.4 };
+    const crop = paint(44, 40, [{ colour: DOT, cover: ink(local, 9) }]);
+    const window = (x: number, y: number) => Math.hypot(x - disk.c.x, y - disk.c.y) <= 12;
+    const at = { window, gold: [disk], fg: DOT, bg: BG };
+    const whole = massOf(crop, offset, at);
+    let held = 0;
+    for (let py = 0; py < 40; py++)
+      for (let px = 0; px < 44; px++) if (window(px + 100.5, py + 200.5)) held += 1;
+    expect(whole.pixels).toBe(held);
+    expect(Math.abs(whole.gold - area)).toBeLessThan(0.5);
+    expect(Math.abs(whole.mass - area)).toBeLessThan(0.5);
+    expect(whole.centroid).toBeLessThan(0.02);
+    expect(massFaults('dot', whole)).toEqual([]);
+    // The window's own bounds change nothing: its first column (centre 108.5) and first row (206.5)
+    // start less than half a pixel inside them.
+    const box = { left: 108.3, right: 132.3, top: 206.4, bottom: 230.4 };
+    expect(window(108.5, 218.5) && window(120.5, 206.5)).toBe(true);
+    expect(massOf(crop, offset, { ...at, box })).toEqual(whole);
+
+    // 2. A window is read at pixel centres, over the whole image: each half plane through a disk centred
+    // on a pixel corner holds its own columns or rows and half the disk.
+    const centred = { kind: 'disk' as const, c: { x: 20, y: 18 }, r: 9 };
+    const halved = paint(44, 40, [{ colour: DOT, cover: ink(centred.c, 9) }]);
+    const halves: [(x: number, y: number) => boolean, number][] = [
+      [(x) => x < 20, 20 * 40],
+      [(x) => x > 20, 24 * 40],
+      [(_, y) => y < 18, 44 * 18],
+      [(_, y) => y > 18, 44 * 22],
+    ];
+    for (const [side, pixels] of halves) {
+      const m = massOf(halved, zero, { ...at, window: side, gold: [centred] });
+      expect(m.pixels).toBe(pixels);
+      expect(Math.abs(m.gold - area / 2)).toBeLessThan(0.5);
+      expect(Math.abs(m.mass - area / 2)).toBeLessThan(0.5);
+    }
+
+    // 3. An excluded stroke across the disk, butt end inside it: every pixel whose centre lies within
+    // 1 px of the stroke leaves both sums — the rows of centres exactly 1 px from its edges (212.5 and
+    // 217.5) and the column 1 px past its end (127.5) included — and the exact capture still passes.
+    const bar = { kind: 'stroke' as const, a: { x: 100, y: 215 }, b: { x: 126.5, y: 215 }, h: 1.5 };
+    const clear = (x: number, y: number) =>
+      Math.hypot(Math.max(100 - x, 0, x - 126.5), Math.max(Math.abs(y - 215) - 1.5, 0)) > 1;
+    expect([
+      clear(120.5, 212.5),
+      clear(120.5, 211.5),
+      clear(127.5, 215.5),
+      clear(128.5, 215.5),
+    ]).toEqual([false, true, false, true]);
+    const cover = ink(local, 9);
+    const kept = { pixels: 0, gold: 0 };
+    for (let py = 0; py < 40; py++)
+      for (let px = 0; px < 44; px++)
+        if (window(px + 100.5, py + 200.5) && clear(px + 100.5, py + 200.5)) {
+          kept.pixels += 1;
+          kept.gold += cover(px, py);
+        }
+    const part = massOf(crop, offset, { ...at, exclude: [bar] });
+    expect(part.pixels).toBe(kept.pixels);
+    expect(kept.pixels).toBeLessThan(held - 100);
+    expect(Math.abs(part.gold - kept.gold)).toBeLessThan(0.5);
+    expect(Math.abs(part.mass - kept.gold)).toBeLessThan(0.5);
+    expect(massFaults('dot', part)).toEqual([]);
+
+    // 4. Ink where the gold has none: an empty window by name, beside its mass and its missing centroid.
+    expect(massFaults('dot', massOf(crop, offset, { ...at, gold: [] }))).toEqual([
+      'dot: empty window',
+      expect.stringMatching(/^dot: mass off 25\d\.\d\d px² \(limit 1\.00\)$/u),
+      'dot: centroid off Infinity px',
+    ]);
+
+    // 5. The limit. A dot of 7.07 px² (r = 1.5) passes 0.85 px² short and refuses 1.76 px² short: 1 px²,
+    // not a tenth of its gold. The disk of 254.5 px² passes 16.7 px² short and refuses 32.8 px² short.
+    const tiny = { kind: 'disk' as const, c: { x: 20.3, y: 18.6 }, r: 1.5 };
+    const drawn = (gold: typeof tiny, r: number) =>
+      massOf(paint(44, 40, [{ colour: DOT, cover: ink(gold.c, r) }]), zero, {
+        ...at,
+        window: (x, y) => Math.hypot(x - gold.c.x, y - gold.c.y) <= gold.r + 3,
+        gold: [gold],
+      });
+    expect(drawn(tiny, 1.4069).limit).toBe(1);
+    expect(massFaults('dot', drawn(tiny, 1.4069))).toEqual([]);
+    expect(massFaults('dot', drawn(tiny, 1.3))).toEqual([
+      expect.stringMatching(/^dot: mass off 1\.\d\d px² \(limit 1\.00\)$/u),
+    ]);
+    const large = { ...tiny, r: 9 };
+    expect(Math.abs(drawn(large, 8.7).limit - area / 10)).toBeLessThan(0.05);
+    expect(massFaults('dot', drawn(large, 8.7))).toEqual([]);
+    expect(massFaults('dot', drawn(large, 8.4))).toEqual([
+      expect.stringMatching(/^dot: mass off 3\d\.\d\d px² \(limit 25\.4\d\)$/u),
+    ]);
+
+    // 6. Both bounds are inclusive (K3: mass ≤ max(1 px², 10 %), centroid ≤ 0.45 px).
+    const edge = { pixels: 9, mass: 8, gold: 9, error: 1, limit: 1, centroid: 0.45 };
+    expect(massFaults('dot', edge)).toEqual([]);
+    expect(massFaults('dot', { ...edge, error: 1.01 })).toEqual([
+      'dot: mass off 1.01 px² (limit 1.00)',
+    ]);
+    expect(massFaults('dot', { ...edge, centroid: 0.451 })).toEqual(['dot: centroid off 0.451 px']);
+  });
+
+  it('F8 band: an exact scene passes; +2 codes on a solid pixel refuses there; the 1 px band and hidden contours never exempt a solid pixel', () => {
+    const stroke = {
+      kind: 'stroke' as const,
+      a: { x: 2, y: 20.5 },
+      b: { x: 78, y: 20.5 },
+      h: 2.25,
+    };
+    const disk = { kind: 'disk' as const, c: { x: 40.5, y: 20.5 }, r: 12 };
+    const inDisk = (x: number, y: number) => Math.hypot(x - disk.c.x, y - disk.c.y) <= disk.r;
+    const image = paint(80, 40, [
+      { colour: FG, cover: hStroke(2, 78, 20.5, 2.25) },
+      { colour: DOT, cover: fine(inDisk) },
+    ]);
+    const groups = [
+      { colour: FG, prims: [stroke] },
+      { colour: DOT, prims: [disk] },
+    ];
+    const clean = bandCheck(image, { x: 0, y: 0 }, groups, BG);
+    expect(clean.over).toBe(0);
+    expect(clean.worst).toBeLessThanOrEqual(BOUNDS.band);
+    // A stroke-interior pixel, a disk-interior pixel ON the hidden stroke contour, a background pixel.
+    for (const [x, y] of [
+      [10, 20],
+      [40, 22],
+      [60, 5],
+    ] as const) {
+      const planted = { ...image, rgba: image.rgba.slice() };
+      planted.rgba[4 * (y * 80 + x)] = (planted.rgba[4 * (y * 80 + x)] ?? 0) + 2;
+      const r = bandCheck(planted, { x: 0, y: 0 }, groups, BG);
+      expect(r.over).toBe(1);
+      expect(r.first).toMatchObject({ x, y });
+    }
+    // A pixel whose centre lies within 1 device px of the visible stroke edge is exempt.
+    const edge = { ...image, rgba: image.rgba.slice() };
+    edge.rgba[4 * (17 * 80 + 10)] = 0;
+    expect(bandCheck(edge, { x: 0, y: 0 }, groups, BG).over).toBe(0);
+  });
+
+  it('F45 a band reading counts, places and names every solid pixel more than one code off its colour, at the image offset and under its own group', () => {
+    const [W, H] = [40, 16];
+    const offset = { x: 100, y: 50 };
+    const stroke = { kind: 'stroke' as const, a: { x: 104, y: 58 }, b: { x: 120, y: 58 }, h: 4 };
+    const disk = { kind: 'disk' as const, c: { x: 131.5, y: 58.5 }, r: 5 };
+    const groups = [
+      { colour: FG, prims: [stroke] },
+      { colour: DOT, prims: [disk], name: 'dot' },
+    ];
+    const image = paint(W, H, [
+      { colour: FG, cover: hStroke(4, 20, 8, 4) },
+      {
+        colour: DOT,
+        cover: fine(
+          (x, y) => Math.hypot(x + offset.x - disk.c.x, y + offset.y - disk.c.y) <= disk.r,
+        ),
+      },
+    ]);
+    const solids = solidsOf(W, H, offset, groups);
+    expect(bandCheck(image, offset, groups, BG)).toMatchObject({
+      over: 0,
+      worst: 0,
+      worstAt: null,
+    });
+    // Planted in scan order: [px, py, channel, codes]; the fourth moves every channel by one code (within the bound).
+    const plants = [
+      [5, 0, 0, -9],
+      [0, 3, 0, 2],
+      [10, 7, 1, -40],
+      [8, 8, -1, 1],
+      [31, 8, 2, 5],
+      [12, 9, 2, 3],
+      [38, 15, 1, -40],
+    ] as const;
+    expect(plants.map(([px, py]) => solids[py * W + px])).toEqual([0, 0, 1, 1, 2, 1, 0]);
+    for (const [px, py, channel, codes] of plants)
+      for (let c = 0; c < 3; c++)
+        if (channel === c || channel < 0) image.rgba[4 * (py * W + px) + c]! += codes;
+    const read = bandCheck(image, offset, groups, BG);
+    expect(read.solid).toBe(Array.from(solids).filter((s) => s >= 0).length);
+    expect([read.over, read.worst]).toEqual([6, 40]);
+    // The worst is the first pixel that far off; the first is the first off pixel of the scan.
+    expect(read.worstAt).toEqual({ x: 110, y: 57, want: 'group 0' });
+    expect(read.first).toEqual({ x: 105, y: 50, want: 'background' });
+    expect(read.off).toEqual([
+      { x: 105.5, y: 50.5 },
+      { x: 100.5, y: 53.5 },
+      { x: 110.5, y: 57.5 },
+      { x: 131.5, y: 58.5 },
+      { x: 112.5, y: 59.5 },
+      { x: 138.5, y: 65.5 },
+    ]);
+    expect([...read.keys]).toEqual([
+      [5, 'background'],
+      [3 * W, 'background'],
+      [7 * W + 10, 'group 0'],
+      [8 * W + 31, 'dot'],
+      [9 * W + 12, 'group 0'],
+      [15 * W + 38, 'background'],
+    ]);
+    expect(read.by).toEqual({
+      background: { n: 3, worst: 40, first: { x: 105, y: 50 } },
+      'group 0': { n: 2, worst: 40, first: { x: 110, y: 57 } },
+      dot: { n: 1, worst: 5, first: { x: 131, y: 58 } },
+    });
+    // One fault per expected solid, each with its own off pixels.
+    expect([...bandFaults(read)]).toEqual([
+      [
+        'band background: 3 solid pixels off by up to 40 codes, first at {"x":105,"y":50}',
+        [5, 3 * W, 15 * W + 38],
+      ],
+      [
+        'band group 0: 2 solid pixels off by up to 40 codes, first at {"x":110,"y":57}',
+        [7 * W + 10, 9 * W + 12],
+      ],
+      ['band dot: 1 solid pixels off by up to 5 codes, first at {"x":131,"y":58}', [8 * W + 31]],
+    ]);
+    // An exempt pixel (label ink) is neither counted nor solid: without the stroke's worst pixel the last one leads.
+    const exempt = new Uint8Array(W * H);
+    exempt[7 * W + 10] = 1;
+    const spared = bandCheck(image, offset, groups, BG, exempt);
+    expect([spared.over, spared.solid]).toEqual([5, read.solid - 1]);
+    expect(spared.worstAt).toEqual({ x: 138, y: 65, want: 'background' });
+    // The listed centres stop at 4096; the count and the index list do not.
+    const flood = bandCheck(
+      paint(80, 60, [{ colour: FG, cover: () => 1 }]),
+      { x: 0, y: 0 },
+      [],
+      BG,
+    );
+    expect([flood.over, flood.solid, flood.keys.size, flood.off.length]).toEqual([
+      4800, 4800, 4800, 4096,
+    ]);
+    expect(flood.off[4095]).toEqual({ x: (4095 % 80) + 0.5, y: Math.floor(4095 / 80) + 0.5 });
+  });
+
+  it('F46 a fault key keeps predicate and place and drops the measured value, for each fault form the checker writes', () => {
+    const rows: [string, string][] = [
+      ['slab 3 width off 0.412 px', 'slab 3 width'],
+      ['curve 0 slab 11 centre off 0.512 px', 'curve 0 slab 11 centre'],
+      ['fan31 line 2 slab 4 width off 0.400 px', 'fan31 line 2 slab 4 width'],
+      ['head: mass off 1.25 px² (limit 0.90)', 'head: mass'],
+      ['dot: centroid off 0.612 px', 'dot: centroid'],
+      ['dot: empty window', 'dot: empty window'],
+      ['camera: reported off the predicted fit by 1.20e-3', 'camera: reported'],
+      [
+        'band edge: 12 solid pixels off by up to 40 codes, first at {"x":1,"y":2}',
+        'band edge: solid pixels',
+      ],
+      [
+        'band group 0: 1 solid pixels off by up to 2 codes, first at {"x":1,"y":2}',
+        'band group 0: solid pixels',
+      ],
+      ["tip p: 3 solid pixels off in its head's reach", 'tip p: solid pixels'],
+      ["tip q: 14 solid pixels off in its head's reach", 'tip q: solid pixels'],
+      ["fan31 tip: 7 solid pixels off in its head's reach", 'fan31 tip: solid pixels'],
+      ["heads: 5 solid pixels off within a head's reach", 'heads: solid pixels'],
+      ['repeat: 12 bytes differ between two showings', 'repeat'],
+      ['repeat: 7 bytes differ between two captures', 'repeat'],
+      ['capture: 30 channels differ from the backing', 'capture'],
+      ['labels input: the reference sheet holds no ink', 'labels input'],
+      ['labels sheet: 4 px differ from the reference sheet, first at (1, 2)', 'labels sheet'],
+      ["labels calls: 3 text calls for the reference's 4", 'labels calls'],
+      [
+        'labels composite: 9 px off the native overlay by up to 3 codes, first at (1, 2)',
+        'labels composite',
+      ],
+      ['premise: the geometry canvas backs 144 × 160 px', 'premise'],
+      ['premise in motion: the geometry canvas backs 144 × 160 px', 'premise in motion'],
+      [
+        'gesture: the frame drawn at the last pointer move differs from the captured one in 4 px by up to 9 codes, first at (1, 2)',
+        'gesture: the frame drawn at the last pointer move differs',
+      ],
+      [
+        'gesture: the frame drawn at the last pointer move is 10 × 10 px for the captured 20 × 20',
+        'gesture: the frame drawn at the last pointer move is',
+      ],
+    ];
+    for (const [fault, key] of rows) expect([fault, faultKey(fault)]).toEqual([fault, key]);
+  });
+});
+
+describe("g4d K3's control rule (scientist-7 S4)", () => {
+  const CSS = { width: 200, height: 160 };
+  const DPR = 2;
+  type Scene = Parameters<Parameters<typeof fanCase>[0]['show']>[0];
+  /**
+   * The `one3` fan as a renderer would composite it, painted from R6 at the fit the scene's corners
+   * fix: three p → q lines at slots −1, 0, 1, their heads along the last tangent (or, planted, along
+   * the chord), the dots over them.
+   */
+  const paintFan = (scene: Scene, chordHeads: boolean) => {
+    const camera = frameFull(scene.layout, CSS);
+    const at = (id: string) => {
+      const n = scene.layout.nodes.find((m) => m.id === id);
+      if (n === undefined) throw new Error(`no ${id}`);
+      return { x: n.x * camera.zoom + camera.pan.x, y: n.y * camera.zoom + camera.pan.y };
+    };
+    const lines = [-1, 0, 1].map((bend) =>
+      expectLine({
+        a: at('p'),
+        b: at('q'),
+        radius: METRICS.dot / 2,
+        bend,
+        dpr: DPR,
+        lineWidth: METRICS.lineWidth,
+      }),
+    );
+    const tip = (lines[0] as (typeof lines)[number]).tip;
+    const p = { x: at('p').x * DPR, y: at('p').y * DPR };
+    const u = { x: (tip.x - p.x) / Math.hypot(tip.x - p.x, tip.y - p.y), y: 0 };
+    const L = R6.arrowLength * DPR;
+    const W = R6.arrowHalfWidth * DPR;
+    const chord: Prim = {
+      kind: 'polygon',
+      p: [tip, { x: tip.x - u.x * L, y: tip.y + W }, { x: tip.x - u.x * L, y: tip.y - W }],
+    };
+    const edge = gridOf(
+      lines.flatMap((l) => [l.stroke, chordHeads && l.stroke.kind === 'curve' ? chord : l.head]),
+      0,
+    );
+    const dots = gridOf(
+      scene.layout.nodes.map((n) => ({
+        kind: 'disk' as const,
+        c: { x: at(n.id).x * DPR, y: at(n.id).y * DPR },
+        r: (METRICS.dot / 2) * DPR,
+      })),
+      0,
+    );
+    const image = paint(CSS.width * DPR, CSS.height * DPR, [
+      { colour: FG, cover: (px, py) => gridCoverage(edge, px, py) },
+      { colour: DOT, cover: (px, py) => gridCoverage(dots, px, py) },
+    ]);
+    return { image, tip };
+  };
+  /** `fanCase` over a page that composites `paintFan`, with `plant` moving pixels afterwards. */
+  const graded = async (
+    chordHeads: boolean,
+    plant: (rgba: Uint8Array, key: (dx: number, dy: number) => number) => void = () => undefined,
+  ) => {
+    let shown: Scene | null = null;
+    const page = {
+      evaluate: (fn: unknown, arg?: string) => {
+        if (arg !== undefined)
+          return Promise.resolve(
+            arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
+          );
+        if (String(fn).includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...CSS });
+        return Promise.resolve(frameFull((shown as Scene).layout, CSS));
+      },
+      screenshot: () => {
+        const { image, tip } = paintFan(shown as Scene, chordHeads);
+        plant(
+          image.rgba,
+          (dx, dy) => 4 * (Math.floor(tip.y + dy) * image.width + Math.floor(tip.x + dx)),
+        );
+        return Promise.resolve(encodePng(image.width, image.height, 4, image.rgba, [0]));
+      },
+    };
+    return fanCase(
+      {
+        page: page as never,
+        dpr: DPR,
+        show: (scene) => {
+          shown = scene;
+          return Promise.resolve();
+        },
+        refuse: (message) => {
+          throw new Error(message);
+        },
+        integrity: false,
+        drawn: () => Promise.resolve(),
+        save: () => undefined,
+      },
+      'one3',
+      0,
+    );
+  };
+  const tipFault = K3_FAN_CONTROLS['wrong-tangent'].expect;
+  const off = (rgba: Uint8Array, i: number) => {
+    rgba[i] = (rgba[i] ?? 0) - 3;
+  };
+
+  it(
+    'F11 a tip control fires on a pixel the plant moved inside the head reach — never on a miss past it, nor on one the clean capture already makes',
+    { timeout: 30_000 },
+    async () => {
+      const clean = await graded(false);
+      expect(clean.faults).toEqual([]);
+      // Heads along the chord: the planted fault itself fires at its tip.
+      const wrong = await graded(true);
+      expect(beyondClean(wrong, clean).some((f) => tipFault.test(f))).toBe(true);
+      // One background pixel 18 px above the tip: past any head's reach (16.2 px at DPR 2), inside the
+      // old (7 + 3) px window. The band names it; the tip takes no credit for it.
+      const far = await graded(false, (rgba, key) => off(rgba, key(0, -18)));
+      expect(far.faults.some((f) => f.startsWith('band background: 1 solid pixels off'))).toBe(
+        true,
+      );
+      expect.soft(beyondClean(far, clean).filter((f) => tipFault.test(f))).toEqual([]);
+      // A miss the clean capture already makes inside the reach vouches for nothing…
+      const stale = await graded(false, (rgba, key) => off(rgba, key(0, -13)));
+      expect(stale.faults.some((f) => tipFault.test(f))).toBe(true);
+      expect(beyondClean(stale, stale)).toEqual([]);
+      // …while a second, new miss beside it fires, whatever the clean capture misses elsewhere.
+      const both = await graded(false, (rgba, key) => {
+        off(rgba, key(0, -13));
+        off(rgba, key(0, 13));
+      });
+      expect.soft(beyondClean(both, stale).some((f) => tipFault.test(f))).toBe(true);
+      expect(headReach(DPR)).toBeLessThan(18);
+      // A control without its clean case fires nothing.
+      expect(beyondClean(wrong, undefined)).toEqual([]);
+    },
+  );
+
+  it('F47 a metric fault counts only under a key its clean case lacks; a pixel fault only through a pixel the clean capture shows right', () => {
+    const none = new Map<string, number[]>();
+    const clean = {
+      faults: ['slab 3 width off 0.360 px', 'dot: empty window'],
+      off: new Set([7, 8]),
+    };
+    // The same predicate at the same place, measured larger: the clean case already reads it.
+    expect(
+      beyondClean(
+        { faults: ['slab 3 width off 0.900 px', 'dot: empty window'], marks: none },
+        clean,
+      ),
+    ).toEqual([]);
+    // Another place, another predicate: each is the plant's.
+    const metric = [
+      'slab 4 width off 0.900 px',
+      'slab 3 centre off 0.500 px',
+      'head: mass off 2.00 px² (limit 1.00)',
+    ];
+    expect(
+      beyondClean({ faults: ['slab 3 width off 0.900 px', ...metric], marks: none }, clean),
+    ).toEqual(metric);
+    // A pixel fault is read by its pixels, never by its key: one the clean capture shows right counts.
+    const band = 'band edge: 2 solid pixels off by up to 40 codes, first at {"x":1,"y":2}';
+    const cleanBand = { faults: [band], off: new Set([7, 8]) };
+    expect(beyondClean({ faults: [band], marks: new Map([[band, [7, 8]]]) }, cleanBand)).toEqual(
+      [],
+    );
+    expect(beyondClean({ faults: [band], marks: new Map([[band, [7, 9]]]) }, cleanBand)).toEqual([
+      band,
+    ]);
+    expect(beyondClean({ faults: [band], marks: new Map([[band, [7, 9]]]) }, clean)).toEqual([
+      band,
+    ]);
+    // Without its clean case a control fires nothing, metric or pixel.
+    expect(
+      beyondClean({ faults: [band, ...metric], marks: new Map([[band, [7, 9]]]) }, undefined),
+    ).toEqual([]);
+  });
+});
+
+describe("g4d K3 R6's legal fans", () => {
+  it('F12 a pair draws n distinct paths over the multiset |k − (n − 1)/2|: one fan one-way, every side choice across directions', () => {
+    // One-way: both sides of each magnitude, the middle once — exactly one fan.
+    expect(legalFans(3, 0)).toEqual([{ forward: [-1, 0, 1], reverse: [] }]);
+    expect(legalFans(26, 0)).toHaveLength(1);
+    expect(legalFans(26, 0)[0]?.forward).toEqual(Array.from({ length: 26 }, (_, k) => k - 12.5));
+    // 1/1: each line on either side — the same side included, the two paths differing by direction.
+    expect(legalFans(1, 1)).toHaveLength(4);
+    expect(legalFans(1, 1)).toContainEqual({ forward: [0.5], reverse: [0.5] });
+    // 3/1: the reverse line takes 0.5 or 1.5 on either side; the forward 0.5s (or 1.5s) then split.
+    expect(legalFans(3, 1)).toHaveLength(8);
+    holds(
+      fc.property(fc.integer({ min: 0, max: 5 }), fc.integer({ min: 0, max: 3 }), (f, r) => {
+        const n = f + r;
+        const want = Array.from({ length: n }, (_, k) => Math.abs(k - (n - 1) / 2)).sort(
+          (a, b) => a - b,
+        );
+        const fans = legalFans(f, r);
+        if (n > 0 && fans.length === 0) return false;
+        const seen = new Set<string>();
+        for (const fan of fans) {
+          const magnitudes = [...fan.forward, ...fan.reverse].map(Math.abs).sort((a, b) => a - b);
+          if (JSON.stringify(magnitudes) !== JSON.stringify(want)) return false;
+          // Distinct paths: no two lines of one direction on one signed offset.
+          if (new Set(fan.forward).size !== f || new Set(fan.reverse).size !== r) return false;
+          const key = JSON.stringify(fan);
+          if (seen.has(key)) return false;
+          seen.add(key);
+        }
+        return true;
+      }),
+    );
+  });
+});
+
+/** One recorded Canvas 2D call as the blind lane's oracle reads it (`tools/layout-probe/observe.ts`), CSS px under the DPR transform. */
+const EDGE_TOKEN = 'edge';
+const DOT_TOKEN = 'dot';
+const recorded = (dpr: number, width: number) => {
+  const state: State = {
+    transform: [dpr, 0, 0, dpr, 0, 0],
+    font: '',
+    textRendering: 'auto',
+    align: 'start',
+    baseline: 'alphabetic',
+    width,
+    fill: EDGE_TOKEN,
+    stroke: EDGE_TOKEN,
+    alpha: 1,
+    join: 'miter',
+  };
+  const dot: State = { ...state, fill: DOT_TOKEN };
+  const css = (p: Point) => [p.x / dpr, p.y / dpr];
+  const call = (name: string, args: unknown[], s = state): Call => ({ name, args, state: s });
+  return {
+    frame: (w: number, h: number) => [call('setTransform', []), call('fillRect', [0, 0, w, h])],
+    /** A line as the renderer would draw the expectation: its path stroked, its head filled. */
+    line: (line: ReturnType<typeof expectLine>, headScale = 1): Call[] => {
+      const s = line.stroke;
+      if (s.kind !== 'stroke' && s.kind !== 'curve') throw new Error('a line strokes a path');
+      if (line.head.kind !== 'polygon') throw new Error('a head is a polygon');
+      const [tip = { x: 0, y: 0 }, ...base] = line.head.p;
+      const head = [
+        tip,
+        ...base.map((q) => ({
+          x: tip.x + (q.x - tip.x) * headScale,
+          y: tip.y + (q.y - tip.y) * headScale,
+        })),
+      ];
+      return [
+        call('beginPath', []),
+        call('moveTo', css(s.a)),
+        s.kind === 'curve'
+          ? call('quadraticCurveTo', [...css(s.c), ...css(s.b)])
+          : call('lineTo', css(s.b)),
+        call('stroke', []),
+        call('beginPath', []),
+        ...head.map((q, k) => call(k === 0 ? 'moveTo' : 'lineTo', css(q))),
+        call('closePath', []),
+        call('fill', []),
+      ];
+    },
+    dot: (c: Point, r: number): Call[] => [
+      call('beginPath', [], dot),
+      call('arc', [c.x, c.y, r, 0, 2 * Math.PI], dot),
+      call('fill', [], dot),
+    ],
+  };
+};
+
+describe("g4d K3 the gold against the blind lane's reading of R6 (scientist-7 S3a)", () => {
+  const WIDTH = 2 * (R6.arrowLength + 30);
+  /** The blind oracle's verdict on two concepts, `forward` lines a → b and `reverse` lines b → a, drawn at the given pair-frame offsets. */
+  const pairVerdict = (
+    forward: number[],
+    reverse: number[],
+    plant: { rim?: number; step?: number; head?: number } = {},
+  ) => {
+    const dpr = 2;
+    const a = { x: 60, y: 90 };
+    const b = { x: 60 + 4 * WIDTH, y: 90 + WIDTH };
+    const radius = METRICS.dot / 2;
+    const rec = recorded(dpr, METRICS.lineWidth);
+    const lines = [
+      ...forward.map((_, i) => ({ id: `f${String(i)}`, source: 'a', target: 'b' })),
+      ...reverse.map((_, i) => ({ id: `r${String(i)}`, source: 'b', target: 'a' })),
+    ];
+    const drawn = [
+      ...forward.map((bend) => ({ a, b, bend })),
+      ...reverse.map((bend) => ({ a: b, b: a, bend: -bend })),
+    ].map((l) =>
+      expectLine({
+        ...l,
+        bend: l.bend * (plant.step ?? 1),
+        radius: radius + (plant.rim ?? 0),
+        dpr,
+        lineWidth: METRICS.lineWidth,
+      }),
+    );
+    // No label is due (reveal past every zoom): the text rules stay out of R3.
+    const node = (id: string, p: Point) => ({ id, ...p, W: 0, H: 0, label: [], reveal: Infinity });
+    return grade({
+      calls: [
+        ...rec.frame(6 * WIDTH, 3 * WIDTH),
+        ...drawn.flatMap((l) => rec.line(l, plant.head ?? 1)),
+        ...rec.dot(a, radius),
+        ...rec.dot(b, radius),
+      ],
+      nodes: [node('a', a), node('b', b)],
+      lines,
+      subject: null,
+      blocks: [],
+      camera: { zoom: 1, pan: { x: 0, y: 0 }, minZoom: 1, maxZoom: 1 },
+      width: 6 * WIDTH,
+      height: 3 * WIDTH,
+      dpr,
+      font: '',
+      colours: { '--graph-edge': EDGE_TOKEN, a: DOT_TOKEN, b: DOT_TOKEN },
+      ink: {},
+      at: 'F13',
+    }).errors;
+  };
+
+  it('F13 legalFans is exactly the set of placements the blind oracle accepts, every placement of up to four lines; a rim, a step or a head off is refused', () => {
+    let accepted = 0;
+    for (let n = 1; n <= 4; n++) {
+      const offsets = [
+        ...new Set(
+          Array.from({ length: n }, (_, k) => Math.abs(k - (n - 1) / 2)).flatMap((m) => [-m, m]),
+        ),
+      ].sort((x, y) => x - y);
+      for (let f = 0; f <= n; f++) {
+        const legal = new Set(legalFans(f, n - f).map((fan) => JSON.stringify(fan)));
+        for (let code = 0; code < offsets.length ** n; code++) {
+          const picks = Array.from(
+            { length: n },
+            (_, k) => offsets[Math.floor(code / offsets.length ** k) % offsets.length] ?? 0,
+          );
+          const forward = picks.slice(0, f);
+          const reverse = picks.slice(f);
+          const errors = pairVerdict(forward, reverse);
+          const key = JSON.stringify({
+            forward: [...forward].sort((x, y) => x - y),
+            reverse: [...reverse].sort((x, y) => x - y),
+          });
+          const where = `${String(f)}/${String(n - f)} ${key}`;
+          expect([where, errors.R6 === undefined], where).toEqual([where, legal.has(key)]);
+          expect(errors.R3, where).toBeUndefined();
+          if (legal.has(key)) accepted += 1;
+        }
+      }
+    }
+    // Vacuity guard: the legal placements were reached (a one-way n-fan alone has n! orderings).
+    expect(accepted).toBeGreaterThan(100);
+    // The agreement discriminates: R6's numbers each one off are refused by the same oracle.
+    expect(pairVerdict([0], [], { rim: 1 }).R6).toBeDefined();
+    expect(pairVerdict([0], [], { rim: -1 }).R6).toBeDefined();
+    expect(pairVerdict([-0.5, 0.5], [], { step: 1.2 }).R6).toBeDefined();
+    expect(pairVerdict([0], [], { head: 8 / 7 }).R6).toBeDefined();
+  });
+
+  it(
+    'F14 the scene gold of every K3 view passes the blind oracle; the last legal fan passes and an illegal fan is refused where the mixed pairs show; the other two fidelity canvases hold at three views',
+    { timeout: 30_000 },
+    () => {
+      const scene = loadAssets(fileURLToPath(new URL('..', import.meta.url)));
+      const named = subjects(scene);
+      const sets = new Map(focusSets(scene.network).map((s) => [s.key, s]));
+      const sizes = new Map(scene.layout.nodes.map((n) => [n.id, n]));
+      // Each oracle pass over the full view reads every line of the network: every view on one canvas under
+      // the first legal fan, the last and an illegal fan on the views in `FANNED` (the full view's mixed
+      // pairs are the same pairs at every camera), the other two canvases (their own DPR and fit camera)
+      // at three views.
+      const CANVASES = [
+        { width: 343, height: 440, dpr: 3, every: true },
+        { width: 288, height: 320, dpr: 2, every: false },
+        { width: 1152, height: 660, dpr: 1, every: false },
+      ];
+      const SPOT = new Set(['fit', 'focus-acute', 'focus-rule']);
+      const FANNED = new Set(['fit', 'fan31-head', 'focus-acute', 'focus-opioid', 'focus-rule']);
+      let graded = 0;
+      let mixedSeen = 0;
+      // The static cameras: a gesture view's gold is the same gold at the camera its pointer log predicts (F24, F25).
+      const fixed = views(named).filter(
+        (v) => v.touch === undefined && v.resize === undefined && v.before === undefined,
+      );
+      for (const canvas of CANVASES)
+        for (const view of fixed) {
+          if (!canvas.every && !SPOT.has(view.key)) continue;
+          const commanded =
+            view.show === 'full'
+              ? ({ kind: 'full' } as const)
+              : ({
+                  kind: 'focus',
+                  subject: view.show.focus.startsWith('concept:')
+                    ? view.show.focus.slice('concept:'.length)
+                    : null,
+                  nodes: scene.layout.focus[view.show.focus] ?? [],
+                  lines: (sets.get(view.show.focus)?.lines ?? []).map((l) => l.id),
+                } as const);
+          const model = viewModel(scene, commanded, canvas);
+          const camera = zoomOf(view, commanded.kind, canvas, model.camera)?.camera ?? model.camera;
+          const lines = scene.network.lines.filter((l) => model.lineIds.has(l.id));
+          expect(lines.length, view.key).toBeGreaterThan(0);
+          const gold = expectScene({ nodes: model.nodes, lines, camera, dpr: canvas.dpr });
+          const rec = recorded(canvas.dpr, METRICS.lineWidth);
+          const verdict = (pick: (fans: ReturnType<typeof legalFans>) => (typeof fans)[number]) =>
+            grade({
+              calls: [
+                ...rec.frame(canvas.width, canvas.height),
+                ...[...gold.pairs.values()].flatMap((p) =>
+                  gold
+                    .placed(p, pick(legalFans(p.forward.length, p.reverse.length)))
+                    .flatMap((x) => rec.line(x.line)),
+                ),
+                ...model.nodes.flatMap((n) => {
+                  const p = gold.positions.get(n.id) ?? { x: 0, y: 0 };
+                  return rec.dot(p, gold.radius(n.id));
+                }),
+              ],
+              nodes: model.nodes.map((n) => ({
+                ...n,
+                W: sizes.get(n.id)?.W ?? 0,
+                H: sizes.get(n.id)?.H ?? 0,
+                label: [],
+                reveal: Infinity,
+              })),
+              lines,
+              subject: null,
+              blocks: [],
+              camera: { ...camera, minZoom: model.camera.zoom, maxZoom: METRICS.maxZoom },
+              width: canvas.width,
+              height: canvas.height,
+              dpr: canvas.dpr,
+              font: '',
+              colours: {
+                '--graph-edge': EDGE_TOKEN,
+                ...Object.fromEntries(model.nodes.map((n) => [n.id, DOT_TOKEN])),
+              },
+              ink: {},
+              at: view.key,
+            });
+          const at = `${view.key} ${String(canvas.width)}`;
+          for (const pick of [
+            (fans: ReturnType<typeof legalFans>) => fans[0],
+            ...(canvas.every && FANNED.has(view.key)
+              ? [(fans: ReturnType<typeof legalFans>) => fans.at(-1)]
+              : []),
+          ]) {
+            const result = verdict((fans) => pick(fans) ?? { forward: [], reverse: [] });
+            expect([at, result.errors.R6, result.errors.R3]).toEqual([at, undefined, undefined]);
+            // Every expected line was read as a path from one concept to one target rim.
+            expect([at, result.counts.paths]).toEqual([at, lines.length]);
+            graded += 1;
+          }
+          // An illegal fan on a mixed pair (a forward line moved onto another forward line's signed slot,
+          // or the lone forward line a whole step out) is refused wherever the view holds one.
+          const mixed = [...gold.pairs.values()].find((p) => p.reverse.length > 0);
+          if (canvas.every && FANNED.has(view.key) && mixed !== undefined) {
+            mixedSeen += 1;
+            const illegal = verdict((fans) => {
+              const fan = fans[0] ?? { forward: [], reverse: [] };
+              return fan.forward.length === mixed.forward.length &&
+                fan.reverse.length === mixed.reverse.length
+                ? { forward: fan.forward.map((v) => v + 1), reverse: fan.reverse }
+                : fan;
+            });
+            expect([at, illegal.errors.R6 !== undefined]).toEqual([at, true]);
+          }
+        }
+      expect(graded).toBe(13 + FANNED.size + 2 * SPOT.size);
+      expect(mixedSeen).toBeGreaterThan(0);
+    },
+  );
+});
+
+describe('g4d K3 long lines and open fan slots (whole scenes)', () => {
+  /** Exact coverage near a primitive's contour, 0 or 1 away from it. */
+  const cover = (prim: Prim) => (px: number, py: number) => {
+    const d = sdf(prim, px + 0.5, py + 0.5);
+    return Math.abs(d) > 2 ? (d < 0 ? 1 : 0) : fine((x, y) => sdf(prim, x, y) <= 0)(px, py);
+  };
+
+  it(
+    'F15 a line longer than the image: every slab whose tube lies on the image is measured, the rest read clipped',
+    { timeout: 30_000 },
+    () => {
+      const at = { slab: 24, fg: FG, bg: BG };
+      const straight: Prim = {
+        kind: 'stroke',
+        a: { x: -300, y: 20.5 },
+        b: { x: 500, y: 99.3 },
+        h: 2.25,
+      };
+      const bent = curveOf({ x: -420, y: 150 }, { x: 110, y: 20 }, { x: 640, y: 130 }, 2.25);
+      for (const prim of [straight, bent]) {
+        const image = paint(200, 120, [{ colour: FG, cover: cover(prim) }]);
+        const total =
+          prim.kind === 'curve'
+            ? prim.pieces.reduce((s, p) => s + Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y), 0)
+            : Math.hypot(800, 78.8);
+        const read = curveSlabs(image, { x: 0, y: 0 }, prim, [], { ...at, from: 0, to: total });
+        const measured = read.filter((s) => s.measured);
+        // The image holds about 200 px of the line: seven whole 24-px slabs at least, one or two cut at each border.
+        expect([prim.kind, measured.length >= 6 && measured.length <= 9]).toEqual([
+          prim.kind,
+          true,
+        ]);
+        for (const s of measured) expect(s.width).toBeLessThan(0.05);
+        for (const s of measured) expect(s.centre).toBeLessThan(0.05);
+        expect(read.filter((s) => !s.measured).every((s) => s.clipped)).toBe(true);
+        // A slab is clipped by its own stretch alone: the measured ones sit together, the line's middle among them.
+        const first = read.findIndex((s) => s.measured);
+        expect(read.slice(first, first + measured.length).every((s) => s.measured)).toBe(true);
+      }
+    },
+  );
+
+  it('F16 fan evidence: the capture refutes an expectation only where two differ in their solids, by 4 pixels at least', () => {
+    const [W, H, h] = [60, 24, 2.25];
+    const expectation = (y: number) =>
+      solidsOf(W, H, { x: 0, y: 0 }, [
+        {
+          colour: FG,
+          prims: [{ kind: 'stroke', a: { x: 6, y }, b: { x: 54, y }, h }],
+          name: 'edge',
+        },
+      ]);
+    const image = paint(W, H, [{ colour: FG, cover: hStroke(6, 54, 9.5, h) }]);
+    // 4 px apart: rows the one paints solid the other leaves background — the capture shows the first.
+    expect(standing(image, [BG, FG], [expectation(9.5), expectation(13.5)])).toEqual([0]);
+    expect(standing(image, [BG, FG], [expectation(13.5), expectation(9.5)])).toEqual([1]);
+    // 0.4 px apart: no pixel is solid in both and differs, so neither refutes the other — even when a
+    // pixel off its colour counts against one alone (solid there in the first, in the second's band).
+    const noisy = { ...image, rgba: image.rgba.slice() };
+    BG.forEach((v, c) => (noisy.rgba[4 * (8 * W + 30) + c] = v));
+    const [first, second] = [expectation(9.5), expectation(9.9)];
+    expect([first[8 * W + 30], second[8 * W + 30]]).toEqual([1, -1]);
+    expect(standing(noisy, [BG, FG], [first, second])).toEqual([0, 1]);
+    // Net evidence counts pixel by pixel: where the two differ in their solids, a capture matching
+    // neither says nothing; three pixels matching the first leave both standing, a fourth refutes.
+    const far = [expectation(9.5), expectation(15.5)] as const;
+    const marks = (n: number) => {
+      const out = paint(W, H, []);
+      let marked = 0;
+      for (let p = 0; p < W * H; p++) {
+        const [a, b] = [far[0][p] ?? -1, far[1][p] ?? -1];
+        if (a < 0 || b < 0 || a === b) continue;
+        const colour = a === 1 && marked++ < n ? FG : DOT;
+        colour.forEach((v, c) => (out.rgba[4 * p + c] = v));
+      }
+      return out;
+    };
+    expect(standing(marks(0), [BG, FG], far)).toEqual([0, 1]);
+    expect(standing(marks(3), [BG, FG], far)).toEqual([0, 1]);
+    expect(standing(marks(4), [BG, FG], far)).toEqual([0]);
+  });
+
+  it(
+    'F18 a mixed pair is graded under the standing fan its capture fits best: a legal fan drawn exactly passes, whichever fans stand beside it',
+    { timeout: 60_000 },
+    async () => {
+      type ViewArg = Parameters<typeof sceneCase>[2];
+      const node = (id: string, x: number, y: number) => ({
+        id,
+        x,
+        y,
+        label: [id],
+        W: 20,
+        H: 16,
+        reveal: 2,
+        degree: 4,
+        component: 0,
+      });
+      const line = (id: string, source: string, target: string) => ({
+        id,
+        source,
+        target,
+        reading: id,
+        kind: 'recommendation' as const,
+        superseded: false,
+        guarded: false,
+        occurrences: [],
+      });
+      // Three a → b lines and one b → a, 500 model px long: a path taken forward and the same slot taken
+      // in reverse lie about a pixel apart near the pair's ends, inside the band of each other.
+      const scene: SceneArg = {
+        network: {
+          schemaVersion: 1,
+          envelope: {},
+          classes: [],
+          concepts: [
+            { id: 'a', label: 'a', class: null },
+            { id: 'b', label: 'b', class: null },
+          ],
+          lines: [
+            line('f1', 'a', 'b'),
+            line('f2', 'a', 'b'),
+            line('f3', 'a', 'b'),
+            line('r1', 'b', 'a'),
+          ],
+          loops: [],
+        },
+        layout: {
+          schemaVersion: 1,
+          envelope: { digest: '', parts: {}, network: {} },
+          nodes: [node('a', 0, 0), node('b', 480, 140)],
+          blocks: [],
+          focus: {},
+        },
+      };
+      const named = {
+        fan31: { lines: scene.network.lines.map((l) => l.id) },
+      } as unknown as Parameters<typeof sceneCase>[3];
+      const drawn = { forward: [-1.5, -0.5, 1.5], reverse: [0.5] };
+      expect(legalFans(3, 1)).toContainEqual(drawn);
+      const graded = async (
+        canvas: { width: number; height: number },
+        dpr: number,
+        subject: boolean,
+      ) => {
+        // Zoom 1 with the point (half the canvas + 30 px) along a → b at the canvas centre: both dots and
+        // every head lie off the image, so the capture holds the four strokes alone.
+        const along = (canvas.width / 2 + 30) / Math.hypot(480, 140);
+        const m = { x: 480 * along, y: 140 * along };
+        const view: ViewArg = {
+          key: 'mid',
+          show: 'full',
+          zoom: () => 1,
+          at: (c, fit, zoom) => {
+            const k = zoom / fit.zoom;
+            return {
+              x: (c.width / 2 - m.x * zoom - fit.pan.x * k) / (1 - k),
+              y: (c.height / 2 - m.y * zoom - fit.pan.y * k) / (1 - k),
+            };
+          },
+          ...(subject ? { subject: 'fan31' as const } : {}),
+        };
+        const model = viewModel(scene, { kind: 'full' }, canvas);
+        const camera = zoomOf(view, 'full', canvas, model.camera)?.camera;
+        if (camera === undefined) throw new Error('the view commands no zoom');
+        const { pairs, placed, positions, radius } = expectScene({
+          nodes: model.nodes,
+          lines: scene.network.lines,
+          camera,
+          dpr,
+        });
+        const [pair] = [...pairs.values()];
+        if (pair === undefined) throw new Error('no pair');
+        const region = { left: 0, top: 0, right: canvas.width * dpr, bottom: canvas.height * dpr };
+        const edge = gridOf(
+          placed(pair, drawn).flatMap((x) => [x.line.stroke, x.line.head]),
+          0,
+          region,
+        );
+        const dots = gridOf(
+          model.nodes.map((n) => {
+            const p = positions.get(n.id) ?? { x: 0, y: 0 };
+            return {
+              kind: 'disk' as const,
+              c: { x: p.x * dpr, y: p.y * dpr },
+              r: radius(n.id) * dpr,
+            };
+          }),
+          0,
+          region,
+        );
+        const image = paint(region.right, region.bottom, [
+          { colour: FG, cover: (px, py) => gridCoverage(edge, px, py) },
+          { colour: DOT, cover: (px, py) => gridCoverage(dots, px, py) },
+        ]);
+        const png = encodePng(image.width, image.height, 4, image.rgba, [0]);
+        const page = {
+          evaluate: (fn: unknown, arg?: unknown) => {
+            const source = String(fn);
+            if (source.includes('token'))
+              return Promise.resolve(
+                arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
+              );
+            if (source.includes('__budgetPremises')) return Promise.resolve([]);
+            if (source.includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...canvas });
+            if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
+            if (source.includes('camera()')) return Promise.resolve(camera);
+            return Promise.resolve(0);
+          },
+          waitForFunction: () => Promise.resolve(),
+          screenshot: () => Promise.resolve(png),
+        };
+        return sceneCase(
+          {
+            page: page as never,
+            dpr,
+            refuse: (message) => {
+              throw new Error(message);
+            },
+            drawn: () => Promise.resolve(),
+            save: () => undefined,
+          },
+          scene,
+          view,
+          named,
+          { sheet: null, pinned: new Map() },
+        );
+      };
+      // DPR 2: the capture refutes the mirrored fans alone; of those left, one reads every slab on its path.
+      const subject = await graded({ width: 200, height: 140 }, 2, true);
+      expect.soft(subject.faults).toEqual([]);
+      expect(subject.measured).toBeGreaterThan(8);
+      // DPR 1: a 1.5-px stroke has no solid core, so no fan is refuted — the solid pixels still pick.
+      const thin = await graded({ width: 300, height: 220 }, 1, false);
+      expect(thin.faults).toEqual([]);
+    },
+  );
+
+  it('F17 a grid cut to a region reads every point of it as the whole primitives do, lines far longer than the region included', () => {
+    const region = { left: 0, top: 0, right: 200, bottom: 120 };
+    const coord = fc.double({ min: -3000, max: 3000, noNaN: true });
+    const inside = fc.tuple(
+      fc.double({ min: 0, max: 200, noNaN: true }),
+      fc.double({ min: 0, max: 120, noNaN: true }),
+    );
+    holds(
+      fc.property(
+        fc.array(fc.tuple(coord, coord, coord, coord, coord, coord, fc.boolean()), {
+          minLength: 1,
+          maxLength: 5,
+        }),
+        fc.array(inside, { minLength: 30, maxLength: 30 }),
+        fc.constantFrom(0, 1, 3),
+        (lines, points, reach) => {
+          const prims: Prim[] = lines
+            .filter(([ax, ay, , , bx, by]) => Math.hypot(bx - ax, by - ay) > 1)
+            .map(([ax, ay, cx, cy, bx, by, bent]) =>
+              bent
+                ? curveOf(
+                    { x: ax, y: ay },
+                    { x: (ax + bx) / 2 + cx / 40, y: (ay + by) / 2 + cy / 40 },
+                    { x: bx, y: by },
+                    2.25,
+                  )
+                : { kind: 'stroke', a: { x: ax, y: ay }, b: { x: bx, y: by }, h: 2.25 },
+            );
+          const grid = gridOf(prims, reach, region);
+          for (const [x, y] of points) {
+            const exact = Math.min(Infinity, ...prims.map((p) => sdf(p, x, y)));
+            const read = grid.sdf(x, y);
+            // Exact up to `reach`; past it a grid reads some distance past it, or Infinity.
+            if (exact <= reach) expect(read).toBe(exact);
+            else expect(read).toBeGreaterThan(reach);
+          }
+        },
+      ),
+    );
+  });
+
+  it('F38 a grid cut to a region keeps what lies just outside each of its edges: a stroke within h + reach, a disk within reach, at that distance exactly too', () => {
+    const region = { left: 40, top: 30, right: 200, bottom: 120 };
+    const h = 2.25;
+    for (const reach of [1, 3])
+      for (const gap of [0.5, reach]) {
+        // Each edge: the primitive's ink sits `gap` outside it; the point read lies on the edge itself.
+        const cases: [Prim, Prim, number, number][] = [
+          [
+            { kind: 'stroke', a: { x: 40 - gap - h, y: -500 }, b: { x: 40 - gap - h, y: 700 }, h },
+            { kind: 'disk', c: { x: 40 - gap - 6, y: 70 }, r: 6 },
+            40,
+            70,
+          ],
+          [
+            {
+              kind: 'stroke',
+              a: { x: 200 + gap + h, y: 700 },
+              b: { x: 200 + gap + h, y: -500 },
+              h,
+            },
+            { kind: 'disk', c: { x: 200 + gap + 6, y: 70 }, r: 6 },
+            200,
+            70,
+          ],
+          [
+            { kind: 'stroke', a: { x: -500, y: 30 - gap - h }, b: { x: 700, y: 30 - gap - h }, h },
+            { kind: 'disk', c: { x: 110, y: 30 - gap - 6 }, r: 6 },
+            110,
+            30,
+          ],
+          [
+            {
+              kind: 'stroke',
+              a: { x: 700, y: 120 + gap + h },
+              b: { x: -500, y: 120 + gap + h },
+              h,
+            },
+            { kind: 'disk', c: { x: 110, y: 120 + gap + 6 }, r: 6 },
+            110,
+            120,
+          ],
+        ];
+        for (const [stroke, disk, x, y] of cases)
+          for (const prim of [stroke, disk])
+            expect([prim.kind, reach, gap, x, y, gridOf([prim], reach, region).sdf(x, y)]).toEqual([
+              prim.kind,
+              reach,
+              gap,
+              x,
+              y,
+              gap,
+            ]);
+      }
+  });
+
+  it('F48 an end is cut across its control-to-tip tangent where the control point shares one coordinate with it; a grid files an atom under the next cell within its reach; coverage is the share of 8 × 8 sample centres', () => {
+    // The control point sits straight above the start and level with the end: out of the stroke is
+    // straight down at the start and straight right at the end, whatever the far end's direction.
+    const [a, c, b] = [
+      { x: 10, y: 50 },
+      { x: 10, y: 10 },
+      { x: 60, y: 10 },
+    ];
+    const bent = curveOf(a, c, b, 2.25);
+    for (const s of [-0.5, 0.25, 0.5, 1])
+      for (const w of [-1.5, 0, 1.5]) {
+        expect([s, w, sdf(bent, a.x + w, a.y + s)]).toEqual([s, w, expect.closeTo(s, 2)]);
+        expect([s, w, sdf(bent, b.x + s, b.y + w)]).toEqual([s, w, expect.closeTo(s, 2)]);
+      }
+    // Cells are 16 px: a disk whose box starts 0.5 px past a cell boundary is read 0.7 px from it in the
+    // cell before (left, above), and one whose box ends 0.5 px short of a boundary in the cell after.
+    const low = gridOf([{ kind: 'disk', c: { x: 19.5, y: 19.5 }, r: 3 }], 1);
+    expect(low.sdf(15.8, 19.5)).toBeCloseTo(0.7, 9);
+    expect(low.sdf(19.5, 15.8)).toBeCloseTo(0.7, 9);
+    const high = gridOf([{ kind: 'disk', c: { x: 28.5, y: 28.5 }, r: 3 }], 1);
+    expect(high.sdf(32.2, 28.5)).toBeCloseTo(0.7, 9);
+    expect(high.sdf(28.5, 32.2)).toBeCloseTo(0.7, 9);
+    // A box over x ≤ 20.25, 5.5 ≤ y ≤ 14.5: a pixel it covers to its quarter or half line reads that share exactly.
+    const box = gridOf([{ kind: 'stroke', a: { x: 0, y: 10 }, b: { x: 20.25, y: 10 }, h: 4.5 }], 0);
+    expect(
+      [
+        [10, 10],
+        [20, 10],
+        [10, 5],
+        [10, 14],
+        [20, 14],
+        [21, 10],
+        [10, 4],
+      ].map(([px = 0, py = 0]) => gridCoverage(box, px, py)),
+    ).toEqual([1, 0.25, 0.5, 0.5, 0.125, 0, 0]);
+  });
+
+  it('F41 the solid expectation moves with its offset: an image cut out of a larger one reads the same pixels', () => {
+    const groups = [
+      {
+        colour: FG,
+        prims: [
+          { kind: 'stroke', a: { x: 3, y: 5 }, b: { x: 58, y: 31 }, h: 2.25 },
+          { kind: 'disk', c: { x: 40, y: 12 }, r: 6 },
+        ] as Prim[],
+      },
+    ];
+    const whole = solidsOf(64, 40, { x: 0, y: 0 }, groups);
+    const cut = solidsOf(30, 20, { x: 21, y: 9 }, groups);
+    const moved = Array.from(cut, (_, i) => whole[(9 + Math.floor(i / 30)) * 64 + 21 + (i % 30)]);
+    expect(Array.from(cut)).toEqual(moved);
+    expect(new Set(cut)).toEqual(new Set([-1, 0, 1]));
+  });
+
+  it('F43 solid misses count each solid pixel more than one code off its colour, background and group alike, never a band or an exempt pixel; a solid without a colour is a miss', () => {
+    // One row of eight pixels: what each should show (0 background, 1 the group, -1 inside a band), and what it shows.
+    const solid = Int16Array.from([0, 0, 1, 1, -1, 1, 0, 1]);
+    const shown = [
+      BG, // right
+      FG, // background showing the group's colour
+      FG, // right
+      BG, // the group missing
+      DOT, // a band pixel: any colour passes
+      FG.map((v, c) => v + (c === 1 ? -1 : 1)), // one code off on every channel: within the bound
+      BG.map((v, c) => v + (c === 2 ? 2 : 0)), // two codes off on one channel
+      BG, // the group missing under label ink (exempt below)
+    ];
+    const image = paint(8, 1, []);
+    shown.forEach((colour, p) => {
+      colour.forEach((v, c) => (image.rgba[4 * p + c] = v));
+    });
+    expect(solidMisses(image, [BG, FG], solid, Uint8Array.from([0, 0, 0, 0, 0, 0, 0, 1]))).toBe(3);
+    expect(solidMisses(image, [BG, FG], solid)).toBe(4);
+    // A solid index the colour table does not hold cannot be confirmed: its four pixels all count,
+    // beside the two background misses.
+    expect(solidMisses(image, [BG], solid)).toBe(6);
+  });
+
+  it('F44 fan evidence on hand-made solids: ink one expectation alone holds refutes the other; a band pixel and an exempt pixel decide nothing; four pixels refute in either order; a cycle leaves all standing', () => {
+    const [W, H, h] = [60, 24, 2.25];
+    const none = solidsOf(W, H, { x: 0, y: 0 }, []);
+    const edge = solidsOf(W, H, { x: 0, y: 0 }, [
+      {
+        colour: FG,
+        prims: [{ kind: 'stroke', a: { x: 6, y: 9.5 }, b: { x: 54, y: 9.5 }, h }],
+        name: 'edge',
+      },
+    ]);
+    const drawn = paint(W, H, [{ colour: FG, cover: hStroke(6, 54, 9.5, h) }]);
+    // One expectation holds a line, the other none: the capture decides between them, in either order.
+    expect(standing(drawn, [BG, FG], [none, edge])).toEqual([1]);
+    expect(standing(drawn, [BG, FG], [edge, none])).toEqual([0]);
+    expect(standing(paint(W, H, []), [BG, FG], [none, edge])).toEqual([0]);
+    expect(standing(paint(W, H, []), [BG, FG], [edge, none])).toEqual([1]);
+
+    /** A one-row capture of n pixels in one colour, and a one-row expectation. */
+    const row = (n: number, colour: number[]) => {
+      const image = paint(n, 1, []);
+      for (let p = 0; p < n; p++) colour.forEach((v, c) => (image.rgba[4 * p + c] = v));
+      return image;
+    };
+    const of = (...solid: number[]) => Int16Array.from(solid);
+    const [ink, blank] = [row(5, FG), row(5, BG)];
+    // Solid in one expectation, inside the other's band: nothing is decided, whatever the pixel shows.
+    for (const capture of [ink, blank]) {
+      expect(standing(capture, [BG, FG], [of(1, 1, 1, 1, 1), of(-1, -1, -1, -1, -1)])).toEqual([
+        0, 1,
+      ]);
+      expect(standing(capture, [BG, FG], [of(-1, -1, -1, -1, -1), of(0, 0, 0, 0, 0)])).toEqual([
+        0, 1,
+      ]);
+    }
+    // An exempt pixel (label ink) decides nothing: five differing pixels refute, four still do, three do not.
+    const pair = [of(1, 1, 1, 1, 1), of(0, 0, 0, 0, 0)];
+    expect(standing(ink, [BG, FG], pair)).toEqual([0]);
+    expect(standing(ink, [BG, FG], pair, Uint8Array.from([1, 0, 0, 0, 0]))).toEqual([0]);
+    expect(standing(ink, [BG, FG], pair, Uint8Array.from([1, 1, 0, 0, 0]))).toEqual([0, 1]);
+    expect(standing(ink, [BG, FG], pair, Uint8Array.from([1, 1, 1, 1, 1]))).toEqual([0, 1]);
+    // FAN_EVIDENCE binds alike whichever of the two comes first.
+    expect(standing(row(4, FG), [BG, FG], [of(1, 1, 1, 1), of(0, 0, 0, 0)])).toEqual([0]);
+    expect(standing(row(4, FG), [BG, FG], [of(0, 0, 0, 0), of(1, 1, 1, 1)])).toEqual([1]);
+    expect(standing(row(3, FG), [BG, FG], [of(1, 1, 1), of(0, 0, 0)])).toEqual([0, 1]);
+    expect(standing(row(3, FG), [BG, FG], [of(0, 0, 0), of(1, 1, 1)])).toEqual([0, 1]);
+    // Three expectations, each refuted by another on its own four pixels (a cycle): none is left, so all stand.
+    const cycle = [
+      of(1, 1, 1, 1, -1, -1, -1, -1, 0, 0, 0, 0),
+      of(0, 0, 0, 0, 1, 1, 1, 1, -1, -1, -1, -1),
+      of(-1, -1, -1, -1, 0, 0, 0, 0, 1, 1, 1, 1),
+    ];
+    expect(standing(row(12, FG), [BG, FG], cycle)).toEqual([0, 1, 2]);
+    expect(standing(row(12, FG), [BG, FG], cycle.slice(0, 2))).toEqual([0]);
+  });
+});
+
+type SceneArg = Parameters<typeof sceneCase>[1];
+/** The smallest whole scene: two concepts and one line, on a 200 × 140 canvas at DPR 2. */
+const TINY = (() => {
+  const canvas = { width: 200, height: 140 };
+  const dpr = 2;
+  const node = (id: string, x: number, y: number) => ({
+    id,
+    x,
+    y,
+    label: [id],
+    W: 20,
+    H: 16,
+    reveal: 2,
+    degree: 1,
+    component: 0,
+  });
+  const scene: SceneArg = {
+    network: {
+      schemaVersion: 1,
+      envelope: {},
+      classes: [],
+      concepts: [
+        { id: 'a', label: 'a', class: null },
+        { id: 'b', label: 'b', class: null },
+      ],
+      lines: [
+        {
+          id: 'l1',
+          source: 'a',
+          target: 'b',
+          reading: 'l1',
+          kind: 'recommendation' as const,
+          superseded: false,
+          guarded: false,
+          occurrences: [],
+        },
+      ],
+      loops: [],
+    },
+    layout: {
+      schemaVersion: 1,
+      envelope: { digest: '', parts: {}, network: {} },
+      nodes: [node('a', 0, 0), node('b', 300, 90)],
+      blocks: [],
+      focus: {},
+    },
+  };
+  return { canvas, dpr, scene };
+})();
+
+describe('g4d K3c labels', () => {
+  /** A transparent sheet with one opaque 6 × 3 block of ink and a half-covered rim pixel. */
+  const sheet = (width = 12, height = 8) => {
+    const rgba = new Uint8Array(width * height * 4);
+    for (let y = 2; y < 5; y++)
+      for (let x = 3; x < 9; x++) rgba.set([20, 24, 31, 255], 4 * (y * width + x));
+    rgba.set([20, 24, 31, 128], 4 * (5 * width + 3));
+    return { width, height, rgba };
+  };
+
+  it('F19 the label sheet equals the reference sheet byte for byte: one alpha code, another size, no sheet and an inkless reference each refuse by name', () => {
+    expect(sheetFaults(sheet(), sheet())).toEqual([]);
+    const off = sheet();
+    off.rgba[4 * (5 * 12 + 3) + 3] = 129;
+    expect(sheetFaults(off, sheet())).toEqual([
+      'labels sheet: 1 px differ from the reference sheet, first at {"x":3,"y":5}',
+    ]);
+    const moved = sheet();
+    moved.rgba.copyWithin(4, 0);
+    expect(sheetFaults(moved, sheet())[0]).toMatch(/^labels sheet: \d+ px differ/u);
+    expect(sheetFaults(sheet(12, 9), sheet())).toEqual([
+      "labels sheet: 12 × 9 px for the reference's 12 × 8",
+    ]);
+    expect(sheetFaults(null, sheet())).toEqual([
+      'labels sheet: the arm holds no readable label sheet',
+    ]);
+    const blank = { width: 12, height: 8, rgba: new Uint8Array(12 * 8 * 4) };
+    expect(sheetFaults(blank, blank)).toEqual(['labels input: the reference sheet holds no ink']);
+  });
+
+  const call = (over: Partial<TextCall> = {}): TextCall => ({
+    op: 'fillText',
+    text: 'opioid therapy',
+    x: 40,
+    y: 25,
+    font: '600 13px "Atkinson Hyperlegible Next"',
+    textRendering: 'geometricPrecision',
+    fillStyle: '#14181f',
+    strokeStyle: '#eef1f4',
+    lineWidth: 6,
+    lineJoin: 'round',
+    textAlign: 'center',
+    textBaseline: 'alphabetic',
+    globalAlpha: 1,
+    transform: [3, 0, 0, 3, 0, 0],
+    ...over,
+  });
+  const label = (text: string, x: number, y: number) => [
+    call({ op: 'strokeText', text, x, y }),
+    call({ text, x, y }),
+  ];
+  const frame = () => [...label('acute pain', 40, 25), ...label('opioid therapy', 90, 61.5)];
+
+  it('F20 the label text calls equal the reference calls in order: a shift, a swap, a missing call and a changed style each refuse; the same ink through another transform passes', () => {
+    expect(callFaults(frame(), frame())).toEqual([]);
+    // The same device position, glyph scale and stroke width, written through a translated transform.
+    const translated = frame().map((c) => ({
+      ...c,
+      x: c.x - 10,
+      y: c.y - 4,
+      transform: [3, 0, 0, 3, 30, 12],
+    }));
+    expect(callFaults(translated, frame())).toEqual([]);
+    // Half a device px along x: a stale camera's label.
+    const stale = frame().map((c) => ({ ...c, x: c.x + 0.5 / 3 }));
+    expect(callFaults(stale, frame())).toEqual([
+      'labels calls: 4 of 4 calls differ from the reference, first call 0 (strokeText "acute pain") in position',
+    ]);
+    // Two labels painted in the other order: every pixel may agree where they do not overlap.
+    const swapped = [...frame().slice(2), ...frame().slice(0, 2)];
+    expect(callFaults(swapped, frame())[0]).toMatch(
+      /^labels calls: 4 of 4 calls differ from the reference, first call 0 \(strokeText "opioid therapy"\) in text, position$/u,
+    );
+    expect(callFaults(frame().slice(0, 3), frame())).toEqual([
+      "labels calls: 3 text calls for the reference's 4",
+    ]);
+    const fields: [Partial<TextCall>, string][] = [
+      [{ fillStyle: '#14181e' }, 'fillStyle'],
+      [{ font: '600 13px sans-serif' }, 'font'],
+      [{ textAlign: 'left' }, 'textAlign'],
+      [{ textBaseline: 'top' }, 'textBaseline'],
+      [{ globalAlpha: 0.99 }, 'globalAlpha'],
+      [{ textRendering: 'auto' }, 'textRendering'],
+      [{ transform: [2, 0, 0, 2, 0, 0], x: 60, y: 37.5 }, 'scale'],
+    ];
+    for (const [over, field] of fields) {
+      const changed = frame();
+      changed[1] = { ...(changed[1] as TextCall), ...over };
+      expect([field, callFaults(changed, frame())]).toEqual([
+        field,
+        [
+          `labels calls: 1 of 4 calls differ from the reference, first call 1 (fillText "acute pain") in ${field}`,
+        ],
+      ]);
+    }
+    // A halo's own state: its colour, width and join; a fill's stroke state decides no ink.
+    for (const [over, field] of [
+      [{ strokeStyle: '#eef1f5' }, 'strokeStyle'],
+      [{ lineWidth: 5 }, 'lineWidth'],
+      [{ lineJoin: 'miter' }, 'lineJoin'],
+    ] as [Partial<TextCall>, string][]) {
+      const halo = frame();
+      halo[0] = { ...(halo[0] as TextCall), ...over };
+      expect(callFaults(halo, frame())[0]).toContain(
+        `first call 0 (strokeText "acute pain") in ${field}`,
+      );
+      const fill = frame();
+      fill[1] = { ...(fill[1] as TextCall), ...over };
+      expect(callFaults(fill, frame())).toEqual([]);
+    }
+    expect(callFaults([], [])).toEqual(['labels input: the reference recorded no text call']);
+  });
+
+  it('F21 the composite equals the native overlay within one code a channel: one code is counted, two refuse at their pixel', () => {
+    const flat = () => paint(10, 6, []);
+    expect(compositeFaults(flat(), flat())).toEqual({ faults: [], differ: 0, over: 0, worst: 0 });
+    const one = flat();
+    one.rgba[4 * 7 + 1] = (one.rgba[4 * 7 + 1] ?? 0) - 1;
+    expect(compositeFaults(one, flat())).toEqual({ faults: [], differ: 1, over: 0, worst: 1 });
+    const two = flat();
+    two.rgba[4 * 23 + 2] = (two.rgba[4 * 23 + 2] ?? 0) + 2;
+    two.rgba[4 * 7 + 1] = (two.rgba[4 * 7 + 1] ?? 0) - 1;
+    expect(compositeFaults(two, flat())).toEqual({
+      faults: [
+        'labels composite: 1 px off the native overlay by up to 2 codes, first at {"x":3,"y":2}',
+      ],
+      differ: 2,
+      over: 1,
+      worst: 2,
+    });
+    expect(compositeFaults(paint(10, 7, []), flat()).faults).toEqual([
+      "labels composite: 10 × 7 px for the overlay's 10 × 6",
+    ]);
+  });
+
+  it(
+    'F22 a two-layer arm is graded on its geometry alone and on its labels apart: a clean arm passes; a gap under label ink, a moved sheet, a missing call and an arm without a label layer each refuse by name',
+    { timeout: 60_000 },
+    async () => {
+      type ViewArg = Parameters<typeof sceneCase>[2];
+      type Image = { width: number; height: number; rgba: Uint8Array };
+      const { canvas, dpr, scene } = TINY;
+      const view: ViewArg = { key: 'fit', show: 'full' };
+      const named = {} as unknown as Parameters<typeof sceneCase>[3];
+      const { camera, nodes } = viewModel(scene, { kind: 'full' }, canvas);
+      const { pairs, placed, positions, radius } = expectScene({
+        nodes,
+        lines: scene.network.lines,
+        camera,
+        dpr,
+      });
+      const [pair] = [...pairs.values()];
+      if (pair === undefined) throw new Error('no pair');
+      const [drawn] = placed(pair, { forward: [0], reverse: [] });
+      if (drawn === undefined || drawn.line.stroke.kind !== 'stroke') throw new Error('no stroke');
+      const region = { left: 0, top: 0, right: canvas.width * dpr, bottom: canvas.height * dpr };
+      const edge = gridOf([drawn.line.stroke, drawn.line.head], 0, region);
+      const dots = gridOf(
+        nodes.map((n) => {
+          const p = positions.get(n.id) ?? { x: 0, y: 0 };
+          return {
+            kind: 'disk' as const,
+            c: { x: p.x * dpr, y: p.y * dpr },
+            r: radius(n.id) * dpr,
+          };
+        }),
+        0,
+        region,
+      );
+      const geometry: Image = paint(region.right, region.bottom, [
+        { colour: FG, cover: (px, py) => gridCoverage(edge, px, py) },
+        { colour: DOT, cover: (px, py) => gridCoverage(dots, px, py) },
+      ]);
+      // One label's ink lies over the middle of the line: the composite shows no stroke there.
+      const { a, b } = drawn.line.stroke;
+      const mid = { x: Math.round((a.x + b.x) / 2), y: Math.round((a.y + b.y) / 2) };
+      const INK = [20, 24, 31, 255];
+      const sheetAt = (dx: number): Image => {
+        const rgba = new Uint8Array(geometry.width * geometry.height * 4);
+        for (let y = mid.y - 9; y <= mid.y + 9; y++)
+          for (let x = mid.x - 20 + dx; x <= mid.x + 20 + dx; x++)
+            rgba.set(INK, 4 * (y * geometry.width + x));
+        return { width: geometry.width, height: geometry.height, rgba };
+      };
+      const reference = sheetAt(0);
+      const over = (base: Image, top: Image | null): Image => {
+        const rgba = Uint8Array.from(base.rgba);
+        if (top !== null)
+          for (let p = 0; p < base.width * base.height; p++)
+            if (top.rgba[4 * p + 3] === 255) rgba.set(top.rgba.subarray(4 * p, 4 * p + 4), 4 * p);
+        return { width: base.width, height: base.height, rgba };
+      };
+      // The same geometry with the stroke cut where the label covers it.
+      const gapped: Image = { ...geometry, rgba: Uint8Array.from(geometry.rgba) };
+      for (let y = mid.y - 7; y <= mid.y + 7; y++)
+        for (let x = mid.x - 14; x <= mid.x + 14; x++)
+          gapped.rgba.set([...BG, 255], 4 * (y * gapped.width + x));
+      expect(over(gapped, reference).rgba).toEqual(over(geometry, reference).rgba);
+
+      const arm = (plant: {
+        geometry?: Image;
+        sheet?: Image | null;
+        calls?: TextCall[];
+        separable?: boolean;
+      }) => {
+        const state = { hidden: false, overlay: null as Image | null };
+        const own = plant.sheet === undefined ? reference : plant.sheet;
+        return {
+          evaluate: (fn: unknown, arg?: unknown) => {
+            const source = String(fn);
+            if (source.includes('token'))
+              return Promise.resolve(
+                arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
+              );
+            if (source.includes('__budgetPremises')) return Promise.resolve([]);
+            if (source.includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...canvas });
+            if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
+            if (source.includes('camera()')) return Promise.resolve(camera);
+            if (source.includes('sheet()'))
+              return Promise.resolve(
+                own === null
+                  ? null
+                  : {
+                      width: own.width,
+                      height: own.height,
+                      data: Buffer.from(own.rgba).toString('base64'),
+                    },
+              );
+            if (source.includes('labelCalls()')) return Promise.resolve(plant.calls ?? frame());
+            if (source.includes('hideLabels')) {
+              if (plant.separable === false) return Promise.resolve(false);
+              state.hidden = arg === true;
+              return Promise.resolve(true);
+            }
+            if (source.includes('overlay')) {
+              const [data, width, height] = arg as [string | null, number, number];
+              state.overlay =
+                data === null
+                  ? null
+                  : { width, height, rgba: Uint8Array.from(Buffer.from(data, 'base64')) };
+              return Promise.resolve(null);
+            }
+            return Promise.resolve(0);
+          },
+          waitForFunction: () => Promise.resolve(),
+          screenshot: () => {
+            const shown = over(
+              plant.geometry ?? geometry,
+              state.overlay ?? (state.hidden ? null : own),
+            );
+            return Promise.resolve(encodePng(shown.width, shown.height, 4, shown.rgba, [0]));
+          },
+        };
+      };
+      const graded = (plant: Parameters<typeof arm>[0], labelled = true) =>
+        sceneCase(
+          {
+            page: arm(plant) as never,
+            dpr,
+            refuse: (message) => {
+              throw new Error(message);
+            },
+            drawn: () => Promise.resolve(),
+            save: () => undefined,
+          },
+          scene,
+          view,
+          named,
+          {
+            sheet: reference,
+            pinned: new Map(),
+            labels: labelled ? { calls: frame() } : null,
+          },
+        );
+      const clean = await graded({});
+      expect(clean.faults).toEqual([]);
+      expect(clean.labels).toEqual({
+        separable: true,
+        sheet: [],
+        calls: [],
+        composite: { differ: 0, over: 0, worst: 0 },
+      });
+      // One layer read under the sheet's ink hides the gap; the geometry layer read alone shows it.
+      expect((await graded({ geometry: gapped }, false)).faults).toEqual([]);
+      const gap = await graded({ geometry: gapped });
+      expect(gap.faults.map(faultKey)).toEqual(['band edge: solid pixels']);
+      const moved = await graded({ sheet: sheetAt(3) });
+      expect(moved.faults.map(faultKey)).toEqual(['labels sheet', 'labels composite']);
+      expect((await graded({ calls: frame().slice(0, 3) })).faults).toEqual([
+        "labels calls: 3 text calls for the reference's 4",
+      ]);
+      expect((await graded({ separable: false, sheet: null })).faults).toEqual([
+        'labels sheet: the arm holds no readable label sheet',
+        'labels: the arm holds no label layer to hide apart from its geometry',
+      ]);
+    },
+  );
+});
+
+describe('g4d K3 scene heads and view requirements (Intel qualification finds)', () => {
+  type ViewArg = Parameters<typeof sceneCase>[2];
+  type NamedArg = Parameters<typeof sceneCase>[3];
+  type Image = { width: number; height: number; rgba: Uint8Array };
+  const canvas = { width: 200, height: 140 };
+  const dpr = 2;
+  const sceneOf = (
+    points: Record<string, [number, number]>,
+    lines: [id: string, source: string, target: string][],
+  ): SceneArg => ({
+    network: {
+      schemaVersion: 1,
+      envelope: {},
+      classes: [],
+      concepts: Object.keys(points).map((id) => ({ id, label: id, class: null })),
+      lines: lines.map(([id, source, target]) => ({
+        id,
+        source,
+        target,
+        reading: id,
+        kind: 'recommendation' as const,
+        superseded: false,
+        guarded: false,
+        occurrences: [],
+      })),
+      loops: [],
+    },
+    layout: {
+      schemaVersion: 1,
+      envelope: { digest: '', parts: {}, network: {} },
+      nodes: Object.entries(points).map(([id, [x, y]]) => ({
+        id,
+        x,
+        y,
+        label: [id],
+        W: 20,
+        H: 16,
+        reveal: 2,
+        degree: 1,
+        component: 0,
+      })),
+      blocks: [],
+      focus: {},
+    },
+  });
+  /** The scene's fit view as R6 expects it, less one line's head, or with one line's middle erased. */
+  const drawn = (scene: SceneArg, omit: { head?: string; gap?: string } = {}) => {
+    const { camera, nodes } = viewModel(scene, { kind: 'full' }, canvas);
+    const { pairs, placed, positions, radius } = expectScene({
+      nodes,
+      lines: scene.network.lines,
+      camera,
+      dpr,
+    });
+    const region = { left: 0, top: 0, right: canvas.width * dpr, bottom: canvas.height * dpr };
+    const all = [...pairs.values()].flatMap((p) => {
+      const [fan] = legalFans(p.forward.length, p.reverse.length);
+      if (fan === undefined) throw new Error('no legal fan');
+      return placed(p, fan);
+    });
+    const edge = gridOf(
+      all.flatMap((x) => (x.id === omit.head ? [x.line.stroke] : [x.line.stroke, x.line.head])),
+      0,
+      region,
+    );
+    const dots = gridOf(
+      nodes.map((n) => {
+        const p = positions.get(n.id) ?? { x: 0, y: 0 };
+        return { kind: 'disk' as const, c: { x: p.x * dpr, y: p.y * dpr }, r: radius(n.id) * dpr };
+      }),
+      0,
+      region,
+    );
+    const image: Image = paint(region.right, region.bottom, [
+      { colour: FG, cover: (px, py) => gridCoverage(edge, px, py) },
+      { colour: DOT, cover: (px, py) => gridCoverage(dots, px, py) },
+    ]);
+    const tips = new Map(all.map((x) => [x.id, x.line.tip]));
+    const gap = all.find((x) => x.id === omit.gap)?.line.stroke;
+    if (gap?.kind === 'stroke') {
+      const mid = {
+        x: Math.round((gap.a.x + gap.b.x) / 2),
+        y: Math.round((gap.a.y + gap.b.y) / 2),
+      };
+      for (let y = mid.y - 7; y <= mid.y + 7; y++)
+        for (let x = mid.x - 14; x <= mid.x + 14; x++)
+          image.rgba.set([...BG, 255], 4 * (y * image.width + x));
+    }
+    return { image, camera, tips };
+  };
+  const graded = (
+    scene: SceneArg,
+    view: ViewArg,
+    named: unknown,
+    shown: { image: Image; camera: unknown },
+  ) =>
+    sceneCase(
+      {
+        page: {
+          evaluate: (fn: unknown, arg?: unknown) => {
+            const source = String(fn);
+            if (source.includes('token'))
+              return Promise.resolve(
+                arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
+              );
+            if (source.includes('__budgetPremises')) return Promise.resolve([]);
+            if (source.includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...canvas });
+            if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
+            if (source.includes('camera()')) return Promise.resolve(shown.camera);
+            return Promise.resolve(0);
+          },
+          waitForFunction: () => Promise.resolve(),
+          screenshot: () =>
+            Promise.resolve(
+              encodePng(shown.image.width, shown.image.height, 4, shown.image.rgba, [0]),
+            ),
+        } as never,
+        dpr,
+        refuse: (message) => {
+          throw new Error(message);
+        },
+        drawn: () => Promise.resolve(),
+        save: () => undefined,
+      },
+      scene,
+      view,
+      named as NamedArg,
+      { sheet: null, pinned: new Map() },
+    );
+
+  it(
+    "F28 a solid miss within a drawn head's reach is named as the heads', whichever line the head ends: a line outside the view's subject drawn without its head is refused by that name through a pixel the clean capture shows right; a gap in the middle of a stroke is not",
+    { timeout: 60_000 },
+    async () => {
+      const scene = sceneOf({ a: [0, 0], b: [300, 0], c: [0, 120], d: [300, 120] }, [
+        ['l1', 'a', 'b'],
+        ['l2', 'c', 'd'],
+      ]);
+      const view: ViewArg = { key: 'fit', show: 'full', subject: 'arrow' };
+      const named = { arrow: { lines: ['l1'] } };
+      const whole = drawn(scene);
+      const clean = await graded(scene, view, named, whole);
+      expect(clean.faults).toEqual([]);
+      // The subject's line is whole: the other line's head is missing.
+      const lost = await graded(scene, view, named, drawn(scene, { head: 'l2' }));
+      expect(lost.faults.map(faultKey)).toEqual(['band edge: solid pixels', 'heads: solid pixels']);
+      const fault = lost.faults.find((f) => f.startsWith('heads: ')) ?? '';
+      const pixels = lost.marks.get(fault) ?? [];
+      expect(fault).toBe(`heads: ${String(pixels.length)} solid pixels off within a head's reach`);
+      expect(pixels.length).toBeGreaterThan(0);
+      const tip = whole.tips.get('l2') ?? { x: NaN, y: NaN };
+      const width = canvas.width * dpr;
+      for (const key of pixels)
+        expect(
+          Math.hypot((key % width) + 0.5 - tip.x, Math.floor(key / width) + 0.5 - tip.y),
+        ).toBeLessThanOrEqual(headReach(dpr));
+      // The control rule counts it: every listed pixel is one the clean capture shows right.
+      expect(beyondClean(lost, clean).map(faultKey)).toEqual([
+        'band edge: solid pixels',
+        'heads: solid pixels',
+      ]);
+      // A miss farther than a head's reach from every tip is the band's alone.
+      const gap = await graded(scene, view, named, drawn(scene, { gap: 'l2' }));
+      expect(gap.faults.map(faultKey)).toEqual(['band edge: solid pixels']);
+    },
+  );
+
+  it(
+    'F29 a view states the slabs it must hold: a subject too short to hold a slab is refused by default and passes in a view that asks for none; of the shipped views the tail of the 3/1 pair alone asks for none',
+    { timeout: 60_000 },
+    async () => {
+      const scene = sceneOf({ a: [0, 0], b: [36, 0], c: [300, 120] }, [
+        ['l1', 'a', 'b'],
+        ['l2', 'a', 'c'],
+      ]);
+      const named = { arrow: { lines: ['l1'] } };
+      const whole = drawn(scene);
+      const byDefault = await graded(
+        scene,
+        { key: 'fit', show: 'full', subject: 'arrow' },
+        named,
+        whole,
+      );
+      expect(byDefault.measured).toBe(0);
+      expect(byDefault.faults).toEqual(['arrow: no measurable slab']);
+      const none = await graded(
+        scene,
+        { key: 'fit', show: 'full', subject: 'arrow', slabs: 0 },
+        named,
+        whole,
+      );
+      expect(none.faults).toEqual([]);
+      const shipped = loadAssets(fileURLToPath(new URL('..', import.meta.url)));
+      expect(
+        views(subjects(shipped))
+          .filter((v) => v.slabs !== undefined)
+          .map((v) => [v.key, v.slabs]),
+      ).toEqual([['fan31-tail', 0]]);
+    },
+  );
+});
+
+describe('g4d K3d gestures', () => {
+  type Sample = Parameters<typeof gestureCamera>[2][number];
+  const limits = { minZoom: 0.2, maxZoom: 1 };
+  const coord = fc.double({ min: -400, max: 400, noNaN: true });
+  const point = fc.record({ x: coord, y: coord });
+  const start = fc.record({
+    zoom: fc.double({ min: 0.3, max: 0.6, noNaN: true }),
+    pan: point,
+  });
+
+  it('F23 a touch script lands on the camera the input clause states: a drag pans by its whole displacement once past the slop, a pinch keeps the model point under its first midpoint under its last and scales by the spread ratio, whatever the path between; the limits clamp', () => {
+    // One pointer: under the slop nothing moves; past it the pan is the displacement since touch-down,
+    // through any waypoints.
+    holds(
+      fc.property(
+        start,
+        point,
+        fc.array(point, { maxLength: 6 }),
+        point,
+        (from, down, way, end) => {
+          const events: Sample[] = [
+            { type: 'down', id: 7, ...down },
+            ...way.map((p) => ({ type: 'move' as const, id: 7, ...p })),
+            { type: 'move', id: 7, ...end },
+          ];
+          const moved = [...way, end].some(
+            (p) => Math.hypot(p.x - down.x, p.y - down.y) >= TAP_SLOP,
+          );
+          const camera = gestureCamera(from, limits, events);
+          expect(camera.zoom).toBe(from.zoom);
+          expect(camera.pan.x).toBeCloseTo(moved ? from.pan.x + end.x - down.x : from.pan.x, 6);
+          expect(camera.pan.y).toBeCloseTo(moved ? from.pan.y + end.y - down.y : from.pan.y, 6);
+          // A release changes nothing; no pointer stays down after it.
+          const released = [...events, { type: 'up' as const, id: 7, ...end }];
+          expect(gestureCamera(from, limits, released)).toEqual(camera);
+          expect(pointersDown(events)).toEqual(new Map([[7, end]]));
+          expect(pointersDown(released)).toEqual(new Map());
+        },
+      ),
+    );
+    // Two pointers, delivered one at a time in any interleaving: while no limit is met the camera is the
+    // one similarity that scales by the spread ratio and carries the first midpoint's model point to the
+    // last midpoint.
+    const spreadStep = fc.record({
+      m: fc.record({
+        x: fc.double({ min: 60, max: 280, noNaN: true }),
+        y: fc.double({ min: 60, max: 380, noNaN: true }),
+      }),
+      half: fc.double({ min: 30, max: 45, noNaN: true }),
+      angle: fc.double({ min: 0, max: Math.PI, noNaN: true }),
+      first: fc.boolean(),
+    });
+    holds(
+      fc.property(start, fc.array(spreadStep, { minLength: 2, maxLength: 6 }), (from, steps) => {
+        const ends = (s: (typeof steps)[number]) => [
+          { x: s.m.x - s.half * Math.cos(s.angle), y: s.m.y - s.half * Math.sin(s.angle) },
+          { x: s.m.x + s.half * Math.cos(s.angle), y: s.m.y + s.half * Math.sin(s.angle) },
+        ];
+        const [first, ...rest] = steps;
+        if (first === undefined) return;
+        const [a0, b0] = ends(first);
+        const events: Sample[] = [
+          { type: 'down', id: 1, ...(a0 ?? { x: 0, y: 0 }) },
+          { type: 'down', id: 2, ...(b0 ?? { x: 0, y: 0 }) },
+        ];
+        for (const s of rest) {
+          const [a, b] = ends(s);
+          const moves: Sample[] = [
+            { type: 'move', id: 1, ...(a ?? { x: 0, y: 0 }) },
+            { type: 'move', id: 2, ...(b ?? { x: 0, y: 0 }) },
+          ];
+          events.push(...(s.first ? moves : moves.reverse()));
+        }
+        const last = steps.at(-1) ?? first;
+        const k = last.half / first.half;
+        // No limit in reach: one pointer moved before the other can spread the pair far past its ends.
+        const camera = gestureCamera(from, { minZoom: 0, maxZoom: Infinity }, events);
+        expect(camera.zoom).toBeCloseTo(from.zoom * k, 9);
+        expect(camera.pan.x).toBeCloseTo(last.m.x - (first.m.x - from.pan.x) * k, 6);
+        expect(camera.pan.y).toBeCloseTo(last.m.y - (first.m.y - from.pan.y) * k, 6);
+      }),
+    );
+    // The limits clamp: a pinch far past either end stops at it, and the midpoint's motion still pans.
+    const pinch = (ratio: number): Sample[] => [
+      { type: 'down', id: 1, x: 100, y: 200 },
+      { type: 'down', id: 2, x: 200, y: 200 },
+      { type: 'move', id: 1, x: 150 - 50 * ratio, y: 200 },
+      { type: 'move', id: 2, x: 150 + 50 * ratio, y: 200 },
+    ];
+    const from = { zoom: 0.5, pan: { x: 10, y: -20 } };
+    expect(gestureCamera(from, limits, pinch(4)).zoom).toBe(1);
+    expect(gestureCamera(from, limits, pinch(0.1)).zoom).toBe(0.2);
+    // At a zoom fixed by its limits (a focus view) two pointers pan by their midpoint alone.
+    const fixed = gestureCamera({ zoom: 1, pan: { x: 0, y: 0 } }, { minZoom: 1, maxZoom: 1 }, [
+      { type: 'down', id: 1, x: 100, y: 200 },
+      { type: 'down', id: 2, x: 200, y: 200 },
+      { type: 'move', id: 1, x: 80, y: 230 },
+      { type: 'move', id: 2, x: 260, y: 250 },
+    ]);
+    expect(fixed.zoom).toBe(1);
+    expect(fixed.pan.x).toBeCloseTo(20, 9);
+    expect(fixed.pan.y).toBeCloseTo(40, 9);
+  });
+
+  type Camera = { zoom: number; pan: Point };
+  type Step = {
+    type: 'touchStart' | 'touchMove' | 'touchEnd';
+    points: { id: number; x: number; y: number }[];
+  };
+  type ViewArg = Parameters<typeof sceneCase>[2];
+  /**
+   * A touch script as a page receives it: one pointer event per changed point, in point order, under
+   * pointer ids of the browser's own; a touchEnd lifts every pointer.
+   */
+  const delivered = (steps: readonly Step[], origin: Point = { x: 0, y: 0 }): Sample[] => {
+    const active = new Map<number, Point>();
+    const log: Sample[] = [];
+    for (const step of steps) {
+      if (step.type === 'touchEnd') {
+        for (const [id, p] of active) log.push({ type: 'up', id: 100 + id, ...p });
+        active.clear();
+        continue;
+      }
+      for (const p of step.points) {
+        const at = { x: p.x - origin.x, y: p.y - origin.y };
+        const was = active.get(p.id);
+        if (was === undefined) log.push({ type: 'down', id: 100 + p.id, ...at });
+        else if (was.x !== at.x || was.y !== at.y)
+          log.push({ type: 'move', id: 100 + p.id, ...at });
+        active.set(p.id, at);
+      }
+    }
+    return log;
+  };
+
+  /**
+   * F24's and F27's stage: the tiny scene on a mock page whose arm paints it at the camera `paint` names,
+   * a harness whose touches the page logs, and one held drag with its closed-form camera.
+   */
+  const kit = () => {
+    const { canvas, dpr, scene } = TINY;
+    const HOST = { x: 10, y: 20 };
+    const fitOf = (size: typeof canvas) => viewModel(scene, { kind: 'full' }, size);
+    const fit = fitOf(canvas).camera;
+    /** The tiny scene as the gold paints it at a camera, on a canvas of the given size. */
+    const imageAt = (camera: Camera, size: typeof canvas) => {
+      const { nodes } = fitOf(size);
+      const { pairs, placed, positions, radius } = expectScene({
+        nodes,
+        lines: scene.network.lines,
+        camera,
+        dpr,
+      });
+      const [pair] = [...pairs.values()];
+      const [line] = pair === undefined ? [] : placed(pair, { forward: [0], reverse: [] });
+      if (line === undefined) throw new Error('no line');
+      const region = { left: 0, top: 0, right: size.width * dpr, bottom: size.height * dpr };
+      const edge = gridOf([line.line.stroke, line.line.head], 0, region);
+      const dots = gridOf(
+        nodes.map((n) => {
+          const p = positions.get(n.id) ?? { x: 0, y: 0 };
+          return {
+            kind: 'disk' as const,
+            c: { x: p.x * dpr, y: p.y * dpr },
+            r: radius(n.id) * dpr,
+          };
+        }),
+        0,
+        region,
+      );
+      return paint(region.right, region.bottom, [
+        { colour: FG, cover: (px, py) => gridCoverage(edge, px, py) },
+        { colour: DOT, cover: (px, py) => gridCoverage(dots, px, py) },
+      ]);
+    };
+    const blank = (size: typeof canvas) => ({
+      width: size.width * dpr,
+      height: size.height * dpr,
+      rgba: new Uint8Array(size.width * dpr * size.height * dpr * 4),
+    });
+    /**
+     * A page whose arm paints the scene at the camera `paint` names and reports `report`; its pointer
+     * log holds what the harness's touches deliver, less `drop` events at its end.
+     */
+    const arm = (plant: {
+      paint: (size: typeof canvas) => Camera;
+      report?: (size: typeof canvas) => Camera;
+      drop?: number;
+      premises?: string[];
+      touchless?: boolean;
+      /** The frame drawn at the last pointer move: null = none, a camera = that frame; default = the painted one. */
+      response?: ((size: typeof canvas) => Camera) | null;
+      /** Premises unmet at that draw. */
+      moving?: string[];
+    }) => {
+      const state = {
+        size: canvas,
+        steps: [] as Step[],
+        order: [] as string[],
+        resizes: [] as [number | null, number | null][],
+        /** Each film switch with the touch steps sent before it; the pointer-log lengths asked of the film. */
+        film: [] as [boolean, number][],
+        asked: [] as number[],
+      };
+      let from = 0;
+      const page = {
+        evaluate: (fn: unknown, arg?: unknown) => {
+          const source = String(fn);
+          if (source.includes('filmed')) {
+            state.asked.push(Number(arg));
+            // The frame filed under the log length the last move left: every event but the lifts.
+            const moves = delivered(state.steps.slice(from), HOST).filter((e) => e.type !== 'up');
+            if (plant.response === null || arg !== moves.length) return Promise.resolve(null);
+            const frame = imageAt((plant.response ?? plant.paint)(state.size), state.size);
+            return Promise.resolve({
+              width: frame.width,
+              height: frame.height,
+              data: Buffer.from(frame.rgba).toString('base64'),
+              premises: plant.moving ?? [],
+            });
+          }
+          if (source.includes('film(')) {
+            state.film.push([arg === true, state.steps.length]);
+            return Promise.resolve(0);
+          }
+          if (source.includes('pointerLog')) {
+            if (arg === true) from = state.steps.length;
+            const log = delivered(state.steps.slice(from), HOST);
+            return Promise.resolve(log.slice(0, log.length - (plant.drop ?? 0)));
+          }
+          if (source.includes('resize')) {
+            const [w, h] = arg as [number | null, number | null];
+            state.resizes.push([w, h]);
+            state.order.push('resize');
+            state.size = w === null || h === null ? canvas : { width: w, height: h };
+            return Promise.resolve(0);
+          }
+          if (source.includes('__budgetPremises')) return Promise.resolve(plant.premises ?? []);
+          if (source.includes('showFocus')) {
+            state.order.push(`show ${String(arg)}`);
+            return Promise.resolve(1);
+          }
+          if (source.includes('showReal')) {
+            state.order.push('show full');
+            return Promise.resolve(2);
+          }
+          if (source.includes('token'))
+            return Promise.resolve(
+              arg === '--graph-edge' ? FG : arg === '--surface-sunken' ? BG : DOT,
+            );
+          if (source.includes('hostBox')) return Promise.resolve({ ...HOST, ...state.size });
+          if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
+          if (source.includes('camera()'))
+            return Promise.resolve((plant.report ?? plant.paint)(state.size));
+          if (source.includes('backing()'))
+            return Promise.resolve(Buffer.from(blank(state.size).rgba).toString('base64'));
+          if (source.includes('labelCalls()')) return Promise.resolve([]);
+          return Promise.resolve(0);
+        },
+        waitForFunction: () => Promise.resolve(),
+        screenshot: () => {
+          state.order.push('shot');
+          const shown = imageAt(plant.paint(state.size), state.size);
+          return Promise.resolve(encodePng(shown.width, shown.height, 4, shown.rgba, [0]));
+        },
+      };
+      const touch = (type: Step['type'], points: Step['points']) => {
+        state.steps.push({ type, points });
+        state.order.push(type);
+        return Promise.resolve();
+      };
+      return {
+        state,
+        h: {
+          page: page as never,
+          dpr,
+          refuse: (message: string): never => {
+            throw new Error(message);
+          },
+          drawn: () => Promise.resolve(),
+          save: () => undefined,
+          ...(plant.touchless === true ? {} : { touch }),
+        },
+      };
+    };
+    const named = {} as unknown as Parameters<typeof sceneCase>[3];
+    const graded = (
+      page: ReturnType<typeof arm>,
+      view: ViewArg,
+      read: Camera | null,
+      size = canvas,
+    ) =>
+      sceneCase(page.h, scene, view, named, {
+        sheet: { ...blank(size), ...(read === null ? {} : { camera: read }) },
+        pinned: new Map(),
+      });
+
+    // One pointer, 30.5 px left and 17.25 px down in four moves: the pan takes the whole displacement.
+    const P0 = { x: 120, y: 80 };
+    const P1 = { x: 89.5, y: 97.25 };
+    const drag: Step[] = [
+      { type: 'touchStart', points: [{ id: 0, ...P0 }] },
+      ...[1, 2, 3, 4].map((k) => ({
+        type: 'touchMove' as const,
+        points: [{ id: 0, x: P0.x + ((P1.x - P0.x) * k) / 4, y: P0.y + ((P1.y - P0.y) * k) / 4 }],
+      })),
+    ];
+    const dragged = {
+      zoom: fit.zoom,
+      pan: { x: fit.pan.x + P1.x - P0.x, y: fit.pan.y + P1.y - P0.y },
+    };
+    const held: ViewArg = { key: 'drag-held', show: 'full', touch: () => drag };
+    return { canvas, dpr, scene, HOST, fit, fitOf, arm, graded, P0, P1, drag, dragged, held };
+  };
+
+  it(
+    'F24 a gesture view is graded at the camera its delivered pointer log predicts: a drag and a pinch drawn at the closed-form camera pass, held until the captures are read; the frame from before the gesture, a log short of the last move, a reference sheet read at another camera, a premise the page reports and a harness without touch each refuse by name; a resized host is graded at its own fit and restored',
+    { timeout: 120_000 },
+    async () => {
+      const { canvas, dpr, scene, HOST, fit, fitOf, arm, graded, P0, drag, dragged, held } = kit();
+      const clean = arm({ paint: () => dragged });
+      const result = await graded(clean, held, dragged);
+      expect(result.faults).toEqual([]);
+      expect(result.camera.zoom).toBe(fit.zoom);
+      expect(result.camera.pan.x).toBeCloseTo(dragged.pan.x, 9);
+      expect(result.camera.pan.y).toBeCloseTo(dragged.pan.y, 9);
+      // The touches go out in client px; the pointers stay down until the last capture, then lift.
+      expect(clean.state.steps[0]).toEqual({
+        type: 'touchStart',
+        points: [{ id: 0, x: HOST.x + P0.x, y: HOST.y + P0.y }],
+      });
+      expect(clean.state.order).toEqual([
+        'show full',
+        'touchStart',
+        'touchMove',
+        'touchMove',
+        'touchMove',
+        'touchMove',
+        'shot',
+        'shot',
+        'touchEnd',
+      ]);
+      expect(clean.state.steps.at(-1)).toEqual({ type: 'touchEnd', points: [] });
+
+      // The frame from before the gesture (no intermediate frame, or a stale one after release): the band.
+      const stale = await graded(arm({ paint: () => fit, report: () => dragged }), held, dragged);
+      expect(stale.faults.map(faultKey)).toContain('band edge: solid pixels');
+      expect(stale.faults.filter((f) => f.startsWith('camera: '))).toEqual([]);
+      // The arm's own report earns nothing: a camera reported where the script lands, under a stale
+      // frame, changes no verdict; a frame at the right camera under a wrong report is a camera fault.
+      const misreported = await graded(
+        arm({ paint: () => dragged, report: () => fit }),
+        held,
+        dragged,
+      );
+      expect(misreported.faults.map((f) => f.split(':')[0])).toEqual(['camera']);
+
+      await expect(graded(arm({ paint: () => dragged, drop: 1 }), held, dragged)).rejects.toThrow(
+        'input: the touch script was not delivered as commanded',
+      );
+      await expect(graded(arm({ paint: () => dragged }), held, fit)).rejects.toThrow(
+        'input: the reference sheet was read at another camera',
+      );
+      await expect(
+        graded(arm({ paint: () => dragged, touchless: true }), held, dragged),
+      ).rejects.toThrow('input: the harness delivers no touch');
+      const premise = 'the geometry canvas backs 200×140 for 400×280 device px';
+      const broken = await graded(
+        arm({ paint: () => dragged, premises: [premise] }),
+        held,
+        dragged,
+      );
+      expect(broken.faults).toEqual([`premise: ${premise}`]);
+      expect(broken.faults.map(faultKey)).toEqual(['premise']);
+
+      // A settled view lifts its pointers itself, before the captures; nothing is left to release.
+      const settled: ViewArg = {
+        key: 'drag-settled',
+        show: 'full',
+        touch: () => [...drag, { type: 'touchEnd', points: [] }],
+      };
+      const released = arm({ paint: () => dragged });
+      expect((await graded(released, settled, dragged)).faults).toEqual([]);
+      expect(released.state.order.slice(-3)).toEqual(['touchEnd', 'shot', 'shot']);
+
+      // Two pointers about (90, 70), delivered one at a time: ×1.3 with the midpoint moved to (99.5, 63.75).
+      const M0 = { x: 90, y: 70 };
+      const M1 = { x: 99.5, y: 63.75 };
+      const K = 1.3;
+      expect(fit.zoom * K).toBeLessThan(METRICS.maxZoom);
+      const two = (m: Point, s: number) => [
+        { id: 0, x: m.x - 22 * s, y: m.y - 12 * s },
+        { id: 1, x: m.x + 22 * s, y: m.y + 12 * s },
+      ];
+      const pinch: Step[] = [
+        { type: 'touchStart', points: two(M0, 1) },
+        ...[1, 2, 3].map((k) => ({
+          type: 'touchMove' as const,
+          points: two(
+            { x: M0.x + ((M1.x - M0.x) * k) / 3, y: M0.y + ((M1.y - M0.y) * k) / 3 },
+            1 + ((K - 1) * k) / 3,
+          ),
+        })),
+      ];
+      const pinched = {
+        zoom: fit.zoom * K,
+        pan: { x: M1.x - (M0.x - fit.pan.x) * K, y: M1.y - (M0.y - fit.pan.y) * K },
+      };
+      const spread = await graded(
+        arm({ paint: () => pinched }),
+        { key: 'pinch-out-held', show: 'full', touch: () => pinch },
+        pinched,
+      );
+      expect(spread.faults).toEqual([]);
+      expect(spread.camera.zoom).toBeCloseTo(pinched.zoom, 9);
+      expect(spread.camera.pan.x).toBeCloseTo(pinched.pan.x, 6);
+      expect(spread.camera.pan.y).toBeCloseTo(pinched.pan.y, 6);
+
+      // A resized host refits: the view is graded on the new box at its own fit, and the size restored.
+      const small = { width: canvas.width - 37, height: canvas.height - 52 };
+      const resized = arm({ paint: (size) => fitOf(size).camera });
+      const refit = await graded(
+        resized,
+        { key: 'resize', show: 'full', resize: () => small },
+        fitOf(small).camera,
+        small,
+      );
+      expect(refit.faults).toEqual([]);
+      expect(refit.camera).toEqual(fitOf(small).camera);
+      expect(refit.image.width).toBe(small.width * dpr);
+      expect(resized.state.resizes).toEqual([
+        [small.width, small.height],
+        [null, null],
+      ]);
+      expect(resized.state.order).toEqual(['show full', 'resize', 'shot', 'shot', 'resize']);
+
+      // A view shown after another: the focus view first, then the view itself.
+      const twice = arm({ paint: () => fit });
+      await graded(twice, { key: 'refocus', before: { focus: 'concept:a' }, show: 'full' }, fit);
+      expect(twice.state.order.slice(0, 2)).toEqual(['show concept:a', 'show full']);
+
+      // The reference sheet is read under the same script, at the camera the log predicts — never at
+      // one the reference renderer merely reports.
+      const reference = arm({ paint: () => dragged });
+      const sheet = await sheetOf(reference.h, scene, held);
+      expect(sheet.camera.pan.x).toBeCloseTo(dragged.pan.x, 9);
+      expect([sheet.width, sheet.height]).toEqual([canvas.width * dpr, canvas.height * dpr]);
+      expect(reference.state.order.at(-1)).toBe('touchEnd');
+      await expect(
+        sheetOf(arm({ paint: () => dragged, report: () => fit }).h, scene, held),
+      ).rejects.toThrow('input: the reference renderer sits off the predicted camera');
+    },
+  );
+
+  it(
+    'F27 the frame drawn at the last pointer move is the frame captured: a view whose arm draws nothing after that move, one whose in-motion frame differs from the captured one, and a premise unmet at that draw each refuse by name, held or settled; a view without touch is never filmed',
+    { timeout: 120_000 },
+    async () => {
+      const { fit, arm, graded, drag, dragged, held } = kit();
+      const settled: ViewArg = {
+        key: 'drag-settled',
+        show: 'full',
+        touch: () => [...drag, { type: 'touchEnd', points: [] }],
+      };
+      // The film runs over the last move alone: on after the step before it, off once its frame is read.
+      const clean = arm({ paint: () => dragged });
+      expect((await graded(clean, held, dragged)).faults).toEqual([]);
+      expect(clean.state.film).toEqual([
+        [true, drag.length - 1],
+        [false, drag.length],
+      ]);
+      expect(clean.state.asked).toEqual([drag.length]);
+      const lifted = arm({ paint: () => dragged });
+      expect((await graded(lifted, settled, dragged)).faults).toEqual([]);
+      expect(lifted.state.film).toEqual([
+        [true, drag.length - 1],
+        [false, drag.length],
+      ]);
+      // The lift adds an event to the log; the frame is the one filed under the last move.
+      expect(lifted.state.asked).toEqual([drag.length]);
+      for (const view of [held, settled]) {
+        const none = await graded(arm({ paint: () => dragged, response: null }), view, dragged);
+        expect([view.key, none.faults]).toEqual([
+          view.key,
+          ['gesture: no frame drawn after the last pointer move'],
+        ]);
+        // A preview in motion, the right frame once the input rests: the capture alone would pass it.
+        const preview = await graded(
+          arm({ paint: () => dragged, response: () => fit }),
+          view,
+          dragged,
+        );
+        expect([view.key, preview.faults.length]).toEqual([view.key, 1]);
+        expect(preview.faults[0]).toMatch(
+          /^gesture: the frame drawn at the last pointer move differs from the captured one in \d+ px by up to \d+ codes, first at \{"x":\d+,"y":\d+\}$/u,
+        );
+        expect(preview.faults.map(faultKey)).toEqual([
+          'gesture: the frame drawn at the last pointer move differs',
+        ]);
+        const premise = 'the geometry canvas backs 200×140 for 400×280 device px';
+        const moving = await graded(
+          arm({ paint: () => dragged, moving: [premise] }),
+          view,
+          dragged,
+        );
+        expect([view.key, moving.faults]).toEqual([view.key, [`premise in motion: ${premise}`]]);
+        expect(moving.faults.map(faultKey)).toEqual(['premise in motion']);
+      }
+      const still = arm({ paint: () => fit, response: null });
+      expect((await graded(still, { key: 'fit', show: 'full' }, fit)).faults).toEqual([]);
+      expect([still.state.film, still.state.asked]).toEqual([[], []]);
+    },
+  );
+
+  it('F25 the gesture views: each script stays on its canvas, a held view ends with its pointers down and a settled one lifted, and under whole delivery the drags, pinches, reveal crossings and the block pan land on the cameras their names state, on all three fidelity canvases', () => {
+    const scene = loadAssets(fileURLToPath(new URL('..', import.meta.url)));
+    const named = subjects(scene);
+    const sets = new Map(focusSets(scene.network).map((s) => [s.key, s]));
+    const list = views(named);
+    const byKey = new Map(list.map((v) => [v.key, v]));
+    const GESTURES = [
+      'drag-held',
+      'drag-back-held',
+      'drag-settled',
+      'pinch-out-held',
+      'pinch-in-held',
+      'pinch-settled',
+      'pinch-floor-settled',
+      'reveal-above-held',
+      'reveal-below-held',
+      'block-pan-held',
+      'block-pan-settled',
+      'resize',
+      'refocus',
+    ];
+    expect(list.slice(13).map((v) => v.key)).toEqual(GESTURES);
+    expect(byKey.get('refocus')).toEqual({
+      key: 'refocus',
+      before: { focus: 'concept:acute-pain' },
+      show: 'full',
+    });
+    for (const canvas of [
+      { width: 288, height: 320 },
+      { width: 343, height: 440 },
+      { width: 1152, height: 660 },
+    ]) {
+      const tag = String(canvas.width);
+      const land = (key: string) => {
+        const view = byKey.get(key);
+        if (view === undefined) throw new Error(`no view ${key}`);
+        const commanded =
+          view.show === 'full'
+            ? ({ kind: 'full' } as const)
+            : ({
+                kind: 'focus',
+                subject: view.show.focus.startsWith('concept:')
+                  ? view.show.focus.slice('concept:'.length)
+                  : null,
+                nodes: scene.layout.focus[view.show.focus] ?? [],
+                lines: (sets.get(view.show.focus)?.lines ?? []).map((l) => l.id),
+              } as const);
+        const model = viewModel(scene, commanded, canvas);
+        const start = zoomOf(view, commanded.kind, canvas, model.camera)?.camera ?? model.camera;
+        const steps: Step[] = view.touch?.(canvas, start) ?? [];
+        expect([tag, key, steps.length > 0]).toEqual([tag, key, true]);
+        for (const step of steps)
+          for (const p of step.points)
+            expect([
+              tag,
+              key,
+              p.x >= 1 && p.y >= 1 && p.x <= canvas.width - 1 && p.y <= canvas.height - 1,
+            ]).toEqual([tag, key, true]);
+        const log = delivered(steps);
+        const limits =
+          commanded.kind === 'full'
+            ? { minZoom: model.camera.zoom, maxZoom: METRICS.maxZoom }
+            : { minZoom: 1, maxZoom: 1 };
+        const down = pointersDown(log).size;
+        // The key names the state: pointers down on a held view, none on a settled one.
+        expect([tag, key, down > 0]).toEqual([tag, key, key.endsWith('-held')]);
+        expect([tag, key, steps.at(-1)?.type === 'touchEnd']).toEqual([
+          tag,
+          key,
+          key.endsWith('-settled'),
+        ]);
+        return {
+          fit: model.camera,
+          start,
+          steps,
+          log,
+          down,
+          camera: gestureCamera(start, limits, log),
+        };
+      };
+      const near = (got: Camera, zoom: number, pan: Point, at: string) => {
+        expect([at, got.zoom / zoom]).toEqual([at, expect.closeTo(1, 9)]);
+        expect([at, got.pan.x, got.pan.y]).toEqual([
+          at,
+          expect.closeTo(pan.x, 6),
+          expect.closeTo(pan.y, 6),
+        ]);
+      };
+      // Drags at ×1.6: the whole displacement since touch-down, fractional, there and back.
+      const drag = land('drag-held');
+      expect([tag, drag.start.zoom / drag.fit.zoom]).toEqual([tag, expect.closeTo(1.6, 9)]);
+      near(
+        drag.camera,
+        drag.start.zoom,
+        { x: drag.start.pan.x - 47.5, y: drag.start.pan.y + 31.25 },
+        `${tag} drag`,
+      );
+      const firstMove = drag.log[1];
+      const touchDown = drag.log[0];
+      expect(
+        Math.hypot(
+          (firstMove?.x ?? 0) - (touchDown?.x ?? 0),
+          (firstMove?.y ?? 0) - (touchDown?.y ?? 0),
+        ),
+      ).toBeGreaterThanOrEqual(TAP_SLOP);
+      const back = land('drag-back-held');
+      expect(back.steps.slice(0, drag.steps.length)).toEqual(drag.steps);
+      near(
+        back.camera,
+        drag.start.zoom,
+        { x: drag.start.pan.x + 12.25, y: drag.start.pan.y - 8.5 },
+        `${tag} drag back`,
+      );
+      const dragSettled = land('drag-settled');
+      expect(dragSettled.steps).toEqual([...drag.steps, { type: 'touchEnd', points: [] }]);
+      expect(dragSettled.camera).toEqual(drag.camera);
+      // Pinches from the fit about (0.4 w, 0.45 h): out to ×1.3, back in to ×1.1, the midpoint moving.
+      const m0 = { x: 0.4 * canvas.width, y: 0.45 * canvas.height };
+      const about = (fit: Camera, k: number, m: Point) => ({
+        x: m.x - (m0.x - fit.pan.x) * k,
+        y: m.y - (m0.y - fit.pan.y) * k,
+      });
+      const out = land('pinch-out-held');
+      expect(out.down).toBe(2);
+      near(
+        out.camera,
+        out.fit.zoom * 1.3,
+        about(out.fit, 1.3, { x: m0.x + 9.5, y: m0.y - 6.25 }),
+        `${tag} pinch out`,
+      );
+      const inward = land('pinch-in-held');
+      expect(inward.steps.slice(0, out.steps.length)).toEqual(out.steps);
+      near(
+        inward.camera,
+        out.fit.zoom * 1.1,
+        about(out.fit, 1.1, { x: m0.x - 4.25, y: m0.y + 3.5 }),
+        `${tag} pinch in`,
+      );
+      const pinchSettled = land('pinch-settled');
+      expect(pinchSettled.steps).toEqual([...inward.steps, { type: 'touchEnd', points: [] }]);
+      expect(pinchSettled.camera).toEqual(inward.camera);
+      // A pinch past the fit stops at it exactly; the midpoint's motion still pans.
+      const floor = land('pinch-floor-settled');
+      expect([tag, floor.camera.zoom]).toEqual([tag, floor.fit.zoom]);
+      expect(
+        Math.hypot(floor.camera.pan.x - floor.fit.pan.x, floor.camera.pan.y - floor.fit.pan.y),
+      ).toBeGreaterThan(1);
+      // Just above and just below one reveal zoom: exactly the concepts of that one reveal flip, and the
+      // subject stays under the pinch's fixed midpoint, in the canvas's central half.
+      const above = land('reveal-above-held');
+      const below = land('reveal-below-held');
+      expect(below.steps.slice(0, above.steps.length)).toEqual(above.steps);
+      const flipped = scene.layout.nodes.filter(
+        (n) => n.reveal <= above.camera.zoom && n.reveal > below.camera.zoom,
+      );
+      expect([tag, flipped.length > 0, new Set(flipped.map((n) => n.reveal)).size]).toEqual([
+        tag,
+        true,
+        1,
+      ]);
+      const r = flipped[0]?.reveal ?? 0;
+      expect([tag, above.camera.zoom / r]).toEqual([tag, expect.closeTo(1.001, 6)]);
+      expect([tag, below.camera.zoom / r]).toEqual([tag, expect.closeTo(0.999, 6)]);
+      expect(
+        flipped.some((n) => {
+          const fitAt = {
+            x: n.x * above.fit.zoom + above.fit.pan.x,
+            y: n.y * above.fit.zoom + above.fit.pan.y,
+          };
+          const now = {
+            x: n.x * above.camera.zoom + above.camera.pan.x,
+            y: n.y * above.camera.zoom + above.camera.pan.y,
+          };
+          return (
+            Math.hypot(now.x - fitAt.x, now.y - fitAt.y) < 1e-6 &&
+            now.x >= 0.25 * canvas.width &&
+            now.x <= 0.75 * canvas.width &&
+            now.y >= 0.25 * canvas.height &&
+            now.y <= 0.75 * canvas.height
+          );
+        }),
+      ).toBe(true);
+      // The subject's block panned until its last reading sits three quarters down the canvas, 13.5 px
+      // aside, at the focus view's fixed zoom.
+      const block = land('block-pan-held');
+      const subject = (scene.layout.focus['concept:opioid-therapy'] ?? []).find(
+        ([id]) => id === 'opioid-therapy',
+      );
+      const size = scene.layout.nodes.find((n) => n.id === 'opioid-therapy');
+      const loops = scene.layout.blocks.find((b) => b.id === 'opioid-therapy');
+      if (subject === undefined || size === undefined || loops === undefined)
+        throw new Error('no subject block');
+      const bottom = subject[2] + boxOf(size, loops).bottom;
+      expect([tag, block.camera.zoom, block.camera.pan.x, bottom + block.camera.pan.y]).toEqual([
+        tag,
+        1,
+        expect.closeTo(block.start.pan.x - 13.5, 6),
+        expect.closeTo(0.75 * canvas.height, 6),
+      ]);
+      const blockSettled = land('block-pan-settled');
+      expect(blockSettled.camera).toEqual(block.camera);
+      expect(byKey.get('resize')?.resize?.(canvas)).toEqual({
+        width: canvas.width - 37,
+        height: canvas.height - 52,
+      });
+    }
+  });
+});
+
+describe('g4d K3e GL inventory', () => {
+  it('F26 a coincident twin adds exactly the GL submission its original added: an arm drawing every instance passes on a line, both fans and a dot; an arm dropping coincident instances, one whose draw counts ignore its instances and one submitting nothing each refuse by name', async () => {
+    type Scene = Parameters<Parameters<typeof inventoryCase>[0]['show']>[0];
+    /** An arm whose last frame submitted `count(scene)` vertices for the scene it was shown. */
+    const arm = (count: (scene: Scene) => number | null) => {
+      let shown: Scene | null = null;
+      const shows: Scene[] = [];
+      return {
+        shows,
+        h: {
+          page: {
+            evaluate: (fn: unknown) => {
+              const vertices =
+                String(fn).includes('glSubmitted') && shown !== null ? count(shown) : null;
+              return Promise.resolve(vertices === null ? null : { frame: 7, calls: 3, vertices });
+            },
+          } as never,
+          dpr: 2,
+          show: (scene: Scene) => {
+            shown = scene;
+            shows.push(scene);
+            return Promise.resolve();
+          },
+          refuse: (message: string): never => {
+            throw new Error(message);
+          },
+          integrity: false,
+          drawn: () => Promise.resolve(),
+          save: () => undefined,
+        },
+      };
+    };
+    const placeOf = (scene: Scene) => {
+      const at = new Map(scene.layout.nodes.map((n) => [n.id, `${String(n.x)},${String(n.y)}`]));
+      return (id: string) => at.get(id) ?? id;
+    };
+    // Six vertices a dot, twelve a line (its stroke and its head), every instance drawn.
+    const every = (scene: Scene) => 6 * scene.layout.nodes.length + 12 * scene.network.lines.length;
+    // The same arm dropping an instance that coincides with an earlier one: a dot at a taken place, a
+    // line with the ends, direction and rank in its pair of a line already drawn.
+    const distinct = (scene: Scene) => {
+      const place = placeOf(scene);
+      const rank = new Map<string, number>();
+      const lines = new Set(
+        scene.network.lines.map((l) => {
+          const pair = `${l.source}>${l.target}`;
+          const k = rank.get(pair) ?? 0;
+          rank.set(pair, k + 1);
+          return `${place(l.source)}>${place(l.target)}#${String(k)}`;
+        }),
+      );
+      return 6 * new Set(scene.layout.nodes.map((n) => place(n.id))).size + 12 * lines.size;
+    };
+    expect([...INVENTORY]).toEqual(['single', 'wide26', 'mixed31', 'dot']);
+    const UNIT = { single: 12, wide26: 26 * 12, mixed31: 4 * 12, dot: 6 };
+    for (const kind of INVENTORY) {
+      const honest = arm(every);
+      const clean = await inventoryCase(honest.h, kind);
+      expect([kind, clean.name, clean.faults]).toEqual([kind, `inventory-${kind}`, []]);
+      // Three scenes: without the subject, with it, with its twin; each step adds the same submission.
+      expect(honest.shows.length).toBe(3);
+      const [t0 = 0, t1 = 0, t2 = 0] = clean.counts.map((c) => c ?? NaN);
+      expect([kind, t1 - t0, t2 - t1]).toEqual([kind, UNIT[kind], UNIT[kind]]);
+      // The twin is truly coincident: an arm that drops coincident instances adds nothing for it.
+      const dropped = await inventoryCase(arm(distinct).h, kind);
+      expect([kind, dropped.faults]).toEqual([
+        kind,
+        [
+          `inventory: the coincident twin of ${kind} adds 0 submitted vertices for its ${String(UNIT[kind])}`,
+        ],
+      ]);
+      const flat = await inventoryCase(arm(() => 4096).h, kind);
+      expect([kind, flat.faults]).toEqual([kind, [`inventory: ${kind} adds no submitted vertex`]]);
+      const silent = await inventoryCase(arm(() => null).h, kind);
+      expect([kind, silent.faults]).toEqual([
+        kind,
+        ['inventory: no submission read on a graph WebGL context'],
+      ]);
+    }
+    // One instance short on the twin alone (a batch cut one early): still named, with both counts.
+    const short = await inventoryCase(
+      arm((scene) => every(scene) - (scene.network.lines.length === 52 ? 12 : 0)).h,
+      'wide26',
+    );
+    expect(short.faults).toEqual([
+      'inventory: the coincident twin of wide26 adds 300 submitted vertices for its 312',
+    ]);
+  });
+});

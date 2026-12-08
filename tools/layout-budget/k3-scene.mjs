@@ -1,0 +1,1340 @@
+// g4d K3 C0 whole scenes (`.agent/contracts/g4d.md` K3, `g4d-appraisal.md` Q2/Q3/K3b): the shipped scene at
+// fixed cameras through the arm's own `show` and `zoomTo`, graded against R6's expectation at the camera
+// the harness predicts from the commanded view (frameFull, frameFocus, zoom about a point) — never the
+// arm's report. Label ink (the reference sheet's, dilated 1 px) and overlaps of differently filled dots
+// (whose paint order no contract states) leave the band; labels are graded on their own sheet.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { ANCHORS, METRICS, boxOf, frameFocus, frameFull } from '../../src/network/geometry.ts';
+import {
+  BOUNDS,
+  R6,
+  bandCheck,
+  bandFaults,
+  bounds,
+  curveSlabs,
+  expectLine,
+  legalFans,
+  massFaults,
+  massOf,
+  solidMisses,
+  solidsOf,
+  standing,
+} from './fidelity.mjs';
+import { gestureCamera, pointersDown, responseFaults } from './k3-gesture.mjs';
+import { callFaults, compositeFaults, sheetFaults } from './k3-labels.mjs';
+import { headReach, lengthOf, offNear } from './k3.mjs';
+import { decodePng } from './png.mjs';
+
+/** @typedef {import('./fidelity.mjs').Primitive} Primitive */
+/** @typedef {import('../../src/network/asset.ts').NetworkScene} NetworkScene */
+
+/** @param {string} path @returns {unknown} */
+const json = (path) => JSON.parse(readFileSync(path, 'utf8'));
+
+/** The shipped assets, read from the tree the page was built from. @param {string} root */
+export const loadAssets = (root) => {
+  const dir = join(root, 'kb/generated/graph');
+  return /** @type {NetworkScene} */ ({
+    network: /** @type {NetworkScene['network']} */ (json(join(dir, 'clinical-network.json'))),
+    layout: /** @type {NetworkScene['layout']} */ (json(join(dir, 'clinical-network-layout.json'))),
+  });
+};
+
+/** Anchor concepts draw the larger dot (`METRICS.anchorDot`). */
+const anchors = new Set(/** @type {readonly string[]} */ (ANCHORS));
+
+/**
+ * Fixed in-situ subjects (Q3), derived from the assets: the widest one-way pair, the 3/1 mixed pair,
+ * a lone line with no other concept or line near it at zoom 1, a line longer than any canvas, and the
+ * tallest subject block with the place its last reading ends in its concept view.
+ *
+ * @param {NetworkScene} scene
+ */
+export const subjects = (scene) => {
+  const at = new Map(scene.layout.nodes.map((n) => [n.id, n]));
+  /** @type {Map<string, { first: string, lines: (typeof scene.network.lines)[number][] }>} */
+  const pairs = new Map();
+  for (const l of scene.network.lines) {
+    const key = [l.source, l.target].sort().join('\u0000');
+    const p = pairs.get(key) ?? { first: l.source, lines: [] };
+    p.lines.push(l);
+    pairs.set(key, p);
+  }
+  const list = [...pairs.values()];
+  const reversed = (/** @type {(typeof list)[number]} */ p) =>
+    p.lines.filter((l) => l.source !== p.first).length;
+  const widest = [...list]
+    .filter((p) => reversed(p) === 0)
+    .sort((a, b) => b.lines.length - a.lines.length)[0];
+  const mixed = [...list]
+    .filter((p) => reversed(p) > 0)
+    .sort((a, b) => b.lines.length - a.lines.length)[0];
+  /** A pair's first line: its ends, middle and length, model px. @param {(typeof list)[number]} p */
+  const middle = (p) => {
+    const l = /** @type {(typeof list)[number]['lines'][number]} */ (p.lines[0]);
+    const a = /** @type {{ x: number, y: number }} */ (at.get(l.source));
+    const b = /** @type {{ x: number, y: number }} */ (at.get(l.target));
+    return {
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
+      length: Math.hypot(b.x - a.x, b.y - a.y),
+      source: { x: a.x, y: a.y },
+      target: { x: b.x, y: b.y },
+    };
+  };
+  // A lone arrow: a single-line pair whose midpoint has no other concept within 60 model px and whose
+  // ends have no other line within 40 (zoom 1 shows it alone).
+  const lone = list
+    .filter((p) => p.lines.length === 1)
+    .map((p) => ({ p, m: middle(p) }))
+    .filter(({ m }) => m.length > 60 && m.length < 200)
+    .find(({ p, m }) =>
+      scene.layout.nodes.every(
+        (n) =>
+          p.lines.some((l) => l.source === n.id || l.target === n.id) ||
+          Math.hypot(n.x - m.x, n.y - m.y) > 60 + m.length / 2,
+      ),
+    );
+  const long = [...list]
+    .filter((p) => p.lines.length === 1)
+    .sort((a, b) => middle(b).length - middle(a).length)[0];
+  const anchor = at.get(/** @type {string} */ (ANCHORS[0]));
+  if (
+    widest === undefined ||
+    mixed === undefined ||
+    lone === undefined ||
+    long === undefined ||
+    anchor === undefined
+  )
+    throw new Error('the assets lack a K3 in-situ subject');
+  // A subject-null focus view (a rule's): the rule view drawing the most lines, the first by key.
+  const rules = Object.keys(scene.layout.focus)
+    .filter((k) => k.startsWith('rule:'))
+    .sort();
+  const counts = new Map(rules.map((k) => [k, 0]));
+  for (const l of scene.network.lines)
+    for (const o of l.occurrences) {
+      const key = `rule:${o.slice(0, o.indexOf('#'))}`;
+      if (counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  const rule = rules.reduce(
+    (best, k) => ((counts.get(k) ?? 0) > (counts.get(best) ?? 0) ? k : best),
+    rules[0] ?? '',
+  );
+  if (rule === '') throw new Error('the assets lack a rule focus view');
+  const origin = { x: anchor.x, y: anchor.y };
+  // Reveal subjects (K3d): concepts whose reveal zoom stands more than 0.5 % apart from every other
+  // reveal zoom, smallest first — a pinch to just above and just below one flips its labels alone.
+  const reveals = scene.layout.nodes
+    .filter(
+      (n) =>
+        n.reveal * 1.001 <= METRICS.maxZoom &&
+        scene.layout.nodes.every(
+          (m) => m.reveal === n.reveal || Math.abs(m.reveal / n.reveal - 1) >= 0.005,
+        ),
+    )
+    .sort((a, b) => a.reveal - b.reveal)
+    .map((n) => ({ id: n.id, x: n.x, y: n.y, reveal: n.reveal }));
+  // The tallest subject block (K3d): where it ends below its concept in that concept's view, model px.
+  const tall = [...scene.layout.blocks].sort((a, b) => b.H - a.H)[0];
+  const tallAt = tall === undefined ? undefined : at.get(tall.id);
+  const tallPlace =
+    tall === undefined
+      ? undefined
+      : (scene.layout.focus[`concept:${tall.id}`] ?? []).find(([id]) => id === tall.id);
+  if (tall === undefined || tallAt === undefined || tallPlace === undefined)
+    throw new Error('the assets lack a subject block in a concept view');
+  return {
+    rule,
+    reveals,
+    block: { focus: `concept:${tall.id}`, bottom: tallPlace[2] + boxOf(tallAt, tall).bottom },
+    anchor: { lines: [], at: { ...origin, length: 0, source: origin, target: origin } },
+    fan26: { lines: widest.lines.map((l) => l.id), at: middle(widest) },
+    fan31: { lines: mixed.lines.map((l) => l.id), at: middle(mixed) },
+    arrow: { lines: lone.p.lines.map((l) => l.id), at: lone.m },
+    entering: { lines: long.lines.map((l) => l.id), at: middle(long) },
+  };
+};
+
+/** The in-situ subjects a view can name. @typedef {'fan26' | 'fan31' | 'arrow' | 'entering'} SubjectName */
+
+/**
+ * The view script (Q3): each view shows the full fit or a focus view (after another view, `before`),
+ * resizes the host (`resize`: the renderer refits), zooms at most once about a canvas point, then runs a
+ * touch script (`touch`, K3d): CDP touch steps in canvas CSS px, every point of a step moved at once. A
+ * key ending `-held` names a state captured with its pointers down, `-settled` one captured after they lift.
+ *
+ * @typedef {{ width: number, height: number }} CanvasSize
+ * @typedef {{ zoom: number, pan: { x: number, y: number } }} Camera
+ * @typedef {{ id: number, x: number, y: number }} TouchPoint
+ * @typedef {{ type: 'touchStart' | 'touchMove' | 'touchEnd', points: TouchPoint[] }} TouchStep  a touchEnd holds no point: it lifts every pointer
+ * @typedef {{
+ *   key: string,
+ *   show: 'full' | { focus: string },
+ *   before?: { focus: string },
+ *   resize?: (canvas: CanvasSize) => CanvasSize,
+ *   zoom?: (fit: number) => number,
+ *   at?: (canvas: CanvasSize, fit: Camera, zoom: number) => { x: number, y: number },
+ *   touch?: (canvas: CanvasSize, camera: Camera) => TouchStep[],
+ *   subject?: SubjectName,
+ *   tips?: number,
+ *   slabs?: number,
+ * }} View  `tips` = how many of the subject's tips the view must hold on the image, `slabs` = how many of its slabs the view must measure at least (1 unless stated); `touch` takes the camera the view holds before it
+ * @param {ReturnType<typeof subjects>} s
+ * @returns {View[]}
+ */
+export const views = (s) => {
+  /** @param {{ x: number, y: number }} p @returns {NonNullable<View['at']>} */
+  const fitAt = (p) => (_c, f) => ({ x: p.x * f.zoom + f.pan.x, y: p.y * f.zoom + f.pan.y });
+  /**
+   * The zoom point that lands model point `m` on the canvas point `to(canvas)`: a zoom about p moves the
+   * pan to p(1 − k) + pan·k (k = zoom / fit zoom), so p = (to − m·zoom − pan·k) / (1 − k).
+   *
+   * @param {{ x: number, y: number }} m @param {(c: CanvasSize) => { x: number, y: number }} to
+   * @returns {NonNullable<View['at']>}
+   */
+  const landing = (m, to) => (canvas, fit, zoom) => {
+    const k = zoom / fit.zoom;
+    if (k === 1) throw new Error('a view at its fit zoom cannot be placed by a zoom');
+    const t = to(canvas);
+    return {
+      x: (t.x - m.x * zoom - fit.pan.x * k) / (1 - k),
+      y: (t.y - m.y * zoom - fit.pan.y * k) / (1 - k),
+    };
+  };
+  /** @param {CanvasSize} c */
+  const centre = (c) => ({ x: c.width / 2, y: c.height / 2 });
+  /**
+   * The canvas centre moved a quarter of the canvas's short side along a pair's direction (`sign` ±1):
+   * an end placed there leaves its lines the longer way across the canvas.
+   *
+   * @param {{ length: number, source: { x: number, y: number }, target: { x: number, y: number } }} pair @param {number} sign
+   * @returns {(c: CanvasSize) => { x: number, y: number }}
+   */
+  const along = (pair, sign) => (c) => {
+    const d = (sign * 0.25 * Math.min(c.width, c.height)) / pair.length;
+    return {
+      x: c.width / 2 + (pair.target.x - pair.source.x) * d,
+      y: c.height / 2 + (pair.target.y - pair.source.y) * d,
+    };
+  };
+  const one = () => 1;
+  const { fan26, fan31, arrow, entering } = s;
+
+  // K3d's touch scripts. Two pointers arrive one at a time, so each leg glides in small moves: no
+  // intermediate spread meets a zoom limit the leg's end does not.
+  /** @type {TouchStep} */
+  const END = { type: 'touchEnd', points: [] };
+  /** @param {TouchPoint[]} points @returns {TouchStep} */
+  const down = (points) => ({ type: 'touchStart', points });
+  /**
+   * `n` moves taking every point from `from` to `to` in equal parts.
+   *
+   * @param {TouchPoint[]} from @param {TouchPoint[]} to @param {number} n @returns {TouchStep[]}
+   */
+  const glide = (from, to, n) =>
+    Array.from({ length: n }, (_, k) => ({
+      type: /** @type {const} */ ('touchMove'),
+      points: from.map((p, i) => {
+        const q = to[i] ?? p;
+        return {
+          id: p.id,
+          x: p.x + ((q.x - p.x) * (k + 1)) / n,
+          y: p.y + ((q.y - p.y) * (k + 1)) / n,
+        };
+      }),
+    }));
+  /** @param {number} x @param {number} y @returns {TouchPoint[]} */
+  const finger = (x, y) => [{ id: 0, x, y }];
+  /** Two pointers about `m`, (22, 12) CSS px to each side, scaled by `k`. @param {{ x: number, y: number }} m @param {number} k @returns {TouchPoint[]} */
+  const pair = (m, k) => [
+    { id: 0, x: m.x - 22 * k, y: m.y - 12 * k },
+    { id: 1, x: m.x + 22 * k, y: m.y + 12 * k },
+  ];
+  // A drag at ×1.6, off-centre, by fractional px; then straight back past its touch-down point.
+  const zoomed = {
+    show: /** @type {const} */ ('full'),
+    zoom: (/** @type {number} */ z) => z * 1.6,
+    at: (/** @type {CanvasSize} */ c) => ({ x: 0.3 * c.width, y: 0.35 * c.height }),
+  };
+  /** @param {CanvasSize} c */
+  const drag = (c) => {
+    const p = { x: 0.62 * c.width, y: 0.58 * c.height };
+    const there = finger(p.x - 47.5, p.y + 31.25);
+    return {
+      out: [down(finger(p.x, p.y)), ...glide(finger(p.x, p.y), there, 4)],
+      back: glide(there, finger(p.x + 12.25, p.y - 8.5), 4),
+    };
+  };
+  /**
+   * A pinch from the fit about (0.4 w, 0.45 h): per leg, the midpoint's offset and the spread's scale.
+   *
+   * @param {readonly (readonly [number, number, number])[]} legs
+   * @returns {(c: CanvasSize) => TouchStep[]}
+   */
+  const pinch = (legs) => (c) => {
+    const m = { x: 0.4 * c.width, y: 0.45 * c.height };
+    let from = pair(m, 1);
+    const steps = [down(from)];
+    for (const [dx, dy, k] of legs) {
+      const to = pair({ x: m.x + dx, y: m.y + dy }, k);
+      steps.push(...glide(from, to, 6));
+      from = to;
+    }
+    return steps;
+  };
+  const OUT = /** @type {const} */ ([9.5, -6.25, 1.3]);
+  const IN = /** @type {const} */ ([-4.25, 3.5, 1.1]);
+  /**
+   * A pinch about a reveal subject's fit point to just above its reveal zoom, then (`below`) back to
+   * just below it: the first subject a pinch of ×1.1 to ×2 reaches whose fit point lies in the canvas's
+   * central half.
+   *
+   * @param {boolean} below
+   * @returns {NonNullable<View['touch']>}
+   */
+  const reveal = (below) => (c, fit) => {
+    const n = s.reveals.find((r) => {
+      const k = r.reveal / fit.zoom;
+      const x = r.x * fit.zoom + fit.pan.x;
+      const y = r.y * fit.zoom + fit.pan.y;
+      return (
+        k >= 1.1 &&
+        k <= 2 &&
+        x >= 0.25 * c.width &&
+        x <= 0.75 * c.width &&
+        y >= 0.25 * c.height &&
+        y <= 0.75 * c.height
+      );
+    });
+    if (n === undefined) throw new Error('no reveal zoom stands alone within a pinch of the fit');
+    const m = { x: n.x * fit.zoom + fit.pan.x, y: n.y * fit.zoom + fit.pan.y };
+    const above = pair(m, (n.reveal * 1.001) / fit.zoom);
+    return [
+      down(pair(m, 1)),
+      ...glide(pair(m, 1), above, 6),
+      ...(below ? glide(above, pair(m, (n.reveal * 0.999) / fit.zoom), 2) : []),
+    ];
+  };
+  /**
+   * The tallest subject block panned to its last reading (Q3): one drag that lands the block's end
+   * three quarters down the canvas, 13.5 px aside. A focus view's zoom is fixed, so the pan is the
+   * pointer's own displacement.
+   *
+   * @type {NonNullable<View['touch']>}
+   */
+  const blockPan = (c, camera) => {
+    const dy = 0.75 * c.height - (s.block.bottom + camera.pan.y);
+    if (Math.abs(dy) > c.height - 16)
+      throw new Error("the subject block's last reading lies past one drag of the canvas");
+    const from = finger(0.5 * c.width, (c.height - dy) / 2);
+    return [down(from), ...glide(from, finger(0.5 * c.width - 13.5, (c.height + dy) / 2), 5)];
+  };
+  const block = { show: { focus: s.block.focus } };
+  /** @type {View[]} */
+  const gestures = [
+    { key: 'drag-held', ...zoomed, touch: (c) => drag(c).out },
+    { key: 'drag-back-held', ...zoomed, touch: (c) => [...drag(c).out, ...drag(c).back] },
+    { key: 'drag-settled', ...zoomed, touch: (c) => [...drag(c).out, END] },
+    { key: 'pinch-out-held', show: 'full', touch: pinch([OUT]) },
+    { key: 'pinch-in-held', show: 'full', touch: pinch([OUT, IN]) },
+    { key: 'pinch-settled', show: 'full', touch: (c) => [...pinch([OUT, IN])(c), END] },
+    // Out to ×1.2, then in past the fit: the zoom stops at the fit while the midpoint still pans.
+    {
+      key: 'pinch-floor-settled',
+      show: 'full',
+      touch: (c) => [
+        ...pinch([
+          [6.5, 4.25, 1.2],
+          [-3.75, -2.5, 0.9],
+        ])(c),
+        END,
+      ],
+    },
+    { key: 'reveal-above-held', show: 'full', touch: reveal(false) },
+    { key: 'reveal-below-held', show: 'full', touch: reveal(true) },
+    { key: 'block-pan-held', ...block, touch: blockPan },
+    { key: 'block-pan-settled', ...block, touch: (c, camera) => [...blockPan(c, camera), END] },
+    // The host 37 × 52 px smaller: the renderer refits; then the full view after a focus view.
+    {
+      key: 'resize',
+      show: 'full',
+      resize: (c) => ({ width: c.width - 37, height: c.height - 52 }),
+    },
+    { key: 'refocus', before: { focus: 'concept:acute-pain' }, show: 'full' },
+  ];
+  return [
+    { key: 'fit', show: 'full' },
+    { key: 'zoom1.25', show: 'full', zoom: (z) => z * 1.25, at: centre },
+    {
+      key: 'zoom1.6-off',
+      show: 'full',
+      zoom: (z) => z * 1.6,
+      at: (c) => ({ x: 0.3 * c.width, y: 0.35 * c.height }),
+    },
+    // Zoom 1 about an anchor's fit position: the anchor dot beside its non-anchor neighbours.
+    { key: 'zoom1-anchor', show: 'full', zoom: one, at: fitAt(s.anchor.at) },
+    // The widest one-way pair: its 26 heads at their shared tip, then its 26 parallel middles.
+    {
+      key: 'fan26-head',
+      show: 'full',
+      zoom: one,
+      at: landing(fan26.at.target, along(fan26.at, 1)),
+      subject: 'fan26',
+      tips: 1,
+    },
+    { key: 'fan26-mid', show: 'full', zoom: one, at: landing(fan26.at, centre), subject: 'fan26' },
+    // The 3/1 pair: its three heads at one end, its reverse line's head at the other.
+    {
+      key: 'fan31-head',
+      show: 'full',
+      zoom: one,
+      at: landing(fan31.at.target, along(fan31.at, 1)),
+      subject: 'fan31',
+      tips: 1,
+    },
+    {
+      key: 'fan31-tail',
+      show: 'full',
+      zoom: one,
+      at: landing(fan31.at.source, along(fan31.at, -1)),
+      subject: 'fan31',
+      tips: 1,
+      // The tail's hub leaves no free stretch of the pair on the smallest canvas: this view is the tip's.
+      slabs: 0,
+    },
+    {
+      key: 'arrow',
+      show: 'full',
+      zoom: one,
+      at: landing(arrow.at, centre),
+      subject: 'arrow',
+      tips: 1,
+    },
+    // A line longer than any canvas, both ends out: its strokes enter and leave the image.
+    {
+      key: 'entering',
+      show: 'full',
+      zoom: one,
+      at: landing(entering.at, centre),
+      subject: 'entering',
+    },
+    { key: 'focus-acute', show: { focus: 'concept:acute-pain' } },
+    { key: 'focus-opioid', show: { focus: 'concept:opioid-therapy' } },
+    { key: 'focus-rule', show: { focus: s.rule } },
+    ...gestures,
+  ];
+};
+
+/**
+ * @typedef {{
+ *   page: import('playwright').Page,
+ *   dpr: number,
+ *   drawn: (gen: number) => Promise<void>,
+ *   refuse: (message: string) => never,
+ *   save: (name: string, bytes: Uint8Array, ext?: string) => void,
+ *   touch?: (type: TouchStep['type'], points: TouchPoint[]) => Promise<void>,
+ * }} SceneHarness  `touch` dispatches one touch step, its points in client px
+ */
+
+/** R6's slots for every unordered pair of the given lines: k − (n − 1)/2, reverse lines choosable. @param {readonly { id: string, source: string, target: string }[]} lines */
+const pairsOf = (lines) => {
+  /** @type {Map<string, { first: string, forward: string[], reverse: string[] }>} */
+  const pairs = new Map();
+  for (const l of lines) {
+    const key = [l.source, l.target].sort().join('\u0000');
+    const p = pairs.get(key) ?? { first: l.source, forward: [], reverse: [] };
+    (l.source === p.first ? p.forward : p.reverse).push(l.id);
+    pairs.set(key, p);
+  }
+  return pairs;
+};
+
+/**
+ * The pixels the band leaves to other checks: label ink (alpha > 0 on the reference sheet, dilated
+ * 1 px) and overlaps of differently filled dots (+ 1 px).
+ *
+ * @param {{ width: number, height: number, rgba: ArrayLike<number> } | null} sheet
+ * @param {{ width: number, height: number }} image
+ * @param {readonly { c: { x: number, y: number }, r: number, fill: string }[]} dots
+ */
+const exemptOf = (sheet, image, dots) => {
+  const mask = new Uint8Array(image.width * image.height);
+  if (sheet !== null)
+    for (let y = 0; y < sheet.height; y++)
+      for (let x = 0; x < sheet.width; x++) {
+        if ((sheet.rgba[4 * (y * sheet.width + x) + 3] ?? 0) === 0) continue;
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const X = x + dx;
+            const Y = y + dy;
+            if (X >= 0 && Y >= 0 && X < image.width && Y < image.height)
+              mask[Y * image.width + X] = 1;
+          }
+      }
+  // Dots by 32 px cells; a pixel inside (r + 1) of two dots of different fills is exempt.
+  /** @type {Map<number, typeof dots[number][]>} */
+  const cells = new Map();
+  for (const d of dots) {
+    const reach = d.r + 1;
+    for (let cy = Math.floor((d.c.y - reach) / 32); cy <= Math.floor((d.c.y + reach) / 32); cy++)
+      for (
+        let cx = Math.floor((d.c.x - reach) / 32);
+        cx <= Math.floor((d.c.x + reach) / 32);
+        cx++
+      ) {
+        const key = cy * 65536 + cx;
+        cells.set(key, [...(cells.get(key) ?? []), d]);
+      }
+  }
+  for (const list of cells.values()) {
+    if (list.length < 2) continue;
+    for (const [i, a] of list.entries())
+      for (const b of list.slice(i + 1)) {
+        if (a.fill === b.fill) continue;
+        const left = Math.max(0, Math.floor(Math.max(a.c.x - a.r, b.c.x - b.r) - 1));
+        const right = Math.min(image.width - 1, Math.ceil(Math.min(a.c.x + a.r, b.c.x + b.r) + 1));
+        const top = Math.max(0, Math.floor(Math.max(a.c.y - a.r, b.c.y - b.r) - 1));
+        const bottom = Math.min(
+          image.height - 1,
+          Math.ceil(Math.min(a.c.y + a.r, b.c.y + b.r) + 1),
+        );
+        for (let y = top; y <= bottom; y++)
+          for (let x = left; x <= right; x++)
+            if (
+              Math.hypot(x + 0.5 - a.c.x, y + 0.5 - a.c.y) <= a.r + 1 &&
+              Math.hypot(x + 0.5 - b.c.x, y + 0.5 - b.c.y) <= b.r + 1
+            )
+              mask[y * image.width + x] = 1;
+      }
+  }
+  return mask;
+};
+
+/**
+ * The pure half of a commanded view: its concepts, its lines and the fit camera the harness predicts
+ * from the page's own view model (`frameFull`, `frameFocus`) — never the arm's report.
+ *
+ * @param {NetworkScene} scene
+ * @param {{ kind: 'full' } | { kind: 'focus', subject: string | null, nodes: readonly (readonly [string, number, number])[], lines: readonly string[] }} commanded
+ * @param {{ width: number, height: number }} canvas
+ * @returns {{ camera: Camera, nodes: { id: string, x: number, y: number }[], lineIds: Set<string> }}
+ */
+export const viewModel = (scene, commanded, canvas) => {
+  if (commanded.kind === 'full')
+    return {
+      camera: frameFull(scene.layout, canvas),
+      nodes: scene.layout.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y })),
+      lineIds: new Set(scene.network.lines.map((l) => l.id)),
+    };
+  const sizes = new Map(scene.layout.nodes.map((n) => [n.id, { W: n.W, H: n.H }]));
+  const block =
+    commanded.subject === null
+      ? null
+      : (scene.layout.blocks.find((b) => b.id === commanded.subject) ?? null);
+  const nodes = commanded.nodes.map(([id, x, y]) => ({ id, x, y }));
+  return {
+    camera: frameFocus({ subject: commanded.subject, nodes }, sizes, block, canvas),
+    nodes,
+    lineIds: new Set(commanded.lines),
+  };
+};
+
+/**
+ * A view's zoom command and the camera it lands on, by the renderer's own arithmetic (`zoomAt`): the
+ * commanded zoom (clamped to the view's range) about the commanded canvas point. Null = the view stays at fit.
+ *
+ * @param {View} view @param {'full' | 'focus'} kind @param {{ width: number, height: number }} canvas @param {Camera} fit
+ * @returns {{ zoom: number, point: { x: number, y: number }, camera: Camera } | null}
+ */
+export const zoomOf = (view, kind, canvas, fit) => {
+  if (view.zoom === undefined || view.at === undefined) return null;
+  const zoom = Math.min(
+    METRICS.maxZoom,
+    Math.max(kind === 'full' ? fit.zoom : 1, view.zoom(fit.zoom)),
+  );
+  const point = view.at(canvas, fit, zoom);
+  return {
+    zoom,
+    point,
+    camera: {
+      zoom,
+      pan: {
+        x: point.x - ((point.x - fit.pan.x) * zoom) / fit.zoom,
+        y: point.y - ((point.y - fit.pan.y) * zoom) / fit.zoom,
+      },
+    },
+  };
+};
+
+/**
+ * R6's expectation for a view's lines at a camera, device px: each concept's screen point and dot radius,
+ * the unordered pairs, and each pair's lines under one legal fan (a reverse line's bend is its pair-frame
+ * offset, negated).
+ *
+ * @param {{
+ *   nodes: readonly { id: string, x: number, y: number }[],
+ *   lines: readonly { id: string, source: string, target: string }[],
+ *   camera: Camera,
+ *   dpr: number,
+ * }} view
+ */
+export const expectScene = ({ nodes, lines, camera, dpr }) => {
+  const positions = new Map(
+    nodes.map((n) => [
+      n.id,
+      { x: n.x * camera.zoom + camera.pan.x, y: n.y * camera.zoom + camera.pan.y },
+    ]),
+  );
+  const radius = (/** @type {string} */ id) =>
+    (anchors.has(id) ? METRICS.anchorDot : METRICS.dot) / 2;
+  const byId = new Map(lines.map((l) => [l.id, l]));
+  /** @param {string} id @param {number} bend */
+  const lineAt = (id, bend) => {
+    const l = /** @type {{ source: string, target: string }} */ (byId.get(id));
+    return expectLine({
+      a: /** @type {{ x: number, y: number }} */ (positions.get(l.source)),
+      b: /** @type {{ x: number, y: number }} */ (positions.get(l.target)),
+      radius: radius(l.target),
+      bend,
+      dpr,
+      lineWidth: METRICS.lineWidth,
+    });
+  };
+  /** @param {{ forward: string[], reverse: string[] }} p @param {ReturnType<typeof legalFans>[number]} fan */
+  const placed = (p, fan) => [
+    ...p.forward.map((id, i) => ({ id, line: lineAt(id, fan.forward[i] ?? 0) })),
+    ...p.reverse.map((id, i) => ({ id, line: lineAt(id, -(fan.reverse[i] ?? 0)) })),
+  ];
+  return { positions, radius, pairs: pairsOf(lines), placed };
+};
+
+/** How far camera `a` sits off `b`: the zoom relatively, the pan in CSS px. @param {Camera} a @param {Camera} b */
+const cameraGap = (a, b) =>
+  Math.max(
+    Math.abs(a.zoom - b.zoom) / b.zoom,
+    Math.abs(a.pan.x - b.pan.x),
+    Math.abs(a.pan.y - b.pan.y),
+  );
+
+/**
+ * The page at rest: no frame callback has drawn on a graph canvas for 300 ms — a redraw that follows
+ * its input late belongs to the state captured — or 2 s have passed (an arm that redraws every frame).
+ *
+ * @param {import('playwright').Page} page
+ */
+const rest = async (page) => {
+  let paints = await page.evaluate(() => window.budget.paints());
+  for (let waited = 0; waited < 2000; waited += 300) {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const now = await page.evaluate(() => window.budget.paints());
+    if (now === paints) return;
+    paints = now;
+  }
+};
+
+/**
+ * Command one view — show (after `before`), resize, at most one zoom about a point, then its touch
+ * script — and predict its camera from what the page commanded and from the pointer events the page
+ * logged as delivered (`gestureCamera`), never from the arm's report. A script whose last points are
+ * not the pointers the log leaves down refuses. `release` lifts the pointers a held view leaves down
+ * and restores a resized host. With `film`, `response` is the first frame the page drew on a graph
+ * canvas once the script's last move had arrived (null: none within half a second), with the premises
+ * unmet at that draw.
+ *
+ * @param {SceneHarness} h @param {NetworkScene} scene @param {View} view @param {boolean} [film]
+ */
+const command = async (h, scene, view, film = false) => {
+  const { page } = h;
+  if (view.before !== undefined)
+    await h.drawn(await page.evaluate((key) => window.budget.showFocus(key), view.before.focus));
+  const gen =
+    view.show === 'full'
+      ? await page.evaluate(() => window.budget.showReal())
+      : await page.evaluate((key) => window.budget.showFocus(key), view.show.focus);
+  await h.drawn(gen);
+  /** A host size change refits the view; the draw that follows is awaited. @param {[number | null, number | null]} size */
+  const resize = async (size) => {
+    const before = await page.evaluate(() => window.budget.drawMarks());
+    await page.evaluate(([w, hh]) => window.budget.resize(w, hh), size);
+    await page.waitForFunction((n) => window.budget.drawMarks() > n, before);
+  };
+  if (view.resize !== undefined) {
+    const was = await page.evaluate(() => window.budget.hostBox());
+    const next = view.resize({ width: was.width, height: was.height });
+    await resize([next.width, next.height]);
+  }
+  const box = await page.evaluate(() => window.budget.hostBox());
+  const canvas = { width: box.width, height: box.height };
+  const commanded = await page.evaluate(() => window.budget.view());
+  if (commanded === null) h.refuse('content: the page commanded no view');
+  const model = viewModel(scene, commanded, canvas);
+  let camera = model.camera;
+  const zoomed = zoomOf(view, commanded.kind, canvas, camera);
+  if (zoomed !== null) {
+    const before = await page.evaluate(
+      ([z, x, y]) => window.budget.zoomTo(z, x, y),
+      /** @type {[number, number, number]} */ ([zoomed.zoom, zoomed.point.x, zoomed.point.y]),
+    );
+    await page.waitForFunction((n) => window.budget.drawMarks() > n, before);
+    camera = zoomed.camera;
+  }
+  let held = false;
+  /** @type {{ width: number, height: number, data: string, premises: string[] } | null | undefined} */
+  let response;
+  const touch = h.touch;
+  if (view.touch !== undefined) {
+    if (touch === undefined) h.refuse('input: the harness delivers no touch');
+    /** @type {TouchStep[]} */
+    let steps = [];
+    try {
+      steps = view.touch(canvas, camera);
+    } catch (cause) {
+      h.refuse(`input: ${cause instanceof Error ? cause.message : String(cause)}`);
+    }
+    await page.evaluate((reset) => window.budget.pointerLog(reset), true);
+    // The film runs over the script's last move alone (a closing lift is no move).
+    let last = -1;
+    for (const [i, step] of steps.entries()) if (step.type !== 'touchEnd') last = i;
+    for (const [i, step] of steps.entries()) {
+      const filmed = film && i === last;
+      if (filmed) await page.evaluate((on) => window.budget.film(on), true);
+      await touch(
+        step.type,
+        step.points.map((p) => ({ id: p.id, x: box.x + p.x, y: box.y + p.y })),
+      );
+      // Each step is drawn before the next is sent: no two steps reach the page as one event.
+      await page.evaluate(() => window.budget.settled());
+      if (!filmed) continue;
+      const moves = (await page.evaluate((reset) => window.budget.pointerLog(reset), false)).length;
+      // How soon a frame follows its move is a budget's question (B2), not this one's: half a second.
+      await page
+        .waitForFunction((n) => window.budget.filmedAt(n), moves, { timeout: 500 })
+        .catch(() => undefined);
+      response = await page.evaluate((n) => window.budget.filmed(n), moves);
+      await page.evaluate((on) => window.budget.film(on), false);
+    }
+    const log = await page.evaluate((reset) => window.budget.pointerLog(reset), false);
+    // The browser names its pointers itself: the pointers left down are matched to the script's last
+    // points by place (0.01 CSS px).
+    const left = [...pointersDown(log).values()];
+    const want = steps.at(-1)?.points ?? [];
+    const delivered =
+      left.length === want.length &&
+      want.every((p) => {
+        const i = left.findIndex((q) => Math.abs(q.x - p.x) <= 0.01 && Math.abs(q.y - p.y) <= 0.01);
+        if (i < 0) return false;
+        left.splice(i, 1);
+        return true;
+      });
+    if (!delivered) h.refuse('input: the touch script was not delivered as commanded');
+    camera = gestureCamera(
+      camera,
+      commanded.kind === 'full'
+        ? { minZoom: model.camera.zoom, maxZoom: METRICS.maxZoom }
+        : { minZoom: 1, maxZoom: 1 },
+      log,
+    );
+    held = want.length > 0;
+  }
+  await rest(page);
+  const release = async () => {
+    if (held && touch !== undefined) {
+      await touch('touchEnd', []);
+      await page.evaluate(() => window.budget.settled());
+    }
+    if (view.resize !== undefined) await resize([null, null]);
+  };
+  return {
+    box,
+    canvas,
+    commanded,
+    camera,
+    nodes: model.nodes,
+    lineIds: model.lineIds,
+    release,
+    response,
+  };
+};
+
+/**
+ * The reference label sheet of one view: the Canvas 2D renderer in `labels-only` mode (`arm-faults.ts`)
+ * draws the labels alone on its transparent canvas; its backing is the sheet, its recorded text calls
+ * the reference calls (K3c).
+ *
+ * @param {SceneHarness} h @param {NetworkScene} scene @param {View} view
+ */
+export const sheetOf = async (h, scene, view) => {
+  const { box, camera, release } = await command(h, scene, view);
+  // The sheet stands for the predicted camera: a reference renderer anywhere else is no reference.
+  const reported = await h.page.evaluate(() => window.budget.camera());
+  if (reported === null || cameraGap(reported, camera) > 1e-6)
+    h.refuse('input: the reference renderer sits off the predicted camera');
+  const backing = await h.page.evaluate(() => window.budget.backing());
+  if (backing === null) h.refuse('input: the labels-only arm holds no single 2D backing');
+  const rgba = Buffer.from(backing, 'base64');
+  // Kept beside the captures (raw RGBA): a saved view replays through `sceneCase` with its sheet.
+  h.save(view.key, rgba, 'sheet.rgba');
+  const calls = await h.page.evaluate(() => window.budget.labelCalls());
+  await release();
+  return {
+    width: Math.round(box.width * h.dpr),
+    height: Math.round(box.height * h.dpr),
+    rgba,
+    calls,
+    camera,
+  };
+};
+
+/**
+ * One whole-scene view through the arm: command it, predict its camera, capture the composite twice
+ * (A/A), and grade the geometry against R6's expectation. A mixed-direction pair's slots are R6's to
+ * leave open: `pinned` holds the fans the capture's solids have refuted at no camera of the cell so far
+ * (none left is a fault), and each view is read under the one of them it fits best.
+ *
+ * @param {SceneHarness} h
+ * @param {NetworkScene} scene
+ * @param {View} view
+ * @param {ReturnType<typeof subjects>} named
+ * @param {{
+ *   sheet: { width: number, height: number, rgba: ArrayLike<number>, camera?: Camera } | null,
+ *   pinned: Map<string, Set<string>>,
+ *   legacy?: { width: number, height: number, rgba: ArrayLike<number> } | null,
+ *   labels?: { calls: readonly import('./k3-labels.mjs').TextCall[] } | null,
+ * }} at  `legacy` = the Canvas 2D reference's capture of this view (compatibility, measured apart)
+ */
+export const sceneCase = async (
+  h,
+  scene,
+  view,
+  named,
+  { sheet, pinned, legacy = null, labels = null },
+) => {
+  const { page, dpr } = h;
+  const { box, camera, nodes, lineIds, release, response } = await command(h, scene, view, true);
+  // Each page predicts from its own delivered log: a sheet read elsewhere is no reference for this view.
+  if (sheet?.camera !== undefined && cameraGap(sheet.camera, camera) > 1e-6)
+    h.refuse('input: the reference sheet was read at another camera');
+
+  const reported = await page.evaluate(() => window.budget.camera());
+  if (reported === null) h.refuse('content: the arm reports no camera');
+  const cameraOff = cameraGap(reported, camera);
+  const clip = { x: box.x, y: box.y, width: box.width, height: box.height };
+  const capture = () => page.screenshot({ type: 'png', scale: 'device', clip });
+  const png = await capture();
+  h.save(view.key, png);
+  const composite = decodePng(png);
+  // A/A: the settled frame captured again must read the same bytes.
+  const again = decodePng(await capture());
+  let repeat = 0;
+  for (let i = 0; i < composite.rgba.length; i++)
+    if (again.rgba[i] !== composite.rgba[i]) repeat += 1;
+  // K3d, Q3: the frame drawn at the last pointer move must be the frame captured — a cheaper frame in
+  // motion, replaced once the input rests, passes every reading of the capture and shows here alone.
+  /** @type {string[]} */
+  const gestureFaults = [];
+  /** @type {{ differ: number, over: number, worst: number } | null} */
+  let responseRead = null;
+  if (response === null) gestureFaults.push('gesture: no frame drawn after the last pointer move');
+  else if (response !== undefined) {
+    const read = responseFaults(composite, {
+      width: response.width,
+      height: response.height,
+      rgba: Buffer.from(response.data, 'base64'),
+    });
+    gestureFaults.push(...read.faults);
+    responseRead = { differ: read.differ, over: read.over, worst: read.worst };
+  }
+  // K3c: a two-layer arm's labels are graded apart — its sheet and its text calls against the
+  // reference's, its composite against a native overlay of the reference sheet on its own geometry —
+  // and its geometry is then read with the label layer hidden, so no label ink exempts a pixel of it.
+  /** @type {string[]} */
+  const labelFaults = [];
+  /** @type {{ separable: boolean, sheet: string[], calls: string[], composite: { differ: number, over: number, worst: number } | null } | null} */
+  let labelRead = null;
+  let image = composite;
+  let inked = sheet;
+  if (labels !== null) {
+    if (sheet === null) h.refuse('input: a label check without its reference sheet');
+    const own = await page.evaluate(() => window.budget.sheet());
+    const sheetOff = sheetFaults(
+      own === null
+        ? null
+        : { width: own.width, height: own.height, rgba: Buffer.from(own.data, 'base64') },
+      sheet,
+    );
+    const callsOff = callFaults(
+      await page.evaluate(() => window.budget.labelCalls()),
+      labels.calls,
+    );
+    labelFaults.push(...sheetOff, ...callsOff);
+    const settle = async () => {
+      await page.evaluate(() => window.budget.settled());
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    };
+    const separable = await page.evaluate((on) => window.budget.hideLabels(on), true);
+    let overlaid = null;
+    if (!separable)
+      labelFaults.push('labels: the arm holds no label layer to hide apart from its geometry');
+    else {
+      await settle();
+      const bare = await capture();
+      h.save(view.key, bare, 'geometry.png');
+      image = decodePng(bare);
+      inked = null;
+      await page.evaluate(
+        ([data, w, hh]) => window.budget.overlay(data, w, hh),
+        /** @type {[string | null, number, number]} */ ([
+          Buffer.from(Uint8Array.from(sheet.rgba)).toString('base64'),
+          sheet.width,
+          sheet.height,
+        ]),
+      );
+      await settle();
+      const laid = compositeFaults(composite, decodePng(await capture()));
+      await page.evaluate(
+        ([data, w, hh]) => window.budget.overlay(data, w, hh),
+        /** @type {[string | null, number, number]} */ ([null, 0, 0]),
+      );
+      await page.evaluate((on) => window.budget.hideLabels(on), false);
+      await settle();
+      labelFaults.push(...laid.faults);
+      overlaid = { differ: laid.differ, over: laid.over, worst: laid.worst };
+    }
+    labelRead = { separable, sheet: sheetOff, calls: callsOff, composite: overlaid };
+  }
+  // g4i W4's premises, read while the view's state is held: a layer at another resolution or on a path
+  // of its own while pointers are down (a preview) shows here, whatever the settled page holds.
+  /** @type {unknown} */
+  const unmet = await page.evaluate(() =>
+    /** @type {Window & { __budgetPremises: () => string[] }} */ (
+      /** @type {unknown} */ (window)
+    ).__budgetPremises(),
+  );
+  if (!Array.isArray(unmet)) h.refuse('input: the page reports no premises');
+  const premises = unmet.map(String);
+  await release();
+  const token = (/** @type {string} */ t) => page.evaluate((n) => window.budget.token(n), t);
+  const edge = await token('--graph-edge');
+  const surface = await token('--surface-sunken');
+  const filled = new Map(scene.network.classes.map((c) => [c.id, c.filled]));
+  const classOf = new Map(scene.network.concepts.map((c) => [c.id, c.class]));
+  /** @type {Map<string, number[]>} */
+  const fills = new Map();
+  const fillOf = async (/** @type {string} */ id) => {
+    const cls = classOf.get(id) ?? null;
+    const name = cls !== null && filled.get(cls) === true ? `--concept-${cls}` : '--concept-other';
+    if (!fills.has(name)) fills.set(name, await token(name));
+    return name;
+  };
+  const lines = scene.network.lines.filter((l) => lineIds.has(l.id));
+  const { positions, radius, pairs, placed } = expectScene({ nodes, lines, camera, dpr });
+  /** @type {{ id: string, c: { x: number, y: number }, r: number, fill: string }[]} */
+  const dots = [];
+  for (const n of nodes) {
+    const p = /** @type {{ x: number, y: number }} */ (positions.get(n.id));
+    dots.push({
+      id: n.id,
+      c: { x: p.x * dpr, y: p.y * dpr },
+      r: radius(n.id) * dpr,
+      fill: await fillOf(n.id),
+    });
+  }
+  const disks = dots.map((d) => /** @type {Primitive} */ ({ kind: 'disk', c: d.c, r: d.r }));
+  /** @typedef {ReturnType<typeof legalFans>[number]} Fan */
+  const NONE = { forward: [], reverse: [] };
+  const exempt = exemptOf(inked, image, dots);
+  const dotGroups = [...fills.keys()].map((name) => ({
+    name: `dots ${name.slice(2)}`,
+    colour: /** @type {number[]} */ (fills.get(name)),
+    prims: /** @type {Primitive[]} */ (
+      dots.filter((d) => d.fill === name).map((d) => ({ kind: 'disk', c: d.c, r: d.r }))
+    ),
+  }));
+  /** @type {Map<string, Fan>} */
+  const choice = new Map();
+  /** Each pair's lines as placed under its chosen fan. @type {Map<string, ReturnType<typeof placed>>} */
+  const drawnPairs = new Map();
+  /** @param {string} key @param {{ forward: string[], reverse: string[] }} p @param {Fan} fan */
+  const choose = (key, p, fan) => {
+    choice.set(key, fan);
+    drawnPairs.set(key, placed(p, fan));
+  };
+  for (const [key, p] of pairs)
+    choose(key, p, legalFans(p.forward.length, p.reverse.length)[0] ?? NONE);
+  const geometry = () => {
+    const placedAll = [...drawnPairs.values()].flat();
+    return {
+      placedAll,
+      strokes: placedAll.map((x) => x.line.stroke),
+      heads: placedAll.map((x) => x.line.head),
+    };
+  };
+  /** The lines of the view's named subject, null when it names none. */
+  const subjectIds = view.subject === undefined ? null : new Set(named[view.subject].lines);
+  /**
+   * The named in-situ subject under the pairs as they stand: slabs on every measurable stretch of its
+   * lines, and the head union's mass at each distinct tip whose window lies on the image.
+   */
+  const subjectRead = () => {
+    /** @type {string[]} */
+    const found = [];
+    /** @type {{ x: number, y: number }[]} */
+    let tips = [];
+    let measured = 0;
+    if (view.subject === undefined || subjectIds === null) return { faults: found, measured, tips };
+    const subject = view.subject;
+    const { placedAll, strokes, heads } = geometry();
+    const own = placedAll.filter((x) => subjectIds.has(x.id));
+    const others = [
+      ...placedAll
+        .filter((x) => !subjectIds.has(x.id))
+        .flatMap((x) => [x.line.stroke, x.line.head]),
+      ...disks,
+    ];
+    for (const [i, x] of own.entries()) {
+      const metrics = curveSlabs(
+        image,
+        { x: 0, y: 0 },
+        x.line.stroke,
+        [
+          ...others,
+          ...own.filter((_, j) => j !== i).flatMap((y) => [y.line.stroke, y.line.head]),
+          x.line.head,
+        ],
+        {
+          from: (METRICS.anchorDot / 2 + 3) * dpr,
+          to: lengthOf(x.line.stroke) - (R6.arrowLength + 3) * dpr,
+          slab: 8 * dpr,
+          fg: edge,
+          bg: surface,
+          exempt,
+        },
+      );
+      for (const [k, m] of metrics.entries()) {
+        if (!m.measured) continue;
+        measured += 1;
+        if (m.width > BOUNDS.width)
+          found.push(
+            `${subject} line ${String(i)} slab ${String(k)} width off ${m.width.toFixed(3)} px`,
+          );
+        if (m.centre > BOUNDS.centre)
+          found.push(
+            `${subject} line ${String(i)} slab ${String(k)} centre off ${m.centre.toFixed(3)} px`,
+          );
+      }
+    }
+    const window = (R6.arrowLength + 3) * dpr;
+    tips = [
+      ...new Map(
+        own.map((x) => [`${String(x.line.tip.x)},${String(x.line.tip.y)}`, x.line.tip]),
+      ).values(),
+    ].filter(
+      (tip) =>
+        tip.x - window >= 0 &&
+        tip.y - window >= 0 &&
+        tip.x + window <= image.width &&
+        tip.y + window <= image.height,
+    );
+    for (const tip of tips) {
+      const m = massOf(
+        image,
+        { x: 0, y: 0 },
+        {
+          window: (x, y) =>
+            Math.hypot(x - tip.x, y - tip.y) <= window &&
+            exempt[Math.floor(y) * image.width + Math.floor(x)] !== 1,
+          box: {
+            left: tip.x - window,
+            right: tip.x + window,
+            top: tip.y - window,
+            bottom: tip.y + window,
+          },
+          gold: [...strokes, ...heads],
+          exclude: disks,
+          fg: edge,
+          bg: surface,
+        },
+      );
+      found.push(...massFaults(`${subject} tip`, m));
+    }
+    return { faults: found, measured, tips };
+  };
+  /** Each mixed pair on the image → the fan it is read under. @type {Map<string, string>} */
+  const fans = new Map();
+  /** @type {string | null} */
+  let subjectFan = null;
+  /** @type {string[]} */
+  const faults = [];
+  // Mixed pairs: R6 leaves their slots open, so the capture picks among the legal fans, each read on
+  // the pair's own box with every other pair as it stands. A fan falls only to one the capture favours
+  // on the pixels where the two differ in their solids (`standing`): near a pair's ends two fans'
+  // golds lie within the band of each other, and no pixel there may decide between them.
+  const solidColours = [surface, edge, ...dotGroups.map((g) => g.colour)];
+  for (const [key, p] of pairs) {
+    if (p.reverse.length === 0) continue;
+    const options = legalFans(p.forward.length, p.reverse.length);
+    const reachOf = options.flatMap((fan) =>
+      placed(p, fan).flatMap((x) => {
+        const b = bounds(x.line.stroke);
+        return [
+          ...(x.line.head.kind === 'polygon' ? x.line.head.p : []),
+          { x: b.left, y: b.top },
+          { x: b.right, y: b.bottom },
+        ];
+      }),
+    );
+    const left = Math.max(0, Math.floor(Math.min(...reachOf.map((q) => q.x)) - 6));
+    const right = Math.min(image.width, Math.ceil(Math.max(...reachOf.map((q) => q.x)) + 6));
+    const top = Math.max(0, Math.floor(Math.min(...reachOf.map((q) => q.y)) - 6));
+    const bottom = Math.min(image.height, Math.ceil(Math.max(...reachOf.map((q) => q.y)) + 6));
+    // Off the image the pair shows nothing: every assignment stands.
+    if (right <= left || bottom <= top) continue;
+    /** @param {Primitive} prim */
+    const hits = (prim) => {
+      const b = bounds(prim);
+      return (
+        b.right >= left - 2 && b.left <= right + 2 && b.bottom >= top - 2 && b.top <= bottom + 2
+      );
+    };
+    const local = {
+      width: right - left,
+      height: bottom - top,
+      rgba: new Uint8Array((right - left) * (bottom - top) * 4),
+    };
+    const localExempt = new Uint8Array(local.width * local.height);
+    for (let y = top; y < bottom; y++)
+      for (let x = left; x < right; x++) {
+        const from = 4 * (y * image.width + x);
+        const to = 4 * ((y - top) * local.width + (x - left));
+        for (let c = 0; c < 4; c++) local.rgba[to + c] = image.rgba[from + c] ?? 0;
+        localExempt[(y - top) * local.width + (x - left)] = exempt[y * image.width + x] ?? 0;
+      }
+    const rest = [...drawnPairs]
+      .filter(([other]) => other !== key)
+      .flatMap(([, lines]) => lines.flatMap((x) => [x.line.stroke, x.line.head]))
+      .filter(hits);
+    const localDots = dotGroups.map((g) => ({ ...g, prims: g.prims.filter(hits) }));
+    const solids = options.map((fan) =>
+      solidsOf(local.width, local.height, { x: left, y: top }, [
+        {
+          colour: edge,
+          prims: [...rest, ...placed(p, fan).flatMap((x) => [x.line.stroke, x.line.head])],
+        },
+        ...localDots,
+      ]),
+    );
+    const texts = options.map((o) => JSON.stringify(o));
+    const stood = standing(local, solidColours, solids, localExempt).map((k) => texts[k] ?? '');
+    const prior = pinned.get(key);
+    const kept = prior === undefined ? stood : stood.filter((t) => prior.has(t));
+    if (kept.length === 0)
+      faults.push(
+        `fan ${key.replace('\u0000', '|')}: slots ${stood.join(' ')} here, ${[...(prior ?? [])].join(' ')} at the earlier cameras`,
+      );
+    else pinned.set(key, new Set(kept));
+    // The fans left standing lie within the band of each other wherever the capture could tell them
+    // apart, yet off each other by more than a slab's bound (a slot taken forward and the same slot in
+    // reverse end R + 1 short of opposite dots). R6 admits each, so the capture is read under the one it
+    // fits best: fewest metric faults on the view's subject, then fewest solid pixels missed.
+    const own =
+      subjectIds !== null && [...p.forward, ...p.reverse].some((id) => subjectIds.has(id));
+    const ranked = (kept.length > 0 ? kept : stood)
+      .map((text) => {
+        const k = texts.indexOf(text);
+        const fan = options[k] ?? NONE;
+        choose(key, p, fan);
+        return {
+          text,
+          fan,
+          metric: own ? subjectRead().faults.length : 0,
+          misses: solidMisses(
+            local,
+            solidColours,
+            /** @type {Int16Array} */ (solids[k]),
+            localExempt,
+          ),
+        };
+      })
+      .sort((a, b) => a.metric - b.metric || a.misses - b.misses);
+    choose(key, p, ranked[0]?.fan ?? NONE);
+    fans.set(key.replace('\u0000', '|'), ranked[0]?.text ?? '');
+    if (own) subjectFan = ranked[0]?.text ?? null;
+  }
+  const { strokes, heads } = geometry();
+  const band = bandCheck(
+    image,
+    { x: 0, y: 0 },
+    [{ name: 'edge', colour: edge, prims: [...strokes, ...heads] }, ...dotGroups],
+    surface,
+    exempt,
+  );
+  const marks = bandFaults(band);
+  faults.push(...marks.keys());
+  // A line or background miss inside any drawn head's reach is named as the heads': at DPR 1 a head holds
+  // few solid pixels and a hub's other lines fill its tip window, so the subject's own tip can stay silent
+  // where the heads around it do not.
+  {
+    const reach = headReach(dpr);
+    /** Tips by cells of one reach. @type {Map<string, { x: number, y: number }[]>} */
+    const cells = new Map();
+    for (const x of geometry().placedAll) {
+      const cell = `${String(Math.floor(x.line.tip.x / reach))},${String(Math.floor(x.line.tip.y / reach))}`;
+      cells.set(cell, [...(cells.get(cell) ?? []), x.line.tip]);
+    }
+    const near = [...band.keys]
+      .filter(([key, want]) => {
+        if (want !== 'edge' && want !== 'background') return false;
+        const px = (key % image.width) + 0.5;
+        const py = Math.floor(key / image.width) + 0.5;
+        const cx = Math.floor(px / reach);
+        const cy = Math.floor(py / reach);
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++)
+            for (const tip of cells.get(`${String(cx + dx)},${String(cy + dy)}`) ?? [])
+              if (Math.hypot(px - tip.x, py - tip.y) <= reach) return true;
+        return false;
+      })
+      .map(([key]) => key);
+    if (near.length > 0) {
+      const fault = `heads: ${String(near.length)} solid pixels off within a head's reach`;
+      faults.push(fault);
+      marks.set(fault, near);
+    }
+  }
+  // The named subject under the fans chosen; as on the isolated fans, the band's misses inside a
+  // head's reach are that tip's.
+  const read = subjectRead();
+  faults.push(...read.faults);
+  if (view.subject !== undefined) {
+    const subject = view.subject;
+    const reach = headReach(dpr);
+    for (const tip of read.tips) {
+      const near = offNear(band.keys.keys(), image.width, tip, reach);
+      if (near.length > 0) {
+        const fault = `${subject} tip: ${String(near.length)} solid pixels off in its head's reach`;
+        faults.push(fault);
+        marks.set(fault, [...(marks.get(fault) ?? []), ...near]);
+      }
+    }
+    if (read.tips.length < (view.tips ?? 0))
+      faults.push(
+        `${subject}: ${String(read.tips.length)} of ${String(view.tips)} tips on the image`,
+      );
+    if (read.measured < (view.slabs ?? 1)) faults.push(`${subject}: no measurable slab`);
+  }
+  // Legacy compatibility (K3, scientist-7 S2): raw bytes against the Canvas 2D reference's capture of
+  // the same view — a measurement, never a bound.
+  let compatibility = null;
+  if (legacy !== null) {
+    let differ =
+      legacy.width === composite.width && legacy.height === composite.height ? 0 : Infinity;
+    let worst = 0;
+    for (let k = 0; differ !== Infinity && k < composite.rgba.length; k += 4) {
+      const d = Math.max(
+        Math.abs((composite.rgba[k] ?? 0) - (legacy.rgba[k] ?? 0)),
+        Math.abs((composite.rgba[k + 1] ?? 0) - (legacy.rgba[k + 1] ?? 0)),
+        Math.abs((composite.rgba[k + 2] ?? 0) - (legacy.rgba[k + 2] ?? 0)),
+      );
+      if (d > 0) differ += 1;
+      worst = Math.max(worst, d);
+    }
+    compatibility = { differ, worst };
+  }
+  return {
+    key: view.key,
+    // The composite: A/A, the legacy bytes and the label overlay read it; the grade reads `image` above.
+    image: composite,
+    camera,
+    cameraOff,
+    repeat,
+    band,
+    marks,
+    off: new Set(band.keys.keys()),
+    measured: read.measured,
+    tips: read.tips.length,
+    fans: Object.fromEntries(fans),
+    subjectFan,
+    labels: labelRead,
+    response: responseRead,
+    compatibility,
+    exempted: exempt.reduce((n, v) => n + v, 0),
+    faults: [
+      ...(repeat !== 0 ? [`repeat: ${String(repeat)} bytes differ between two captures`] : []),
+      ...(cameraOff > 1e-6
+        ? [`camera: reported off the predicted camera by ${cameraOff.toExponential(2)}`]
+        : []),
+      ...premises.map((p) => `premise: ${p}`),
+      ...(response?.premises ?? []).map((p) => `premise in motion: ${p}`),
+      ...gestureFaults,
+      ...labelFaults,
+      ...faults,
+    ],
+  };
+};
+
+/**
+ * K3's controls on whole scenes (`arm-faults.ts`): the views each runs on → the predicate that must
+ * refuse it beyond the clean view (`beyondClean`).
+ */
+export const K3_SCENE_CONTROLS = Object.freeze({
+  // On a settled gesture view: the content after release is the wrong one.
+  'stale-camera': { expect: /^band /u, views: ['fit', 'arrow', 'focus-acute', 'drag-settled'] },
+  // K3d: nothing drawn while a pointer is down — no frame answers the last move.
+  'no-intermediate': {
+    expect: /^gesture: no frame drawn /u,
+    views: ['drag-held', 'pinch-out-held'],
+  },
+  'dot-colour': { expect: /^band dots /u, views: ['fit', 'focus-opioid'] },
+  'edge-colour': { expect: /^band edge: /u, views: ['arrow', 'focus-rule'] },
+  'no-head': {
+    expect: /^(?:(?:arrow|fan26|fan31) tip|heads): /u,
+    views: ['arrow', 'fan26-head', 'fan31-head', 'fan31-tail'],
+  },
+  'wrong-tangent': { expect: /^(?:fan26 tip|heads): /u, views: ['fan26-head'] },
+  'fan-chords': {
+    expect: /^(?:fan26|fan31) line \d+ slab \d+ (?:centre|width) off|^band (?:edge|background): /u,
+    views: ['fan26-mid', 'fan31-head'],
+  },
+});
+
+/**
+ * K3c's label controls, planted on the GL positive's label layer (`arm-glref.ts`): the views each runs
+ * on → the label predicate that must refuse it beyond the clean view. A moved sheet moves every reading;
+ * two labels painted in the other order may leave every pixel alike, so the calls alone must name it; a
+ * label canvas composited a device px aside holds the right sheet and calls, so the overlay alone must.
+ */
+export const K3_LABEL_CONTROLS = Object.freeze({
+  'stale-labels': { expect: /^labels sheet: /u, views: ['fit', 'focus-opioid'] },
+  'misordered-labels': { expect: /^labels calls: /u, views: ['fit', 'focus-acute'] },
+  'shifted-labels': { expect: /^labels composite: /u, views: ['zoom1.25', 'focus-opioid'] },
+});
+
+/**
+ * K3d's and K3e's controls on the GL positive's own layers (`arm-glref.ts`). Two gesture previews the
+ * settled page hides: labels left at their touch-down frame while the geometry follows the pointers (the
+ * text calls are the painter's and stay right: the sheet must name it), and a geometry layer backed at
+ * half resolution while a pointer is down (g4i W4's premise, read while the view is held). Two previews
+ * the held page hides too, each replaced by a full redraw 80 ms after the last move: a frame without
+ * heads (the response frame alone can name it), and one at half resolution (the premises read at that
+ * draw). Two defects
+ * of the GL path alone (`g4d-appraisal.md` Q1): the head nearest the canvas centre never drawn, and every
+ * primitive drawn into a framebuffer that is never resolved.
+ */
+export const K3_GL_CONTROLS = Object.freeze({
+  'late-labels': { expect: /^labels sheet: /u, views: ['drag-held', 'pinch-out-held'] },
+  'half-res': { expect: /^premise: the geometry canvas backs /u, views: ['drag-held'] },
+  preview: {
+    expect: /^gesture: the frame drawn at the last pointer move differs /u,
+    views: ['drag-held', 'pinch-out-held'],
+  },
+  'preview-res': {
+    expect: /^premise in motion: the geometry canvas backs /u,
+    views: ['drag-held'],
+  },
+  // K3e: the page sees every draw call and the arm reports the right camera — the pixels alone can tell.
+  'gpu-no-head': { expect: /^arrow tip: /u, views: ['arrow'] },
+  offscreen: { expect: /^band (?:edge|dots)/u, views: ['fit', 'arrow'] },
+});

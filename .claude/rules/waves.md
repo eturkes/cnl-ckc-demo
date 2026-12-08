@@ -88,7 +88,9 @@ repo's deltas.
   witness, `.agent/contracts/g4i.md`), `wip/g4d-appraisal` `f33c6a0` (scientist-6's probes, `.agent/contracts/g4d-appraisal.md`),
   `worktree-agent-a26314cd562a23f56` (g4c blind suite `tests/layout-budget.test.ts`, test checkpoint
   `9024400`, same contract), `wt/tester-14` `0cae1a9` (its round-3 rewrite for the ownership windows
-  and clock map, tests `44fe119`, stubs `3b55f04`, same contract).
+  and clock map, tests `44fe119`, stubs `3b55f04`, same contract), `wip/g4h-harness` `ffbbe78` (g4h's holding
+  branch, squashed into its landing; reds `.agent/contracts/g4d.md` `## Red witnesses (g4h)`), `wip/g4h-png-tests`
+  `b30ae24` (g4h's mutation-triage cases, reds F37 `9fab195` + F43 `c948820`, same contract).
 - MAIN's units landed from branches, each cited by its landing commit: `wip/n1-palette`
   `c774baf`, `wip/n2-replay` `60a74c4`, `wip/n3-mutate-timeout` `2235854`, `wip/n4-artifacts`
   `49b1143`, `wip/n5-inventory` `ee0f5b2`, `wip/n9-comparison` `3cf1d13`, `wip/n11-copy-sweep`

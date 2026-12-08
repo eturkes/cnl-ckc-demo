@@ -127,13 +127,14 @@ export const quantileClaim = (sample, p, threshold) => {
 };
 
 /**
- * Σ(round(Δ/T) − 1) / Σ round(Δ/T): the share of display periods that showed no new graph frame.
+ * The display slots a run's intervals span, and those that showed no new graph frame (C2's counts):
+ * an interval spans round(Δ/T) slots and misses all but its last.
  *
  * @param {readonly number[]} intervals
  * @param {number} period
- * @returns {number}
+ * @returns {{ missed: number, slots: number }}
  */
-export const missedFraction = (intervals, period) => {
+export const slotCounts = (intervals, period) => {
   let slots = 0;
   let missed = 0;
   for (const delta of intervals) {
@@ -142,6 +143,18 @@ export const missedFraction = (intervals, period) => {
     slots += n;
     missed += n - 1;
   }
+  return { missed, slots };
+};
+
+/**
+ * Σ(round(Δ/T) − 1) / Σ round(Δ/T): the share of display periods that showed no new graph frame.
+ *
+ * @param {readonly number[]} intervals
+ * @param {number} period
+ * @returns {number}
+ */
+export const missedFraction = (intervals, period) => {
+  const { missed, slots } = slotCounts(intervals, period);
   return slots === 0 ? 0 : missed / slots;
 };
 
@@ -168,7 +181,7 @@ export const cadence = (presented, period) => {
 
 /** mulberry32: a seeded 32-bit generator, so one seed gives one bootstrap interval. */
 /** @param {number} seed */
-const generator = (seed) => {
+export const generator = (seed) => {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
