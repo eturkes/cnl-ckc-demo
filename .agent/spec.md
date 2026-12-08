@@ -697,7 +697,7 @@ variant alike.
   60 views at 375 by one blended pixel each; revision 3 (`90669a2`, coverage union) is under C0. State, numbers
   and the steps after the campaign: `.scratch/g4c/g4h-plan.md` part 15.
   Next action: the region campaign's end → completeness against stage 1's 1,767 mutants, the survivor triage
-  (`mnt5-stryker.md` `## g4h`, review GI-4; missing cases on `wip/g4h-png-tests`, `5e784cc` so far: F32–F36; triage rows in `.scratch/g4c/g4h-triage.md`), the arms +
+  (`mnt5-stryker.md` `## g4h`, review GI-4; missing cases on `wip/g4h-png-tests`, `c21cf67` so far: F32–F42; triage rows in `.scratch/g4c/g4h-triage.md`). FOUND 12-07 18:15: the gold drew a curve past its butt ends where its pieces are shorter than the half width (0.57 device px at DPR 3), which alone failed gl2 at 375; red F37 `9fab195`, fix `3d765fe` + `c21cf67` (also the reference GL rasterizer) on that branch ⇒ the harness bytes change, the qualification of record and every spike C0 are void and run again once the triage has settled the harness (`.scratch/g4c/g4h-plan.md` part 16, the arms +
   select Stryker reruns; g4h's close
   (claims seed, `waves.md`, cleanup, squash to main, `pnpm ci:gate g4h`, tick).
   Then g4d: grade the spikes (K2 + K3 C0 + K4
