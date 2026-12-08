@@ -493,6 +493,21 @@ export const gridOf = (prims, reach, region) => {
         }
     }
   return {
+    /** The distinct primitives filed at (x, y) whose box + `reach` holds it. @param {number} x @param {number} y @returns {Primitive[]} */
+    near: (x, y) => {
+      /** @type {Primitive[]} */
+      const out = [];
+      for (const { p, box } of cells.get(Math.floor(y / CELL) * 65536 + Math.floor(x / CELL)) ?? [])
+        if (
+          !out.includes(p) &&
+          x >= box.left - reach &&
+          x <= box.right + reach &&
+          y >= box.top - reach &&
+          y <= box.bottom + reach
+        )
+          out.push(p);
+      return out;
+    },
     /** The union's signed distance at (x, y), exact up to `reach`; Infinity past it. @param {number} x @param {number} y */
     sdf: (x, y) => {
       const list = cells.get(Math.floor(y / CELL) * 65536 + Math.floor(x / CELL));
@@ -557,27 +572,24 @@ const RIM = (() => {
 })();
 
 /**
- * Every gold sample within `BAND_REACH` of (x, y) lies inside the grid's union. `depth` = a lower bound
- * on the union's depth at (x, y): a sample nearer than it is inside, since a distance moves 1 px a px.
+ * Every gold sample within `BAND_REACH` of (x, y) lies inside ONE primitive of the grid (k3u J1). Where
+ * two primitives of one colour each cover part of a pixel, a coverage-antialiased renderer composites
+ * them below the union (two halves read 0.75, the 25–29 codes glref showed on the panel display), so a
+ * pixel covered only jointly has no colour every legal compositing gives it: the band leaves it.
  *
- * @param {ReturnType<typeof gridOf>} grid @param {number} x @param {number} y @param {number} depth
+ * @param {ReturnType<typeof gridOf>} grid @param {number} x @param {number} y
  */
-const coversRim = (grid, x, y, depth) => {
-  for (const o of RIM) {
-    if (o.r < depth) return true;
-    if (grid.sdf(x + o.x, y + o.y) > 0) return false;
-  }
-  return true;
-};
+const coversRimAlone = (grid, x, y) =>
+  grid.near(x, y).some((p) => RIM.every((o) => sdf(p, x + o.x, y + o.y) <= 0));
 
 /**
  * The solid expectation of every pixel of a width × height image at `offset`: −1 where the centre lies
  * within 1 device px of a VISIBLE contour (the band, ungraded), 0 = background, k + 1 = `groups[k]`
  * (paint order, bottom first; a group covering the centre by more than 1 px hides those beneath).
- * A group's contour is its union's: a seam where two of its primitives touch or cross is no contour.
- * Outside a union its distance is exact (at a curve's cut corners up to 0.22 px short); inside, the
- * primitives' own distances read a lower bound on its depth, so a centre within 1 px of one inside is solid
- * exactly when every gold sample within `BAND_REACH` of it lies inside the union.
+ * A group's contour is its union's: one primitive's contour inside another of its group bounds no band.
+ * Outside a union its distance is exact (at a curve's cut corners up to 0.22 px short); inside, a centre
+ * deeper than 1 px in one primitive is solid, and one nearer is solid exactly when every gold sample within
+ * `BAND_REACH` of it lies inside one primitive (`coversRimAlone`): jointly covered pixels are band.
  *
  * @param {number} width @param {number} height @param {Offset} offset @param {readonly Group[]} groups
  * @returns {Int16Array}
@@ -601,7 +613,7 @@ export const solidsOf = (width, height, offset, groups) => {
       for (const layer of layers) {
         const d = layer.grid.sdf(x, y);
         if (d > 1) continue;
-        want = d < -1 || (d <= 0 && coversRim(layer.grid, x, y, -d)) ? layer.index : -1;
+        want = d < -1 || (d <= 0 && coversRimAlone(layer.grid, x, y)) ? layer.index : -1;
         break;
       }
       out[py * width + px] = want;
@@ -740,6 +752,67 @@ export const bandCheck = (image, offset, groups, bg, exempt) => {
       }
     }
   return { worst, worstAt, over, solid, first, off, keys, by };
+};
+
+/**
+ * k3u P12 (scientist-8 D9b): an unordered overlap of differently filled dots admits any of its dots'
+ * fills, since the renderer may draw them in either order, but never a third colour or the background. A
+ * pixel of `pixels` (the overlaps the band leaves open) is graded only where its centre lies deeper than
+ * `BAND_REACH` inside every dot reaching it, where no draw order leaves a contour; it must then read one of
+ * those dots' colours within `BOUNDS.band` codes.
+ *
+ * @param {Image} image
+ * @param {Iterable<number>} pixels  image indices (py × width + px)
+ * @param {readonly { c: { x: number, y: number }, r: number, colour: readonly number[] }[]} dots  device px
+ * @returns {{ graded: number, keys: number[], worst: number, first: { x: number, y: number } | null }}
+ */
+export const overlapCheck = (image, pixels, dots) => {
+  /** Dots by 32-px cells, each in every cell its reach touches. @type {Map<string, typeof dots[number][]>} */
+  const cells = new Map();
+  for (const d of dots) {
+    const reach = d.r + BAND_REACH;
+    for (let cy = Math.floor((d.c.y - reach) / 32); cy <= Math.floor((d.c.y + reach) / 32); cy++)
+      for (
+        let cx = Math.floor((d.c.x - reach) / 32);
+        cx <= Math.floor((d.c.x + reach) / 32);
+        cx++
+      ) {
+        const key = `${String(cx)},${String(cy)}`;
+        cells.set(key, [...(cells.get(key) ?? []), d]);
+      }
+  }
+  let graded = 0;
+  let worst = 0;
+  /** @type {{ x: number, y: number } | null} */
+  let first = null;
+  /** @type {number[]} */
+  const keys = [];
+  for (const key of pixels) {
+    const px = key % image.width;
+    const py = Math.floor(key / image.width);
+    const x = px + 0.5;
+    const y = py + 0.5;
+    const here = (
+      cells.get(`${String(Math.floor(x / 32))},${String(Math.floor(y / 32))}`) ?? []
+    ).filter((d) => Math.hypot(x - d.c.x, y - d.c.y) <= d.r + BAND_REACH);
+    if (here.length === 0 || here.some((d) => Math.hypot(x - d.c.x, y - d.c.y) >= d.r - BAND_REACH))
+      continue;
+    graded += 1;
+    const error = Math.min(
+      ...here.map((d) => {
+        let e = 0;
+        for (let c = 0; c < 3; c++)
+          e = Math.max(e, Math.abs((image.rgba[4 * key + c] ?? 0) - (d.colour[c] ?? 0)));
+        return e;
+      }),
+    );
+    if (error > BOUNDS.band) {
+      keys.push(key);
+      worst = Math.max(worst, error);
+      first ??= { x: px, y: py };
+    }
+  }
+  return { graded, keys, worst, first };
 };
 
 /**
