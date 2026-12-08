@@ -630,14 +630,14 @@ variant alike.
   the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit. Timed + fidelity
   runs = `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7`; refuses while the NVIDIA driver is loaded).
   Session 12-08 = the `claude` launcher (GPT lanes + advisor); roster `.scratch/agents/roster.md` (none running).
-  k3u part 3 `7c0ddba` green (run 48040951815, 20 jobs). Part 3b (oracle cases Q1–Q9 + K1–K4; Stryker A 315 killed, 59
-  survivors read equivalent, B 121 killed; `mnt5-stryker.md` `## k3u part 3b`) = the commit after `7c0ddba`, its gate
-  `pnpm ci:gate k3u3b`. NEXT: one consultant-16 message with every survivor MAIN ruled alone (`mnt5-stryker.md` `## k3u`,
-  `## k3u part 2`, `## k3u part 3b`; the fan-ranking rescue; GI-9's g5 rows V7–V21 + M6) → requalify (a 1152 cell runs
-  well past 10 min: DPR 1's thin lines put most line pixels in the lattice's reach) + C0 both arms on `:7` with
-  `--keep-traces` (spike tree `wip/g4d-spikes` `d509492` = sigma r2, rebased onto k3u's bytes) → C2 timed (host
-  otherwise idle) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the advisor → `Decisions` → the g4d
-  unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Worktrees, clean: `g4d-spikes`, `n5` = `wip/g5-page`.
+  k3u part 3b `7783952` green (run 48047435545, 20 jobs). Part 4 (consultant-16 r2's 44 rulings: F1's fan ranking fixed,
+  8 missing cases, GI-9 closed; `mnt5-stryker.md` `## consultant-16 r2`) = the commit after `7783952`, its gate
+  `pnpm ci:gate k3u4`. NEXT: requalify on `:7` (`--arm canvas` + `--arm glref`, six cells each; a 1152 cell runs ≈ 40
+  min: DPR 1's thin lines put most line pixels in the lattice's reach) + C0 both spike arms with `--keep-traces` in
+  the spike tree `wip/g4d-spikes-k3u` (worktree `g4d-c0`: main's harness + the gl2 and sigma arms of `wip/g4d-spikes`
+  `d509492`, rebased onto part 4) → C2 timed (host otherwise idle) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the
+  advisor → `Decisions` → the g4d unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Worktrees, clean:
+  `g4d-spikes`, `g4d-c0`, `n5` = `wip/g5-page`.
   Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*` branch absent
   from `origin`).
 - [x] dcf32cc g4h `kernel` spike-check harness (`.agent/contracts/g4d.md` K1–K5, `g4d-appraisal.md` rows = the full
@@ -679,7 +679,8 @@ variant alike.
   set, colour gold from `src/app.css`, cut runs partial, overlapping dots; caps, the continuous 0.25 px bound and
   cross-camera fan identity read `unmeasured` on every C0 verdict + become g4d unit contract rows; part 3 (GI-10) =
   glref composites each paint group's union + the band waives a missed solid only on a gap of R6 (`## Part 3`), its
-  readers held to independent oracles (`## Part 3b`); then one
+  readers held to independent oracles (`## Part 3b`); part 4 = consultant-16 r2's rulings (fans rank kept misses before
+  unresolved ones, the missing cases; `## Part 4`); then one
   requalification (`--arm canvas` + `--arm glref`) on the panel display and the C0 of record on both spike arms.
 - [ ] g4d `kernel` WebGL geometry layer (user ruling): orientation first — a `researcher` per candidate
   (an own WebGL2 layer, sigma.js), the budget check for spikes (each spike implements the adapter
@@ -719,8 +720,8 @@ variant alike.
     cancelled short touch may read as a tap).
   - Part 1 (`.agent/contracts/g5.md` M1–M16, P1–P13, F1–F3; `wip/g5-page` `b5cc3f5`) landed on `main`; its
     owed passes landed as g5b (`g5.md` `## Part 1 credit (g5b)`: reviewer-35, tester-16's blind suite merged, every
-    `model.ts` survivor ruled in `mnt5-stryker.md` `## g5`); the non-author ruling of its open + equivalent rows is
-    `.agent/review.md` GI-9, in consultant-16's batch. Part 2 = the R rows after g4d's ruling. Look questions + a deferred-row candidate (a rule
+    `model.ts` survivor ruled in `mnt5-stryker.md` `## g5`, ruled by a non-author in `## consultant-16 r2`, review GI-9
+    closed). Part 2 = the R rows after g4d's ruling. Look questions + a deferred-row candidate (a rule
     view shows no annotation payload) → `.scratch/g5/plan.md`.
 - [x] 0a9369c n4 chat: the guide lands the `high` queue row (`The chat guide names guideline_document/4's
   digests as prose`) and the prototype's draft; supersession facts as KB parts; each turn keeps its

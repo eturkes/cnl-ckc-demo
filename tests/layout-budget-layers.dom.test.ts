@@ -593,6 +593,32 @@ describe('g4i W4 premises', () => {
     expect(marks(GEN)).toBe(2);
   });
 
+  it('W4 a canvas carried into the host inside a wrapper, beside text in both records, draws for the graph; carried back, it leaves the gate (consultant-16 r2 C1)', () => {
+    // replaceChildren moves a wrapper and a text node in ONE record each way: no record lists elements alone.
+    const outsider = document.createElement('section');
+    const wrapper = document.createElement('div');
+    document.body.append(outsider);
+    outsider.append(wrapper, document.createTextNode('beside'));
+    const { labels } = mount(['labels'], {}, wrapper);
+    const host = document.getElementById('canvas') as HTMLElement;
+    frame(() => {
+      labels?.['fillText']?.();
+    });
+    expect(marks(GEN)).toBe(0);
+    frame(() => {
+      outsider.replaceChildren();
+      host.replaceChildren('in', wrapper);
+      labels?.['fillText']?.();
+    });
+    expect(marks(GEN)).toBe(1);
+    frame(() => {
+      host.replaceChildren();
+      outsider.replaceChildren('out', wrapper);
+      labels?.['fillText']?.();
+    });
+    expect(marks(GEN)).toBe(1);
+  });
+
   it('W4 a host taken out of the document with its canvases holds no layer the gate counts', () => {
     const { geometry, labels } = mount(['geometry', 'labels']);
     (document.getElementById('canvas') as HTMLElement).remove();

@@ -1193,15 +1193,15 @@ Lines of the k3u part-1 commit. Runs on the final bytes:
   `891:21` (`< 8`, `> 8`, false). The other survivors are this narrowed run's artefacts (the whole suite's `## g4h`
   readings hold) or forms consultant-16 ruled equivalent (H78/H79 row forms, H81, H82, H88); H61's zero-length arm
   `321:28`, `:39`, `:50` survives — MAIN: equivalent through `sdf`, the neighbours' round joints hold that point at
-  the same distance (non-author ruling owed: k3u part 2's consultant batch).
+  the same distance (ruled: `## consultant-16 r2` C2).
 - P2 place cache: `STRYKER_SUITE=tests/layout-budget-layers.dom.test.ts STRYKER_MUTATE=tools/layout-budget/p1.mjs:24-62
   pnpm stryker` → 42 mutants, 41 killed, 1 survived: `p1.mjs:38:11` `some` → `every` — MAIN: equivalent in results,
   every connected move first removes the element alone from its old parent, so a record of elements only always
-  carries it (non-author ruling owed: the same batch).
+  carries it (ruled: `## consultant-16 r2` C1).
 - P1 band (`fidelity.mjs:528-612`), two runs on the same bytes: the white-box cases
   `STRYKER_TESTNAME='F(8|16|41|43|44|45) |k3u P1'` → 74 killed, 5 timeout, 28 survived; the blind suite
   (`STRYKER_SUITE=tests/layout-budget-fidelity.blind.test.ts`) → 71 killed, 5 timeout, 31 survived. Union of 107: 76
-  killed, 5 timeout (hangs, uncredited), 26 survived — MAIN's readings, non-author ruling owed (the same batch):
+  killed, 5 timeout (hangs, uncredited), 26 survived — MAIN's readings, ruled in `## consultant-16 r2` C3–C5:
   - equivalent in results, only slower or reordered: `567:9` (the distance-bound exit → false, `<=`), `604:65` (`+d`),
     the sample order's `spread` (`550:25`, `551:26`, `551:27`, `551:28`, `551:63`, `553:21` ×3, `553:33`, `553:57`, `556:42`);
   - equivalent, the same sample set: `542:17`, `542:18`, `543:17`, `543:18` (the lattice shifted by a whole pixel stays
@@ -1321,7 +1321,7 @@ Timeouts, every run alone: reversed loop counters (`cy--`, `cx--`, `x--`, `y--`,
 `waited -= 300`) and loop ends multiplied by 32 (`(d.c.y ± reach) * 32`) = hangs; a sign flip inside a distance
 (`x + d.c.x`, `x + 0.5 + a.c.x`) fails the oracle property, whose shrink outruns Stryker's timeout.
 
-Survivors after G, ruled by MAIN alone (the non-author ruling rides consultant-16's batch):
+Survivors after G, read by MAIN alone (non-author ruling: `## consultant-16 r2` K1–K10):
 
 | id | site | mutator | replacement | status | reading |
 | --- | --- | --- | --- | --- | --- |
@@ -1633,7 +1633,7 @@ depths understate the union's, so the search runs and certifies; one mild bend);
 down to `GAP_FLOOR`; Q8 the band's per-solid counts against a pixel count of its own, `solidMisses` with its rescue =
 the band's `over`; Q9 `resolvedKeys`; K1–K4 `c0Verdict`, `gradeControl`, `bestGold`, `c0Summary`.
 
-Survivors (59: A's 63 less `750:22` `true`), read by MAIN alone; the non-author ruling rides consultant-16's batch:
+Survivors (59: A's 63 less `750:22` `true`), read by MAIN alone (non-author ruling: `## consultant-16 r2` T1–T12):
 
 | id | site | replacement | reading |
 | --- | --- | --- | --- |
@@ -1649,3 +1649,52 @@ Survivors (59: A's 63 less `750:22` `true`), read by MAIN alone; the non-author 
 | T10 | 871:26 `+sdf`; 876:9 `>`; 882:9 `>= R`; 883:9 → `false`, `<=`; 885:9 → `true`, `>=`; 885:23 `< R`; 887:9 → `false`, `>`, `+d`; 887:32 `>`; 888:9 → `false`, `<`; 888:25 `{}` | the search's prunes, certificates, budget and floor at their bounds or off | equivalent in verdict: each prunes or certifies less, or stops one cell later — slower, or past the budget `floor` as before (Q7's floor-size seam then reads floor by the budget); no cell centre or nearest point lies exactly on the circle up to rounding (dyadic a² + b² = 4ᵏ only with a or b = 0, and no cell reaches past the root square); straight shapes' chordal and exact depths agree |
 | T11 | 910:9 → `true`, 911:21, 912:7; 911:41 (NoCoverage) | `gapReader`'s cache | equivalent: a grid rebuilt per question reads the same; k is always a group's index |
 | T12 | 967:80 `''` | `'none'` → `''` | equivalent: `bandCheck` reads `''` as it reads `'none'`, neither a gap nor unresolved |
+
+## consultant-16 r2 — the non-author rulings
+
+consultant-16 (`.scratch/agents/consultant-16-r2.md`, 44 rows, validator rc 0) ruled every reading MAIN made alone in
+`## k3u` (C1–C5), `## k3u part 2` (K1–K10), `## k3u part 3b` (T1–T12) and `## g5` (V7–V21), plus k3u part 3's fan
+ranking (F1) and g5b's M6 item ruling. Agreed: C3 C4 K2–K8 K10 T1 T3 T4 T6 T8 T11 T12 V13–V17 V20 V21 equivalent, C5 open,
+M6 (the display reading subsumes the raw one). The rest:
+
+| id | ruling | MAIN's action |
+| --- | --- | --- |
+| C1 | specified: `replaceChildren` moves a wrapper and a text node in one record each way, so no record lists elements alone | `tests/layout-budget-layers.dom.test.ts` "W4 a canvas carried into the host inside a wrapper …" |
+| C2 | specified: the zero-length arm's `x`/`y` sign mutants add a disk at the reflected point; `+ s.h` equivalent (the neighbours' caps) | F66 (the GI-5 block): the reflected points read at least their box gap less h |
+| K1 | open: a pixel centre exactly on a reach or contour carries a sample; P12 leaves the equality open | recorded |
+| K9 | specified: the opening paint read is P6's first window; the `< 2000` → `<=` mutant equivalent (no read at exactly 2000 ms) | "P6 a page quiet over its first 300 ms window …" (fake timers) |
+| T2 | specified: an empty region makes the gap reader's bounds NaN, so every atom vanishes and the rescue waives every miss; the other three equivalent | 3b Q10: a capture showing nothing of a solid stroke keeps every solid pixel |
+| T5 | specified: `touch.some` → `true` reads a point farther than h from the whole curve `edge`; the speed and tolerance variants open | 3b Q2d: the centre of curvature of a bend gentler than h reads `out` |
+| T7, T9 | open: d exactly ±EDGE, or `sdf` exactly EDGE, can move a reading; no equality convention is fixed | recorded |
+| T10 | open: the prunes and the budget move resource use against a fixed `GAP_BUDGET`, so a resolved cell could reach `floor`; `+d` at 887 can file an outside cell inside; no verdict witness found (304 samples) | recorded |
+| F1 | specified: ranking a fan by kept + unresolved misses picks one a kept miss refutes over one only undecided misses leave open — a fail where Q2 reads inconclusive | k3u part 4: `missSplit` + `fanRank` (`k3u.md` `## Part 4`) |
+| V7, V9–V12 | open: the class name, the version shown, the boundary scalars' stage, the owner text, the order of equal labels | recorded |
+| V8 | specified: `173:14` erases the field a non-string `boundaries.concept` or `.reading` refusal names | M1.2 "refuses boundaries whose %s is no text, by that field" |
+| V18 | specified: the label tie-break's `false`/`<=` variants are no consistent order; Node's sort happens to pass | `labelOrder` extracted (one tie-break for M6 + M13) + its property against the default sort |
+| V19 | specified: README-dist dates are proleptic Gregorian `YYYYMMDD` integers, so year 1 has no leading zeros | `isoDate` property over 0001–9999 against `Date#toISOString` |
+
+consultant-16's F1 row also names a separate risk, unruled: `standing` refutes a fan on the lattice's solids before
+any rescue. MAIN's reading of it: the error runs one way. Evidence against a fan needs the capture to match the other
+option's solid colour within 1 code; a slit or chord error under the 1/8-px lattice step leaves the true fan's pixel
+partly covered, a blend that matches neither option. It can cost the true fan a match, never hand the other one a
+match, so it can leave a wrong fan standing (`fanRank` then reads the pair) but never refute the right one.
+
+Credit runs (each case base-green on the code it grades, but F1.1, red on `wip/k3u4-red`):
+
+- C1: `STRYKER_SUITE=tests/layout-budget-layers.dom.test.ts STRYKER_TESTNAME='consultant-16 r2 C1'
+  STRYKER_MUTATE=tools/layout-budget/p1.mjs:34-43` → 14 mutants, 8 killed, `39:11` `every` among them; the 6
+  survivors are the other cases' kills in the whole suite (`## k3u`).
+- C2: `STRYKER_TESTNAME='consultant-16 r2 C2' STRYKER_MUTATE=tools/layout-budget/fidelity.mjs:324-324` → 6, 4 killed (`324:39`,
+  `324:50`, `324:7` `false` and `!==`); `324:28` `+ s.h` (ruled equivalent) and `324:7` `true` survive this one case.
+- K9, T5: `STRYKER_TESTNAME='consultant-16 r2' STRYKER_MUTATE='…fidelity.mjs:790-790,…k3-scene.mjs:645-645'` →
+  `645:36` and `790:32` `true` killed; `790`'s speed and tolerance forms survive (T5's open rows).
+- T2: `STRYKER_MUTATE=…fidelity.mjs:658-667` → `662:34` killed; the rest are T2's equivalents.
+- F1: `STRYKER_TESTNAME='k3u part 4|3b Q8 |3b Q10' STRYKER_MUTATE='tools/layout-budget/fidelity.mjs:659-694,…k3-scene.mjs:644-645'`
+  → 66 mutants, 60 killed, 1 timeout (`672:37` `p--`, uncredited); survivors `660:32`, `672:19`, `673:30` (NoCoverage),
+  `677:71` `''` = T2's and T12's equivalents, and `693:10` (`solidMisses`'s sum), killed since by F1.2's `solidMisses` read
+  (`STRYKER_MUTATE=…fidelity.mjs:691-694` → 2/2).
+- V: `STRYKER_SUITE=tests/network-model.test.ts STRYKER_TESTNAME='consultant-16 r2'
+  STRYKER_MUTATE='src/network/model.ts:171-173,…:560-560,…:585-588'` → 24 mutants, 19 killed; the 5 left
+  (`171:24`, `171:35`, `172:9` `true` and `===`, `172:38`) refuse every asset, so the suite fails at collection on the
+  shipped asset (`172:9` `true` replayed by hand: `NetworkDataError: the network asset has no text boundaries.concept`,
+  no test run) — uncredited.

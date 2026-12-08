@@ -197,9 +197,23 @@ case pins the grader as it stands, base-green by design: a firing record, uncred
 - Cases "k3u 3b" Q1–Q9 + K1–K4 (`tests/layout-budget-fidelity.test.ts`): R6's stroke read from its definition,
   depth bounds probed around their point, gap searches over geometry built with its answer, the band's counts against
   a pixel count of its own, and the verdict reads' unresolved arms. Oracles + kills → `mnt5-stryker.md`
-  `## k3u part 3b`; its 59 survivors, read equivalent by MAIN, ride consultant-16's batch.
+  `## k3u part 3b`; its 59 survivors, read equivalent by MAIN, ruled in `## consultant-16 r2` (T2 + T5 specified → Q10 +
+  Q2d; T7, T9, T10 open).
 - Behaviour-preserving cuts on the way: `stationary`'s straight-curve `else if`, `bandCheck`'s `index === 0` label
   arm, `bestGold`'s `find`; `quadraticHolds` + `quadraticDepth` exported for the cases.
+
+## Part 4 (consultant-16 r2's rulings)
+
+- **Fans rank kept misses before unresolved ones** (F1; `fidelity.mjs` `missSplit`, `k3-scene.mjs` `fanRank`): part 3
+  summed a fan option's kept and unresolved misses, so an option one kept miss refutes (a fail) outranked one two undecided
+  misses leave open (inconclusive, `g4d-appraisal.md` Q2). Now: fewest subject-metric faults, then fewest kept misses,
+  then fewest unresolved; `solidMisses` stays their sum, the band's `over`. Cases F1.1–F1.3 ("k3u part 4").
+- **`standing` reads the lattice's solids unrescued** — a risk consultant-16 flagged, unruled; MAIN's reading
+  (`mnt5-stryker.md` `## consultant-16 r2`): a slit or chord error under the lattice step leaves a blended pixel that
+  matches neither option, so it can leave a wrong fan standing, never refute the right one.
+- **Missing cases the ruling named** (each green on the grader it grades; credit `## consultant-16 r2`): C1's wrapper
+  move (P2's place cache), C2's reflected points (F66), K9's first quiet window (P6), T2's empty region (3b Q10), T5's
+  centre of curvature past h (3b Q2d). Open, recorded: C5, K1, T7, T9, T10.
 
 ## Red witnesses
 
@@ -229,6 +243,9 @@ case pins the grader as it stands, base-green by design: a firing record, uncred
   `[1,1,1]`, the `c0Verdict`, control `[0,0,1,0]` and `bestGold` cases, each an assertion; `4397d24` (+ the rejected
   chord-only band), `-t 'F62'` → 1 failed, `['waived','waived']`. The glref repair's red = `devcut/glref-375.log`
   (scenes 5/30, 25–29 codes; `## Development cuts (part 2)`).
+- Part 4, `wip/k3u4-red` `8a7f4e5` (`missSplit` + `fanRank` with part 3's order, kept + unresolved summed, and the part 4
+  cases), from committed state in a worktree: `pnpm exec vitest run tests/layout-budget-fidelity.test.ts -t 'k3u part 4'`
+  → 1 failed (F1.1, an assertion), 2 passed (F1.2, F1.3: the seam and the wiring, green on the extraction by design).
 - Part 3b: every case passes on part 3's bytes by design (the part 3 readers against oracles of their own); credit =
   `pnpm stryker` (`mnt5-stryker.md` `## k3u part 3b`). Q2c is probe750's input: on the `750:22` mutant
   `quadraticHolds` reads `'in'` (`.scratch/g4c/k3u3b/red2c.mjs`).

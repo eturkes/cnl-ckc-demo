@@ -643,18 +643,20 @@ const solidMatch = (image, colours, p, want) => {
 };
 
 /**
- * How many solid pixels of one expectation the capture misses (the band check's count, on a `solidsOf`
- * map already made): what ranks the expectations left `standing`, where none refutes another. With
- * `rescue`, a missed group solid counts only where `bandCheck` keeps it — no gap of R6 within 1 px (k3u
- * GI-10), else a fan whose one-sample slit the lattice reads solid ties with the one the capture shows.
+ * The solid pixels of one expectation the capture misses (the band check's count, on a `solidsOf` map
+ * already made), split as `bandCheck` files them: what ranks the expectations left `standing`, where none
+ * refutes another. With `rescue`, a missed group solid on a gap of R6 within 1 px is waived (k3u GI-10:
+ * else a fan whose one-sample slit the lattice reads solid ties with the one the capture shows), and one
+ * no gap decision settles is `unresolved`; every other miss is `kept`.
  *
  * @param {Image} image
  * @param {readonly (readonly number[])[]} colours  by solid index: background, then each group
  * @param {Int16Array} solid
  * @param {Uint8Array} [exempt]
  * @param {{ offset: Offset, groups: readonly Group[] }} [rescue]  the expectation `solid` was made from
+ * @returns {{ kept: number, unresolved: number }}
  */
-export const solidMisses = (image, colours, solid, exempt, rescue) => {
+export const missSplit = (image, colours, solid, exempt, rescue) => {
   const at = rescue?.offset ?? { x: 0, y: 0 };
   const gapAt =
     rescue === undefined
@@ -665,16 +667,30 @@ export const solidMisses = (image, colours, solid, exempt, rescue) => {
           right: at.x + image.width,
           bottom: at.y + image.height,
         });
-  let misses = 0;
+  let kept = 0;
+  let unresolved = 0;
   for (let p = 0; p < solid.length; p++) {
     const want = solid[p] ?? -1;
     if (want < 0 || exempt?.[p] === 1 || solidMatch(image, colours, p, want)) continue;
     const x = (p % image.width) + at.x + 0.5;
     const y = Math.floor(p / image.width) + at.y + 0.5;
-    if (gapAt !== null && want > 0 && gapAt(want - 1, x, y) === 'gap') continue;
-    misses += 1;
+    const read = gapAt !== null && want > 0 ? gapAt(want - 1, x, y) : 'none';
+    if (read === 'gap') continue;
+    if (read === 'floor') unresolved += 1;
+    else kept += 1;
   }
-  return misses;
+  return { kept, unresolved };
+};
+
+/**
+ * Every miss `missSplit` does not waive, kept or unresolved.
+ *
+ * @param {Image} image @param {readonly (readonly number[])[]} colours @param {Int16Array} solid
+ * @param {Uint8Array} [exempt] @param {{ offset: Offset, groups: readonly Group[] }} [rescue]
+ */
+export const solidMisses = (image, colours, solid, exempt, rescue) => {
+  const { kept, unresolved } = missSplit(image, colours, solid, exempt, rescue);
+  return kept + unresolved;
 };
 
 /**

@@ -23,6 +23,7 @@ import {
   groupsOf,
   indexNetwork,
   isoDate,
+  labelOrder,
   linkOf,
   readLayout,
   readNetwork,
@@ -85,6 +86,16 @@ describe('M1 asset gate', () => {
     expect(() => readNetwork(null)).toThrow(NetworkDataError);
     expect(() => readNetwork('{}')).toThrow(NetworkDataError);
   });
+
+  it.each(['concept', 'reading'])(
+    'M1.2 refuses boundaries whose %s is no text, by that field (consultant-16 r2 V8)',
+    (field) => {
+      const asset = tiny();
+      const bad = { ...asset, boundaries: { ...asset.boundaries, [field]: 42 } };
+      expect(() => readNetwork(bad)).toThrow(NetworkDataError);
+      expect(() => readNetwork(bad)).toThrow(`boundaries.${field}`);
+    },
+  );
 
   it('M1.3 refuses a layout that is no object as NetworkDataError', () => {
     expect(() => readLayout(null)).toThrow(NetworkDataError);
@@ -578,6 +589,21 @@ describe('M6 search', () => {
     ]);
   });
 
+  it('M6.2 + M13 the label tie-break is one order on any labels: its sign that of code-unit order, 0 for an equal label alone (consultant-16 r2 V18)', () => {
+    // The oracle: the default sort, which orders strings by UTF-16 code units.
+    holds(
+      fc.property(fc.string(), fc.string(), (a, b) => {
+        const want = a === b ? 0 : [a, b].sort()[0] === a ? -1 : 1;
+        return Math.sign(labelOrder(a, b)) === want && Math.sign(labelOrder(b, a)) === -want;
+      }),
+    );
+    expect([
+      labelOrder('a pain', 'z pain'),
+      labelOrder('z pain', 'a pain'),
+      labelOrder('pain', 'pain'),
+    ]).toEqual([-1, 1, 0]);
+  });
+
   it('M6.3 finds an example list by an item', () => {
     const found = find('slow breathing');
     expect(found.concepts).toEqual([]);
@@ -694,6 +720,23 @@ describe('helpers', () => {
     expect(exampleLabel('slow-breathing-example')).toBe('slow breathing');
     expect(exampleLabel('example-based-care-example')).toBe('example based care');
     expect(exampleLabel('sign-example-of-harm-example')).toBe('sign example of harm');
+  });
+
+  it('writes every proleptic Gregorian date from 0001-01-01 with its leading zeros (consultant-16 r2 V19)', () => {
+    // The KB records a date as the integer YYYYMMDD (README-dist), so year 1 loses its zeros as a number.
+    expect(isoDate(10101)).toBe('0001-01-01');
+    holds(
+      fc.property(
+        fc.integer({ min: 1, max: 9999 }),
+        fc.integer({ min: 1, max: 12 }),
+        fc.integer({ min: 1, max: 28 }),
+        (y, m, d) => {
+          const date = new Date(0);
+          date.setUTCFullYear(y, m - 1, d);
+          return isoDate(y * 10000 + m * 100 + d) === date.toISOString().slice(0, 10);
+        },
+      ),
+    );
   });
 });
 

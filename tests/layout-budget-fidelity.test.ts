@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { NetworkScene } from '../src/network/asset.ts';
 import { focusSets } from '../src/network/focus.ts';
@@ -28,6 +28,7 @@ import {
   legalFans,
   massFaults,
   massOf,
+  missSplit,
   gapWithin,
   overlapCheck,
   quadraticDepth,
@@ -44,6 +45,7 @@ import {
 import {
   exemptOf,
   expectScene,
+  fanRank,
   loadAssets,
   sceneCase,
   sheetOf,
@@ -4118,6 +4120,36 @@ describe('g4d K3 survivors ruled specified (review GI-5)', () => {
     for (const q of still) expect(sdf(stroke, q.a.x, q.a.y)).toBeCloseTo(-0.75, 9);
   });
 
+  it('F66 a piece of no length stands for its own point alone: reflected across either axis, that point reads its distance outside the curve (H61, consultant-16 r2 C2)', () => {
+    const { stroke } = expectLine({
+      a: at(20, 20),
+      b: at(26, 20),
+      radius: 5,
+      bend: 1.5,
+      dpr: 1,
+      lineWidth: 1.5,
+    });
+    const pieces = piecesOf(stroke);
+    const still = pieces.filter((q) => q.a.x === q.b.x && q.a.y === q.b.y);
+    expect(still.length).toBeGreaterThan(0);
+    // Each piece lies within h of the box of its two points, so no point is nearer the union than its gap to
+    // the box of every point less the widest h.
+    const xs = pieces.flatMap((q) => [q.a.x, q.b.x]);
+    const ys = pieces.flatMap((q) => [q.a.y, q.b.y]);
+    const h = Math.max(...pieces.map((q) => q.h));
+    const floor = (x: number, y: number) =>
+      Math.max(Math.min(...xs) - x, x - Math.max(...xs), Math.min(...ys) - y, y - Math.max(...ys)) -
+      h;
+    for (const q of still)
+      for (const [x, y] of [
+        [-q.a.x, q.a.y],
+        [q.a.x, -q.a.y],
+      ] as const) {
+        expect(floor(x, y)).toBeGreaterThan(30);
+        expect(sdf(stroke, x, y)).toBeGreaterThan(floor(x, y) - 1e-9);
+      }
+  });
+
   it('F55 the bounds of a primitive hold its whole visible contour: both edges of an axis-aligned stroke either way round, the dilated apex of a curve past its ends (H32)', () => {
     const h = 2.25;
     const holds = (box: ReturnType<typeof bounds>, q: { x: number; y: number }) =>
@@ -4650,6 +4682,43 @@ describe('k3u 3b the band and its gap search against independent oracles', () =>
     expect(reads.filter((r) => r === 'out')).toEqual([]);
   });
 
+  it('3b Q2d at the centre of curvature of a bend gentler than h, farther than h from every point of the curve, the point reads outside (consultant-16 r2 T5)', () => {
+    // Q2b's construction with ρ(x0) ≈ 3.16 > h: x(t) = 2t − 1 stays in [−1, 1], and the point sits 1.7 px past it.
+    const q = { a: { x: -1, y: 5 }, c: { x: 0, y: -5 }, b: { x: 1, y: 5 }, h: 0.75 };
+    const p = { x: -2.7000000000000006, y: 1.4500000000000002 };
+    expect(
+      Array.from({ length: 2049 }, (_, i) => Math.abs(on(q, i / 2048).x)).every((x) => x <= 1),
+    ).toBe(true);
+    // Two normals meet at the point, so the sampling oracle declines (null); the bound decides it.
+    expect(Math.abs(p.x) - 1).toBeGreaterThan(q.h);
+    expect(quadraticHolds(q, p.x, p.y)).toBe('out');
+  });
+
+  it('3b Q10 a capture that shows nothing of a solid stroke keeps every solid pixel as a miss under the rescue: no gap of R6 lies within 1 px of one (consultant-16 r2 T2)', () => {
+    const groups = [
+      {
+        colour: [255, 255, 255],
+        prims: [{ kind: 'stroke' as const, a: { x: 0, y: 5 }, b: { x: 10, y: 5 }, h: 3 }],
+      },
+    ];
+    const image = { width: 10, height: 10, rgba: new Uint8Array(400) };
+    const solid = solidsOf(10, 10, { x: 0, y: 0 }, groups);
+    const solids = solid.filter((v) => v > 0).length;
+    expect(solids).toBeGreaterThan(0);
+    expect(
+      solidMisses(
+        image,
+        [
+          [0, 0, 0],
+          [255, 255, 255],
+        ],
+        solid,
+        undefined,
+        { offset: { x: 0, y: 0 }, groups },
+      ),
+    ).toBe(solids);
+  });
+
   it('3b Q3 quadraticDepth bounds depth soundly on any regular quadratic: every point within it lies inside', () => {
     let deep = 0;
     holds(
@@ -4946,6 +5015,80 @@ describe('k3u 3b the C0 verdict and control reads keep unresolved misses apart',
       }),
     ).toBe(
       `1/3 cases within K3's bounds; band unresolved: fit, zoom2; unmeasured: ${K3_UNMEASURED.join('; ')}`,
+    );
+  });
+});
+
+describe('k3u part 4 fans ranked by misses that refute before misses left undecided (consultant-16 r2 F1)', () => {
+  const fg = [120, 131, 143];
+  const bg = [238, 241, 244];
+  const rect = (l: number, t: number, r: number, b: number) => ({
+    kind: 'polygon' as const,
+    p: [
+      { x: l, y: t },
+      { x: r, y: t },
+      { x: r, y: b },
+      { x: l, y: b },
+    ],
+  });
+
+  it('F1.1 a fan only undecided misses leave open outranks one a kept miss refutes; a fan with no miss ranks first, the metric first of all', () => {
+    // g4d-appraisal Q2: ambiguous coverage is inconclusive, never a fail, so the option it leaves open is read.
+    const A = { name: 'A', metric: 0, kept: 1, unresolved: 0 };
+    const B = { name: 'B', metric: 0, kept: 0, unresolved: 2 };
+    const clean = { name: 'clean', metric: 0, kept: 0, unresolved: 0 };
+    const subject = { name: 'subject', metric: 1, kept: 0, unresolved: 0 };
+    const names = (xs: (typeof A)[]) => [...xs].sort(fanRank).map((x) => x.name);
+    expect([names([A, B]), names([B, A]), names([A, subject, B, clean])]).toEqual([
+      ['B', 'A'],
+      ['B', 'A'],
+      ['clean', 'B', 'A', 'subject'],
+    ]);
+  });
+
+  it('F1.2 missSplit files a miss on a seam no depth bound certifies as unresolved, one inside a shape as kept, one by a slit of R6 as neither', () => {
+    // Q9's seam: pixel 0 sits on two rectangles' touching edge, pixel 2 two px inside the right one; both miss.
+    const seam = [{ name: 'edge', colour: fg, prims: [rect(-5, -5, 0.5, 5), rect(0.5, -5, 8, 5)] }];
+    const image = {
+      width: 3,
+      height: 1,
+      rgba: Uint8Array.from([...bg, 255, ...fg, 255, ...bg, 255]),
+    };
+    const solid = solidsOf(3, 1, { x: 0, y: 0 }, seam);
+    const rescue = { offset: { x: 0, y: 0 }, groups: seam };
+    // Q7's slit, 0.00005 px wide at y = 1.5: the pixel centred 1 px above it misses, waived.
+    const slit = [
+      { name: 'edge', colour: fg, prims: [rect(-5, -5, 5, 1.49995), rect(-5, 1.5, 5, 5)] },
+    ];
+    const one = { width: 1, height: 1, rgba: Uint8Array.from([...bg, 255]) };
+    const slitSolid = solidsOf(1, 1, { x: 0, y: 0 }, slit);
+    expect([
+      [...solid],
+      missSplit(image, [bg, fg], solid, undefined, rescue),
+      solidMisses(image, [bg, fg], solid, undefined, rescue),
+      missSplit(image, [bg, fg], solid),
+      [...slitSolid],
+      missSplit(one, [bg, fg], slitSolid, undefined, { offset: { x: 0, y: 0 }, groups: slit }),
+      missSplit(one, [bg, fg], slitSolid),
+    ]).toEqual([
+      [1, 1, 1],
+      { kept: 1, unresolved: 1 },
+      2,
+      { kept: 2, unresolved: 0 },
+      [1],
+      { kept: 0, unresolved: 0 },
+      { kept: 1, unresolved: 0 },
+    ]);
+  });
+
+  it('F1.3 the scene grader reads a pair under the first fan fanRank orders, over each option split by missSplit', () => {
+    const source = readFileSync(
+      fileURLToPath(new URL('../tools/layout-budget/k3-scene.mjs', import.meta.url)),
+      'utf8',
+    );
+    expect(source).toMatch(/\.\.\.missSplit\(\s*local,\s*solidColours,/u);
+    expect(source).toMatch(
+      /\.sort\(fanRank\);\n\s+choose\(key, p, ranked\[0\]\?\.fan \?\? NONE\);/u,
     );
   });
 });
@@ -5332,7 +5475,7 @@ describe('k3u P6 a rest wait reports what it saw', () => {
     ],
     [],
   ) as unknown as SceneArg;
-  const harnessOf = (repaints: boolean) => {
+  const harnessOf = (repaints: boolean, paintsNow?: () => number) => {
     const { camera, nodes } = viewModel(scene, { kind: 'full' }, canvas);
     const { positions, radius } = expectScene({ nodes, lines: [], camera, dpr });
     const image = paint(canvas.width, canvas.height, [
@@ -5353,7 +5496,8 @@ describe('k3u P6 a rest wait reports what it saw', () => {
         evaluate: (fn: unknown) => {
           const source = String(fn);
           // A page that redraws every frame paints between any two reads.
-          if (source.includes('paints()')) return Promise.resolve(repaints ? (paints += 1) : 0);
+          if (source.includes('paints()'))
+            return Promise.resolve(paintsNow?.() ?? (repaints ? (paints += 1) : 0));
           if (source.includes('backing()')) return Promise.resolve('');
           if (source.includes('labelCalls()')) return Promise.resolve([]);
           if (source.includes('__budgetPremises')) return Promise.resolve([]);
@@ -5407,6 +5551,32 @@ describe('k3u P6 a rest wait reports what it saw', () => {
       ]);
     },
   );
+
+  it('P6 a page quiet over its first 300 ms window reads rest observed, though it paints at every read after (consultant-16 r2 K9)', async () => {
+    // Fake time: the reads fall at 0, 300, 600 … ms. The count holds at 7 through the first window, then rises.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+    try {
+      const t0 = Date.now();
+      const paintsNow = () => {
+        const t = Date.now() - t0;
+        return t < 450 ? 7 : 7 + Math.floor(t / 300);
+      };
+      const graded = sceneCase(
+        harnessOf(true, paintsNow),
+        scene,
+        view,
+        {} as Parameters<typeof sceneCase>[3],
+        {
+          sheet: null,
+          pinned: new Map(),
+        },
+      );
+      await vi.advanceTimersByTimeAsync(5000);
+      expect((await graded).rest).toBe('observed');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it('P6 a capped case is unresolved, never a fail: its faults set apart, the cell inconclusive unless a resolved case fails', () => {
     const ok = { faults: [], rest: 'observed' as const };

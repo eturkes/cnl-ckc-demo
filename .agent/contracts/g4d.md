@@ -80,7 +80,8 @@ pass, the independent appraisal owed (review GI-4):
   direction`).
 - **A mixed pair reads under its best standing fan.** `standing` drops a legal fan the capture refutes in ≥ 4
   solid pixels where two fans differ (`FAN_EVIDENCE`); among those standing the pair is read under the fan
-  with the fewest subject-metric faults, then the fewest solid misses; `pinned` = the fans standing at every
+  with the fewest subject-metric faults, then the fewest kept solid misses, then the fewest unresolved ones (k3u
+  part 4, consultant-16 r2 F1; was: the fewest solid misses); `pinned` = the fans standing at every
   camera of the cell, empty → fault. Why: fans that swap a forward and a reverse line lie 0.57–0.59 device px
   apart on the phone canvases — inside the band, past the centre bound — and a 1.5-px stroke at DPR 1 has no
   solid core to refute one.
