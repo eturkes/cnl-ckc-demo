@@ -778,6 +778,8 @@ const command = async (h, scene, view, film = false) => {
  */
 export const sheetOf = async (h, scene, view) => {
   const { box, camera, release, rest: rested } = await command(h, scene, view);
+  // k3u P6: a reference that never rested is no reference for any view graded against it.
+  if (rested === 'capped') h.refuse('input: the reference sheet never came to rest');
   // The sheet stands for the predicted camera: a reference renderer anywhere else is no reference.
   const reported = await h.page.evaluate(() => window.budget.camera());
   if (reported === null || cameraGap(reported, camera) > 1e-6)

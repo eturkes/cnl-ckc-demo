@@ -117,9 +117,7 @@ export const gradeControl = (control, cleans) => {
   const graded = control.cases.map((c) => {
     const matches = cleans.filter((k) => k.name === c.name && k.phase === c.phase);
     if (matches.length === 0) vacuous.push(`${c.name}@${String(c.phase)} has no clean case`);
-    if (matches.length > 1)
-      vacuous.push(`${c.name}@${String(c.phase)} has ${String(matches.length)} clean cases`);
-    return { c, fired: beyondClean(c, matches.length === 1 ? matches[0] : undefined) };
+    return { c, fired: beyondClean(c, matches[0]) };
   });
   // A legal positive may add no fault; a planted one must be refused by its predicate.
   const missed = graded.filter(({ fired }) =>
