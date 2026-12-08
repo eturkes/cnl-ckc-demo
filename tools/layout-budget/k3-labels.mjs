@@ -254,7 +254,10 @@ const wellFormed = (c) => {
     typeof r.inCallback === 'boolean' &&
     nums(r.backing, ['width', 'height']) &&
     nums(r.box, ['width', 'height']) &&
+    /** @type {{ width: number, height: number }} */ (r.box).width > 0 &&
+    /** @type {{ width: number, height: number }} */ (r.box).height > 0 &&
     finite(r.dpr) &&
+    /** @type {number} */ (r.dpr) > 0 &&
     Array.isArray(r.viewport) &&
     r.viewport.length === 4 &&
     r.viewport.every(finite)
@@ -281,6 +284,7 @@ export const transferFaults = (t, where = 'labels transfer') => {
     canvases.every(
       (c) =>
         typeof c === 'object' &&
+        c !== null &&
         ['2d', 'webgl', 'other'].includes(c.kind) &&
         typeof c.visible === 'boolean',
     );
@@ -408,10 +412,11 @@ const census = (canvases) =>
  * @returns {string[]}
  */
 export const topologyFaults = (declared, canvases, where = 'topology') => {
-  void declared;
-  void canvases;
-  void where;
-  return [];
+  if (!census(canvases)) return [`${where}: the page recorded no readable canvas census`];
+  const { topology } = topologyOf(canvases);
+  return topology === declared
+    ? []
+    : [`${where}: the host shows ${topology}, the arm declares ${declared}`];
 };
 
 /**
@@ -421,7 +426,8 @@ export const topologyFaults = (declared, canvases, where = 'topology') => {
  * @param {readonly string[]} faults
  * @returns {string[]}
  */
-export const inMotion = (faults) => [...faults];
+export const inMotion = (faults) =>
+  faults.map((f) => f.replace(/^([^:]+?): /u, (_, p) => `${String(p)} in motion: `));
 
 /**
  * k3s (scientist-11 A3): the geometry the response frame composited its labels over against the settled frame's
@@ -433,9 +439,31 @@ export const inMotion = (faults) => [...faults];
  * @returns {string[]}
  */
 export const geometryMotionFaults = (film, settled) => {
-  void film;
-  void settled;
-  return [];
+  const where = 'labels geometry in motion';
+  if (film === null) return [`${where}: the response frame holds no geometry tap`];
+  if (settled === null) return [`${where}: the settled frame holds no geometry tap`];
+  if (film.width !== settled.width || film.height !== settled.height)
+    return [
+      `${where}: the response geometry is ${String(film.width)} × ${String(film.height)} px, the settled ${String(settled.width)} × ${String(settled.height)}`,
+    ];
+  let over = 0;
+  let worst = 0;
+  /** @type {{ x: number, y: number } | null} */
+  let first = null;
+  for (let p = 0; p < film.width * film.height; p++) {
+    let gap = 0;
+    for (let c = 0; c < 4; c++)
+      gap = Math.max(gap, Math.abs((film.rgba[4 * p + c] ?? 0) - (settled.rgba[4 * p + c] ?? 0)));
+    if (gap <= 1) continue;
+    over += 1;
+    worst = Math.max(worst, gap);
+    first ??= { x: p % film.width, y: Math.floor(p / film.width) };
+  }
+  return over === 0
+    ? []
+    : [
+        `${where}: ${String(over)} px differ from the settled geometry by up to ${String(worst)} codes, first at ${JSON.stringify(first)}`,
+      ];
 };
 
 /**

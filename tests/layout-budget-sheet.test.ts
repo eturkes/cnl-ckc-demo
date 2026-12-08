@@ -425,4 +425,16 @@ describe('k3s round 2 (scientist-11 A1–A3) the declared topology, record shape
       ),
     );
   });
+
+  it('T21 several composites in one frame still name one that ran outside any frame callback', () => {
+    expect(
+      transferFaults(record([composite({ inCallback: false }), composite({ inCallback: false })])),
+    ).toEqual([
+      'labels transfer: 2 draws composite a 2D label sheet in one frame',
+      'labels transfer: the label composite ran outside a frame callback',
+    ]);
+    expect(transferFaults(record([composite(), composite()]))).toEqual([
+      'labels transfer: 2 draws composite a 2D label sheet in one frame',
+    ]);
+  });
 });
