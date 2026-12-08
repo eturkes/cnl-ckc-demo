@@ -182,6 +182,7 @@ record is `.claude/rules/firing.md`.
 | `tests/page-viewer.dom.test.ts` | off | failed page draw leaves retry button disabled | mutate | `C3 a failed page draw keeps Load page viewer disabled` |
 | `tests/palette-check.test.ts` | off | protan simulated with the identity matrix | mutate | `inv palette-check: protan simulated with the identity matrix` |
 | `tests/scope-span.test.ts` | off | a condition spliced outside its template antecedent | commit | `984a7bb MAIN's wip/n3-red 42095fe 29 failed / 3 passed of 32` |
+| `tests/stryker-config.test.ts` | off | a mutation config whose `testNamePattern` outranks the pattern Stryker's runner sets per mutant | commit | `c16f8af Red at this commit: pnpm exec vitest run tests/stryker-config.test.ts → 2 failed` |
 | `tests/upstream-ui-corpus.test.ts` | off | the port lets an orphan ACE or Prolog file ride along | mutate | `inv upstream-ui: the port lets an orphan ACE or Prolog file ride along` |
 | `tests/readonly-arithmetic.test.ts` | off | a twin whose rewrite enters a `findall/3` template | text | `.agent/contracts/n34-readonly-arithmetic.md The rewrite entering a `findall/3` template` |
 | `tests/passage-locate.test.ts` | off | locator keeps standalone bullet items that the extracted passage drops | commit | `005903a pnpm exec vitest run tests/passage-locate.test.ts` → rc 1, 2/8 red` |

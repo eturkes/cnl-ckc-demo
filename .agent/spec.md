@@ -611,7 +611,7 @@ variant alike.
   the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit. Timed + fidelity
   runs = `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7`; refuses while the NVIDIA driver is loaded).
   Session 12-08 = the `claude` launcher (GPT lanes + advisor) ⇒ the owed independent passes run now; roster
-  `.scratch/agents/roster.md`. g4h landed from `wip/g4h-harness` `ffbbe78` (tick in the next commit).
+  `.scratch/agents/roster.md`. g4h landed `dcf32cc` (ci:gate green); skf lands next (tick in the commit after).
   IN FLIGHT: the spikes' C0 of record from `wip/g4d-spikes` `584a968` on `:7` →
   `.scratch/g4c/g4d/c0-record.log` + `rec/`. NEXT: skf (row below) → g4d: C2 timed (`pnpm layout:budget
   --c2 gl2,sigma --arm gl2`, host otherwise idle), K2 + K5 → MAIN's ruling → ≥ 3 `consultant`s + the advisor
@@ -625,7 +625,7 @@ variant alike.
   `supersessions` (n5) and `scope` (n4); the read-only allowlist gains `clinical_record_text/3` (n4, 31 →
   32). Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*`
   branch absent from `origin`).
-- [ ] g4h `kernel` spike-check harness (`.agent/contracts/g4d.md` K1–K5, `g4d-appraisal.md` rows = the full
+- [x] dcf32cc g4h `kernel` spike-check harness (`.agent/contracts/g4d.md` K1–K5, `g4d-appraisal.md` rows = the full
   rules), a grader change in its own unit, before any spike grades: (1) K1 arm registry — the page
   refuses an unknown `?arm=` by name (today it falls back to Canvas 2D), `--arm <name>` validated
   against the same list, each run's arm chunks hashed into `run.json`; (2) K4 routes — B1–B4 + C2 per

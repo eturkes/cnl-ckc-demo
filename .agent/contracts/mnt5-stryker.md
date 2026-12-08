@@ -1171,3 +1171,10 @@ limit on a small and a large disk, both bounds inclusive). No defect found: gree
 | H99 | fidelity.mjs 84:11, 84:21 coverage | fidelity-1-89 | equivalent in results, slower: the sample test then runs on every sample |
 | H100 | fidelity.mjs 426:35 runBoxes | fidelity-407-449 | equivalent in results, slower: stretches of no length are filed |
 | H101 | fidelity.mjs 453:7, 453:18 atomsOf | fidelity-450-468 | equivalent in results, slower: a stroke is filed under its whole bounds |
+
+## skf — the narrowing predicate
+
+`tests/stryker-config.test.ts` SK2 over `tools/mutation/narrow.mjs` (module absent at base, so green from birth):
+`STRYKER_SUITE=tests/stryker-config.test.ts STRYKER_MUTATE=tools/mutation/narrow.mjs pnpm stryker` → 12 mutants, 12 killed,
+0 survived, 1.00 tests per mutant. A `Timeout` that an earlier `STRYKER_TESTNAME` run recorded is void as a detection: the
+config's pattern ran every selected case per mutant against a timer sized for its covering cases; no record credits one.
