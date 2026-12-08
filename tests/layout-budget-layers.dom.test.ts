@@ -255,6 +255,15 @@ describe('g4i P1 layer gate', () => {
     expect(probe().__budgetDrawLayers).toEqual([[1, 'geometry+labels']]);
   });
 
+  it('k3u P9 the layer log is sorted whatever order the host made its canvases in', () => {
+    const { geometry, labels } = mount(['labels', 'geometry']);
+    frame(() => {
+      geometry?.['clear']?.();
+      labels?.['fillText']?.();
+    });
+    expect(probe().__budgetDrawLayers).toEqual([[1, 'geometry+labels']]);
+  });
+
   it('L5 a tick-only callback adds no graph draw time or layer entry; logs start empty', () => {
     const p = probe() as Probe & { __budgetDrawMs: number[]; __budgetBusyApplied: unknown[] };
     expect([p.__budgetDrawMs, p.__budgetBusyApplied, p.__budgetDrawLayers]).toEqual([[], [], []]);

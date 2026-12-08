@@ -28,6 +28,7 @@ import {
   legalFans,
   massFaults,
   massOf,
+  overlapCheck,
   sdf,
   slabs,
   solidMisses,
@@ -37,6 +38,7 @@ import {
   syntheticScene,
 } from '../tools/layout-budget/fidelity.mjs';
 import {
+  exemptOf,
   expectScene,
   loadAssets,
   sceneCase,
@@ -46,7 +48,12 @@ import {
   views,
   zoomOf,
 } from '../tools/layout-budget/k3-scene.mjs';
-import { TAP_SLOP, gestureCamera, pointersDown } from '../tools/layout-budget/k3-gesture.mjs';
+import {
+  TAP_SLOP,
+  downAt,
+  gestureCamera,
+  pointersDown,
+} from '../tools/layout-budget/k3-gesture.mjs';
 import {
   type TextCall,
   callFaults,
@@ -4356,7 +4363,12 @@ describe('k3u P12 overlapping dots admit either fill, never a third colour or th
   const gold = (name: string) =>
     name === '--concept-red' ? RED : name === '--concept-blue' ? BLUE : GOLD(name);
   /** The fit view, each dot painted at its exact coverage in `order`; `lens` paints a and b's shared area last. */
-  const graded = (gap: number, order: ('a' | 'b')[], lens: number[] | null = null) => {
+  const graded = (
+    gap: number,
+    order: ('a' | 'b')[],
+    lens: number[] | null = null,
+    inked = false,
+  ) => {
     const scene = sceneOf(gap);
     const { camera, nodes } = viewModel(scene, { kind: 'full' }, canvas);
     const { positions, radius } = expectScene({ nodes, lines: [], camera, dpr });
@@ -4399,7 +4411,17 @@ describe('k3u P12 overlapping dots admit either fill, never a third colour or th
       scene,
       { key: 'fit', show: 'full' },
       {} as Parameters<typeof sceneCase>[3],
-      { sheet: null, pinned: new Map() },
+      {
+        // Label ink over every pixel: the band and the overlap rule leave the whole image to the labels.
+        sheet: inked
+          ? {
+              width: image.width,
+              height: image.height,
+              rgba: new Uint8Array(image.width * image.height * 4).fill(255),
+            }
+          : null,
+        pinned: new Map(),
+      },
     );
   };
   const refused: unknown = expect.stringMatching(
@@ -4437,6 +4459,202 @@ describe('k3u P12 overlapping dots admit either fill, never a third colour or th
       expect([ab.overlaps, ba.overlaps].every((n) => n > 0)).toBe(true);
     },
   );
+
+  it(
+    "P12 an overlap miss marks its pixels, which join the case's off pixels; label ink over an overlap leaves it ungraded",
+    { timeout: 60_000 },
+    async () => {
+      const third = await graded(0, ['b', 'a'], GREEN);
+      const [fault = ''] = third.faults;
+      const marked = third.marks.get(fault) ?? [];
+      expect(marked.length).toBeGreaterThan(0);
+      expect(marked.every((k) => third.off.has(k))).toBe(true);
+      expect((await graded(0, ['b', 'a'], GREEN, true)).faults).toEqual([]);
+    },
+  );
+
+  it('P12 overlapCheck grades as a brute-force reading of its contract does, wherever the dots fall across its cells', () => {
+    const W = 130;
+    const fills = [
+      [200, 0, 0],
+      [0, 0, 200],
+      [0, 160, 0],
+    ];
+    const oracle = (
+      image: { width: number; rgba: Uint8Array },
+      pixels: number[],
+      dots: { c: { x: number; y: number }; r: number; colour: number[] }[],
+    ) => {
+      let graded = 0;
+      let worst = 0;
+      let first: { x: number; y: number } | null = null;
+      const keys: number[] = [];
+      for (const key of pixels) {
+        const px = key % image.width;
+        const py = Math.floor(key / image.width);
+        const at = (d: (typeof dots)[number]) => Math.hypot(px + 0.5 - d.c.x, py + 0.5 - d.c.y);
+        const reaching = dots.filter((d) => at(d) <= d.r + BAND_REACH);
+        if (reaching.length === 0 || reaching.some((d) => at(d) >= d.r - BAND_REACH)) continue;
+        graded += 1;
+        const error = Math.min(
+          ...reaching.map((d) =>
+            Math.max(
+              ...[0, 1, 2].map((c) =>
+                Math.abs((image.rgba[4 * key + c] ?? 0) - (d.colour[c] ?? 0)),
+              ),
+            ),
+          ),
+        );
+        if (error > BOUNDS.band) {
+          keys.push(key);
+          worst = Math.max(worst, error);
+          first ??= { x: px, y: py };
+        }
+      }
+      return { graded, keys, worst, first };
+    };
+    holds(
+      fc.property(
+        fc.array(
+          fc.record({
+            x: fc.double({ min: -16, max: W + 16, noNaN: true }),
+            y: fc.double({ min: -16, max: W + 16, noNaN: true }),
+            r: fc.double({ min: 0.5, max: 14, noNaN: true }),
+            fill: fc.integer({ min: 0, max: 2 }),
+            dx: fc.double({ min: -1, max: 1, noNaN: true }),
+            dy: fc.double({ min: -1, max: 1, noNaN: true }),
+            s: fc.double({ min: 0.5, max: 14, noNaN: true }),
+          }),
+          { minLength: 1, maxLength: 3 },
+        ),
+        fc.integer({ min: 0, max: 5 }),
+        (raw, shift) => {
+          // Every pixel, so a dot the cell lookup loses near a cell's edge is always met.
+          const pixels = Array.from({ length: W * W }, (_, k) => k);
+          const dots = raw.flatMap((d) => [
+            { c: { x: d.x, y: d.y }, r: d.r, colour: fills[d.fill] ?? [0, 0, 0] },
+            {
+              c: { x: d.x + d.dx * (d.r + d.s), y: d.y + d.dy * (d.r + d.s) },
+              r: d.s,
+              colour: fills[(d.fill + 1) % 3] ?? [0, 0, 0],
+            },
+          ]);
+          // Each pixel a fill, a fill one code off, or a colour no dot gives.
+          const rgba = new Uint8Array(W * W * 4);
+          for (let k = 0; k < W * W; k++) {
+            const pick = (k * 7 + shift) % 5;
+            const base = fills[pick % 3] ?? [0, 0, 0];
+            const colour =
+              pick === 3
+                ? [base[0] ?? 0, (base[1] ?? 0) + 1, base[2] ?? 0]
+                : pick === 4
+                  ? [90, 90, 90]
+                  : base;
+            rgba.set([...colour, 255], 4 * k);
+          }
+          const image = { width: W, height: W, rgba };
+          expect(overlapCheck(image, pixels, dots)).toEqual(oracle(image, pixels, dots));
+        },
+      ),
+    );
+  });
+
+  it('P12 exemptOf leaves label ink (dilated 1 px) and every overlap of two differently filled dots (+ 1 px) to other checks, and hands the overlaps no ink covers to overlapCheck', () => {
+    const W = 130;
+    const H = 100;
+    type Raw = {
+      x: number;
+      y: number;
+      r: number;
+      dx: number;
+      dy: number;
+      s: number;
+      fill: string;
+    }[];
+    const check = (raw: Raw, ink: number[] | null) => {
+      const dots = raw.flatMap((d) => [
+        { c: { x: d.x, y: d.y }, r: d.r, fill: d.fill },
+        {
+          c: { x: d.x + d.dx * (d.r + d.s), y: d.y + d.dy * (d.r + d.s) },
+          r: d.s,
+          fill: d.fill === '--concept-a' ? '--concept-b' : '--concept-a',
+        },
+      ]);
+      const sheet =
+        ink === null
+          ? null
+          : (() => {
+              const rgba = new Uint8Array(W * H * 4);
+              for (const k of ink) rgba[4 * k + 3] = 255;
+              return { width: W, height: H, rgba };
+            })();
+      const { mask, overlaps } = exemptOf(sheet, { width: W, height: H }, dots);
+      const inked = (px: number, py: number) =>
+        ink !== null &&
+        ink.some((k) => Math.abs((k % W) - px) <= 1 && Math.abs(Math.floor(k / W) - py) <= 1);
+      const lens = (px: number, py: number) =>
+        dots.some((a, i) =>
+          dots.some(
+            (b, j) =>
+              j > i &&
+              a.fill !== b.fill &&
+              Math.hypot(px + 0.5 - a.c.x, py + 0.5 - a.c.y) <= a.r + 1 &&
+              Math.hypot(px + 0.5 - b.c.x, py + 0.5 - b.c.y) <= b.r + 1,
+          ),
+        );
+      const want: number[] = [];
+      const wantOverlaps: number[] = [];
+      for (let k = 0; k < W * H; k++) {
+        const px = k % W;
+        const py = Math.floor(k / W);
+        const l = lens(px, py);
+        const i = inked(px, py);
+        want.push(l || i ? 1 : 0);
+        if (l && !i) wantOverlaps.push(k);
+      }
+      expect([...mask]).toEqual(want);
+      expect(overlaps).toEqual(wantOverlaps);
+    };
+    // Shrunk counterexamples and their mirrors: a pair whose far edges sit in different cells, and pairs
+    // whose overlap lies within 2 px of a cell's edge.
+    const pinned: Raw[] = [
+      [
+        {
+          x: 0,
+          y: 0,
+          r: 7.000000000000067,
+          dx: 0,
+          dy: 0.9999999999999987,
+          s: 11.999999999999979,
+          fill: '--concept-a',
+        },
+      ],
+      [{ x: 0, y: 0, r: 7, dx: 1, dy: 0, s: 12, fill: '--concept-a' }],
+      [{ x: 25.5, y: 50, r: 6, dx: 1, dy: 0, s: 6, fill: '--concept-a' }],
+      [{ x: 50, y: 25.5, r: 6, dx: 0, dy: 1, s: 6, fill: '--concept-a' }],
+    ];
+    for (const raw of pinned) check(raw, null);
+    holds(
+      fc.property(
+        // Dots in near pairs (a small one often inside a large one), across the 32 px cells' edges and
+        // past the image's: wherever an overlap falls, the cell walk and the clip must keep all of it.
+        fc.array(
+          fc.record({
+            x: fc.double({ min: -14, max: W + 14, noNaN: true }),
+            y: fc.double({ min: -14, max: H + 14, noNaN: true }),
+            r: fc.double({ min: 1, max: 12, noNaN: true }),
+            dx: fc.double({ min: -1, max: 1, noNaN: true }),
+            dy: fc.double({ min: -1, max: 1, noNaN: true }),
+            s: fc.double({ min: 1, max: 12, noNaN: true }),
+            fill: fc.constantFrom('--concept-a', '--concept-b', '--concept-c'),
+          }),
+          { minLength: 0, maxLength: 4 },
+        ),
+        fc.option(fc.array(fc.integer({ min: 0, max: W * H - 1 }), { maxLength: 12 })),
+        check,
+      ),
+    );
+  });
 });
 
 describe('k3u P6 a rest wait reports what it saw', () => {
@@ -4449,7 +4667,7 @@ describe('k3u P6 a rest wait reports what it saw', () => {
     ],
     [],
   ) as unknown as SceneArg;
-  const graded = (repaints: boolean) => {
+  const harnessOf = (repaints: boolean) => {
     const { camera, nodes } = viewModel(scene, { kind: 'full' }, canvas);
     const { positions, radius } = expectScene({ nodes, lines: [], camera, dpr });
     const image = paint(canvas.width, canvas.height, [
@@ -4465,36 +4683,50 @@ describe('k3u P6 a rest wait reports what it saw', () => {
     ]);
     const png = encodePng(image.width, image.height, 4, image.rgba, [0]);
     let paints = 0;
-    return sceneCase(
-      {
-        page: {
-          evaluate: (fn: unknown) => {
-            const source = String(fn);
-            // A page that redraws every frame paints between any two reads.
-            if (source.includes('paints()')) return Promise.resolve(repaints ? (paints += 1) : 0);
-            if (source.includes('__budgetPremises')) return Promise.resolve([]);
-            if (source.includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...canvas });
-            if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
-            if (source.includes('camera()')) return Promise.resolve(camera);
-            return Promise.resolve(0);
-          },
-          waitForFunction: () => Promise.resolve(),
-          screenshot: () => Promise.resolve(png),
-        } as never,
-        dpr,
-        gold: GOLD,
-        refuse: (message) => {
-          throw new Error(message);
+    const harness = {
+      page: {
+        evaluate: (fn: unknown) => {
+          const source = String(fn);
+          // A page that redraws every frame paints between any two reads.
+          if (source.includes('paints()')) return Promise.resolve(repaints ? (paints += 1) : 0);
+          if (source.includes('backing()')) return Promise.resolve('');
+          if (source.includes('labelCalls()')) return Promise.resolve([]);
+          if (source.includes('__budgetPremises')) return Promise.resolve([]);
+          if (source.includes('hostBox')) return Promise.resolve({ x: 0, y: 0, ...canvas });
+          if (source.includes('view()')) return Promise.resolve({ kind: 'full' });
+          if (source.includes('camera()')) return Promise.resolve(camera);
+          return Promise.resolve(0);
         },
-        drawn: () => Promise.resolve(),
-        save: () => undefined,
+        waitForFunction: () => Promise.resolve(),
+        screenshot: () => Promise.resolve(png),
+      } as never,
+      dpr,
+      gold: GOLD,
+      refuse: (message: string): never => {
+        throw new Error(message);
       },
-      scene,
-      { key: 'fit', show: 'full' },
-      {} as Parameters<typeof sceneCase>[3],
-      { sheet: null, pinned: new Map() },
-    );
+      drawn: () => Promise.resolve(),
+      save: () => undefined,
+    };
+    return harness;
   };
+  const view = { key: 'fit', show: 'full' } as const;
+  const graded = (repaints: boolean) =>
+    sceneCase(harnessOf(repaints), scene, view, {} as Parameters<typeof sceneCase>[3], {
+      sheet: null,
+      pinned: new Map(),
+    });
+
+  it(
+    'P6 a reference sheet read where the page never rests is refused',
+    { timeout: 30_000 },
+    async () => {
+      await expect(sheetOf(harnessOf(true), scene, view)).rejects.toThrow(
+        'input: the reference sheet never came to rest',
+      );
+      await expect(sheetOf(harnessOf(false), scene, view)).resolves.toBeDefined();
+    },
+  );
 
   it(
     'P6 a page that stops painting reads rest observed; one that paints every frame reads rest capped, its equal captures no fault',
@@ -4541,6 +4773,17 @@ describe('k3u P6 a rest wait reports what it saw', () => {
       "2/4 cases within K3's bounds; failing: fit@0; rest: capped (unresolved): drag-held; unmeasured: caps ≤ 0.45 px; the continuous centreline/contour maximum ≤ 0.25 px; one fan assignment per pair across a cell's cameras",
     );
     expect(K3_UNMEASURED).toHaveLength(3);
+    expect(
+      c0Summary([{}, {}, {}, {}, {}], {
+        failed: [
+          { name: 'fit', phase: 0 },
+          { name: 'h', phase: 0.5 },
+        ],
+        capped: [{ name: 'drag-held' }, { name: 'pinch-out-held' }],
+      }),
+    ).toBe(
+      `1/5 cases within K3's bounds; failing: fit@0, h@0.5; rest: capped (unresolved): drag-held, pinch-out-held; unmeasured: ${K3_UNMEASURED.join('; ')}`,
+    );
     expect(c0Summary([{}], { failed: [], capped: [] })).toBe(
       `1/1 cases within K3's bounds; unmeasured: ${K3_UNMEASURED.join('; ')}`,
     );
@@ -4579,6 +4822,23 @@ describe('k3u P7 a control is never vacuous', () => {
     expect([refused.missed.length, refused.vacuous]).toEqual([0, []]);
     const legal = gradeControl({ expect: null, cases: [planted([])] }, [clean]);
     expect([legal.graded.length, legal.missed.length, legal.vacuous]).toEqual([1, 0, []]);
+    // A legal positive that adds a fault beyond its clean case is missed.
+    const illegal = gradeControl(
+      { expect: null, cases: [planted(['band edge: 3 solid pixels'])] },
+      [clean],
+    );
+    expect([illegal.missed.length, illegal.vacuous]).toEqual([1, []]);
+    // Two clean cases of one name and phase leave the pairing arbitrary: named, never read.
+    const twice = gradeControl({ expect: null, cases: [planted([])] }, [clean, clean]);
+    expect([twice.missed.length, twice.vacuous]).toEqual([0, ['fit@0 has 2 clean cases']]);
+    const plantedTwice = gradeControl(
+      { expect: '^band ', cases: [planted(['band edge: 3 solid pixels'])] },
+      [clean, clean],
+    );
+    expect([plantedTwice.missed.length, plantedTwice.vacuous]).toEqual([
+      1,
+      ['fit@0 has 2 clean cases'],
+    ]);
   });
 });
 
@@ -4708,4 +4968,29 @@ describe('k3u cap firing: a stroke run on to its target dot', () => {
       ]);
     },
   );
+});
+
+describe('k3u P5 downAt', () => {
+  type Sample = Parameters<typeof downAt>[0][number];
+  const p = { x: 10, y: 20 };
+  const q = { x: 40, y: 20 };
+  const down = (id: number, at: { x: number; y: number }): Sample => ({ type: 'down', id, ...at });
+  it('P5 the pointers left down match the step one to one by place, within 0.01 CSS px on each axis', () => {
+    expect(downAt([down(1, p)], [p])).toBe(true);
+    expect(downAt([down(1, { x: p.x + 0.005, y: p.y - 0.005 })], [p])).toBe(true);
+    expect(downAt([], [])).toBe(true);
+    // The bound itself is inside: 0.01 from 0 is exactly 0.01 on either axis.
+    expect(downAt([down(1, { x: 0.01, y: 0 })], [{ x: 0, y: 0 }])).toBe(true);
+    expect(downAt([down(1, { x: 0, y: 0.01 })], [{ x: 0, y: 0 }])).toBe(true);
+    // A pointer the step never put down, one it left out, one off on either axis alone.
+    expect(downAt([down(1, p), down(2, q)], [p])).toBe(false);
+    expect(downAt([down(1, p)], [p, q])).toBe(false);
+    expect(downAt([down(1, { x: p.x + 0.02, y: p.y })], [p])).toBe(false);
+    expect(downAt([down(1, { x: p.x, y: p.y + 0.02 })], [p])).toBe(false);
+    // Two points at one place need two pointers there: one pointer answers one point.
+    expect(downAt([down(1, p), down(2, q)], [p, p])).toBe(false);
+    expect(downAt([down(1, p), down(2, p)], [p, p])).toBe(true);
+    // A lifted pointer is no longer down.
+    expect(downAt([down(1, p), { type: 'up', id: 1, ...p }], [])).toBe(true);
+  });
 });

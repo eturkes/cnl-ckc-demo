@@ -205,6 +205,19 @@ checker's final bytes; no run of record exists on them yet.
 Revision 2 was not run again on the repaired gold. K2's notes sit in `.scratch/g4c/g4d-k2-notes.md` (gl2
 handles no `webglcontextlost`: an item of the unit's contract).
 
+## Production unit rows (owed by the g4d unit)
+
+What C0 leaves unmeasured (k3u `Unmeasured`, named on every C0 verdict line by `K3_UNMEASURED`) and the spike review's
+leads, each a contract row of the g4d production unit, graded where its one arm makes a submitted-geometry witness feasible:
+
+| id | row | why C0 cannot grade it |
+|---|---|---|
+| U1 | caps ≤ 0.45 px (Q17) | the cap sits under the head's tip; a full 1 CSS px overrun to the target's rim is refused at DPR 3 alone (k3u `## Cap firing`) |
+| U2 | the continuous centreline/contour maximum ≤ 0.25 px (Q17) | the slab centre bound is a per-slab mean over 8 CSS px |
+| U3 | one fan assignment per pair across a cell's cameras (Q4) | per-pair pins and marginal intersections prove no joint assignment; spike witness = a source read (both adapters compute bends from the model and line membership at view preparation) |
+| U4 | no comment or commit claims a MIN/MAX blend joins coverages as a union (R33-1) | gl2 r3's MIN/MAX = max(a, b); r2 vs r3 is decided by C0 of record |
+| U5 | a DPR-only change rebuilds both backings; gl2 recovers from a lost context (R33-3) | the ResizeObserver sees no CSS size change; K2 runs a static profile |
+
 ## Red witnesses (g4h)
 
 Holding branch `wip/g4h-harness` (`.claude/rules/waves.md`); each red is its suite on a present-but-wrong

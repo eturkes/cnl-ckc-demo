@@ -464,7 +464,7 @@ const pairsOf = (lines) => {
  * @param {{ width: number, height: number }} image
  * @param {readonly { c: { x: number, y: number }, r: number, fill: string }[]} dots
  */
-const exemptOf = (sheet, image, dots) => {
+export const exemptOf = (sheet, image, dots) => {
   const mask = new Uint8Array(image.width * image.height);
   const lens = new Uint8Array(image.width * image.height);
   if (sheet !== null)
@@ -777,7 +777,7 @@ const command = async (h, scene, view, film = false) => {
  * @param {SceneHarness} h @param {NetworkScene} scene @param {View} view
  */
 export const sheetOf = async (h, scene, view) => {
-  const { box, camera, release } = await command(h, scene, view);
+  const { box, camera, release, rest: rested } = await command(h, scene, view);
   // The sheet stands for the predicted camera: a reference renderer anywhere else is no reference.
   const reported = await h.page.evaluate(() => window.budget.camera());
   if (reported === null || cameraGap(reported, camera) > 1e-6)

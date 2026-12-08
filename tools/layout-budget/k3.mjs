@@ -102,8 +102,9 @@ export const c0Verdict = (cases, unmixed) => {
 
 /**
  * k3u P7: one control read over its cell's clean cases (`beyondClean`). A control with no graded case, or a
- * graded case with no clean case of its name and phase, vouches for nothing: each is named in `vacuous`,
- * never read as passing — a legal positive would otherwise pass on no evidence at all.
+ * graded case without exactly one clean case of its name and phase, vouches for nothing: each is named in
+ * `vacuous`, never read as passing — a legal positive would otherwise pass on no evidence at all, and two
+ * clean cases leave the pairing arbitrary.
  *
  * @template {{ name: string, phase: number, faults: readonly string[], marks: ReadonlyMap<string, readonly number[]> }} C
  * @param {{ expect: string | null, cases: readonly C[] }} control  `expect` null = a legal positive
@@ -114,9 +115,11 @@ export const gradeControl = (control, cleans) => {
   const expect = control.expect === null ? null : new RegExp(control.expect, 'u');
   const vacuous = control.cases.length === 0 ? ['no graded case'] : [];
   const graded = control.cases.map((c) => {
-    const clean = cleans.find((k) => k.name === c.name && k.phase === c.phase);
-    if (clean === undefined) vacuous.push(`${c.name}@${String(c.phase)} has no clean case`);
-    return { c, fired: beyondClean(c, clean) };
+    const matches = cleans.filter((k) => k.name === c.name && k.phase === c.phase);
+    if (matches.length === 0) vacuous.push(`${c.name}@${String(c.phase)} has no clean case`);
+    if (matches.length > 1)
+      vacuous.push(`${c.name}@${String(c.phase)} has ${String(matches.length)} clean cases`);
+    return { c, fired: beyondClean(c, matches.length === 1 ? matches[0] : undefined) };
   });
   // A legal positive may add no fault; a planted one must be refused by its predicate.
   const missed = graded.filter(({ fired }) =>
@@ -140,7 +143,7 @@ export const K3_UNMEASURED = Object.freeze([
  * @param {{ failed: readonly { name: string, phase: number }[], capped: readonly { name: string }[] }} read  `c0Verdict`'s
  */
 export const c0Summary = (cases, read) =>
-  `${String(cases.length - read.failed.length)}/${String(cases.length)} cases within K3's bounds${read.failed.length === 0 ? '' : `; failing: ${read.failed.map((c) => `${c.name}@${String(c.phase)}`).join(', ')}`}`;
+  `${String(cases.length - read.failed.length - read.capped.length)}/${String(cases.length)} cases within K3's bounds${read.failed.length === 0 ? '' : `; failing: ${read.failed.map((c) => `${c.name}@${String(c.phase)}`).join(', ')}`}${read.capped.length === 0 ? '' : `; rest: capped (unresolved): ${read.capped.map((c) => c.name).join(', ')}`}; unmeasured: ${K3_UNMEASURED.join('; ')}`;
 
 /** K3's three canvases; with both themes, the six cells a qualification or a contender's pass needs. */
 export const FIDELITY_VIEWPORTS = /** @type {readonly [320, 375, 1152]} */ (
