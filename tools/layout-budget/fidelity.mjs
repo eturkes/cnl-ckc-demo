@@ -557,17 +557,67 @@ const RIM = (() => {
 })();
 
 /**
- * Every gold sample within `BAND_REACH` of (x, y) lies inside the grid's union. `depth` = a lower bound
- * on the union's depth at (x, y): a sample nearer than it is inside, since a distance moves 1 px a px.
+ * The gap search's smallest cell, half-size in device px. A gap it can miss holds no whole cell of that
+ * size, so it is under 2√2 / 2048 ≈ 0.0014 px wide: across a pixel it shifts an area-exact rasterizer's
+ * colour by under 0.002 of a step, half a code at 255 codes.
+ */
+export const GAP_FLOOR = 1 / 2048;
+
+/**
+ * Some point within `BOUNDS.band` of (x, y) lies outside the grid's union — the band's rule, which the
+ * gold lattice resolves only to its 1 / SAMPLES spacing: a gap between two primitives narrower than that,
+ * as where two fan lines converge, slips between its samples (k3u GI-10). A quadtree over the disc's
+ * square: a cell is done once its centre lies outside with an outside ball reaching the disc (a gap), its
+ * centre's depth bound covers its half-diagonal or `depth` (the bound at (x, y)) covers all of it
+ * (inside), or it reaches `GAP_FLOOR` undecided — read as covered, since primitives that only touch (a
+ * seam, no contour) leave every depth bound 0 along it, and the reader counts it (`floor`). Outside, the
+ * grid's distance is exact up to its reach of 1 px, and never long at a curve's cut corners.
  *
  * @param {ReturnType<typeof gridOf>} grid @param {number} x @param {number} y @param {number} depth
+ * @returns {'gap' | 'floor' | 'none'}
  */
-const coversRim = (grid, x, y, depth) => {
-  for (const o of RIM) {
-    if (o.r < depth) return true;
-    if (grid.sdf(x + o.x, y + o.y) > 0) return false;
+const gapWithin = (grid, x, y, depth) => {
+  const R = BOUNDS.band;
+  let floor = false;
+  const stack = [x, y, R];
+  while (stack.length > 0) {
+    const s = /** @type {number} */ (stack.pop());
+    const cy = /** @type {number} */ (stack.pop());
+    const cx = /** @type {number} */ (stack.pop());
+    const ax = Math.abs(cx - x);
+    const ay = Math.abs(cy - y);
+    if (Math.hypot(Math.max(ax - s, 0), Math.max(ay - s, 0)) > R) continue;
+    if (Math.hypot(ax + s, ay + s) < depth) continue;
+    const d = grid.sdf(cx, cy);
+    if (d > 0 && Math.hypot(ax, ay) - Math.min(d, 1) < R) return 'gap';
+    if (-d >= s * Math.SQRT2) continue;
+    if (s <= GAP_FLOOR) {
+      floor = true;
+      continue;
+    }
+    const h = s / 2;
+    stack.push(cx - h, cy - h, h, cx + h, cy - h, h, cx - h, cy + h, h, cx + h, cy + h, h);
   }
-  return true;
+  return floor ? 'floor' : 'none';
+};
+
+/**
+ * How the union's rim reads around (x, y): `rim` = a gold sample within `BAND_REACH` lies outside it,
+ * `gap` = none does but `gapWithin` finds a point within 1 px outside it, `floor` = neither, with a cell
+ * left undecided at `GAP_FLOOR`, `solid` = neither and every cell decided. `depth` = a
+ * lower bound on the union's depth at (x, y): a sample nearer than it is inside, since a distance moves
+ * 1 px a px.
+ *
+ * @param {ReturnType<typeof gridOf>} grid @param {number} x @param {number} y @param {number} depth
+ * @returns {'rim' | 'gap' | 'floor' | 'solid'}
+ */
+const rimOf = (grid, x, y, depth) => {
+  for (const o of RIM) {
+    if (o.r < depth) break;
+    if (grid.sdf(x + o.x, y + o.y) > 0) return 'rim';
+  }
+  const gap = gapWithin(grid, x, y, depth);
+  return gap === 'none' ? 'solid' : gap;
 };
 
 /**
@@ -577,12 +627,15 @@ const coversRim = (grid, x, y, depth) => {
  * A group's contour is its union's: a seam where two of its primitives touch or cross is no contour.
  * Outside a union its distance is exact (at a curve's cut corners up to 0.22 px short); inside, the
  * primitives' own distances read a lower bound on its depth, so a centre within 1 px of one inside is solid
- * exactly when every gold sample within `BAND_REACH` of it lies inside the union.
+ * exactly when every gold sample within `BAND_REACH` of it lies inside the union and no gap narrower
+ * than the lattice opens within 1 px of it (`gapWithin`).
  *
  * @param {number} width @param {number} height @param {Offset} offset @param {readonly Group[]} groups
+ * @param {{ gaps: number, floors: number }} [stats]  `gaps` counts the centres the lattice read solid that a
+ * gap puts in the band, `floors` the solid centres with a cell left undecided at `GAP_FLOOR`
  * @returns {Int16Array}
  */
-export const solidsOf = (width, height, offset, groups) => {
+export const solidsOf = (width, height, offset, groups, stats) => {
   const region = {
     left: offset.x,
     top: offset.y,
@@ -601,7 +654,14 @@ export const solidsOf = (width, height, offset, groups) => {
       for (const layer of layers) {
         const d = layer.grid.sdf(x, y);
         if (d > 1) continue;
-        want = d < -1 || (d <= 0 && coversRim(layer.grid, x, y, -d)) ? layer.index : -1;
+        if (d < -1) want = layer.index;
+        else if (d > 0) want = -1;
+        else {
+          const rim = rimOf(layer.grid, x, y, -d);
+          if (stats !== undefined && rim === 'gap') stats.gaps += 1;
+          if (stats !== undefined && rim === 'floor') stats.floors += 1;
+          want = rim === 'solid' || rim === 'floor' ? layer.index : -1;
+        }
         break;
       }
       out[py * width + px] = want;
@@ -692,7 +752,8 @@ export const standing = (image, colours, solids, exempt) => {
  * @param {Uint8Array} [exempt]  1 per image pixel graded elsewhere (label ink, unordered dot overlaps)
  */
 export const bandCheck = (image, offset, groups, bg, exempt) => {
-  const solids = solidsOf(image.width, image.height, offset, groups);
+  const stats = { gaps: 0, floors: 0 };
+  const solids = solidsOf(image.width, image.height, offset, groups, stats);
   const names = groups.map((g, k) => g.name ?? `group ${String(k)}`);
   let worst = 0;
   /** @type {{ x: number, y: number, want: string } | null} */
@@ -739,7 +800,18 @@ export const bandCheck = (image, offset, groups, bg, exempt) => {
         row.worst = Math.max(row.worst, error);
       }
     }
-  return { worst, worstAt, over, solid, first, off, keys, by };
+  return {
+    worst,
+    worstAt,
+    over,
+    solid,
+    gaps: stats.gaps,
+    floors: stats.floors,
+    first,
+    off,
+    keys,
+    by,
+  };
 };
 
 /**
