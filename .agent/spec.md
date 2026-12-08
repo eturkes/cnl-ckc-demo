@@ -696,9 +696,19 @@ variant alike.
   `stryker-regions.log`, reports `.scratch/g4c/reg/`). gl2 revision 2 passes C0 at 320 and 1152 and fails 7 of
   60 views at 375 by one blended pixel each; revision 3 (`90669a2`, coverage union) is under C0. State, numbers
   and the steps after the campaign: `.scratch/g4c/g4h-plan.md` part 15.
-  Next action: the region campaign's end → completeness against stage 1's 1,767 mutants, the survivor triage
-  (`mnt5-stryker.md` `## g4h`, review GI-4; missing cases on `wip/g4h-png-tests`, `c21cf67` so far: F32–F42; triage rows in `.scratch/g4c/g4h-triage.md`). FOUND 12-07 18:15: the gold drew a curve past its butt ends where its pieces are shorter than the half width (0.57 device px at DPR 3), which alone failed gl2 at 375; red F37 `9fab195`, fix `3d765fe` + `c21cf67` (also the reference GL rasterizer) on that branch ⇒ the harness bytes change, the qualification of record and every spike C0 are void and run again once the triage has settled the harness (`.scratch/g4c/g4h-plan.md` part 16, the arms +
-  select Stryker reruns; g4h's close
+  STATE 12-07 20:10: the region campaign ended (19 reports; with the three chunks whose dry run failed under
+  instrumentation, credited by narrowed runs on the final tree, every one of stage 1's 1,767 mutants is read).
+  Its triage added cases F43–F49 and two rows of the select suite on `wip/g4h-png-tests` (tip `808bfe0`) and
+  found a second fail-open: a solid pixel whose index held no colour read as matching (red F43 `c948820`, fix
+  `eca291d`). On the corrected gold both spikes pass the full C0 as leads (gl2 revision 3 and sigma: six cells,
+  60 of 60 each). The qualification runs since 19:55 from that worktree at `79e863b` (log
+  `.scratch/g4c/qual3.log`): it is the one of record while `tools/layout-budget.mjs` + `tools/layout-budget/`
+  stay as they are there. State, numbers and the list below in full: `.scratch/g4c/g4h-plan.md` part 17.
+  Next action: the curve-slab credit run's reading (`.scratch/g4c/stryker-cs2.json`), the mass case F50 and its
+  credit run, the readings of the kills by timeout; then the cherry-pick of that branch's case and fix commits
+  onto `wip/g4h-harness` (never the two skf commits), `mnt5-stryker.md` `## g4h` from
+  `.scratch/g4c/g4h-triage.md`, review GI-4, `g4d.md` (red witnesses F37 + F43, the base-green list, the new
+  qualification), the spikes' C0 + timed C2 of record on the final harness; g4h's close
   (claims seed, `waves.md`, cleanup, squash to main, `pnpm ci:gate g4h`, tick).
   Then g4d: grade the spikes (K2 + K3 C0 + K4
   C2 + K5), ≥ 3 `consultant`s + the advisor → `Decisions`, g4d's unit, g4c's pilot + campaign; then g5,
