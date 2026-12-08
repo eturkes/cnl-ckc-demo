@@ -112,10 +112,10 @@ export const c0Verdict = (cases, unmixed) => {
  */
 export const gradeControl = (control, cleans) => {
   const expect = control.expect === null ? null : new RegExp(control.expect, 'u');
-  /** @type {string[]} */
-  const vacuous = [];
+  const vacuous = control.cases.length === 0 ? ['no graded case'] : [];
   const graded = control.cases.map((c) => {
     const clean = cleans.find((k) => k.name === c.name && k.phase === c.phase);
+    if (clean === undefined) vacuous.push(`${c.name}@${String(c.phase)} has no clean case`);
     return { c, fired: beyondClean(c, clean) };
   });
   // A legal positive may add no fault; a planted one must be refused by its predicate.
@@ -140,7 +140,7 @@ export const K3_UNMEASURED = Object.freeze([
  * @param {{ failed: readonly { name: string, phase: number }[], capped: readonly { name: string }[] }} read  `c0Verdict`'s
  */
 export const c0Summary = (cases, read) =>
-  `${String(cases.length - read.failed.length - read.capped.length)}/${String(cases.length)} cases within K3's bounds${read.failed.length === 0 ? '' : `; failing: ${read.failed.map((c) => `${c.name}@${String(c.phase)}`).join(', ')}`}${read.capped.length === 0 ? '' : `; rest: capped (unresolved): ${read.capped.map((c) => c.name).join(', ')}`}; unmeasured: ${K3_UNMEASURED.join('; ')}`;
+  `${String(cases.length - read.failed.length)}/${String(cases.length)} cases within K3's bounds${read.failed.length === 0 ? '' : `; failing: ${read.failed.map((c) => `${c.name}@${String(c.phase)}`).join(', ')}`}`;
 
 /** K3's three canvases; with both themes, the six cells a qualification or a contender's pass needs. */
 export const FIDELITY_VIEWPORTS = /** @type {readonly [320, 375, 1152]} */ (
