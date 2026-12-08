@@ -1895,6 +1895,61 @@ describe('g4d K3 long lines and open fan slots (whole scenes)', () => {
     // beside the two background misses.
     expect(solidMisses(image, [BG], solid)).toBe(6);
   });
+
+  it('F44 fan evidence on hand-made solids: ink one expectation alone holds refutes the other; a band pixel and an exempt pixel decide nothing; four pixels refute in either order; a cycle leaves all standing', () => {
+    const [W, H, h] = [60, 24, 2.25];
+    const none = solidsOf(W, H, { x: 0, y: 0 }, []);
+    const edge = solidsOf(W, H, { x: 0, y: 0 }, [
+      {
+        colour: FG,
+        prims: [{ kind: 'stroke', a: { x: 6, y: 9.5 }, b: { x: 54, y: 9.5 }, h }],
+        name: 'edge',
+      },
+    ]);
+    const drawn = paint(W, H, [{ colour: FG, cover: hStroke(6, 54, 9.5, h) }]);
+    // One expectation holds a line, the other none: the capture decides between them, in either order.
+    expect(standing(drawn, [BG, FG], [none, edge])).toEqual([1]);
+    expect(standing(drawn, [BG, FG], [edge, none])).toEqual([0]);
+    expect(standing(paint(W, H, []), [BG, FG], [none, edge])).toEqual([0]);
+    expect(standing(paint(W, H, []), [BG, FG], [edge, none])).toEqual([1]);
+
+    /** A one-row capture of n pixels in one colour, and a one-row expectation. */
+    const row = (n: number, colour: number[]) => {
+      const image = paint(n, 1, []);
+      for (let p = 0; p < n; p++) colour.forEach((v, c) => (image.rgba[4 * p + c] = v));
+      return image;
+    };
+    const of = (...solid: number[]) => Int16Array.from(solid);
+    const [ink, blank] = [row(5, FG), row(5, BG)];
+    // Solid in one expectation, inside the other's band: nothing is decided, whatever the pixel shows.
+    for (const capture of [ink, blank]) {
+      expect(standing(capture, [BG, FG], [of(1, 1, 1, 1, 1), of(-1, -1, -1, -1, -1)])).toEqual([
+        0, 1,
+      ]);
+      expect(standing(capture, [BG, FG], [of(-1, -1, -1, -1, -1), of(0, 0, 0, 0, 0)])).toEqual([
+        0, 1,
+      ]);
+    }
+    // An exempt pixel (label ink) decides nothing: five differing pixels refute, four still do, three do not.
+    const pair = [of(1, 1, 1, 1, 1), of(0, 0, 0, 0, 0)];
+    expect(standing(ink, [BG, FG], pair)).toEqual([0]);
+    expect(standing(ink, [BG, FG], pair, Uint8Array.from([1, 0, 0, 0, 0]))).toEqual([0]);
+    expect(standing(ink, [BG, FG], pair, Uint8Array.from([1, 1, 0, 0, 0]))).toEqual([0, 1]);
+    expect(standing(ink, [BG, FG], pair, Uint8Array.from([1, 1, 1, 1, 1]))).toEqual([0, 1]);
+    // FAN_EVIDENCE binds alike whichever of the two comes first.
+    expect(standing(row(4, FG), [BG, FG], [of(1, 1, 1, 1), of(0, 0, 0, 0)])).toEqual([0]);
+    expect(standing(row(4, FG), [BG, FG], [of(0, 0, 0, 0), of(1, 1, 1, 1)])).toEqual([1]);
+    expect(standing(row(3, FG), [BG, FG], [of(1, 1, 1), of(0, 0, 0)])).toEqual([0, 1]);
+    expect(standing(row(3, FG), [BG, FG], [of(0, 0, 0), of(1, 1, 1)])).toEqual([0, 1]);
+    // Three expectations, each refuted by another on its own four pixels (a cycle): none is left, so all stand.
+    const cycle = [
+      of(1, 1, 1, 1, -1, -1, -1, -1, 0, 0, 0, 0),
+      of(0, 0, 0, 0, 1, 1, 1, 1, -1, -1, -1, -1),
+      of(-1, -1, -1, -1, 0, 0, 0, 0, 1, 1, 1, 1),
+    ];
+    expect(standing(row(12, FG), [BG, FG], cycle)).toEqual([0, 1, 2]);
+    expect(standing(row(12, FG), [BG, FG], cycle.slice(0, 2))).toEqual([0]);
+  });
 });
 
 type SceneArg = Parameters<typeof sceneCase>[1];

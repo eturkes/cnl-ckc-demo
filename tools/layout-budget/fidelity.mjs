@@ -570,14 +570,15 @@ export const solidsOf = (width, height, offset, groups) => {
 export const FAN_EVIDENCE = 4;
 
 /**
- * Whether pixel p reads its expected solid colour within `BOUNDS.band` codes.
+ * Whether pixel p reads its expected solid colour within `BOUNDS.band` codes. A solid whose index the
+ * colour table lacks never matches (`!(NaN <= band)`): an expectation nothing can confirm is a miss.
  *
  * @param {Image} image @param {readonly (readonly number[])[]} colours @param {number} p @param {number} want
  */
 const solidMatch = (image, colours, p, want) => {
   const colour = colours[want] ?? [];
   for (let c = 0; c < 3; c++)
-    if (Math.abs((image.rgba[4 * p + c] ?? 0) - (colour[c] ?? NaN)) > BOUNDS.band) return false;
+    if (!(Math.abs((image.rgba[4 * p + c] ?? 0) - (colour[c] ?? NaN)) <= BOUNDS.band)) return false;
   return true;
 };
 
