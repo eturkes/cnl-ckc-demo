@@ -4,10 +4,10 @@
 
 /**
  * Timed renderers: the shipped Canvas 2D adapter, the frozen Cytoscape adapter (g4c's pilot) and g4d's
- * two spikes — an own WebGL2 geometry layer (`gl2`) and sigma.js custom programs (`sigma`), each under
- * the shipped Canvas 2D label painter.
+ * three spikes — an own WebGL2 geometry layer (`gl2`), sigma.js custom programs (`sigma`) and the own
+ * layer with its Canvas 2D label sheet composited into WebGL (`gl2sheet`).
  */
-export const RENDERERS = /** @type {const} */ (['canvas', 'cytoscape', 'gl2', 'sigma']);
+export const RENDERERS = /** @type {const} */ (['canvas', 'cytoscape', 'gl2', 'sigma', 'gl2sheet']);
 /**
  * Every arm the page can load: the renderers plus three untimed fixtures — the two-layer page (g4i W3),
  * the Canvas 2D renderer with one planted defect (g4d K3's controls, `arm-faults.ts`) and an
