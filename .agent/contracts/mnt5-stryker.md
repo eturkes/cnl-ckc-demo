@@ -1336,3 +1336,276 @@ Survivors after G, ruled by MAIN alone (the non-author ruling rides consultant-1
 | K9 | k3-scene.mjs:644:36, 645:24 rest | ArrowFunction, EqualityOperator | the first paint read → `undefined`; `waited < 2000` → `<=` | survived ×2 | open: one more 300 ms window before the first comparison, or before the cap (2.1 → 2.4 s); the contract fixes a 2 s cap, not its window count |
 | K10 | k3.mjs:115:78 gradeControl | StringLiteral | `'u'` → `''` | survived | equivalent for every declared `expect`: ASCII patterns with no `\u{…}`, astral or case-fold difference |
 
+## k3u part 3
+
+Runs alone, `pnpm stryker` over `tests/layout-budget-fidelity.test.ts` (`.scratch/g4c/k3u2/stryker3/run.sh`, logs beside it):
+
+- **A** — `STRYKER_TESTNAME='GI-10'`, `STRYKER_MUTATE` = the new lines of `tools/layout-budget/fidelity.mjs` (`CHORD`, the piece
+  atom's parent, `gridOf` `near`, `solidMisses`, `stationary` … `gapReader`, `bandCheck`'s rescue lines and return
+  fields, `resolvedKeys`): Killed 217, Survived 146, NoCoverage 66, Timeout 29 (timeouts uncredited).
+- **B** — `STRYKER_TESTNAME='GI-10|P6|P7|k3u every C0'`, `STRYKER_MUTATE` = `tools/layout-budget/k3.mjs` `c0Verdict`,
+  `gradeControl`'s new lines, `bestGold`, `c0Summary`: Killed 125, Survived 7, NoCoverage 1.
+
+Every case these runs select was seen red (`k3u.md` `## Red witnesses`), so the credit stands without them. The
+survivors are leads for missing cases, unruled: k3u part 3b adds property cases against independent oracles —
+dense-sampled normals for `quadraticHolds` and `quadraticDepth`, a fine-grid outside search for `gapWithin`, a
+missed background solid (the `index > 0` survivor) — reruns A and B, and rules what survives with consultant-16.
+
+### A survivors
+
+| mutant | mutator | replacement | verdict |
+| --- | --- | --- | --- |
+| `tools/layout-budget/fidelity.mjs:524:98` | ArrayDeclaration | "[\"Stryker was here\"]" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:526:11` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:526:11` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:526:11` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:526:11` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:526:11` | EqualityOperator | "x > box.left - reach" | Survived |
+| `tools/layout-budget/fidelity.mjs:526:11` | LogicalOperator | "x >= box.left - reach && x <= box.right + reach && y >= box." | Survived |
+| `tools/layout-budget/fidelity.mjs:526:11` | LogicalOperator | "x >= box.left - reach && x <= box.right + reach \|\| y >= box." | Survived |
+| `tools/layout-budget/fidelity.mjs:526:11` | LogicalOperator | "x >= box.left - reach \|\| x <= box.right + reach" | Survived |
+| `tools/layout-budget/fidelity.mjs:527:11` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:527:11` | EqualityOperator | "x < box.right + reach" | Survived |
+| `tools/layout-budget/fidelity.mjs:528:11` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:528:11` | EqualityOperator | "y > box.top - reach" | Survived |
+| `tools/layout-budget/fidelity.mjs:529:11` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:529:11` | EqualityOperator | "y < box.bottom + reach" | Survived |
+| `tools/layout-budget/fidelity.mjs:658:32` | ObjectLiteral | "{}" | Survived |
+| `tools/layout-budget/fidelity.mjs:662:34` | ObjectLiteral | "{}" | Survived |
+| `tools/layout-budget/fidelity.mjs:665:18` | ArithmeticOperator | "at.x - image.width" | Survived |
+| `tools/layout-budget/fidelity.mjs:666:19` | ArithmeticOperator | "at.y - image.height" | Survived |
+| `tools/layout-budget/fidelity.mjs:669:19` | EqualityOperator | "p <= solid.length" | Survived |
+| `tools/layout-budget/fidelity.mjs:669:37` | UpdateOperator | "p--" | Timeout |
+| `tools/layout-budget/fidelity.mjs:670:30` | UnaryOperator | "+1" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:671:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:671:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:671:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:671:9` | EqualityOperator | "want <= 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:671:9` | LogicalOperator | "(want < 0 \|\| exempt?.[p] === 1) && solidMatch(image, colours" | Survived |
+| `tools/layout-budget/fidelity.mjs:671:9` | LogicalOperator | "want < 0 && exempt?.[p] === 1" | Survived |
+| `tools/layout-budget/fidelity.mjs:671:21` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:672:15` | ArithmeticOperator | "p % image.width - at.x" | Survived |
+| `tools/layout-budget/fidelity.mjs:672:15` | ArithmeticOperator | "p % image.width + at.x - 0.5" | Survived |
+| `tools/layout-budget/fidelity.mjs:672:16` | ArithmeticOperator | "p * image.width" | Survived |
+| `tools/layout-budget/fidelity.mjs:673:15` | ArithmeticOperator | "Math.floor(p / image.width) - at.y" | Survived |
+| `tools/layout-budget/fidelity.mjs:673:26` | ArithmeticOperator | "p * image.width" | Survived |
+| `tools/layout-budget/fidelity.mjs:674:27` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:674:27` | EqualityOperator | "want >= 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:674:39` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:674:45` | ArithmeticOperator | "want + 1" | Survived |
+| `tools/layout-budget/fidelity.mjs:732:14` | ArithmeticOperator | "q.a.x + 2 * q.c.x" | Survived |
+| `tools/layout-budget/fidelity.mjs:732:22` | ArithmeticOperator | "2 / q.c.x" | Survived |
+| `tools/layout-budget/fidelity.mjs:743:33` | ArithmeticOperator | "mx - 2 * t * ax + t * t * bx" | Survived |
+| `tools/layout-budget/fidelity.mjs:743:51` | ArithmeticOperator | "t / t" | Timeout |
+| `tools/layout-budget/fidelity.mjs:745:7` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:745:7` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:745:7` | EqualityOperator | "k3 === 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:745:17` | BlockStatement | "{}" | Survived |
+| `tools/layout-budget/fidelity.mjs:746:18` | ArithmeticOperator | "k2 * k2 + 3 * k1 * k3" | Survived |
+| `tools/layout-budget/fidelity.mjs:746:18` | ArithmeticOperator | "k2 / k2" | Survived |
+| `tools/layout-budget/fidelity.mjs:746:28` | ArithmeticOperator | "3 * k1 / k3" | Survived |
+| `tools/layout-budget/fidelity.mjs:746:28` | ArithmeticOperator | "3 / k1" | Survived |
+| `tools/layout-budget/fidelity.mjs:747:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:747:9` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:747:9` | EqualityOperator | "disc < 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:747:9` | EqualityOperator | "disc > 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:748:23` | ArrayDeclaration | "[]" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:748:24` | ArithmeticOperator | "(-k2 - Math.sqrt(disc)) * (3 * k3)" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:748:25` | ArithmeticOperator | "-k2 + Math.sqrt(disc)" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:748:25` | UnaryOperator | "+k2" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:748:51` | ArithmeticOperator | "3 / k3" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:748:60` | ArithmeticOperator | "(-k2 + Math.sqrt(disc)) * (3 * k3)" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:748:61` | ArithmeticOperator | "-k2 - Math.sqrt(disc)" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:748:61` | UnaryOperator | "+k2" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:748:87` | ArithmeticOperator | "3 / k3" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:749:13` | ConditionalExpression | "false" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:749:13` | ConditionalExpression | "true" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:749:13` | ConditionalExpression | "true" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:749:13` | EqualityOperator | "t <= 0" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:749:13` | EqualityOperator | "t >= 0" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:749:13` | LogicalOperator | "t > 0 \|\| t < 1" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:749:22` | ConditionalExpression | "true" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:749:22` | EqualityOperator | "t <= 1" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:749:22` | EqualityOperator | "t >= 1" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:749:29` | CallExpression | ";" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:14` | ConditionalExpression | "false" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:14` | ConditionalExpression | "true" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:14` | ConditionalExpression | "true" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:14` | ConditionalExpression | "true" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:14` | EqualityOperator | "k2 === 0" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:14` | LogicalOperator | "k2 !== 0 && -k1 / (2 * k2) > 0 \|\| -k1 / (2 * k2) < 1" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:14` | LogicalOperator | "k2 !== 0 \|\| -k1 / (2 * k2) > 0" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:26` | ArithmeticOperator | "-k1 * (2 * k2)" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:26` | ConditionalExpression | "true" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:26` | EqualityOperator | "-k1 / (2 * k2) <= 0" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:26` | EqualityOperator | "-k1 / (2 * k2) >= 0" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:26` | UnaryOperator | "+k1" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:33` | ArithmeticOperator | "2 / k2" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:48` | ArithmeticOperator | "-k1 * (2 * k2)" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:48` | ConditionalExpression | "true" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:48` | EqualityOperator | "-k1 / (2 * k2) <= 1" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:48` | EqualityOperator | "-k1 / (2 * k2) >= 1" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:48` | UnaryOperator | "+k1" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:55` | ArithmeticOperator | "2 / k2" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:78` | ArithmeticOperator | "-k1 * (2 * k2)" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:78` | UnaryOperator | "+k1" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:750:85` | ArithmeticOperator | "2 / k2" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:751:3` | MethodExpression | "cuts" | Survived |
+| `tools/layout-budget/fidelity.mjs:751:13` | ArrowFunction | "() => undefined" | Survived |
+| `tools/layout-budget/fidelity.mjs:751:23` | ArithmeticOperator | "u + v" | Survived |
+| `tools/layout-budget/fidelity.mjs:753:17` | ArrayDeclaration | "[\"Stryker was here\"]" | Timeout |
+| `tools/layout-budget/fidelity.mjs:755:17` | ArrayDeclaration | "[\"Stryker was here\"]" | Timeout |
+| `tools/layout-budget/fidelity.mjs:756:25` | BlockStatement | "{}" | Survived |
+| `tools/layout-budget/fidelity.mjs:757:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:757:9` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:757:9` | EqualityOperator | "g(t) !== 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:757:21` | CallExpression | ";" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:758:10` | BlockStatement | "{}" | Survived |
+| `tools/layout-budget/fidelity.mjs:760:32` | ArithmeticOperator | "ax - t * bx" | Survived |
+| `tools/layout-budget/fidelity.mjs:760:37` | ArithmeticOperator | "t / bx" | Survived |
+| `tools/layout-budget/fidelity.mjs:760:45` | ArithmeticOperator | "ay - t * by" | Survived |
+| `tools/layout-budget/fidelity.mjs:760:50` | ArithmeticOperator | "t / by" | Survived |
+| `tools/layout-budget/fidelity.mjs:761:11` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:761:11` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:761:11` | EqualityOperator | "(speed === 0 ? off(t) : Math.abs(g(t)) / speed) < EDGE" | Survived |
+| `tools/layout-budget/fidelity.mjs:761:11` | EqualityOperator | "(speed === 0 ? off(t) : Math.abs(g(t)) / speed) > EDGE" | Survived |
+| `tools/layout-budget/fidelity.mjs:761:12` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:761:12` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:761:12` | EqualityOperator | "speed !== 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:761:35` | ArithmeticOperator | "Math.abs(g(t)) * speed" | Survived |
+| `tools/layout-budget/fidelity.mjs:761:68` | CallExpression | ";" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:764:19` | ArithmeticOperator | "i - 1" | Timeout |
+| `tools/layout-budget/fidelity.mjs:764:19` | EqualityOperator | "i + 1 <= cuts.length" | Timeout |
+| `tools/layout-budget/fidelity.mjs:764:40` | UpdateOperator | "i--" | Timeout |
+| `tools/layout-budget/fidelity.mjs:767:19` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:767:19` | EqualityOperator | "g(lo) <= 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:768:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:768:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:768:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:768:9` | LogicalOperator | "(below === g(hi) < 0 \|\| g(lo) === 0) && g(hi) === 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:768:9` | LogicalOperator | "below === g(hi) < 0 && g(lo) === 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:768:19` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:768:19` | EqualityOperator | "g(hi) <= 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:768:32` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:768:47` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:769:21` | EqualityOperator | "k <= 100" | Survived |
+| `tools/layout-budget/fidelity.mjs:769:30` | UpdateOperator | "k--" | Timeout |
+| `tools/layout-budget/fidelity.mjs:771:11` | EqualityOperator | "g(mid) <= 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:787:37` | BlockStatement | "{}" | Timeout |
+| `tools/layout-budget/fidelity.mjs:789:14` | MethodExpression | "touch.every(t => off(t) <= q.h + EDGE)" | Timeout |
+| `tools/layout-budget/fidelity.mjs:789:25` | ArrowFunction | "() => undefined" | Survived |
+| `tools/layout-budget/fidelity.mjs:789:32` | ConditionalExpression | "false" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:789:32` | ConditionalExpression | "true" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:789:32` | EqualityOperator | "off(t) < q.h + EDGE" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:789:32` | EqualityOperator | "off(t) > q.h + EDGE" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:789:42` | ArithmeticOperator | "q.h - EDGE" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:792:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:792:9` | ConditionalExpression | "true" | Timeout |
+| `tools/layout-budget/fidelity.mjs:792:9` | EqualityOperator | "d <= -EDGE" | Survived |
+| `tools/layout-budget/fidelity.mjs:792:9` | EqualityOperator | "d >= -EDGE" | Timeout |
+| `tools/layout-budget/fidelity.mjs:792:13` | UnaryOperator | "+EDGE" | Survived |
+| `tools/layout-budget/fidelity.mjs:792:27` | StringLiteral | "\"\"" | Survived |
+| `tools/layout-budget/fidelity.mjs:793:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:793:9` | ConditionalExpression | "true" | Timeout |
+| `tools/layout-budget/fidelity.mjs:793:9` | EqualityOperator | "d < EDGE" | Survived |
+| `tools/layout-budget/fidelity.mjs:793:9` | EqualityOperator | "d > EDGE" | Timeout |
+| `tools/layout-budget/fidelity.mjs:793:27` | BooleanLiteral | "false" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:795:17` | StringLiteral | "\"\"" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:795:26` | StringLiteral | "\"\"" | Timeout |
+| `tools/layout-budget/fidelity.mjs:805:37` | BlockStatement | "{}" | Timeout |
+| `tools/layout-budget/fidelity.mjs:807:16` | MethodExpression | "Math.max(off(0), off(1), ...roots.map(off), ...touch.map(off" | Timeout |
+| `tools/layout-budget/fidelity.mjs:809:59` | ArrayDeclaration | "[]" | Survived |
+| `tools/layout-budget/fidelity.mjs:812:7` | BlockStatement | "{}" | Survived |
+| `tools/layout-budget/fidelity.mjs:814:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:814:9` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:814:9` | EqualityOperator | "cut === null" | Survived |
+| `tools/layout-budget/fidelity.mjs:814:47` | UnaryOperator | "+((x - cut.x) * cut.ux + (y - cut.y) * cut.uy)" | Timeout |
+| `tools/layout-budget/fidelity.mjs:814:49` | ArithmeticOperator | "(x - cut.x) * cut.ux - (y - cut.y) * cut.uy" | Survived |
+| `tools/layout-budget/fidelity.mjs:814:49` | ArithmeticOperator | "(x - cut.x) / cut.ux" | Survived |
+| `tools/layout-budget/fidelity.mjs:814:50` | ArithmeticOperator | "x + cut.x" | Timeout |
+| `tools/layout-budget/fidelity.mjs:814:72` | ArithmeticOperator | "(y - cut.y) / cut.uy" | Survived |
+| `tools/layout-budget/fidelity.mjs:814:73` | ArithmeticOperator | "y + cut.y" | Survived |
+| `tools/layout-budget/fidelity.mjs:828:41` | ConditionalExpression | "false" | Timeout |
+| `tools/layout-budget/fidelity.mjs:828:69` | StringLiteral | "\"\"" | Timeout |
+| `tools/layout-budget/fidelity.mjs:828:77` | EqualityOperator | "sdf(p, x, y) >= EDGE" | Survived |
+| `tools/layout-budget/fidelity.mjs:839:36` | ConditionalExpression | "false" | Timeout |
+| `tools/layout-budget/fidelity.mjs:839:47` | StringLiteral | "\"\"" | Timeout |
+| `tools/layout-budget/fidelity.mjs:839:83` | UnaryOperator | "+sdf(p, x, y)" | Timeout |
+| `tools/layout-budget/fidelity.mjs:870:26` | ArithmeticOperator | "-grid.sdf(x, y) + CHORD" | Survived |
+| `tools/layout-budget/fidelity.mjs:870:26` | UnaryOperator | "+grid.sdf(x, y)" | Survived |
+| `tools/layout-budget/fidelity.mjs:871:26` | StringLiteral | "\"\"" | Survived |
+| `tools/layout-budget/fidelity.mjs:874:37` | AssignmentOperator | "i -= 3" | Timeout |
+| `tools/layout-budget/fidelity.mjs:875:9` | ConditionalExpression | "false" | Timeout |
+| `tools/layout-budget/fidelity.mjs:875:9` | EqualityOperator | "i > 3 * GAP_BUDGET" | Survived |
+| `tools/layout-budget/fidelity.mjs:879:25` | ArithmeticOperator | "cx + x" | Survived |
+| `tools/layout-budget/fidelity.mjs:881:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:881:9` | EqualityOperator | "Math.hypot(Math.max(ax - s, 0), Math.max(ay - s, 0)) >= R" | Survived |
+| `tools/layout-budget/fidelity.mjs:881:20` | MethodExpression | "Math.min(ax - s, 0)" | Survived |
+| `tools/layout-budget/fidelity.mjs:881:29` | ArithmeticOperator | "ax + s" | Survived |
+| `tools/layout-budget/fidelity.mjs:881:41` | MethodExpression | "Math.min(ay - s, 0)" | Survived |
+| `tools/layout-budget/fidelity.mjs:881:50` | ArithmeticOperator | "ay + s" | Survived |
+| `tools/layout-budget/fidelity.mjs:882:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:882:9` | EqualityOperator | "Math.hypot(ax + s, ay + s) <= depth" | Survived |
+| `tools/layout-budget/fidelity.mjs:882:20` | ArithmeticOperator | "ax - s" | Survived |
+| `tools/layout-budget/fidelity.mjs:884:9` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:884:9` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:884:9` | EqualityOperator | "d >= -CHORD" | Survived |
+| `tools/layout-budget/fidelity.mjs:884:9` | LogicalOperator | "d > -CHORD \|\| Math.hypot(ax, ay) <= R" | Survived |
+| `tools/layout-budget/fidelity.mjs:884:23` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:884:23` | EqualityOperator | "Math.hypot(ax, ay) < R" | Survived |
+| `tools/layout-budget/fidelity.mjs:886:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:886:9` | ConditionalExpression | "false" | Timeout |
+| `tools/layout-budget/fidelity.mjs:886:9` | EqualityOperator | "-d - CHORD > reach" | Survived |
+| `tools/layout-budget/fidelity.mjs:886:9` | LogicalOperator | "-d - CHORD >= reach && exactDepth(grid, cx, cy) >= reach" | Timeout |
+| `tools/layout-budget/fidelity.mjs:886:9` | UnaryOperator | "+d" | Survived |
+| `tools/layout-budget/fidelity.mjs:886:32` | ConditionalExpression | "false" | Timeout |
+| `tools/layout-budget/fidelity.mjs:886:32` | EqualityOperator | "exactDepth(grid, cx, cy) > reach" | Survived |
+| `tools/layout-budget/fidelity.mjs:887:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:887:9` | EqualityOperator | "s < GAP_FLOOR" | Survived |
+| `tools/layout-budget/fidelity.mjs:887:25` | BlockStatement | "{}" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:888:15` | BooleanLiteral | "false" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:892:16` | ArithmeticOperator | "cx + h" | Survived |
+| `tools/layout-budget/fidelity.mjs:892:24` | ArithmeticOperator | "cy + h" | Survived |
+| `tools/layout-budget/fidelity.mjs:892:35` | ArithmeticOperator | "cx - h" | Survived |
+| `tools/layout-budget/fidelity.mjs:894:18` | StringLiteral | "\"\"" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:894:28` | StringLiteral | "\"\"" | Survived |
+| `tools/layout-budget/fidelity.mjs:909:9` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:910:21` | OptionalChaining | "groups[k].prims" | Survived |
+| `tools/layout-budget/fidelity.mjs:910:41` | ArrayDeclaration | "[\"Stryker was here\"]" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:911:7` | CallExpression | ";" | Survived |
+| `tools/layout-budget/fidelity.mjs:966:20` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:966:20` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:966:20` | EqualityOperator | "error >= BOUNDS.band" | Survived |
+| `tools/layout-budget/fidelity.mjs:966:20` | LogicalOperator | "error > BOUNDS.band \|\| index > 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:966:43` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:966:43` | EqualityOperator | "index >= 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:966:80` | StringLiteral | "\"\"" | Survived |
+| `tools/layout-budget/fidelity.mjs:974:13` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:974:13` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:974:13` | EqualityOperator | "index !== 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:975:15` | StringLiteral | "\"\"" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:976:16` | LogicalOperator | "names[index - 1] && 'background'" | Survived |
+| `tools/layout-budget/fidelity.mjs:976:22` | ArithmeticOperator | "index + 1" | Survived |
+| `tools/layout-budget/fidelity.mjs:976:36` | StringLiteral | "\"\"" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:1015:29` | ArrowFunction | "() => undefined" | Survived |
+| `tools/layout-budget/fidelity.mjs:1016:3` | ArrayDeclaration | "[]" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:1016:3` | MethodExpression | "[...band.keys]" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:1016:25` | ArrowFunction | "() => undefined" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:1016:39` | ConditionalExpression | "false" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:1016:39` | ConditionalExpression | "true" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:1016:39` | EqualityOperator | "want === 'unresolved'" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:1016:48` | StringLiteral | "\"\"" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:1016:66` | ArrowFunction | "() => undefined" | NoCoverage |
+
+### B survivors
+
+| mutant | mutator | replacement | verdict |
+| --- | --- | --- | --- |
+| `tools/layout-budget/k3.mjs:99:7` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/k3.mjs:99:18` | StringLiteral | "\"\"" | Survived |
+| `tools/layout-budget/k3.mjs:148:7` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/k3.mjs:150:31` | MethodExpression | "fired.some(f => f.startsWith('band unresolved: '))" | Survived |
+| `tools/layout-budget/k3.mjs:167:16` | ArrowFunction | "() => undefined" | Survived |
+| `tools/layout-budget/k3.mjs:167:23` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/k3.mjs:168:58` | ArithmeticOperator | "a.faults.length + b.faults.length" | NoCoverage |
+| `tools/layout-budget/k3.mjs:189:466` | StringLiteral | "\"\"" | Survived |

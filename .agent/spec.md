@@ -630,13 +630,13 @@ variant alike.
   the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit. Timed + fidelity
   runs = `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7`; refuses while the NVIDIA driver is loaded).
   Session 12-08 = the `claude` launcher (GPT lanes + advisor); roster `.scratch/agents/roster.md` (none running).
-  g5b `9d5bd23` green (run 47993210043, 20 jobs). k3u part 1 `6b54a56` green; part 2 (P5–P12 + the unmeasured
-  rows, `.agent/contracts/k3u.md` `## Part 2 landing`, reds `wip/k3u2-red` `9847adf`) = the commit after `9d5bd23`, its
-  gate `pnpm ci:gate k3u2`. BLOCKER for the requalification: glref fails part 1's union band at jointly covered pixels
-  (`k3u.md` `## Development cuts (part 2)`) → NEXT: read `tools/layout-budget/arm-glref.ts`'s blend path + classify the off
-  pixels from `--shots` (joint-only? over-composited?) → glref composites each paint group's union, or a `scientist` rules
-  on GI-6 (patch `wip/k3u-band-joint` `5665b04`) → one consultant-16 message with every survivor MAIN ruled alone
-  (`mnt5-stryker.md` `## k3u` + `## k3u part 2`, GI-9's g5 rows included) → requalify + C0 both arms on `:7` with
+  k3u part 2 `8c2a200` green (run 48015917598, 20 jobs). Part 3 (GI-10: glref composites each paint group's union;
+  the band waives a missed solid only on a gap of R6 within 1 px, an undecided one `unresolved`; `k3u.md` `## Part 3`,
+  ruled by scientist-9 r1 + r2, reds `wip/k3u3-red` `82ff691`) = the commit after `8c2a200`, its gate `pnpm ci:gate
+  k3u3`. NEXT: k3u part 3b (`mnt5-stryker.md` `## k3u part 3`: property cases against independent oracles, Stryker A + B
+  rerun; the fan-ranking rescue, ruled by MAIN alone, joins the batch) → one consultant-16 message with every survivor MAIN ruled alone
+  (`mnt5-stryker.md` `## k3u`, `## k3u part 2` + `## k3u part 3`, GI-9's g5 rows included) → requalify (a 1152 cell runs
+  well past 10 min: DPR 1's thin lines put most line pixels in the lattice's reach) + C0 both arms on `:7` with
   `--keep-traces` (spike tree `wip/g4d-spikes` `d509492` = sigma r2, rebased onto k3u's bytes) → C2 timed (host
   otherwise idle) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the advisor → `Decisions` → the g4d
   unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Worktrees, clean: `g4d-spikes`, `n5` = `wip/g5-page`.
@@ -679,7 +679,8 @@ variant alike.
   GI-5's missing cases F51–F55 + tester-15's blind suite; part 2 (ruled after scientist-8 r2) = P5–P12: delivery step
   by step, rest observed or capped (capped = unresolved), non-vacuous controls, K5's fixed order, P1's drawn-canvas
   set, colour gold from `src/app.css`, cut runs partial, overlapping dots; caps, the continuous 0.25 px bound and
-  cross-camera fan identity read `unmeasured` on every C0 verdict + become g4d unit contract rows; then one
+  cross-camera fan identity read `unmeasured` on every C0 verdict + become g4d unit contract rows; part 3 (GI-10) =
+  glref composites each paint group's union + the band waives a missed solid only on a gap of R6 (`## Part 3`); then one
   requalification (`--arm canvas` + `--arm glref`) on the panel display and the C0 of record on both spike arms.
 - [ ] g4d `kernel` WebGL geometry layer (user ruling): orientation first — a `researcher` per candidate
   (an own WebGL2 layer, sigma.js), the budget check for spikes (each spike implements the adapter

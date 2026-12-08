@@ -67,6 +67,7 @@ import {
   fidelityPartial,
   headReach,
   K3_UNMEASURED,
+  bestGold,
   c0Summary,
   c0Verdict,
   gradeControl,
@@ -4289,6 +4290,119 @@ describe('g4d K3 band on the union (k3u P1)', () => {
   });
 });
 
+// k3u GI-10: the band's rule is a visible contour within 1 px of R6's own shapes, which the gold lattice reads only
+// to 1/8 px and through the curves' chords — glref's 2-code misses where fan lines converge. A missed solid is
+// therefore waived exactly where a point outside R6's union lies within 1 px, kept where none does, and filed
+// `unresolved` where the gold cannot decide. Each expectation is the geometry's own.
+describe('g4d K3 band waives a miss only on a gap of R6 within 1 px (k3u GI-10)', () => {
+  const fg = [120, 131, 143];
+  const bg = [238, 241, 244];
+  const rect = (l: number, t: number, r: number, b: number) => ({
+    kind: 'polygon' as const,
+    p: [
+      { x: l, y: t },
+      { x: r, y: t },
+      { x: r, y: b },
+      { x: l, y: b },
+    ],
+  });
+  /** Two 20-px rectangles split by a gap `w` wide whose near edge lies `delta` px off (0.5, 0.5), turned by `theta` about it. */
+  const split = (delta: number, w: number, theta = 0) => {
+    const [c, s] = [Math.cos(theta), Math.sin(theta)];
+    const at = (u: number, v: number) => ({ x: 0.5 + u * c - v * s, y: 0.5 + u * s + v * c });
+    const box = (v0: number, v1: number) => ({
+      kind: 'polygon' as const,
+      p: [at(-10, v0), at(10, v0), at(10, v1), at(-10, v1)],
+    });
+    return [box(delta - 5, delta), box(delta + w, delta + w + 5)];
+  };
+  /** The one pixel (0, 0) of the group's union, read in `rgb`. */
+  const read = (prims: Parameters<typeof solidsOf>[3][number]['prims'], rgb = bg) =>
+    bandCheck(
+      { width: 1, height: 1, rgba: Uint8Array.from([...rgb, 255]) },
+      { x: 0, y: 0 },
+      [{ name: 'edge', colour: fg, prims }],
+      bg,
+    );
+  const verdict = (b: ReturnType<typeof read>) =>
+    b.gaps > 0 ? 'waived' : b.unresolved > 0 ? 'unresolved' : b.over > 0 ? 'fault' : 'clean';
+
+  it('F59 a missed solid with a 0.05 px gap between the lattice rows is waived 0.475 px off, a fault 1.005 px off', () => {
+    // Gold rows sit 0.4375 and 0.5625, then 0.9375 and 1.0625 px off the centre: neither gap holds one.
+    expect([verdict(read(split(0.475, 0.05))), verdict(read(split(1.005, 0.05)))]).toEqual([
+      'waived',
+      'fault',
+    ]);
+  });
+
+  it('F60 a missed solid is a fault exactly when no gap at least 0.004 px wide opens within 1 px', () => {
+    holds(
+      fc.property(
+        fc.double({ min: 0, max: 1.3, noNaN: true }).filter((d) => Math.abs(d - 1) > 1e-3),
+        fc.double({ min: 0.004, max: 0.12, noNaN: true }),
+        fc.double({ min: 0, max: 2 * Math.PI, noNaN: true }),
+        (delta, w, theta) => (read(split(delta, w, theta)).over === 0) === delta <= 1,
+      ),
+    );
+  });
+
+  it('F61 the search reaches 1 px, never BAND_REACH: a gap 0.95–0.99 px off waives the miss, one 1.01–1.05 px off leaves the fault', () => {
+    expect([verdict(read(split(0.95, 0.04))), verdict(read(split(1.01, 0.04)))]).toEqual([
+      'waived',
+      'fault',
+    ]);
+    // A slit whose edge lies exactly 1 px off opens beyond the closed disc: the miss stands.
+    expect(verdict(read(split(1, 0.025)))).toBe('fault');
+  });
+
+  // scientist-9 (.scratch/agents/scientist-9/seams.mjs): an R6-nominal half-slot curve at DPR 3 — 400 px chord, its
+  // middle 15 px off, h = 2.25 — beside a straight stroke as wide, 39 chord pieces.
+  const nominal = (mid: number, sign: number) =>
+    curveOf(
+      { x: -199.5, y: mid - sign * 15 },
+      { x: 0.5, y: mid + sign * 15 },
+      { x: 200.5, y: mid - sign * 15 },
+      2.25,
+    );
+  const straight = (top: number) => ({
+    kind: 'stroke' as const,
+    a: { x: -200, y: top - 2.25 },
+    b: { x: 201, y: top - 2.25 },
+    h: 2.25,
+  });
+
+  it("F62 where R6's curve and a straight stroke overlap across the disc, a 2-code miss stands though the chords open a gap", () => {
+    // True curve bottom ≤ 0.250375 over the disc, the straight's top 0.253; the chords put the bottom at 0.2599.
+    const prims = [nominal(2.5, -1), straight(0.253)];
+    expect([verdict(read(prims, fg)), verdict(read(prims, [122, 131, 143]))]).toEqual([
+      'clean',
+      'fault',
+    ]);
+  });
+
+  it('F63 a 0.005 px slit of R6 that the chords cover waives the miss', () => {
+    // True curve bottom 0.259 at the centre, the straight's top 0.254; the chords put the bottom at 0.2491.
+    expect(verdict(read([nominal(2.509, 1), straight(0.254)]))).toBe('waived');
+  });
+
+  it('F65 fan ranking counts a missed solid only where the band keeps it: a gap of R6 within 1 px drops it', () => {
+    const prims = split(0.475, 0.05);
+    const groups = [{ name: 'edge', colour: fg, prims }];
+    const image = { width: 1, height: 1, rgba: Uint8Array.from([...bg, 255]) };
+    const solid = solidsOf(1, 1, { x: 0, y: 0 }, groups);
+    expect([
+      solid[0],
+      solidMisses(image, [bg, fg], solid),
+      solidMisses(image, [bg, fg], solid, undefined, { offset: { x: 0, y: 0 }, groups }),
+    ]).toEqual([1, 1, 0]);
+  });
+
+  it('F64 a miss on the seam of two rectangles that only touch reads unresolved, never waived: no depth bound certifies a seam', () => {
+    const b = read([rect(-5, -5, 0.5, 5), rect(0.5, -5, 5, 5)]);
+    expect([verdict(b), b.gaps, Object.keys(b.by)]).toEqual(['unresolved', 0, ['unresolved']]);
+  });
+});
+
 describe('k3u P11 a cut run is partial', () => {
   const whole = { scenesOnly: false, theme: undefined, views: undefined, viewports: [] };
   it('P11 a viewport cut is a development run; the three viewports named or none named are whole', () => {
@@ -4758,25 +4872,54 @@ describe('k3u P6 a rest wait reports what it saw', () => {
       verdict: 'inconclusive',
       failed: [],
       capped: [cappedBad],
+      undecided: [],
     });
     expect(c0Verdict([cappedOk], 0).verdict).toBe('inconclusive');
     expect(c0Verdict([bad, cappedBad], 0)).toEqual({
       verdict: 'fail',
       failed: [bad],
       capped: [cappedBad],
+      undecided: [],
     });
     expect(c0Verdict([ok], 1).verdict).toBe('inconclusive');
   });
 
-  it('k3u every C0 verdict line names the failing, the unresolved and the three predicates C0 leaves unmeasured', () => {
+  it('GI-10 a case whose every fault is a band miss no gap decision settles is unresolved: the cell inconclusive unless a resolved case fails', () => {
+    const ok = { faults: [], rest: 'observed' as const };
+    const bad = { faults: ['band edge: 3 solid pixels off'], rest: 'observed' as const };
+    const open = { faults: ['band unresolved: 1 solid pixels off'], rest: 'observed' as const };
+    const mixed = {
+      faults: ['band unresolved: 1 solid pixels off', 'heads: 1 solid pixels off'],
+      rest: 'observed' as const,
+    };
+    expect(c0Verdict([ok, open], 0)).toEqual({
+      verdict: 'inconclusive',
+      failed: [],
+      capped: [],
+      undecided: [open],
+    });
+    expect(c0Verdict([bad, open], 0).verdict).toBe('fail');
+    expect(c0Verdict([mixed], 0)).toEqual({
+      verdict: 'fail',
+      failed: [mixed],
+      capped: [],
+      undecided: [],
+    });
+    expect(c0Summary([{}, {}, {}], { failed: [], capped: [], undecided: [{ name: 'fit' }] })).toBe(
+      `2/3 cases within K3's bounds; band unresolved: fit; unmeasured: ${K3_UNMEASURED.join('; ')}`,
+    );
+  });
+
+  it('k3u every C0 verdict line names the failing, the unresolved and the four predicates C0 leaves unmeasured', () => {
     const line = c0Summary([{}, {}, {}, {}], {
       failed: [{ name: 'fit', phase: 0 }],
       capped: [{ name: 'drag-held' }],
+      undecided: [],
     });
     expect(line).toBe(
-      "2/4 cases within K3's bounds; failing: fit@0; rest: capped (unresolved): drag-held; unmeasured: caps ≤ 0.45 px; the continuous centreline/contour maximum ≤ 0.25 px; one fan assignment per pair across a cell's cameras",
+      "2/4 cases within K3's bounds; failing: fit@0; rest: capped (unresolved): drag-held; unmeasured: caps ≤ 0.45 px; the continuous centreline/contour maximum ≤ 0.25 px; one fan assignment per pair across a cell's cameras; R6's band edge where the lattice and the curves' chords misplace it: a contour 1–1.088 px off or a slit only the chords open reads band, an edge they move past 1 px reads solid",
     );
-    expect(K3_UNMEASURED).toHaveLength(3);
+    expect(K3_UNMEASURED).toHaveLength(4);
     expect(
       c0Summary([{}, {}, {}, {}, {}], {
         failed: [
@@ -4784,11 +4927,12 @@ describe('k3u P6 a rest wait reports what it saw', () => {
           { name: 'h', phase: 0.5 },
         ],
         capped: [{ name: 'drag-held' }, { name: 'pinch-out-held' }],
+        undecided: [],
       }),
     ).toBe(
       `1/5 cases within K3's bounds; failing: fit@0, h@0.5; rest: capped (unresolved): drag-held, pinch-out-held; unmeasured: ${K3_UNMEASURED.join('; ')}`,
     );
-    expect(c0Summary([{}], { failed: [], capped: [] })).toBe(
+    expect(c0Summary([{}], { failed: [], capped: [], undecided: [] })).toBe(
       `1/1 cases within K3's bounds; unmeasured: ${K3_UNMEASURED.join('; ')}`,
     );
   });
@@ -4843,6 +4987,35 @@ describe('k3u P7 a control is never vacuous', () => {
       1,
       ['fit@0 has 2 clean cases'],
     ]);
+  });
+
+  it('GI-10 a band miss no gap decision settles neither refuses a plant nor fails a legal positive', () => {
+    const open = 'band unresolved: 1 solid pixels off by up to 2 codes';
+    const missed = (expect: string | null, faults: string[]) =>
+      gradeControl({ expect, cases: [planted(faults)] }, [clean]).missed.length;
+    expect([
+      missed('^band ', [open]),
+      missed('.', [open]),
+      missed(null, [open]),
+      missed('^band ', [open, 'band edge: 3 solid pixels']),
+    ]).toEqual([1, 1, 0, 0]);
+    // Nor does it pass a legal positive: that one vouches for nothing.
+    expect(gradeControl({ expect: null, cases: [planted([open])] }, [clean]).vacuous).toEqual([
+      'fit@0 adds only unresolved misses',
+    ]);
+  });
+
+  it('GI-10 a fan reads under an assignment unresolved misses alone refute before one a resolved fault refutes, in either order', () => {
+    const ok = { faults: [] };
+    const open = { faults: ['band unresolved: 1 solid pixels off'] };
+    const refuted = { faults: ['band edge: 1 solid pixels off'] };
+    const two = { faults: ['band edge: 1 solid pixels off', 'tip p: mass'] };
+    expect([
+      bestGold([refuted, open]),
+      bestGold([open, refuted]),
+      bestGold([two, refuted]),
+      bestGold([refuted, ok]),
+    ]).toEqual([open, open, refuted, ok]);
   });
 });
 

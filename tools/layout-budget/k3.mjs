@@ -14,6 +14,7 @@ import {
   legalFans,
   massFaults,
   massOf,
+  resolvedKeys,
   slabs,
   strokeFaults,
   syntheticScene,
@@ -82,21 +83,36 @@ export const PHASES = Object.freeze([0, 0.5, 0.25, 0.75]);
 /**
  * k3u P6: a candidate cell's C0 verdict. A scene whose rest wait hit its cap is unresolved, never a fail —
  * K3 admits an arm that redraws every frame, and its remedy is a spike revision — so its faults are set
- * apart and the cell reads inconclusive unless a resolved case fails.
+ * apart and the cell reads inconclusive unless a resolved case fails. A case whose every fault is a miss
+ * no gap decision settles (`band unresolved`, k3u GI-10) is set apart the same way (`undecided`).
  *
  * @template {{ faults: readonly string[], rest?: 'observed' | 'capped' }} C
  * @param {readonly C[]} cases
  * @param {number} unmixed  the mixing reads off their midpoint
- * @returns {{ verdict: 'pass' | 'fail' | 'inconclusive', failed: C[], capped: C[] }}
+ * @returns {{ verdict: 'pass' | 'fail' | 'inconclusive', failed: C[], capped: C[], undecided: C[] }}
  */
 export const c0Verdict = (cases, unmixed) => {
   const capped = cases.filter((c) => c.rest === 'capped');
-  const failed = cases.filter((c) => c.rest !== 'capped' && c.faults.length > 0);
+  // k3u GI-10: misses whose gap the gold cannot decide (`band unresolved`) leave their case unresolved.
+  const undecided = cases.filter(
+    (c) =>
+      c.rest !== 'capped' &&
+      c.faults.length > 0 &&
+      c.faults.every((f) => f.startsWith('band unresolved: ')),
+  );
+  const failed = cases.filter(
+    (c) => c.rest !== 'capped' && c.faults.length > 0 && !undecided.includes(c),
+  );
   return {
     verdict:
-      failed.length > 0 ? 'fail' : unmixed > 0 || capped.length > 0 ? 'inconclusive' : 'pass',
+      failed.length > 0
+        ? 'fail'
+        : unmixed > 0 || capped.length > 0 || undecided.length > 0
+          ? 'inconclusive'
+          : 'pass',
     failed,
     capped,
+    undecided,
   };
 };
 
@@ -121,11 +137,36 @@ export const gradeControl = (control, cleans) => {
       vacuous.push(`${c.name}@${String(c.phase)} has ${String(matches.length)} clean cases`);
     return { c, fired: beyondClean(c, matches.length === 1 ? matches[0] : undefined) };
   });
-  // A legal positive may add no fault; a planted one must be refused by its predicate.
-  const missed = graded.filter(({ fired }) =>
-    expect === null ? fired.length > 0 : !fired.some((f) => expect.test(f)),
-  );
+  // A legal positive may add no fault; a planted one must be refused by its predicate. A miss no gap
+  // decision settles (`band unresolved`, k3u GI-10) decides neither: it never refuses, never fails a positive.
+  const missed = graded.filter(({ fired }) => {
+    const decided = fired.filter((f) => !f.startsWith('band unresolved: '));
+    return expect === null ? decided.length > 0 : !decided.some((f) => expect.test(f));
+  });
+  // A legal positive whose only addition is such a miss is no pass either (`g4d-appraisal.md` Q2: ambiguous
+  // coverage is not a pass): it vouches for nothing.
+  if (expect === null)
+    for (const { c, fired } of graded)
+      if (fired.length > 0 && fired.every((f) => f.startsWith('band unresolved: ')))
+        vacuous.push(`${c.name}@${String(c.phase)} adds only unresolved misses`);
   return { graded, missed, vacuous };
+};
+
+/**
+ * The fan assignment a capture is read under: the first with no fault, else the one the fewest resolved
+ * faults refute, then the fewest faults — a miss no gap decision settles (`band unresolved`, k3u GI-10)
+ * never outranks a resolved fault, so the option order cannot decide between fail and inconclusive.
+ *
+ * @template {{ faults: readonly string[] }} G
+ * @param {readonly G[]} golds
+ */
+export const bestGold = (golds) => {
+  /** @param {G} g */
+  const decided = (g) => g.faults.filter((f) => !f.startsWith('band unresolved: ')).length;
+  return (
+    golds.find((g) => g.faults.length === 0) ??
+    [...golds].sort((a, b) => decided(a) - decided(b) || a.faults.length - b.faults.length)[0]
+  );
 };
 
 /** The C0 predicates no capture here measures (`.agent/contracts/k3u.md` `Unmeasured`): named on every verdict line. */
@@ -133,17 +174,19 @@ export const K3_UNMEASURED = Object.freeze([
   'caps ≤ 0.45 px',
   'the continuous centreline/contour maximum ≤ 0.25 px',
   "one fan assignment per pair across a cell's cameras",
+  "R6's band edge where the lattice and the curves' chords misplace it: a contour 1–1.088 px off or a slit only the chords open reads band, an edge they move past 1 px reads solid",
 ]);
 
 /**
  * A candidate cell's C0 verdict line: the cases within K3's bounds, those failing, those left unresolved
- * by a capped rest, then what C0 leaves unmeasured — so no pass reads as covering it.
+ * by a capped rest or by misses no gap decision settles, then what C0 leaves unmeasured — so no pass reads
+ * as covering it.
  *
  * @param {readonly unknown[]} cases
- * @param {{ failed: readonly { name: string, phase: number }[], capped: readonly { name: string }[] }} read  `c0Verdict`'s
+ * @param {{ failed: readonly { name: string, phase: number }[], capped: readonly { name: string }[], undecided: readonly { name: string }[] }} read  `c0Verdict`'s
  */
 export const c0Summary = (cases, read) =>
-  `${String(cases.length - read.failed.length - read.capped.length)}/${String(cases.length)} cases within K3's bounds${read.failed.length === 0 ? '' : `; failing: ${read.failed.map((c) => `${c.name}@${String(c.phase)}`).join(', ')}`}${read.capped.length === 0 ? '' : `; rest: capped (unresolved): ${read.capped.map((c) => c.name).join(', ')}`}; unmeasured: ${K3_UNMEASURED.join('; ')}`;
+  `${String(cases.length - read.failed.length - read.capped.length - read.undecided.length)}/${String(cases.length)} cases within K3's bounds${read.failed.length === 0 ? '' : `; failing: ${read.failed.map((c) => `${c.name}@${String(c.phase)}`).join(', ')}`}${read.capped.length === 0 ? '' : `; rest: capped (unresolved): ${read.capped.map((c) => c.name).join(', ')}`}${read.undecided.length === 0 ? '' : `; band unresolved: ${read.undecided.map((c) => c.name).join(', ')}`}; unmeasured: ${K3_UNMEASURED.join('; ')}`;
 
 /** K3's three canvases; with both themes, the six cells a qualification or a contender's pass needs. */
 export const FIDELITY_VIEWPORTS = /** @type {readonly [320, 375, 1152]} */ (
@@ -611,7 +654,7 @@ export const fanCase = async (h, kind, phase) => {
         faults.push(...massFaults(`tip ${end}`, m));
         // A wrong head shows first as solid pixels off inside its reach (at DPR 1 its mass can stay within
         // 10 %): the band's misses there are this tip's.
-        const near = offNear(band.keys.keys(), image.width, tip, headReach(dpr));
+        const near = offNear(resolvedKeys(band), image.width, tip, headReach(dpr));
         if (near.length > 0) {
           const fault = `tip ${end}: ${String(near.length)} solid pixels off in its head's reach`;
           faults.push(fault);
@@ -622,7 +665,7 @@ export const fanCase = async (h, kind, phase) => {
     return { reversed: fan.reverse, faults, measured, band, tips, marks };
   });
   const passing = golds.find((g) => g.faults.length === 0);
-  const best = passing ?? [...golds].sort((a, b) => a.faults.length - b.faults.length)[0];
+  const best = bestGold(golds);
   if (best === undefined) throw new Error('a fan with no legal assignment');
   return {
     name: kind,

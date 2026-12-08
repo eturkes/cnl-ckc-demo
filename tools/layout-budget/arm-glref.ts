@@ -1,13 +1,15 @@
 // Arm `glref` (g4d K3's GL positive, untimed): an independent WebGL2 rasterizer of the harness's own R6
-// expectation — a 7 × 7 sample grid offset from the grader's 8 × 8, so its antialiasing differs — on a
+// expectation — a 7 × 7 sample grid offset from the grader's 8 × 8, so its antialiasing differs, each
+// paint group's union composited once (the grader's groups: the lines with their heads, then one per dot
+// fill; a seam inside a group is no contour, k3u GI-6) — on a
 // live default framebuffer under a transparent Canvas 2D sibling on which the shipped renderer paints
 // its labels alone (K3c), both drawn in one callback. It must pass K3 as the Canvas 2D reference does:
 // what it proves is the two-layer capture path, the label checks and the grader's tolerance of other
 // AA, never a candidate's fidelity. `?fault=` plants one label defect (K3c's controls) or one gesture
 // preview (K3d's): labels left at their touch-down frame, or the geometry at half resolution, while a
 // pointer is down, or a cheaper frame at each pointer move that a full redraw replaces 80 ms after the
-// last one; or one GL-only defect (K3e's): a head never drawn, the geometry drawn into a
-// framebuffer nothing composites, coincident instances dropped.
+// last one; or one GL-only defect (K3e's): a head never drawn, the geometry composited into a
+// framebuffer nothing shows, coincident instances dropped.
 import type { NetworkCanvasView } from '../../src/network/canvas.ts';
 import { ANCHORS, METRICS } from '../../src/network/geometry.ts';
 import { mountFault } from './arm-faults.ts';
@@ -17,8 +19,8 @@ import { expectLine } from './fidelity.mjs';
  * K3c's label controls: a moved sheet, two labels painted in the other order, a label canvas composited
  * 1 device px aside. K3d's previews: `late-labels`, `half-res` (while a pointer is down), `preview` (no
  * heads) and `preview-res` (half resolution) at each pointer move. K3e's GL-only defects: `gpu-no-head`
- * (the head nearest the canvas centre is never drawn), `offscreen` (every primitive goes to a
- * framebuffer that is never resolved), `dedup` (an instance coinciding with an earlier one is dropped).
+ * (the head nearest the canvas centre is never drawn), `offscreen` (every group composites into a
+ * framebuffer nothing ever shows), `dedup` (an instance coinciding with an earlier one is dropped).
  */
 const GL_FAULTS = [
   'stale-labels',
@@ -44,18 +46,24 @@ void main() {
   gl_Position = vec4(corner.x / size.x * 2.0 - 1.0, 1.0 - corner.y / size.y * 2.0, 0.0, 1.0);
 }`;
 
+/** Samples a device pixel holds per axis; the shaders read it through `${GRID}`. */
+const GRID = 7;
+
+// The mask pass: each texel is one sample, GRID × GRID per device pixel at offsets
+// ((i + 0.37) / GRID, (j + 0.61) / GRID) from its top-left corner, set where any primitive of the group
+// covers it — a union, so two primitives' shared samples count once.
 // kind 0 = butt box a → b (half width h), 1 = triangle a b c, 2 = disk at a (radius h),
 // 3 = quadratic a (control c) b as 64 equal parametric pieces, round at the joints, butt at both ends:
 // within h of an end point nothing lies past that end's plane (a joint's round would, on pieces under h).
 const FRAGMENT = `#version 300 es
 precision highp float;
+precision highp int;
 uniform vec2 size;
 uniform int kind;
 uniform vec2 a;
 uniform vec2 b;
 uniform vec2 c;
 uniform float h;
-uniform vec3 colour;
 out vec4 outColour;
 float cross2(vec2 u, vec2 v) { return u.x * v.y - u.y * v.x; }
 bool box(vec2 p, vec2 s, vec2 e, float w, bool startCap, bool endCap) {
@@ -86,12 +94,30 @@ bool inside(vec2 p) {
   return false;
 }
 void main() {
-  vec2 corner = vec2(gl_FragCoord.x - 0.5, size.y - gl_FragCoord.y - 0.5);
-  int n = 0;
-  for (int i = 0; i < 7; i++)
-    for (int j = 0; j < 7; j++)
-      if (inside(corner + vec2((float(i) + 0.37) / 7.0, (float(j) + 0.61) / 7.0))) n += 1;
-  outColour = vec4(colour, float(n) / 49.0);
+  ivec2 texel = ivec2(gl_FragCoord.xy);
+  ivec2 pixel = texel / ${GRID};
+  ivec2 s = texel - pixel * ${GRID};
+  // Rows count up from the bottom: the pixel's top-down row is size.y - 1 - pixel.y, its sample row
+  // GRID - 1 - s.y.
+  vec2 corner = vec2(float(pixel.x), size.y - 1.0 - float(pixel.y));
+  vec2 p = corner + vec2((float(s.x) + 0.37) / float(${GRID}), (float(${GRID} - 1 - s.y) + 0.61) / float(${GRID}));
+  if (!inside(p)) discard;
+  outColour = vec4(1.0);
+}`;
+
+// The resolve pass: a device pixel's coverage = its samples set in the mask / GRID², composited once.
+const RESOLVE = `#version 300 es
+precision highp float;
+precision highp int;
+uniform highp sampler2D mask;
+uniform vec3 colour;
+out vec4 outColour;
+void main() {
+  ivec2 base = ivec2(gl_FragCoord.xy) * ${GRID};
+  float n = 0.0;
+  for (int i = 0; i < ${GRID}; i++)
+    for (int j = 0; j < ${GRID}; j++) n += texelFetch(mask, base + ivec2(i, j), 0).r;
+  outColour = vec4(colour, n / float(${GRID * GRID}));
 }`;
 
 type P = { x: number; y: number };
@@ -110,7 +136,7 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
   const geometryCanvas = document.createElement('canvas');
   geometryCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
   host.append(geometryCanvas);
-  const gl = geometryCanvas.getContext('webgl2', { antialias: false, stencil: true });
+  const gl = geometryCanvas.getContext('webgl2', { antialias: false });
   if (gl === null) throw new Error('glref: the geometry layer has no context');
   const shader = (type: number, source: string) => {
     const s = gl.createShader(type);
@@ -121,12 +147,19 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
       throw new Error(`glref: ${gl.getShaderInfoLog(s) ?? 'shader failed'}`);
     return s;
   };
-  const program = gl.createProgram();
-  gl.attachShader(program, shader(gl.VERTEX_SHADER, VERTEX));
-  gl.attachShader(program, shader(gl.FRAGMENT_SHADER, FRAGMENT));
-  gl.linkProgram(program);
-  if (gl.getProgramParameter(program, gl.LINK_STATUS) !== true)
-    throw new Error(`glref: ${gl.getProgramInfoLog(program) ?? 'link failed'}`);
+  /** Both programs read `corner` at location 0, so one vertex array serves them. */
+  const link = (fragment: string) => {
+    const program = gl.createProgram();
+    gl.attachShader(program, shader(gl.VERTEX_SHADER, VERTEX));
+    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fragment));
+    gl.bindAttribLocation(program, 0, 'corner');
+    gl.linkProgram(program);
+    if (gl.getProgramParameter(program, gl.LINK_STATUS) !== true)
+      throw new Error(`glref: ${gl.getProgramInfoLog(program) ?? 'link failed'}`);
+    return program;
+  };
+  const program = link(FRAGMENT);
+  const resolver = link(RESOLVE);
   const at = (name: string) => gl.getUniformLocation(program, name);
   const u = {
     size: at('size'),
@@ -135,15 +168,52 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
     b: at('b'),
     c: at('c'),
     h: at('h'),
-    colour: at('colour'),
+  };
+  const v = {
+    size: gl.getUniformLocation(resolver, 'size'),
+    mask: gl.getUniformLocation(resolver, 'mask'),
+    colour: gl.getUniformLocation(resolver, 'colour'),
   };
   const buffer = gl.createBuffer();
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-  const cornerAt = gl.getAttribLocation(program, 'corner');
-  gl.enableVertexAttribArray(cornerAt);
-  gl.vertexAttribPointer(cornerAt, 2, gl.FLOAT, false, 0, 0);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  /** The sample mask, GRID × the canvas each way: one R8 texel a sample. */
+  let mask: {
+    texture: WebGLTexture;
+    framebuffer: WebGLFramebuffer;
+    width: number;
+    height: number;
+  } | null = null;
+  const maskOf = (w: number, h: number) => {
+    if (mask !== null && mask.width === w && mask.height === h) return mask;
+    if (mask !== null) {
+      gl.deleteFramebuffer(mask.framebuffer);
+      gl.deleteTexture(mask.texture);
+    }
+    const dims = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array;
+    const limit = Math.min(
+      Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)),
+      dims[0] ?? 0,
+      dims[1] ?? 0,
+    );
+    if (w * GRID > limit || h * GRID > limit)
+      throw new Error(
+        `glref: a ${String(w)} × ${String(h)} canvas needs a ${String(w * GRID)} × ${String(h * GRID)} sample mask, past the GPU's ${String(limit)}`,
+      );
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.R8, w * GRID, h * GRID);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    const framebuffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    mask = { texture, framebuffer, width: w, height: h };
+    return mask;
+  };
 
   const probe = document.createElement('canvas').getContext('2d');
   /** A CSS colour token → [r, g, b] in 0…1, through the 2D context's own parser. */
@@ -271,6 +341,7 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
     // The camera is the painter's own: one camera for both layers, graded against the harness's prediction.
     const camera = painter.camera();
     const background = token('--surface-sunken');
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, geometryCanvas.width, geometryCanvas.height);
     gl.clearColor(background[0], background[1], background[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -338,14 +409,7 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
       heads.splice(nearest, 1);
     }
     if (fault === 'preview' && cheap) heads.length = 0;
-    gl.useProgram(program);
     gl.bindVertexArray(vao);
-    gl.enable(gl.BLEND);
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-    gl.enable(gl.STENCIL_TEST);
-    gl.stencilFunc(gl.EQUAL, 0, 0xff);
-    gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
-    gl.uniform2f(u.size, geometryCanvas.width, geometryCanvas.height);
     /** The quad(s) a primitive shades: one box, or one per curve piece (64, as the shader's loop). */
     const quads = (p: Prim): number[] => {
       const box = (points: P[], pad: number) => {
@@ -367,7 +431,7 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
         box([at(i / 64), at((i + 1) / 64)], p.h + 2),
       ).flat();
     };
-    const paint = (p: Prim, colour: [number, number, number]) => {
+    const rasterize = (p: Prim) => {
       const corners = quads(p);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(corners), gl.STREAM_DRAW);
       const [a = { x: 0, y: 0 }, b = { x: 0, y: 0 }, c = { x: 0, y: 0 }] =
@@ -383,9 +447,6 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
       gl.uniform2f(u.b, b.x, b.y);
       gl.uniform2f(u.c, c.x, c.y);
       gl.uniform1f(u.h, p.kind === 'disk' ? p.r : p.kind === 'polygon' ? 0 : p.h);
-      gl.uniform3f(u.colour, colour[0], colour[1], colour[2]);
-      // A curve's piece quads overlap: the stencil lets each pixel shade once, with the whole curve's coverage.
-      gl.clear(gl.STENCIL_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, corners.length / 2);
     };
     if (fault === 'offscreen') {
@@ -413,25 +474,73 @@ export const mount = (host: HTMLElement, onSelect: (id: string) => void) => {
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
         stray = { framebuffer, width: geometryCanvas.width, height: geometryCanvas.height };
       }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, stray.framebuffer);
     }
-    for (const p of strokes) paint(p, edge);
-    for (const p of heads) paint(p, edge);
+    const target = fault === 'offscreen' && stray !== null ? stray.framebuffer : null;
+    // Every fill the scene's classes name composites whether a dot carries it or not, so a frame's
+    // submission follows its instances alone (K3e's inventory).
+    const fills = [
+      ...new Set([
+        ...scene.network.classes.filter((c) => c.filled).map((c) => `--concept-${c.id}`),
+        '--concept-other',
+      ]),
+    ];
+    const dots = new Map(fills.map((f): [string, Prim[]] => [f, []]));
     for (const id of nodes.keys()) {
-      const n = { id };
-      const place = point(n.id);
+      const place = point(id);
       if (coincident(`${String(place.x)},${String(place.y)}`)) continue;
-      const cls = classOf.get(n.id) ?? null;
-      const fill = token(
-        cls !== null && filled.get(cls) === true ? `--concept-${cls}` : '--concept-other',
-      );
-      const at = point(n.id);
-      paint(
-        { kind: 'disk', c: { x: at.x * ratio, y: at.y * ratio }, r: radius(n.id) * ratio },
-        fill,
-      );
+      const cls = classOf.get(id) ?? null;
+      const fill =
+        cls !== null && filled.get(cls) === true ? `--concept-${cls}` : '--concept-other';
+      dots.get(fill)?.push({
+        kind: 'disk',
+        c: { x: place.x * ratio, y: place.y * ratio },
+        r: radius(id) * ratio,
+      });
     }
-    if (fault === 'offscreen') gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const groups = [
+      { colour: edge, prims: [...strokes, ...heads] },
+      ...fills.map((f) => ({ colour: token(f), prims: dots.get(f) ?? [] })),
+    ];
+    const sheet = maskOf(geometryCanvas.width, geometryCanvas.height);
+    const whole = new Float32Array([
+      0,
+      0,
+      geometryCanvas.width,
+      0,
+      0,
+      geometryCanvas.height,
+      0,
+      geometryCanvas.height,
+      geometryCanvas.width,
+      0,
+      geometryCanvas.width,
+      geometryCanvas.height,
+    ]);
+    for (const group of groups) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.framebuffer);
+      gl.viewport(0, 0, sheet.width * GRID, sheet.height * GRID);
+      gl.disable(gl.BLEND);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(program);
+      gl.uniform2f(u.size, geometryCanvas.width, geometryCanvas.height);
+      for (const p of group.prims) rasterize(p);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+      gl.viewport(0, 0, geometryCanvas.width, geometryCanvas.height);
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+      gl.useProgram(resolver);
+      gl.uniform2f(v.size, geometryCanvas.width, geometryCanvas.height);
+      gl.uniform1i(v.mask, 0);
+      gl.uniform3f(v.colour, group.colour[0], group.colour[1], group.colour[2]);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, sheet.texture);
+      gl.bufferData(gl.ARRAY_BUFFER, whole, gl.STREAM_DRAW);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      // Unbound before the next group's mask pass renders into the same texture.
+      gl.bindTexture(gl.TEXTURE_2D, null);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   };
   return {
     show: (next: NetworkCanvasView) => {

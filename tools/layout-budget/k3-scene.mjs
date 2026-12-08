@@ -19,6 +19,7 @@ import {
   massFaults,
   massOf,
   overlapCheck,
+  resolvedKeys,
   solidMisses,
   solidsOf,
   standing,
@@ -1136,14 +1137,15 @@ export const sceneCase = async (
       .flatMap(([, lines]) => lines.flatMap((x) => [x.line.stroke, x.line.head]))
       .filter(hits);
     const localDots = dotGroups.map((g) => ({ ...g, prims: g.prims.filter(hits) }));
-    const solids = options.map((fan) =>
-      solidsOf(local.width, local.height, { x: left, y: top }, [
-        {
-          colour: edge,
-          prims: [...rest, ...placed(p, fan).flatMap((x) => [x.line.stroke, x.line.head])],
-        },
-        ...localDots,
-      ]),
+    const optionGroups = options.map((fan) => [
+      {
+        colour: edge,
+        prims: [...rest, ...placed(p, fan).flatMap((x) => [x.line.stroke, x.line.head])],
+      },
+      ...localDots,
+    ]);
+    const solids = optionGroups.map((groups) =>
+      solidsOf(local.width, local.height, { x: left, y: top }, groups),
     );
     const texts = options.map((o) => JSON.stringify(o));
     const stood = standing(local, solidColours, solids, localExempt).map((k) => texts[k] ?? '');
@@ -1174,6 +1176,7 @@ export const sceneCase = async (
             solidColours,
             /** @type {Int16Array} */ (solids[k]),
             localExempt,
+            { offset: { x: left, y: top }, groups: optionGroups[k] ?? [] },
           ),
         };
       })
@@ -1241,7 +1244,7 @@ export const sceneCase = async (
     const subject = view.subject;
     const reach = headReach(dpr);
     for (const tip of read.tips) {
-      const near = offNear(band.keys.keys(), image.width, tip, reach);
+      const near = offNear(resolvedKeys(band), image.width, tip, reach);
       if (near.length > 0) {
         const fault = `${subject} tip: ${String(near.length)} solid pixels off in its head's reach`;
         faults.push(fault);
@@ -1353,8 +1356,8 @@ export const K3_LABEL_CONTROLS = Object.freeze({
  * the held page hides too, each replaced by a full redraw 80 ms after the last move: a frame without
  * heads (the response frame alone can name it), and one at half resolution (the premises read at that
  * draw). Two defects
- * of the GL path alone (`g4d-appraisal.md` Q1): the head nearest the canvas centre never drawn, and every
- * primitive drawn into a framebuffer that is never resolved.
+ * of the GL path alone (`g4d-appraisal.md` Q1): the head nearest the canvas centre never drawn, and the
+ * geometry composited into a framebuffer nothing shows.
  */
 export const K3_GL_CONTROLS = Object.freeze({
   'late-labels': { expect: /^labels sheet: /u, views: ['drag-held', 'pinch-out-held'] },

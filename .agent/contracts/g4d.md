@@ -217,6 +217,7 @@ leads, each a contract row of the g4d production unit, graded where its one arm 
 | U3 | one fan assignment per pair across a cell's cameras (Q4) | per-pair pins and marginal intersections prove no joint assignment; spike witness = a source read (both adapters compute bends from the model and line membership at view preparation) |
 | U4 | no comment or commit claims a MIN/MAX blend joins coverages as a union (R33-1) | gl2 r3's MIN/MAX = max(a, b); r2 vs r3 is decided by C0 of record |
 | U5 | a DPR-only change rebuilds both backings; gl2 recovers from a lost context (R33-3) | the ResizeObserver sees no CSS size change; K2 runs a static profile |
+| U6 | R6's band edge exactly: solid colour wherever R6's own shapes leave no contour within 1 px, and none graded where they do (k3u GI-10, scientist-9 r2) | the band's lattice reads R6 through 1/8 px samples and the curves' chords: a centre 1–1 + √2/16 px from a contour, or on a slit only the chords open, reads band (ungraded); a centre whose true edge the chords move past 1 px reads solid, and the miss rescue adjudicates a group's missed solids alone, never a missed background |
 
 ## Red witnesses (g4h)
 

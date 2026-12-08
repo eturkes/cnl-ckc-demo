@@ -172,6 +172,9 @@ const bezier = (a, c, b, t) => ({
   y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
 });
 
+/** How far a curve piece's chord may stray from the quadratic it stands for, device px (`curve`). */
+export const CHORD = 0.01;
+
 /**
  * A quadratic stroke = the union of the normal segments ±h along the curve, butt-capped at its two ends.
  * Held as equal parametric pieces, each chord within ‖a − 2c + b‖ / (4N²) ≤ 0.01 device px of the
@@ -185,7 +188,7 @@ const bezier = (a, c, b, t) => ({
  */
 export const curve = (a, c, b, h) => {
   const bend = Math.hypot(a.x - 2 * c.x + b.x, a.y - 2 * c.y + b.y);
-  const n = Math.max(1, Math.ceil(Math.sqrt(bend / 0.04)));
+  const n = Math.max(1, Math.ceil(Math.sqrt(bend / (4 * CHORD))));
   const at = Array.from({ length: n + 1 }, (_, k) => bezier(a, c, b, k / n));
   const cuts = [cutAt(a, c, b), cutAt(b, c, a)].filter((cut) => cut !== null);
   return {
@@ -445,14 +448,14 @@ const runBoxes = (a, b, h, region, pad) => {
  * whole primitive's (or piece's), so the cut changes no value.
  *
  * @param {Primitive} p @param {number} reach @param {Region} [region]
- * @returns {{ p: Primitive | { kind: 'piece', s: Piece }, box: Region }[]}
+ * @returns {{ p: Primitive | { kind: 'piece', s: Piece, of: Primitive }, box: Region }[]}
  */
 const atomsOf = (p, reach, region) => {
   if (p.kind === 'stroke')
     return runBoxes(p.a, p.b, p.h, region, p.h + reach).map((box) => ({ p, box }));
   if (p.kind === 'curve')
     return p.pieces.flatMap((s) => {
-      const piece = /** @type {const} */ ({ kind: 'piece', s });
+      const piece = /** @type {const} */ ({ kind: 'piece', s, of: p });
       return runBoxes(s.a, s.b, s.h, region, s.h + reach).map((box) => ({ p: piece, box }));
     });
   const box = bounds(p);
@@ -513,6 +516,20 @@ export const gridOf = (prims, reach, region) => {
         d = Math.min(d, atomSdf(p, x, y));
       }
       return d;
+    },
+    /** The primitives filed within the grid's reach of (x, y) — a curve for its pieces. @param {number} x @param {number} y @returns {Primitive[]} */
+    near: (x, y) => {
+      /** @type {Set<Primitive>} */
+      const out = new Set();
+      for (const { p, box } of cells.get(Math.floor(y / CELL) * 65536 + Math.floor(x / CELL)) ?? [])
+        if (
+          x >= box.left - reach &&
+          x <= box.right + reach &&
+          y >= box.top - reach &&
+          y <= box.bottom + reach
+        )
+          out.add(p.kind === 'piece' ? p.of : p);
+      return [...out];
     },
   };
 };
@@ -627,18 +644,35 @@ const solidMatch = (image, colours, p, want) => {
 
 /**
  * How many solid pixels of one expectation the capture misses (the band check's count, on a `solidsOf`
- * map already made): what ranks the expectations left `standing`, where none refutes another.
+ * map already made): what ranks the expectations left `standing`, where none refutes another. With
+ * `rescue`, a missed group solid counts only where `bandCheck` keeps it — no gap of R6 within 1 px (k3u
+ * GI-10), else a fan whose one-sample slit the lattice reads solid ties with the one the capture shows.
  *
  * @param {Image} image
  * @param {readonly (readonly number[])[]} colours  by solid index: background, then each group
  * @param {Int16Array} solid
  * @param {Uint8Array} [exempt]
+ * @param {{ offset: Offset, groups: readonly Group[] }} [rescue]  the expectation `solid` was made from
  */
-export const solidMisses = (image, colours, solid, exempt) => {
+export const solidMisses = (image, colours, solid, exempt, rescue) => {
+  const at = rescue?.offset ?? { x: 0, y: 0 };
+  const gapAt =
+    rescue === undefined
+      ? null
+      : gapReader(rescue.groups, {
+          left: at.x,
+          top: at.y,
+          right: at.x + image.width,
+          bottom: at.y + image.height,
+        });
   let misses = 0;
   for (let p = 0; p < solid.length; p++) {
     const want = solid[p] ?? -1;
-    if (want >= 0 && exempt?.[p] !== 1 && !solidMatch(image, colours, p, want)) misses += 1;
+    if (want < 0 || exempt?.[p] === 1 || solidMatch(image, colours, p, want)) continue;
+    const x = (p % image.width) + at.x + 0.5;
+    const y = Math.floor(p / image.width) + at.y + 0.5;
+    if (gapAt !== null && want > 0 && gapAt(want - 1, x, y) === 'gap') continue;
+    misses += 1;
   }
   return misses;
 };
@@ -680,6 +714,206 @@ export const standing = (image, colours, solids, exempt) => {
   return left.length > 0 ? left : all;
 };
 
+/** Within this many device px of deciding, a point reads neither inside nor outside a shape. */
+const EDGE = 1e-9;
+
+/**
+ * A quadratic stroke's stationary points for (x, y): the roots t ∈ [0, 1] of g(t) = (p − B(t))·B′(t) / 2,
+ * where |p − B(t)| is extreme. R6's curves are regular — a bent line's control point sits off its chord —
+ * so B′ never vanishes and each root is a normal through p. g is a cubic, so each root sits in one interval between the roots of g′
+ * (a sign change, bisected) or touches zero at one of them (`touch`: within `EDGE` of the tangent there).
+ *
+ * @param {{ a: Point, c: Point, b: Point }} q @param {number} x @param {number} y
+ * @returns {{ roots: number[], touch: number[], off: (t: number) => number }}
+ */
+const stationary = (q, x, y) => {
+  const ax = q.c.x - q.a.x;
+  const ay = q.c.y - q.a.y;
+  const bx = q.a.x - 2 * q.c.x + q.b.x;
+  const by = q.a.y - 2 * q.c.y + q.b.y;
+  const mx = x - q.a.x;
+  const my = y - q.a.y;
+  const k0 = mx * ax + my * ay;
+  const k1 = mx * bx + my * by - 2 * (ax * ax + ay * ay);
+  const k2 = -3 * (ax * bx + ay * by);
+  const k3 = -(bx * bx + by * by);
+  /** @param {number} t */
+  const g = (t) => k0 + t * (k1 + t * (k2 + t * k3));
+  /** @param {number} t */
+  const off = (t) => Math.hypot(mx - 2 * t * ax - t * t * bx, my - 2 * t * ay - t * t * by);
+  const cuts = [0, 1];
+  if (k3 !== 0) {
+    const disc = k2 * k2 - 3 * k1 * k3;
+    if (disc >= 0)
+      for (const t of [(-k2 - Math.sqrt(disc)) / (3 * k3), (-k2 + Math.sqrt(disc)) / (3 * k3)])
+        if (t > 0 && t < 1) cuts.push(t);
+  } else if (k2 !== 0 && -k1 / (2 * k2) > 0 && -k1 / (2 * k2) < 1) cuts.push(-k1 / (2 * k2));
+  cuts.sort((u, v) => u - v);
+  /** @type {number[]} */
+  const roots = [];
+  /** @type {number[]} */
+  const touch = [];
+  for (const t of cuts) {
+    if (g(t) === 0) roots.push(t);
+    else {
+      // g / |B′/2| is p's offset along the tangent at t.
+      const speed = Math.hypot(ax + t * bx, ay + t * by);
+      if ((speed === 0 ? off(t) : Math.abs(g(t)) / speed) <= EDGE) touch.push(t);
+    }
+  }
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    let lo = /** @type {number} */ (cuts[i]);
+    let hi = /** @type {number} */ (cuts[i + 1]);
+    const below = g(lo) < 0;
+    if (below === g(hi) < 0 || g(lo) === 0 || g(hi) === 0) continue;
+    for (let k = 0; k < 100; k++) {
+      const mid = (lo + hi) / 2;
+      if (g(mid) < 0 === below) lo = mid;
+      else hi = mid;
+    }
+    roots.push((lo + hi) / 2);
+  }
+  return { roots, touch, off };
+};
+
+/**
+ * Whether (x, y) lies in a quadratic stroke as R6 defines it — the union of the normal segments ±h along
+ * B(t), t ∈ [0, 1], butt at both ends — read from the quadratic itself, never its chords: inside exactly
+ * when a stationary point has |p − B(t)| ≤ h. `edge` = within `EDGE` of deciding.
+ *
+ * @param {{ a: Point, c: Point, b: Point, h: number }} q @param {number} x @param {number} y
+ * @returns {'in' | 'out' | 'edge'}
+ */
+const quadraticHolds = (q, x, y) => {
+  const { roots, touch, off } = stationary(q, x, y);
+  let edge = touch.some((t) => off(t) <= q.h + EDGE);
+  for (const t of roots) {
+    const d = off(t) - q.h;
+    if (d < -EDGE) return 'in';
+    if (d <= EDGE) edge = true;
+  }
+  return edge ? 'edge' : 'out';
+};
+
+/**
+ * A lower bound on (x, y)'s depth in a quadratic stroke as R6 defines it: within min(h − its distance to
+ * B, its depth inside both ends' planes) every point keeps an interior nearest point within h, so lies
+ * inside. ≤ 0 = no depth shown.
+ *
+ * @param {{ a: Point, c: Point, b: Point, h: number }} q @param {number} x @param {number} y
+ */
+const quadraticDepth = (q, x, y) => {
+  const { roots, touch, off } = stationary(q, x, y);
+  const near = Math.min(off(0), off(1), ...roots.map(off), ...touch.map(off));
+  let depth = q.h - near;
+  for (const [tip, control, far] of /** @type {const} */ ([
+    [q.a, q.c, q.b],
+    [q.b, q.c, q.a],
+  ])) {
+    const cut = cutAt(tip, control, far);
+    if (cut !== null) depth = Math.min(depth, -((x - cut.x) * cut.ux + (y - cut.y) * cut.uy));
+  }
+  return depth;
+};
+
+/**
+ * (x, y) lies outside every primitive the grid files near it, each read as R6 defines it: a curve by
+ * `quadraticHolds`, the rest by their exact distance; a point within `EDGE` of any of them is no witness.
+ *
+ * @param {ReturnType<typeof gridOf>} grid @param {number} x @param {number} y
+ */
+const exactOutside = (grid, x, y) =>
+  grid
+    .near(x, y)
+    .every((p) => (p.kind === 'curve' ? quadraticHolds(p, x, y) === 'out' : sdf(p, x, y) > EDGE));
+
+/**
+ * A lower bound on (x, y)'s depth in the union of R6's own shapes near it: a curve by `quadraticDepth`,
+ * the rest by their exact distance.
+ *
+ * @param {ReturnType<typeof gridOf>} grid @param {number} x @param {number} y
+ */
+const exactDepth = (grid, x, y) =>
+  Math.max(
+    -Infinity,
+    ...grid.near(x, y).map((p) => (p.kind === 'curve' ? quadraticDepth(p, x, y) : -sdf(p, x, y))),
+  );
+
+/**
+ * The gap search's smallest cell, half-size in device px: below it a cell is left undecided.
+ */
+export const GAP_FLOOR = 2 ** -20;
+
+/**
+ * The cells one miss's gap search may examine. Primitives that only touch leave a seam no depth bound
+ * certifies, about 2 cells a px of seam per level: past the budget the rest is undecided.
+ */
+export const GAP_BUDGET = 2 ** 16;
+
+/**
+ * Whether a point outside the union of R6's own shapes lies within `BOUNDS.band` of (x, y) — the band's
+ * rule, which the gold lattice reads only to its 1 / SAMPLES spacing and through the curves' chords (k3u
+ * GI-10). Asked of a solid centre the capture misses alone: a miss there is a fault exactly when no such
+ * point exists — in the closed disc, so a contour exactly 1 px off, whose outside opens beyond it, leaves
+ * the miss standing. A quadtree over the disc's square, breadth first, so a budget cut leaves every coarser
+ * cell examined: a cell centre within the disc whose chordal distance reads within `CHORD` of outside is
+ * tried against the exact shapes (`exactOutside`: `gap` on success); a cell whose centre's depth — the
+ * chordal one less `CHORD`, else `exactDepth` — covers its half-diagonal, or that lies within the
+ * centre's own depth, is inside; `GAP_FLOOR` or `GAP_BUDGET` leaves the rest `floor` (undecided),
+ * `none` = every cell decided inside.
+ *
+ * @param {ReturnType<typeof gridOf>} grid @param {number} x @param {number} y
+ * @returns {'gap' | 'none' | 'floor'}
+ */
+export const gapWithin = (grid, x, y) => {
+  const R = BOUNDS.band;
+  const depth = Math.max(-grid.sdf(x, y) - CHORD, exactDepth(grid, x, y));
+  if (depth >= R) return 'none';
+  let floor = false;
+  const queue = [x, y, R];
+  for (let i = 0; i < queue.length; i += 3) {
+    if (i >= 3 * GAP_BUDGET) return 'floor';
+    const cx = /** @type {number} */ (queue[i]);
+    const cy = /** @type {number} */ (queue[i + 1]);
+    const s = /** @type {number} */ (queue[i + 2]);
+    const ax = Math.abs(cx - x);
+    const ay = Math.abs(cy - y);
+    if (Math.hypot(Math.max(ax - s, 0), Math.max(ay - s, 0)) > R) continue;
+    if (Math.hypot(ax + s, ay + s) < depth) continue;
+    const d = grid.sdf(cx, cy);
+    if (d > -CHORD && Math.hypot(ax, ay) <= R && exactOutside(grid, cx, cy)) return 'gap';
+    const reach = s * Math.SQRT2;
+    if (-d - CHORD >= reach || exactDepth(grid, cx, cy) >= reach) continue;
+    if (s <= GAP_FLOOR) {
+      floor = true;
+      continue;
+    }
+    const h = s / 2;
+    queue.push(cx - h, cy - h, h, cx + h, cy - h, h, cx - h, cy + h, h, cx + h, cy + h, h);
+  }
+  return floor ? 'floor' : 'none';
+};
+
+/**
+ * `gapWithin` over a group list on one region: `(k, x, y)` asks group k's grid, each grid built at its first
+ * question.
+ *
+ * @param {readonly Group[]} groups @param {Region} region
+ */
+const gapReader = (groups, region) => {
+  /** @type {Map<number, ReturnType<typeof gridOf>>} */
+  const grids = new Map();
+  /** @param {number} k @param {number} x @param {number} y */
+  return (k, x, y) => {
+    let grid = grids.get(k);
+    if (grid === undefined) {
+      grid = gridOf(groups[k]?.prims ?? [], 1, region);
+      grids.set(k, grid);
+    }
+    return gapWithin(grid, x, y);
+  };
+};
+
 /**
  * Q2's solid check over a whole capture: every pixel whose centre lies farther than 1 device px from
  * each VISIBLE contour (groups in paint order, bottom first; a group covering the centre by more than
@@ -694,6 +928,14 @@ export const standing = (image, colours, solids, exempt) => {
 export const bandCheck = (image, offset, groups, bg, exempt) => {
   const solids = solidsOf(image.width, image.height, offset, groups);
   const names = groups.map((g, k) => g.name ?? `group ${String(k)}`);
+  const region = {
+    left: offset.x,
+    top: offset.y,
+    right: offset.x + image.width,
+    bottom: offset.y + image.height,
+  };
+  const gapAt = gapReader(groups, region);
+  let gaps = 0;
   let worst = 0;
   /** @type {{ x: number, y: number, want: string } | null} */
   let worstAt = null;
@@ -715,12 +957,24 @@ export const bandCheck = (image, offset, groups, bg, exempt) => {
       const index = solids[py * image.width + px] ?? -1;
       if (index < 0) continue;
       const want = index === 0 ? bg : (groups[index - 1]?.colour ?? bg);
-      const label = index === 0 ? 'background' : (names[index - 1] ?? 'background');
-      solid += 1;
       const i = 4 * (py * image.width + px);
       let error = 0;
       for (let c = 0; c < 3; c++)
         error = Math.max(error, Math.abs((image.rgba[i + c] ?? 0) - (want[c] ?? 0)));
+      // k3u GI-10: a group's missed solid stands only where no gap of R6's own shapes opens within 1 px;
+      // one it cannot decide is filed `unresolved`.
+      const read = error > BOUNDS.band && index > 0 ? gapAt(index - 1, x, y) : 'none';
+      if (read === 'gap') {
+        gaps += 1;
+        continue;
+      }
+      const label =
+        read === 'floor'
+          ? 'unresolved'
+          : index === 0
+            ? 'background'
+            : (names[index - 1] ?? 'background');
+      solid += 1;
       if (error > worst) {
         worst = error;
         worstAt = { x: px + offset.x, y: py + offset.y, want: label };
@@ -739,8 +993,27 @@ export const bandCheck = (image, offset, groups, bg, exempt) => {
         row.worst = Math.max(row.worst, error);
       }
     }
-  return { worst, worstAt, over, solid, first, off, keys, by };
+  return {
+    worst,
+    worstAt,
+    over,
+    solid,
+    gaps,
+    unresolved: by.unresolved?.n ?? 0,
+    first,
+    off,
+    keys,
+    by,
+  };
 };
+
+/**
+ * A band read's off pixels without those filed `unresolved`: the misses a tip's reach may claim.
+ *
+ * @param {ReturnType<typeof bandCheck>} band
+ */
+export const resolvedKeys = (band) =>
+  [...band.keys].filter(([, want]) => want !== 'unresolved').map(([key]) => key);
 
 /**
  * k3u P12 (scientist-8 D9b): an unordered overlap of differently filled dots admits any of its dots'

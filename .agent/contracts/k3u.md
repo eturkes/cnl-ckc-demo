@@ -127,6 +127,7 @@ logs `.scratch/g4c/k3u2/devcut/`.
   until either glref composites each paint group's union (the ruled contract kept; lean) or a non-author ruling amends
   GI-6. A band that leaves jointly covered pixels ungraded (`coversRimAlone`) is parked on `wip/k3u-band-joint`
   `5665b04`: it turns tester-15's three crossing/touching cases and F57 red, so it lands only under such a ruling.
+  Resolved by `## Part 3`: glref composites each group's union, and the band waives a miss only on a gap of R6.
 - `canvas 1152` and `glref 1152` not run: stopped to free `:7` for the discrimination.
 
 ## Dot overlaps
@@ -150,6 +151,47 @@ some views overlap → the some-allowed-foreground rule (P12), never a refusal o
 `heads`. So the 375 cell refuses a whole-gap overrun and the 320 and 1152 cells pass it: caps stay unmeasured (U1). The
 case pins the grader as it stands, base-green by design: a firing record, uncredited.
 
+## Part 3 (GI-10; ruled by scientist-9 r1 + r2, `.scratch/agents/scientist-9.md`, `scientist-9-r2.md`)
+
+- **glref composites each paint group's union** (`arm-glref.ts`; r1 S1 supported): each group — the lines with
+  their heads, then one per dot fill the scene's classes name, every one, so K3e's inventory deltas stay the
+  instances' — rasterizes into a 7 × 7-per-pixel R8 sample mask as a union, then one resolve composites it at alpha
+  n/49. Before, each primitive composited at its own coverage: two same-colour halves read ≈ 0.75 where the union
+  reads 1 (GI-10's 25–29 codes). The stencil retires; `offscreen` composites into a framebuffer nothing shows.
+- **The band waives a missed solid only on a gap of R6 within 1 px** (`fidelity.mjs` `gapWithin`, `stationary`,
+  `quadraticHolds`, `quadraticDepth`, `exactOutside`, `exactDepth`, `bandCheck`). The residue after the glref repair
+  was P1's recorded false solid — a sliver the 1/8-px lattice misses reads solid, "a correct renderer can then read
+  red there": at all 10 glref misses (375 light: zoom1-anchor 1 px, fan26-head 9, 2 codes) R6's union leaves a point
+  outside 0.10–0.48 px from the centre (r1 S4, an independent true-curve oracle). `solidsOf`, fan assignment and B1
+  stay as at `8c2a200`; `bandCheck` adjudicates each missed group solid alone — equivalent for the band's pass
+  (r2 R2): **waived** (`gaps`) on a point in the closed 1-px disc outside every shape near it read exactly (curves
+  from their stationary points, never the chords); **kept** on a certificate — each cell's depth bound (chordal less
+  `CHORD`, else `exactDepth`) covering its half-diagonal; else **unresolved** (`GAP_FLOOR` 2⁻²⁰ px, `GAP_BUDGET` 2¹⁶
+  cells, breadth first). An unresolved miss carries its own band label (off sets keep it), is no tip's
+  (`resolvedKeys`), leaves a case of nothing else `undecided` (`c0Verdict`: the cell inconclusive unless a resolved
+  case fails), never refuses a plant, and makes a legal positive that adds only it `VACUOUS` (`gradeControl`);
+  `bestGold` ranks a fan assignment by its resolved faults first. Scene lines print `<n> misses on a gap, <m>
+  unresolved`.
+- **Rejected first design** (r1 S2/S3/S5 overstated): a per-centre certificate inside `solidsOf`, read through the
+  chords — the chords open slits R6 closes (a true-solid +2 passed) and hide slits R6 opens; it also moved fan
+  tie-breaks and ran 14 min CPU-bound on the 1152 cell (DPR 1). The rescue on a whole 1152 fit view with all 66,395
+  group solids 2 codes off: `bandCheck` 3.6 s beside `solidsOf`'s 3.3 s (`.scratch/g4c/k3u2/glfix/worst.mjs`).
+- **Limits** (r2 R1/R4): a contour exactly 1 px off opens beyond the closed disc, so its miss stands (F61); R6's
+  curves are regular (B′ ≠ 0); shapes that only touch leave a seam no depth bound certifies → unresolved (F64, a
+  method pin, not an oracle). Inherited from part 1 and declared: `K3_UNMEASURED` "R6's band edge where the lattice
+  and the curves' chords misplace it…" (a contour 1–1.088 px off or a chord-only slit reads band; an edge the chords
+  move past 1 px reads solid, a background miss included), `.agent/contracts/g4d.md` U6.
+- **Fan ranking counts a miss as the band does** (`solidMisses` `rescue`, `gapReader`): glref 1152 light read 28/30 —
+  fan26-head 2 px and fan31-tail 1 px, 2 codes — where glref drew a mixed pair's other legal assignment. Under glref's
+  own assignment one of 49 samples falls in a slit the lattice reads solid, so both assignments tied at one miss and
+  option order chose (probe `.scratch/g4c/k3u2/glfix/glref-chords.mjs`). Ranked on the misses the band keeps, both
+  views pass, 6/6.
+- **Development runs** (`:7`, `--scenes-only`, light, this design): glref 375 fit, zoom1-anchor, fan26-head 7/7; glref
+  320 30/30, 0–12 misses on a gap a view, 0 unresolved; glref 1152 28/30 before the ranking fix, its two failing views
+  6/6 after. The 1152 cell runs 41 min (DPR 1 puts most line pixels in the lattice's reach). Canvas 1152 not run here.
+- **Cases** (`tests/layout-budget-fidelity.test.ts`): F59–F65; GI-10's `c0Verdict`, control and `bestGold` cases;
+  F56–F58, B1 and tester-15's blind suite unchanged and green.
+
 ## Red witnesses
 
 - P1: `wt/tester-15` `d13af31`, `pnpm exec vitest run tests/layout-budget-fidelity.blind.test.ts` → 3
@@ -172,3 +214,9 @@ case pins the grader as it stands, base-green by design: a firing record, uncred
     → 1 failed (`[ +0, [] ]` for `[ +0, [ 'fit@0 has 2 clean cases' ] ]`).
   - New pure code whose base has no such export (`themeGold`, the `c0Verdict` table rows past P6's, `gradeControl`'s sound
     rows, `downAt`, `overlapCheck`) takes its credit from `pnpm stryker` (`mnt5-stryker.md` `## k3u part 2`).
+- Part 3, `wip/k3u3-red`, from committed state in a worktree: `81f983f` (`8c2a200`'s grader with the GI-10 cases,
+  `bestGold` extracted with its ranking), `pnpm exec vitest run tests/layout-budget-fidelity.test.ts -t 'GI-10'` → 9
+  failed, 1 passed (F62, by design): F59 `['fault','fault']`, F60 shrunk `[0,0.004,0]`, F61, F63 `'fault'`, F64, F65
+  `[1,1,1]`, the `c0Verdict`, control `[0,0,1,0]` and `bestGold` cases, each an assertion; `4397d24` (+ the rejected
+  chord-only band), `-t 'F62'` → 1 failed, `['waived','waived']`. The glref repair's red = `devcut/glref-375.log`
+  (scenes 5/30, 25–29 codes; `## Development cuts (part 2)`).
