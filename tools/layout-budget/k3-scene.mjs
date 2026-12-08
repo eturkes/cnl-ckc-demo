@@ -23,7 +23,7 @@ import {
   solidsOf,
   standing,
 } from './fidelity.mjs';
-import { downAt, gestureCamera, responseFaults } from './k3-gesture.mjs';
+import { downAt, gestureCamera, pointersDown, responseFaults } from './k3-gesture.mjs';
 import { callFaults, compositeFaults, sheetFaults } from './k3-labels.mjs';
 import { headReach, lengthOf, offNear } from './k3.mjs';
 import { decodePng } from './png.mjs';
@@ -723,13 +723,8 @@ const command = async (h, scene, view, film = false) => {
       );
       // Each step is drawn before the next is sent: no two steps reach the page as one event.
       await page.evaluate(() => window.budget.settled());
-      // k3u P5: each step checked as it lands, the pointers left down at its points — a step lost between
-      // moves can still end on the script's last points.
-      const sent = await page.evaluate((reset) => window.budget.pointerLog(reset), false);
-      if (!downAt(sent, step.type === 'touchEnd' ? [] : step.points))
-        h.refuse(`input: step ${String(i)} was not delivered as commanded`);
       if (!filmed) continue;
-      const moves = sent.length;
+      const moves = (await page.evaluate((reset) => window.budget.pointerLog(reset), false)).length;
       // How soon a frame follows its move is a budget's question (B2), not this one's: half a second.
       await page
         .waitForFunction((n) => window.budget.filmedAt(n), moves, { timeout: 500 })
@@ -738,7 +733,19 @@ const command = async (h, scene, view, film = false) => {
       await page.evaluate((on) => window.budget.film(on), false);
     }
     const log = await page.evaluate((reset) => window.budget.pointerLog(reset), false);
+    // The browser names its pointers itself: the pointers left down are matched to the script's last
+    // points by place (0.01 CSS px).
+    const left = [...pointersDown(log).values()];
     const want = steps.at(-1)?.points ?? [];
+    const delivered =
+      left.length === want.length &&
+      want.every((p) => {
+        const i = left.findIndex((q) => Math.abs(q.x - p.x) <= 0.01 && Math.abs(q.y - p.y) <= 0.01);
+        if (i < 0) return false;
+        left.splice(i, 1);
+        return true;
+      });
+    if (!delivered) h.refuse('input: the touch script was not delivered as commanded');
     camera = gestureCamera(
       camera,
       commanded.kind === 'full'
@@ -1190,7 +1197,16 @@ export const sceneCase = async (
   );
   const marks = bandFaults(band);
   faults.push(...marks.keys());
-
+  const lens = overlapCheck(
+    image,
+    overlaps,
+    dots.map((d) => ({ c: d.c, r: d.r, colour: /** @type {number[]} */ (fills.get(d.fill)) })),
+  );
+  if (lens.keys.length > 0) {
+    const fault = `band dot overlaps: ${String(lens.keys.length)} solid pixels off by up to ${String(lens.worst)} codes, first at ${JSON.stringify(lens.first)}`;
+    faults.push(fault);
+    marks.set(fault, lens.keys);
+  }
   // A line or background miss inside any drawn head's reach is named as the heads': at DPR 1 a head holds
   // few solid pixels and a hub's other lines fill its tip window, so the subject's own tip can stay silent
   // where the heads around it do not.
@@ -1271,7 +1287,8 @@ export const sceneCase = async (
     repeat,
     band,
     marks,
-    off: new Set(band.keys.keys()),
+    off: new Set([...band.keys.keys(), ...lens.keys]),
+    overlaps: lens.graded,
     measured: read.measured,
     tips: read.tips.length,
     fans: Object.fromEntries(fans),
