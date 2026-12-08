@@ -91,10 +91,10 @@ export const PHASES = Object.freeze([0, 0.5, 0.25, 0.75]);
  */
 export const c0Verdict = (cases, unmixed) => {
   const capped = cases.filter((c) => c.rest === 'capped');
-  const failed = cases.filter((c) => c.rest !== 'capped' && c.faults.length > 0);
+  const failed = cases.filter((c) => c.faults.length > 0);
   return {
     verdict:
-      failed.length > 0 ? 'fail' : unmixed > 0 || capped.length > 0 ? 'inconclusive' : 'pass',
+      failed.length > 0 ? 'fail' : unmixed > 0 ? 'inconclusive' : 'pass',
     failed,
     capped,
   };
