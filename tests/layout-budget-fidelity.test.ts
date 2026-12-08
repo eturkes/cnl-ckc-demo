@@ -1400,6 +1400,10 @@ describe("g4d K3's control rule (scientist-7 S4)", () => {
     expect(beyondClean({ faults: [band], marks: new Map([[band, [7, 9]]]) }, clean)).toEqual([
       band,
     ]);
+    // Without its clean case a control fires nothing, metric or pixel.
+    expect(
+      beyondClean({ faults: [band, ...metric], marks: new Map([[band, [7, 9]]]) }, undefined),
+    ).toEqual([]);
   });
 });
 
