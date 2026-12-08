@@ -770,6 +770,24 @@ describe('g4d K3 curve slabs', () => {
               'clipped',
             ),
           ).toEqual([true]);
+      // On a curve too the slab's own end decides: a shallow curve whose slab ends (arc 64) 3.2 px from
+      // the right edge, every earlier point farther from it, is clipped; on an image 3 px wider it is not.
+      const [la, lc, lb] = [
+        { x: 10, y: 30 },
+        { x: 60, y: 20 },
+        { x: 110, y: 30 },
+      ];
+      const endX =
+        quad(la, lc, lb)
+          .walk()
+          .find((q) => q.s >= 64)?.at.x ?? 0;
+      const across = (p: Point) => ({ x: p.x + 76.8 - endX, y: p.y });
+      const lean = curveOf(across(la), across(lc), across(lb), h);
+      const last = { ...base, from: 40, to: 64 };
+      expect(flags(curveSlabs(paint(80, 60, []), zero, lean, [], last), 'clipped')).toEqual([true]);
+      expect(flags(curveSlabs(paint(83, 60, []), zero, lean, [], last), 'clipped')).toEqual([
+        false,
+      ]);
 
       // D. A bulge: an arch whose apex (y = 5) comes within the tube's reach of the top edge while the
       // slab's two ends lie well inside — clipped; the same arch on an image reaching 10 px higher is not.
