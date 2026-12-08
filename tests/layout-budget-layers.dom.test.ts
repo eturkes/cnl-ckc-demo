@@ -3,7 +3,7 @@
 // drew in one rAF callback, and names each per-run premise a page breaks. Fake contexts stand in for
 // Chromium's: P1 wraps whatever prototypes the window carries.
 import fc from 'fast-check';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { P1 } from '../tools/layout-budget/p1.mjs';
 import { holds } from './support/property';
@@ -481,5 +481,21 @@ describe('g4i W4 premises', () => {
     mount(['labels']);
     (document.querySelector('#canvas canvas') as HTMLCanvasElement).style.zIndex = '1';
     expect(premises()).toEqual([]);
+  });
+
+  it('D2 each canvas role is found once: two graph draws ask the DOM once per canvas', () => {
+    const closest = vi.spyOn(Element.prototype, 'closest');
+    try {
+      const { geometry, labels } = mount(['geometry', 'labels']);
+      for (let i = 0; i < 2; i += 1)
+        frame(() => {
+          geometry?.['drawArrays']?.();
+          labels?.['fillText']?.();
+        });
+      expect(marks(GEN)).toBe(2);
+      expect(closest.mock.calls.filter(([selector]) => selector === '#canvas')).toHaveLength(2);
+    } finally {
+      closest.mockRestore();
+    }
   });
 });

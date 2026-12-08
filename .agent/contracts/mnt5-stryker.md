@@ -915,12 +915,19 @@ re-walks the DOM per draw), 7 survived. MAIN's readings; the ruling by a non-aut
 | id | site | mutator | replacement | status | reading |
 | --- | --- | --- | --- | --- | --- |
 | Y1 | `tools/layout-budget/p1.mjs:14:14` | BooleanLiteral | `true` | survived | equivalent: every callback sets `tick = false` before it runs, so the initial value is never read |
-| Y2 | `tools/layout-budget/p1.mjs:33:9` | ConditionalExpression | `true` | survived | equivalent output: the cache is skipped and the place recomputed per call; it differs only for a canvas moved between the host and elsewhere while connected, which no renderer does — the cache serves cost (D2), not output |
+| Y2 | `tools/layout-budget/p1.mjs:33:9` | ConditionalExpression | `true` | survived → killed | specified (consultant-17, non-author): P1 finds each canvas's role once (`g4.md` P1, D2), so the per-call recomputation is a contract breach; `D2 each canvas role is found once` kills it (10 `#canvas` lookups for 2 frames, against 2) |
 | Y3 | `tools/layout-budget/p1.mjs:41:20` | ArrayDeclaration | `["Stryker was here"]` | survived | equivalent: a junk registry entry has no `canvas` or `context`; `placeOf(undefined)` is null and `some` never matches it, so every reader skips it |
 | Y4 | `tools/layout-budget/p1.mjs:112:126` | OptionalChaining | `context.getContextAttributes()` | survived | equivalent in Chromium: every 2D and WebGL context has the method |
 | Y5 | `tools/layout-budget/p1.mjs:116:11` | ConditionalExpression | `true` | survived | equivalent: a 2D context reports no `preserveDrawingBuffer`, so the layer test before it never decides |
 | Y6 | `tools/layout-budget/p1.mjs:136:22` | OptionalChaining | `geometry[0].parentElement` | survived | equivalent: the branch runs only with a geometry canvas present |
 | Y7 | `tools/layout-budget/p1.mjs:171:16` | EqualityOperator | `performance.now() <= until` | survived | equivalent within the clock's resolution: the spin lasts one tick longer |
+
+Non-author ruling (consultant-17, `.scratch/agents/consultant-17.md`, adopted): Y1, Y3, Y4, Y5 and Y6 equivalent, as read
+above. Y2 specified → its missing case added. Y7 = behaviour the contract leaves open: the spin must reach its planted
+duration and record its real length (`g4.md` B2 controls), never stop at the first clock reading past it, so one more
+clock quantum is admitted; recorded, no case. Lead beside Y2: a graph canvas moved out of the host while still
+connected keeps its cached role and stays in the gate, against W4 ("a layer whose canvas left the host leaves the
+gate") — a harness change, queued for k3u with its red-first case.
 
 ## g4h — the spike-check harness suites over `tools/layout-budget/`
 
@@ -1194,4 +1201,3 @@ states) over the `DemoController.supersessions` member, on `wip/n5-corpus-marks`
 pinned field-boundary case: `STRYKER_SUITE=tests/corpus-superseded.test.ts STRYKER_MUTATE=src/provenance/superseded.ts:64-65
 pnpm stryker` → 5 mutants, 4 killed, 1 survived: `superseded.ts:65:81` the `join('')` separator → any string —
 equivalent: length-prefixed fields decode one way whatever joins them.
-
