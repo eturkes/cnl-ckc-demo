@@ -684,14 +684,14 @@ variant alike.
   `.scratch/g4c/s7/run-c2.sh` runs C2 iff both exit 0 (`pnpm layout:budget --c2 gl2,sigma,gl2sheet --arm gl2` under
   `quiet-run.sh`, services frozen, idle host, no boost) into `.scratch/g4c/c2rec/`, else `c2: withheld` (Z2: an arm failing C0
   is ruled first). A refused or dead run → `gpu-run --status`, `gpu-run --off` once `sudo lsof /dev/nvidia*` is empty,
-  rerun the script (each refuses unless the harness bytes equal S7's). NEXT: the r6 C0s into `## Spike state` (+ k3u, k3s
-  ticked) → K5 → MAIN's ruling (U7 zoom cost + g5 part 2's per-line styles, `.scratch/g5/part2-draft.md`) → ≥ 3
+  rerun the script (each refuses unless the harness bytes equal S7's). NEXT: the r6 C0s into `## Spike state` → K5 → a
+  `scientist` on C2 + U7 (MAIN reruns U7's zoom cost) → MAIN's ruling (U7 zoom cost + g5 part 2's per-line styles, `.scratch/g5/part2-draft.md`) → ≥ 3
   `consultant`s + the advisor → `Decisions` → the g4d unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Spike +
   teammate branches land merged onto the template refresh, never exact-tree; holding branches `wt/builder-45` + `wt/builder-46`
   (merged into the spike tree) stay until the g4d unit lands. Other worktrees, clean: `g4d-spikes` (`wip/g4d-spikes`), `n5`
   (`wip/g5-page`), `builder-44` (`wt/builder-44` `8aaa3dc`), `builder-45`, `builder-46`. Owed by the user: the evidence-branch
   push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*` branch absent from `origin`).
-- [ ] k3u `kernel` K3 grader repairs before the C0 of record (`.agent/contracts/k3u.md`, review GI-4…GI-7), a grader
+- [x] e14c71c k3u `kernel` K3 grader repairs before the C0 of record (`.agent/contracts/k3u.md`, review GI-4…GI-7), a grader
   change in its own unit: part 1 = the band on each group's union (GI-6), P1's place cache following the DOM (GI-7),
   GI-5's missing cases F51–F55 + tester-15's blind suite; part 2 (ruled after scientist-8 r2) = P5–P12: delivery step
   by step, rest observed or capped (capped = unresolved), non-vacuous controls, K5's fixed order, P1's drawn-canvas
@@ -703,7 +703,7 @@ variant alike.
   legal positive: vouching only beside a settled ideal clean fan under a mirror witness, planted on glref on every
   canvas + on Canvas 2D at 1152, rosters on every control, refusals' corroboration reported (`## Part 5`); then one
   requalification (`--arm canvas` + `--arm glref`) on the panel display and the C0 of record on both spike arms.
-- [ ] k3s `kernel` one-surface label checker (user ruling 12-08; `.agent/contracts/g4d.md` `## Arm C` C-L1–C-L5 →
+- [x] e14c71c k3s `kernel` one-surface label checker (user ruling 12-08; `.agent/contracts/g4d.md` `## Arm C` C-L1–C-L5 →
   contract `.agent/contracts/k3s.md`), a grader change in its own unit before any spike C0 of record: the census-keyed
   one-surface branch, the page's upload/composite/tap record, the declared topology per arm, the response frame's own
   sheet, calls and G, the glsheet fixture + 29 sheet controls (scientist-11 A1–A8 + r2 ruled in rounds 2–3); reds
