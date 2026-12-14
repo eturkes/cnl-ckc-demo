@@ -48,6 +48,7 @@ export const labelComposite = (gl: WebGL2RenderingContext, sheet: HTMLCanvasElem
       }
       // Geometry leaves the viewport at the full backing, a default framebuffer and no bound VAO.
       gl.useProgram(program);
+      gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },

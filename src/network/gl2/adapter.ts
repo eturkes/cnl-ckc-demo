@@ -548,7 +548,6 @@ export const mount = (
         dots,
         opaqueRGB(ctx, nextPalette.base['--surface-sunken']),
         opaqueRGB(ctx, nextPalette.base['--graph-edge']),
-        ratio,
       );
       state = next;
       palette = nextPalette;

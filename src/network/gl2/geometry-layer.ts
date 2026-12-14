@@ -1,14 +1,9 @@
-import { dot, head, stroke } from './shaders.ts';
+import { edgeMesh, type Edge } from './edge-mesh.ts';
+import { dot, edge, present } from './shaders.ts';
+
+export type { Edge } from './edge-mesh.ts';
 
 type RGB = readonly [number, number, number];
-export type Edge = readonly [
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number,
-  rim: number,
-  bend: number,
-];
 export type Dot = readonly [x: number, y: number, radius: number, ...colour: RGB];
 
 export const opaqueRGB = (ctx: CanvasRenderingContext2D, value: string): RGB => {
@@ -68,47 +63,46 @@ export const linkProgram = (
   }
 };
 
-const programOf = (
-  gl: WebGL2RenderingContext,
-  name: string,
-  source: { vertex: string; fragment: string },
-) => {
-  const program = linkProgram(gl, name, source);
-  return {
-    program,
-    box: gl.getUniformLocation(program, 'box'),
-    pan: gl.getUniformLocation(program, 'pan'),
-    zoom: gl.getUniformLocation(program, 'zoom'),
-    dpr: gl.getUniformLocation(program, 'dpr'),
-    segments: gl.getUniformLocation(program, 'segments'),
-    colour: gl.getUniformLocation(program, 'colour'),
-    ground: gl.getUniformLocation(program, 'ground'),
-  };
+const DOT_SIDES = 64; // sagitta ≤ 0.033 device px at radius 9 CSS px and DPR 3
+const dotFan = () => {
+  const points = new Float32Array(2 * (DOT_SIDES + 2));
+  for (let i = 0; i <= DOT_SIDES; i++) {
+    const a = (2 * Math.PI * (i % DOT_SIDES)) / DOT_SIDES;
+    points[2 * (i + 1)] = Math.cos(a);
+    points[2 * (i + 1) + 1] = Math.sin(a);
+  }
+  return points;
 };
 
-interface Batch {
-  readonly segments: number;
-  readonly count: number;
-  readonly vao: WebGLVertexArrayObject;
-}
-
 export const geometryLayer = (gl: WebGL2RenderingContext) => {
-  const programs: ReturnType<typeof programOf>[] = [];
+  const programs: WebGLProgram[] = [];
   const buffers: WebGLBuffer[] = [];
   const arrays: WebGLVertexArrayObject[] = [];
+  const color = gl.createRenderbuffer();
+  const frame = gl.createFramebuffer();
+  const resolved = gl.createTexture();
+  const resolveFrame = gl.createFramebuffer();
   const destroy = () => {
-    for (const { program } of programs) gl.deleteProgram(program);
+    for (const program of programs) gl.deleteProgram(program);
     for (const buffer of buffers) gl.deleteBuffer(buffer);
     for (const vao of arrays) gl.deleteVertexArray(vao);
+    gl.deleteRenderbuffer(color);
+    gl.deleteFramebuffer(frame);
+    gl.deleteFramebuffer(resolveFrame);
+    gl.deleteTexture(resolved);
   };
   const program = (name: string, source: { vertex: string; fragment: string }) => {
-    const item = programOf(gl, name, source);
+    const item = linkProgram(gl, name, source);
     programs.push(item);
-    return item;
+    return {
+      program: item,
+      box: gl.getUniformLocation(item, 'box'),
+      pan: gl.getUniformLocation(item, 'pan'),
+    };
   };
   const buffer = () => {
     const item = gl.createBuffer();
-    if (item === null) throw new Error('network GL: no instance buffer');
+    if (item === null) throw new Error('network GL: no vertex buffer');
     buffers.push(item);
     return item;
   };
@@ -116,88 +110,64 @@ export const geometryLayer = (gl: WebGL2RenderingContext) => {
     const item = gl.createVertexArray();
     if (item === null) throw new Error('network GL: no vertex array');
     arrays.push(item);
+    gl.bindVertexArray(item);
     return item;
   };
-  const stride = 6 * Float32Array.BYTES_PER_ELEMENT;
-  const bindInstances = (
-    items: WebGLBuffer,
-    array: WebGLVertexArrayObject,
-    tuple: readonly [number, number],
-    offset = 0,
-  ) => {
-    gl.bindVertexArray(array);
-    gl.bindBuffer(gl.ARRAY_BUFFER, items);
-    let byte = offset * stride;
-    tuple.forEach((size, i) => {
-      gl.enableVertexAttribArray(i);
-      gl.vertexAttribPointer(i, size, gl.FLOAT, false, stride, byte);
-      gl.vertexAttribDivisor(i, 1);
-      byte += size * Float32Array.BYTES_PER_ELEMENT;
-    });
+  const attribute = (i: number, size: number, stride = 0, offset = 0) => {
+    gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(i, size, gl.FLOAT, false, stride, offset);
   };
   try {
-    const strokes = program('strokes', stroke);
-    const heads = program('heads', head);
+    if (frame === null || color === null || resolved === null || resolveFrame === null)
+      throw new Error('network GL: no multisample target');
+    const multisamples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) as number);
+    if (multisamples < 2) throw new Error('network GL: no multisample raster');
+    const lines = program('edges', edge);
     const dots = program('dots', dot);
+    const lineColour = gl.getUniformLocation(lines.program, 'colour');
+    const dotZoom = gl.getUniformLocation(dots.program, 'zoom');
+    const presenter = program('present', present).program;
+    gl.useProgram(presenter);
+    gl.uniform1i(gl.getUniformLocation(presenter, 'resolved'), 1);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, resolved);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+    gl.activeTexture(gl.TEXTURE0);
+    const edgesVao = vao();
     const edgeBuffer = buffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, edgeBuffer);
+    attribute(0, 2);
+    const dotsVao = vao();
+    const disk = dotFan();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer());
+    gl.bufferData(gl.ARRAY_BUFFER, disk, gl.STATIC_DRAW);
+    attribute(0, 2);
     const dotBuffer = buffer();
-    const allEdges = vao();
-    const allDots = vao();
-    const buckets = new Map<number, WebGLVertexArrayObject>();
-    bindInstances(edgeBuffer, allEdges, [4, 2]);
-    bindInstances(dotBuffer, allDots, [3, 3]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, dotBuffer);
+    const vec3 = 3 * Float32Array.BYTES_PER_ELEMENT;
+    attribute(1, 3, 2 * vec3);
+    attribute(2, 3, 2 * vec3, vec3);
+    gl.vertexAttribDivisor(1, 1);
+    gl.vertexAttribDivisor(2, 1);
     gl.bindVertexArray(null);
 
-    let batches: Batch[] = [];
-    let edgeCount = 0;
+    let edges: readonly Edge[] = [];
+    let vertices = 0;
     let dotCount = 0;
     let bg: RGB = [0, 0, 0];
-    let line: RGB = [0, 0, 0];
-    let ratio = 0;
-    let edges: readonly Edge[] = [];
-    const uploadEdges = (dpr: number) => {
-      const groups = new Map<number, Edge[]>();
-      for (const item of edges) {
-        // Quadratic centerline error <= |offset| / (2 N²) CSS px (Wang bound). Reserve the
-        // rest of the 0.25 device px contour allowance for ribbon approximation and float error.
-        const wanted = Math.max(1, Math.sqrt((Math.abs(item[5]) * dpr) / (2 * 0.0625)));
-        const segments = 2 ** Math.ceil(Math.log2(wanted));
-        const batch = groups.get(segments);
-        if (batch === undefined) groups.set(segments, [item]);
-        else batch.push(item);
-      }
-      const data = new Float32Array(edges.length * 6);
-      let offset = 0;
-      batches = [];
-      for (const [segments, group] of groups) {
-        let array = buckets.get(segments);
-        if (array === undefined) {
-          array = vao();
-          buckets.set(segments, array);
-        }
-        bindInstances(edgeBuffer, array, [4, 2], offset);
-        batches.push({ segments, count: group.length, vao: array });
-        for (const [i, item] of group.entries()) data.set(item, (offset + i) * 6);
-        offset += group.length;
-      }
-      gl.bindVertexArray(null);
-      gl.bindBuffer(gl.ARRAY_BUFFER, edgeBuffer);
-      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-      edgeCount = offset;
-      ratio = dpr;
-    };
+    let ink: RGB = [0, 0, 0];
+    let meshZoom = 0;
+    let meshRatio = 0;
+    let bufferWidth = 0;
+    let bufferHeight = 0;
     return {
-      setView(
-        nextEdges: readonly Edge[],
-        nextDots: readonly Dot[],
-        background: RGB,
-        strokeColour: RGB,
-        dpr: number,
-      ) {
+      setView(nextEdges: readonly Edge[], nextDots: readonly Dot[], background: RGB, stroke: RGB) {
         edges = nextEdges;
         bg = background;
-        line = strokeColour;
-        uploadEdges(dpr);
+        ink = stroke;
+        meshRatio = 0;
         const data = new Float32Array(nextDots.length * 6);
         for (const [i, item] of nextDots.entries()) data.set(item, i * 6);
         gl.bindBuffer(gl.ARRAY_BUFFER, dotBuffer);
@@ -208,46 +178,97 @@ export const geometryLayer = (gl: WebGL2RenderingContext) => {
         if (gl.isContextLost()) return false;
         const { drawingBufferWidth: width, drawingBufferHeight: height } = gl;
         if (width === 0 || height === 0) return false;
-        if (dpr !== ratio) uploadEdges(dpr);
+        // Only zoom changes screen-fixed stroke geometry; a pan moves both meshes by uniform alone.
+        if (zoom !== meshZoom || dpr !== meshRatio) {
+          const data = edgeMesh(edges, zoom, dpr);
+          gl.bindBuffer(gl.ARRAY_BUFFER, edgeBuffer);
+          gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+          vertices = data.length / 2;
+          meshZoom = zoom;
+          meshRatio = dpr;
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+        const resized = width !== bufferWidth || height !== bufferHeight;
+        if (resized) {
+          gl.bindRenderbuffer(gl.RENDERBUFFER, color);
+          gl.renderbufferStorageMultisample(gl.RENDERBUFFER, multisamples, gl.RGBA8, width, height);
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, color);
+          gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+          if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+            throw new Error('network GL: incomplete multisample target');
+          gl.activeTexture(gl.TEXTURE1);
+          gl.bindTexture(gl.TEXTURE_2D, resolved);
+          gl.texImage2D(
+            gl.TEXTURE_2D,
+            0,
+            gl.RGBA8,
+            width,
+            height,
+            0,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            null,
+          );
+          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, resolveFrame);
+          gl.framebufferTexture2D(
+            gl.DRAW_FRAMEBUFFER,
+            gl.COLOR_ATTACHMENT0,
+            gl.TEXTURE_2D,
+            resolved,
+            0,
+          );
+          if (gl.checkFramebufferStatus(gl.DRAW_FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE)
+            throw new Error('network GL: incomplete resolve target');
+          gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, frame);
+          bufferWidth = width;
+          bufferHeight = height;
+        }
         gl.viewport(0, 0, width, height);
         gl.clearColor(...bg, 1);
         gl.clear(gl.COLOR_BUFFER_BIT);
-        gl.enable(gl.BLEND);
-        gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        // Strokes and heads share one colour over the cleared ground: where that colour is ordered against
-        // the ground channel by channel, MIN or MAX joins their coverages as a union, as one Canvas path
-        // would. Mixed tokens fall back to alpha blends.
-        const lighter = line.every((channel, i) => channel >= (bg[i] ?? 0));
-        const darker = line.every((channel, i) => channel <= (bg[i] ?? 0));
-        const union = lighter || darker;
-        const use = (item: typeof strokes, joined = false) => {
+        // Replacing an opaque sample with the same ink is idempotent. Later fills replace earlier
+        // fills only at samples they cover; the resolve runs after every group has drawn.
+        gl.disable(gl.BLEND);
+        gl.disable(gl.DITHER);
+        const use = (item: typeof lines, array: WebGLVertexArrayObject) => {
           gl.useProgram(item.program);
+          gl.bindVertexArray(array);
           gl.uniform2f(item.box, width / dpr, height / dpr);
           gl.uniform2f(item.pan, pan.x, pan.y);
-          gl.uniform1f(item.zoom, zoom);
-          gl.uniform1f(item.dpr, dpr);
-          gl.uniform3f(item.colour, ...line);
-          gl.uniform4f(item.ground, ...bg, joined ? 1 : 0);
         };
-        if (union) gl.blendEquation(lighter ? gl.MAX : gl.MIN);
-        use(strokes, union);
-        for (const batch of batches) {
-          gl.bindVertexArray(batch.vao);
-          gl.uniform1i(strokes.segments, batch.segments);
-          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * (batch.segments + 3), batch.count);
+        if (vertices !== 0) {
+          use(lines, edgesVao);
+          gl.uniform3f(lineColour, ...ink);
+          gl.drawArrays(gl.TRIANGLES, 0, vertices);
         }
-        if (edgeCount !== 0) {
-          use(heads, union);
-          gl.bindVertexArray(allEdges);
-          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, edgeCount);
-        }
-        gl.blendEquation(gl.FUNC_ADD);
         if (dotCount !== 0) {
-          use(dots);
-          gl.bindVertexArray(allDots);
-          gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, dotCount);
+          use(dots, dotsVao);
+          gl.uniform1f(dotZoom, zoom);
+          gl.drawArraysInstanced(gl.TRIANGLE_FAN, 0, disk.length / 2, dotCount);
         }
         gl.bindVertexArray(null);
+        gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, resolveFrame);
+        gl.blitFramebuffer(
+          0,
+          0,
+          width,
+          height,
+          0,
+          0,
+          width,
+          height,
+          gl.COLOR_BUFFER_BIT,
+          gl.NEAREST,
+        );
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, resolved);
+        gl.useProgram(presenter);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.activeTexture(gl.TEXTURE0);
+        if (resized && gl.getError() !== gl.NO_ERROR)
+          throw new Error('network GL: multisample resolve failed');
         return true;
       },
       destroy,
