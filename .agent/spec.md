@@ -663,7 +663,7 @@ variant alike.
 - [x] 5239b43 cig gate defect: `pnpm ci:gate` rerun on an unchanged commit watched that commit's earlier red run — its run
   lookup listed runs by branch + commit before GitHub listed the new push's run. Fix: the runs listed before the
   push are excluded. Accept: `tests/ci-gate.test.ts` "a rerun of an unchanged commit …", seen red.
-- [ ] msel gate defect (researcher-9 lead): two `tools/mutants.mjs` checks selected test names the re-pinned
+- [x] 4e75298 msel gate defect (researcher-9 lead): two `tools/mutants.mjs` checks selected test names the re-pinned
   figures had renamed (`records 28 negated folds` → 13, `records the 67 shortcuts …` → 54), so `pnpm mutate` refused
   both at baseline (`selects no test on the pristine tree`, exit 2). Fix: the two names. Accept: both mutants killed
   (`pnpm mutate 'inv graph-condition-merges'`, `… 'inv graph-shortcut-justification'` → 1/1 each); the in-gate selector
