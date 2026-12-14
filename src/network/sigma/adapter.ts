@@ -16,7 +16,7 @@ import {
   type Frame,
   type Size,
 } from '../geometry.ts';
-import { dotProgram, edgeProgram, type Geometry, type RGB, type Slice } from './programs.ts';
+import { geometryProgram, type Geometry, type RGB, type Slice } from './programs.ts';
 
 export { NETWORK_FONT };
 
@@ -345,7 +345,7 @@ export const mount = (
   const draw = () => {
     frame = 0;
     if (prepared === null || !fontReady || width === 0 || height === 0) return;
-    slice = { camera: camera(), width, height, ratio, graph: prepared.geometry };
+    slice = { camera: camera(), ratio, graph: prepared.geometry };
     if (renderer === null) {
       // Sigma's constructor renders immediately; use an empty graph until all layers exist.
       renderer = new Sigma(new MultiDirectedGraph<NodeData, EdgeData>(), stage, {
@@ -361,10 +361,9 @@ export const mount = (
       canvas.style.inset = '0';
       canvas.style.pointerEvents = 'none';
       stage.append(element);
-      renderer.addCustomLayerProgram('clinical-edges', 'edges', (gl) =>
-        edgeProgram(gl, () => slice),
+      renderer.addCustomLayerProgram('clinical-geometry', 'nodes', (gl) =>
+        geometryProgram(gl, () => slice),
       );
-      renderer.addCustomLayerProgram('clinical-dots', 'nodes', (gl) => dotProgram(gl, () => slice));
       renderer.on('resize', () => size(canvas));
       renderer.on('afterRender', drawLabels);
     }
