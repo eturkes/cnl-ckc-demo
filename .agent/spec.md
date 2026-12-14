@@ -631,20 +631,6 @@ variant alike.
   ruling: co-presentation declared, premises enforced): P1's layer gate, the per-run premise read-back,
   the layer controls, the declared assumption on every verdict; a grader change in its own unit,
   before any g4d spike grades.
-- [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md`. Host =
-  the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit. Timed + fidelity
-  runs = `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7`; refuses while the NVIDIA driver is loaded; a
-  1152 cell grades ~42 min CPU-bound in one Node thread, so a run of record needs a quiet host). Session 12-08 = the
-  `claude` launcher (GPT lanes + advisor); roster `.scratch/agents/roster.md`. k3s's checker (rounds 1–3, scientist-11
-  + r2) and its Stryker record land before S7; k3u and k3s both close at S7's requalification of record on the spike
-  tree (rebase `wip/g4d-spikes-k3u` onto k3s, register `gl2sheet` from `wt/builder-44` `8aaa3dc` with its declared
-  topology, then canvas + glref + glsheet, which also closes GI-4). NEXT after S7: C0 of A, B and C with `--shots` → C2
-  three arms, timed (host otherwise idle) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the advisor → `Decisions` → the
-  g4d unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Worktrees, clean: `g4d-spikes`, `g4d-c0`
-  (`wip/g4d-spikes-k3u`: main's harness + the gl2 and sigma arms of `wip/g4d-spikes` `d509492`), `n5` = `wip/g5-page`,
-  `requal` (detached `0cc8d74`), `k3s-old` (`wip/k3s-old-checker`); `builder-44` = `wt/builder-44` (stopped).
-  Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*` branch absent
-  from `origin`).
 - [x] dcf32cc g4h `kernel` spike-check harness (`.agent/contracts/g4d.md` K1–K5, `g4d-appraisal.md` rows = the full
   rules), a grader change in its own unit, before any spike grades: (1) K1 arm registry — the page
   refuses an unknown `?arm=` by name (today it falls back to Canvas 2D), `--arm <name>` validated
@@ -677,12 +663,26 @@ variant alike.
 - [x] 5239b43 cig gate defect: `pnpm ci:gate` rerun on an unchanged commit watched that commit's earlier red run — its run
   lookup listed runs by branch + commit before GitHub listed the new push's run. Fix: the runs listed before the
   push are excluded. Accept: `tests/ci-gate.test.ts` "a rerun of an unchanged commit …", seen red.
-- [ ] a8w grader change (reviewer-35 register, o2 row): the blind A8 + A9.2 cases mocked the canvas with `show` +
+- [x] 98983f5 a8w grader change (reviewer-35 register, o2 row): the blind A8 + A9.2 cases mocked the canvas with `show` +
   `destroy` alone and refused every fetch but the network asset, so they graded a page whose drawing never loaded
   (old suite green on that page at `f760768`). Fix: the mock adapter carries `NetworkCanvas`'s whole surface, both
   network routes are served, and each case starts once the first view reached the canvas with no drawing notice and no
   other request; every assertion stays. Accept: the widened suite red with the layout route refused (`wip/a8w-red`
   `8cf98d1`, 5 of 5), green on the tree.
+- [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md` (resume body: "Continue the
+  open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
+  `pnpm ci:gate <unit>` decides a unit. Committed: all work (k3s `f760768`, a8w `98983f5`, the S7 qualification record);
+  uncommitted: none. S7: the qualification of record passed on the spike tree `8bcff2c` (worktree `.scratch/worktrees/g4d-c0`
+  = `wip/g4d-spikes-k3u`, clean; canvas + glref + glsheet exit 0, `g4d.md` `## K3 qualification state (g4h)`); the spike
+  C0s never ran (`quiet-run.sh` refused: the NVIDIA driver loaded). NEXT: `gpu-run --status`; once `sudo lsof /dev/nvidia*`
+  is empty, `gpu-run --off`; on a quiet host `bash .scratch/g4c/s7/run-c0.sh` in the background (gl2 → sigma → gl2sheet,
+  `--fidelity --shots --keep-traces` into `.scratch/g4c/c0rec/`, reniced, the `periodOf` retry; it refuses unless the
+  harness bytes equal S7's) → A, B and C K2 + C0 into `g4d.md` `## Spike state` → close k3u + k3s → C2 three arms timed
+  (`pnpm layout:budget --c2 gl2,sigma,gl2sheet --arm gl2` in that tree, idle host, no boost) → K5 → MAIN's ruling → ≥ 3
+  `consultant`s + the advisor → `Decisions` → the g4d unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Other
+  worktrees, clean: `g4d-spikes` (`wip/g4d-spikes`), `n5` (`wip/g5-page`), `builder-44` (`wt/builder-44` `8aaa3dc`, merged
+  into the spike tree, not rerun alone). Teammates: none (roster `.scratch/agents/roster.md`). Owed by the user: the evidence-branch push go at d1 (every `wt/*`,
+  `wip/*`, `worktree-agent-*` branch absent from `origin`).
 - [ ] k3u `kernel` K3 grader repairs before the C0 of record (`.agent/contracts/k3u.md`, review GI-4…GI-7), a grader
   change in its own unit: part 1 = the band on each group's union (GI-6), P1's place cache following the DOM (GI-7),
   GI-5's missing cases F51–F55 + tester-15's blind suite; part 2 (ruled after scientist-8 r2) = P5–P12: delivery step

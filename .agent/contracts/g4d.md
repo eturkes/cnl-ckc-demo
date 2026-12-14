@@ -151,35 +151,46 @@ pass, the independent appraisal owed (review GI-4):
   Canvas 2D's own path on the 1152 canvas alone. Every control holds its table's roster; a refusal with neither a key
   nor a pixel count beyond its clean case reads `uncorroborated`, for MAIN's ruling.
 
-Canvas 2D against the ideal — `measured`, never a bound or an exemption (candidates grade against the ideal):
+Canvas 2D against the ideal — `measured`, never a bound or an exemption (candidates grade against the ideal; k3s S7):
 | canvas | theme | repeatability (a control) | within K3's bounds (`measured`) |
 |---|---|---|---|
-| 288 × 320 @ 2 | light | 56/56 | 35/56 |
-| 288 × 320 @ 2 | dark | 56/56 | 35/56 |
-| 343 × 440 @ 3 | light | 56/56 | 34/56 |
-| 343 × 440 @ 3 | dark | 56/56 | 35/56 |
-| 1152 × 660 @ 1 | light | 56/56 | 43/56 |
-| 1152 × 660 @ 1 | dark | 56/56 | 43/56 |
+| 288 × 320 @ 2 | light | 56/56 | 27/56 |
+| 288 × 320 @ 2 | dark | 56/56 | 27/56 |
+| 343 × 440 @ 3 | light | 56/56 | 25/56 |
+| 343 × 440 @ 3 | dark | 56/56 | 25/56 |
+| 1152 × 660 @ 1 | light | 56/56 | 29/56 |
+| 1152 × 660 @ 1 | dark | 56/56 | 29/56 |
 
-Every isolated stroke, head and dot case is inside the bounds on all six cells. Off the ideal: the 26-line
-fan's curve slab widths at both pixel phases on the two phone canvases (`wide26`), and whole views alone —
-solid pixels of dots and lines (`band dots <class>`, `band edge`) and pixels within a head's reach
-(`heads`, `fan26 tip`) in the still, fan and gesture views (19 of the 21 off cases on a phone cell, all 13
-on the desktop cell). Where same-paint strokes cross at shallow angles Canvas 2D's coverage differs from
-the union the ideal draws; the cut that named this (`.scratch` runs of 12-07) read up to 2,150 solid px in
-a fan view.
+Every isolated stroke, head and dot case is inside the bounds on all six cells. Off the ideal: fans whose strokes of
+one paint overlap — `opposite2` at both pixel phases on the phone canvases (band edge, both tips), `tight26` at both
+phases on every canvas (band edge), `wide26` (band edge; on the phones also curve slab widths, at both phases), `mixed31`
+on 343 × 440 (band edge, a tip) — and every whole view (23 of 24 on 288 × 320, where `focus-acute` is inside; 24 of 24
+on the others): solid pixels of lines and dots (`band edge`, `band dots <class>`) and, on the desktop fit, `heads`.
+12-07's 34–43 of 56 were read by the grader before k3u and k3s; the counts are `measured`, never graded.
 
-Intel panel qualification of record (`.scratch/g4c/quiet-run.sh`; 12-07 19:55–21:34, run from
-`wip/g4h-png-tests` `79e863b`, whose `tools/layout-budget.mjs` + `tools/layout-budget/` the landing tree
-keeps; log `.scratch/g4c/qual3.log`, records `.scratch/g4c/qual3/<arm>/run.json`): `--arm canvas` exit 0
-and `--arm glref` exit 0. The reference rasterizer reads `primitives, fans + scenes` pass, 60/60 cases, on
-all six cells; the Canvas rows are the table above. Every planted fault was refused in full (n of n) by its
-named predicate beyond its clean case: 204 control lines, 1,092 cases — 144 lines on the Canvas arm's faults
-(978 cases; the mirrored fans read legal 4/4 on every cell), 60 lines on the reference rasterizer's label,
-preview and GL-only faults (114 cases). An earlier run of 12-07 on `cc199f3` read the same counts and is
-void: the gold changed after it (the curve's butt ends, a solid without a colour). This qualification is void in
-turn under the run-of-record rule: k3u parts 1–5 and k3s changed the harness after it, and k3s's requalification of
-record on the spike tree (`.agent/contracts/k3s.md` S7: canvas, glref and glsheet) replaces it.
+**Intel panel qualification of record = k3s S7** (`.scratch/g4c/quiet-run.sh` on `:7`, `--keep-traces`; tree `8bcff2c`
+on `wip/g4d-spikes-k3u` = `f760768` + the `gl2`, `sigma` and `gl2sheet` arms, its `tools/layout-budget.mjs` +
+`tools/layout-budget/` = `f760768`'s but for the arm registry: `arms.mjs`, `page.ts` `LOADERS`, three one-line
+`arm-*.ts`; logs `.scratch/g4c/s7/<arm>.log`, records `.scratch/g4c/s7/<arm>/run.json`). `--arm canvas` exit 0
+(12-08, 4,410 s), `--arm glsheet` exit 0 (12-08, 11,857 s), `--arm glref` exit 0 (12-09, 8,953 s; its third attempt —
+the first passed the 1 h unit cap in the 1152 dark cell at a 1-min load of 15–19 from other sessions, the second stopped
+at the 375 dark cell's display-period read on `TraceError: draw 2 presented before its mark` (queue row `The
+display-period read refused a sound page's trace once`); neither stop was a grade, and every cell each had graded
+passed). Canvas repeatability 56/56 on six cells (table above); the reference rasterizer `primitives, fans + scenes`
+60/60 on six cells; the one-surface reference 74/74 on six cells — the 60 shared cases + 14 `detached:` still views,
+each passing on every cell. Every planted fault refused n of n by its named predicate beyond its clean case: canvas
+144 lines (960 cases) + 2 legal lines (8 cases, the mirrored fans on 1152); glref 60 lines (114 cases) + 6 legal (24);
+glsheet 174 lines (252 cases: the 29 sheet controls on each cell). No `VACUOUS`, `MISSED` or `uncorroborated`
+line. The 12-07 qualification on `79e863b` (`qual3`) is void under the run-of-record rule.
+
+- **Runs of record on a shared host (MAIN, S7).** An untimed fidelity run raises its grader and browser to nice −5 (a
+  loop beside the run): a cell grades for up to 42 min on one core, other sessions' load starved one past the 1 h unit
+  cap, and priority moves no graded value. Timed runs (`--c2`, the budgets) take no boost: they run on an idle host
+  under admission. A `TraceError` from the display-period read (`periodOf`, before a cell's units) reruns the arm
+  whole, at most twice, each attempt kept and reported; any other exit 3 stops the run. A spike's C0 of record runs only
+  after the qualification on the same bytes passed mechanically (exit 0; no `VACUOUS`, `MISSED` or `uncorroborated`
+  line; every control n of n), so no spike reading precedes the grader's. `quiet-run.sh` refuses while the NVIDIA
+  driver is loaded, which another session may hold.
 
 ## K4 state (g4h)
 
