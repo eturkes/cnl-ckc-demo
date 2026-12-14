@@ -677,14 +677,18 @@ variant alike.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md` (resume body: "Continue the
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
   `pnpm ci:gate <unit>` decides a unit. S7: the qualification of record passed on the spike tree `8bcff2c` (worktree
-  `.scratch/worktrees/g4d-c0` = `wip/g4d-spikes-k3u`, clean; `g4d.md` `## K3 qualification state (g4h)`). NOW: the spike C0s
-  of record on `:7` (`.scratch/g4c/s7/run-c0.sh`: gl2 → sigma → gl2sheet, `--fidelity --shots --keep-traces` into
-  `.scratch/g4c/c0rec/`, progress `.scratch/g4c/s7/summary.txt`, tasks in `.scratch/agents/roster.md`); a refused or dead run →
-  `gpu-run --status`, `gpu-run --off` once `sudo lsof /dev/nvidia*` is empty, rerun the script (it refuses unless the harness
-  bytes equal S7's). NEXT: A, B and C K2 + C0 into `g4d.md` `## Spike state` → close k3u + k3s → C2 on every C0-eligible arm
-  (Z2: an arm failing C0 is ruled first; `pnpm layout:budget --c2 gl2,sigma,gl2sheet --arm gl2` in that tree under
-  `quiet-run.sh` with `QUIET_CAP` past its wall time, idle host, no boost) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the
-  advisor → `Decisions` → the g4d unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Spike + teammate branches land merged onto
+  `.scratch/worktrees/g4d-c0` = `wip/g4d-spikes-k3u`, clean; `g4d.md` `## K3 qualification state (g4h)`). NOW: the C0s of record on the revised spikes
+  (`g4d.md` `## Spike state`): the originals failed all six cells (their MIN/MAX join ≠ a union); gl2 r5 + sigma r2
+  (holding branches `wt/builder-45`, `wt/builder-46`) merged into the spike tree (`72ecb5f`) read gl2 4/6 cells (320: a
+  chord-inscribed mesh under-covers R6) and sigma 320 60/60, its 375 + 1152 and gl2sheet r5 running; then
+  `.scratch/g4c/s7/rev2-c0.sh` merges gl2 r6 (`wt/builder-45` `bc2e312`, tangent envelopes) and reruns gl2 + gl2sheet into
+  `.scratch/g4c/c0rec/` (earlier records in `orig-8bcff2c/`, `r5-72ecb5f/`; progress `.scratch/g4c/s7/summary.txt`, tasks in
+  `.scratch/agents/roster.md`); a refused or dead run → `gpu-run --status`, `gpu-run --off` once `sudo lsof /dev/nvidia*` is
+  empty, rerun the script (it refuses unless the harness bytes equal S7's). NEXT: A, B
+  and C K2 + C0 of record into `g4d.md` `## Spike state` → close k3u + k3s → C2 on every C0-eligible arm (Z2: an arm failing C0
+  is ruled first; `pnpm layout:budget --c2 gl2,sigma,gl2sheet --arm gl2` in that tree under `quiet-run.sh` with `QUIET_CAP`
+  past its wall time, idle host, no boost) → K5 → MAIN's ruling (U7 zoom cost + g5 part 2's per-line styles,
+  `.scratch/g5/part2-draft.md`) → ≥ 3 `consultant`s + the advisor → `Decisions` → the g4d unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Spike + teammate branches land merged onto
   the template refresh, never exact-tree. Other worktrees, clean:
   `g4d-spikes` (`wip/g4d-spikes`), `n5` (`wip/g5-page`), `builder-44` (`wt/builder-44` `8aaa3dc`, merged into the spike
   tree). Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*` branch absent from

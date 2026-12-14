@@ -227,11 +227,24 @@ checker's final bytes; no run of record exists on them yet.
 |---|---|---|---|
 | gl2 | 1 `275ac46` | fail on the first gold: 54, 54, 46, 46, 38, 38 of 60 | a spike defect: its head fragment took the minimum of three half-plane coverages, which inks 1–11 faint pixels past each corner |
 | gl2 | 2 `380767a` (distance to the triangle) | first gold: 320 and 1152 pass, 375 reads 53 of 60 | one solid pixel a view beside a shared fan tip |
-| gl2 | 3 `90669a2` (coverage union under MIN/MAX blending) | first gold: 375 fails 7 of 60 by that one pixel; gold with true butt ends (`3d765fe`'s bytes): pass, 60 of 60 in each cell | the pixel was the gold's defect (F37), never the spike's: the candidate revision |
-| sigma | the port at `275ac46` | pass, 60 of 60 in each cell, on the first gold and on `3d765fe`'s bytes | — |
+| gl2 | 3 `90669a2` (coverage union under MIN/MAX blending) | first gold: 375 fails 7 of 60 by that one pixel; gold with true butt ends (`3d765fe`'s bytes): pass, 60 of 60 in each cell | the pixel was the gold's defect (F37), never the spike's: superseded: k3u's union band (GI-6, GI-10) reads its MIN/MAX join as max(a, b), never a union |
+| gl2 | 3, C0 of record (S7's grader, spike tree `8bcff2c`, Intel panel) | fail in all six cells: 320 28, 375 27, 1152 30 of 60, light = dark; fans (opposite2, mixed31, wide26, tight26) + every whole scene, `band edge` and `tip p/q` | a seam wherever same-group primitives abut (U4) |
+| gl2 | 4–5 `d268244` → `383cf54` → `0e7de69` (`wt/builder-45`), merged `72ecb5f` | dev loop: gl2 58/60 and gl2sheet 58/60 at 320, each miss one of four samples at an abutment of two primitives under a 1/16 px snap; 1152 fit cut 35/35. C0 of record (panel, SUBPIXEL_BITS 4): 320 57/60 both themes — focus-opioid, block-pan-held, block-pan-settled, one solid pixel each, one sample lost (23–29 codes) — a mesh defect: the lost sample lies 0.029 / 0.021 px inside two R6 shafts and 0.003 / 0.016 px outside their chord-inscribed tubes (offline replay; the snap covers it); 375 + 1152 60/60 both themes (4 of 6 cells pass); r6 = circumscribed curves | the union per sample (4× MSAA, opaque per group, RGBA8 → same-format texture → one texelFetch draw), junction vertices shared, a packed screen-adaptive mesh |
+| sigma | the port at `275ac46` | pass, 60 of 60 in each cell, on the first gold and on `3d765fe`'s bytes | superseded by k3u's union band |
+| sigma | the port, C0 of record (same grader, tree and panel) | fail in all six cells: 320 29, 375 28, 1152 32 of 60, light = dark; fans + scenes alone, every isolate passes | the same MIN/MAX join (`programs.ts`) |
+| sigma | 2 `e996504` → `38b5261` (`wt/builder-46`), merged `72ecb5f` | dev loop: 320 59/60, the miss one sample at an abutment of two straight lines under a 1/16 px snap. C0 of record: 320 60/60 both themes; 375 + 1152 running | welded sample union, 0.045 px chord bound |
+| gl2sheet | `wt/builder-44` `8aaa3dc` on gl2 r3, C0 of record (same grader, tree and panel) | fail in all six cells: 320 28, 375 27, 1152 30 of 60, light = dark; the same fans + scenes as gl2 | gl2 r3's join, which it imports; its revision = gl2 r5's (dev loop: 320 58/60, the two SwiftShader pixels gl2 keeps, every label check clean) |
 
 Revision 2 was not run again on the repaired gold. K2's notes sit in `.scratch/g4c/g4d-k2-notes.md` (gl2
 handles no `webglcontextlost`: an item of the unit's contract).
+
+**Dev loop (builders' development reads, never of record):** Xvfb + SwiftShader (4× MSAA, 4 subpixel bits, 8192
+textures), each run with its host admission, the `#open` button's height and Chromium's
+`--force-device-scale-factor=1` held locally and reverted; graded at 320 light alone, where the Canvas 2D arm reads 27/56
+within K3's bounds as on the panel (same off-ideal cases, 56/56 repeatability). glref never draws there (its 7 × 7 mask);
+375 runs off scale 3 by 7.5 × 10⁻⁹; at 1152 sigma's screenshot differs from its own GL backing by ≤ 11 codes, so 1152 grades
+neither sigma arm. A dev-loop miss is never ruled the software's alone: the panel's ANGLE (Mesa, HD 530) also reports SUBPIXEL_BITS 4, and
+gl2 r5's panel misses traced to the mesh itself (below), so the panel's C0 of record decides every case.
 
 ## Arm C (one surface) — scope open, ruling owed (user)
 
@@ -275,6 +288,7 @@ leads, each a contract row of the g4d production unit, graded where its one arm 
 | U4 | no comment or commit claims a MIN/MAX blend joins coverages as a union (R33-1) | gl2 r3's MIN/MAX = max(a, b); r2 vs r3 is decided by C0 of record |
 | U5 | a DPR-only change rebuilds both backings; gl2 recovers from a lost context (R33-3) | the ResizeObserver sees no CSS size change; K2 runs a static profile |
 | U6 | R6's band edge exactly: solid colour wherever R6's own shapes leave no contour within 1 px, and none graded where they do (k3u GI-10, scientist-9 r2) | the band's lattice reads R6 through 1/8 px samples and the curves' chords: a centre 1–1 + √2/16 px from a contour, or on a slit only the chords open, reads band (ungraded); a centre whose true edge the chords move past 1 px reads solid, and the miss rescue adjudicates a group's missed solids alone, never a missed background |
+| U7 | a zoom step's geometry rebuild ≤ 4 ms median on the full view (375 × 812 @ 3, unthrottled), the frame callback inside one refresh | C0 grades pixels, C2 a pan alone; B2 times zoom at 4× CPU. gl2 r4's per-zoom tube mesh: 82.5 ms; r5: 3.82 ms; sigma r2: 3.90 ms rebuild, 4.80 ms callback |
 
 ## Red witnesses (g4h)
 
