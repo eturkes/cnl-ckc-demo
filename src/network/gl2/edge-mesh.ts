@@ -96,7 +96,10 @@ export const edgeMesh = (edges: readonly Edge[], zoom: number, dpr: number): Flo
       if (a[0] === b[0] && a[1] === b[1]) continue;
       const dir = unit(b[0] - a[0], b[1] - a[1]);
       const next = normal(dir);
-      stroke(quad(a, b, next));
+      // Join sectors share the stroke centre at each end. Split the cross-sections at that
+      // vertex too: a T-junction on an unsplit edge can crack after subpixel raster snapping.
+      stroke([a, b, offset(b, next, HALF_WIDTH), offset(a, next, HALF_WIDTH)]);
+      stroke([b, a, offset(a, next, -HALF_WIDTH), offset(b, next, -HALF_WIDTH)]);
       if (prev !== null) {
         const turn = Math.atan2(
           prev[0] * next[1] - prev[1] * next[0],
