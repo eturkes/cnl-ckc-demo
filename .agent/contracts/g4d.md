@@ -65,7 +65,7 @@ glsheet` runs together (k3s: `arm-glsheet.ts`, the reference rasterizer with its
 WebGL canvas), 3 canvases × 2 themes, each planted fault refused by its named predicate.
 
 Rulings on scientist-7's leads (`.scratch/agents/scientist-7.md`) and on the finds of the build — MAIN's own
-pass, the independent appraisal owed (review GI-4):
+pass, independently appraised (review GI-4, closed at k3s S7):
 
 - **S2 adopted — the Canvas arm is no positive of the ideal.** Its cell reads `repeatability` (a second
   showing and the backing byte-equal: a control that must hold) and `nominal accuracy` (`measured`, never
@@ -203,7 +203,7 @@ arm dominant by K5's rule; an endpoint preflight — the first arm's leg ends ar
 the camera), another arm ending > 0.5 device px off, at another zoom or on other content is refused. The
 reading (`c2Reading`) = missed display slots / total per arm with K5's paired contrasts, `measured`;
 fewer than 30 whole admitted blocks → no speed conclusion. Order and drift readings (by place, by half)
-are reported for a ruling, never graded. MAIN's reading of Q4; appraisal owed (review GI-4).
+are reported for a ruling, never graded. MAIN's reading of Q4, appraised under review GI-4 (closed at k3s S7).
 Development runs (12-07, `--n 2 --no-admission`, Canvas with the Cytoscape adapter as second arm — no
 reading of record): both arms pass the path preflight; the Canvas arm's overhead reads −3.00 ms against
 31.7 ms, the Cytoscape adapter's is unread (its fit tap selects another concept); the control fires —
@@ -232,11 +232,12 @@ checker's final bytes; no run of record exists on them yet.
 | gl2 | 4–5 `d268244` → `383cf54` → `0e7de69` (`wt/builder-45`), merged `72ecb5f` | dev loop: gl2 58/60 and gl2sheet 58/60 at 320, each miss one of four samples at an abutment of two primitives under a 1/16 px snap; 1152 fit cut 35/35. C0 of record (panel, SUBPIXEL_BITS 4): 320 57/60 both themes — focus-opioid, block-pan-held, block-pan-settled, one solid pixel each, one sample lost (23–29 codes) — a mesh defect: the lost sample lies 0.029 / 0.021 px inside two R6 shafts and 0.003 / 0.016 px outside their chord-inscribed tubes (offline replay; the snap covers it); 375 + 1152 60/60 both themes (4 of 6 cells pass); r6 = circumscribed curves | the union per sample (4× MSAA, opaque per group, RGBA8 → same-format texture → one texelFetch draw), junction vertices shared, a packed screen-adaptive mesh |
 | sigma | the port at `275ac46` | pass, 60 of 60 in each cell, on the first gold and on `3d765fe`'s bytes | superseded by k3u's union band |
 | sigma | the port, C0 of record (same grader, tree and panel) | fail in all six cells: 320 29, 375 28, 1152 32 of 60, light = dark; fans + scenes alone, every isolate passes | the same MIN/MAX join (`programs.ts`) |
-| sigma | 2 `e996504` → `38b5261` (`wt/builder-46`), merged `72ecb5f` | dev loop: 320 59/60, the miss one sample at an abutment of two straight lines under a 1/16 px snap. C0 of record: 320 60/60 both themes; 375 + 1152 running | welded sample union, 0.045 px chord bound |
-| gl2sheet | `wt/builder-44` `8aaa3dc` on gl2 r3, C0 of record (same grader, tree and panel) | fail in all six cells: 320 28, 375 27, 1152 30 of 60, light = dark; the same fans + scenes as gl2 | gl2 r3's join, which it imports; its revision = gl2 r5's (dev loop: 320 58/60, the two SwiftShader pixels gl2 keeps, every label check clean) |
+| sigma | 2 `e996504` → `38b5261` (`wt/builder-46`), merged `72ecb5f` | dev loop: 320 59/60, the miss one sample at an abutment of two straight lines under a 1/16 px snap. C0 of record: pass, 60/60 in all six cells (375 + 1152: rc 0, 3781 s) | welded sample union, 0.045 px chord bound |
+| gl2sheet | `wt/builder-44` `8aaa3dc` on gl2 r3, C0 of record (same grader, tree and panel) | fail in all six cells: 320 28, 375 27, 1152 30 of 60, light = dark; the same fans + scenes as gl2 | gl2 r3's join, which it imports; its revision = gl2 r5's (dev loop: 320 58/60, the two SwiftShader pixels gl2 keeps, every label check clean); its r5 C0 was stopped after 2 min, no verdict — gl2 r5 already fails 320 by its mesh, and gl2sheet r6 beside gl2 r6 isolates the composite on one geometry |
 
 Revision 2 was not run again on the repaired gold. K2's notes sit in `.scratch/g4c/g4d-k2-notes.md` (gl2
-handles no `webglcontextlost`: an item of the unit's contract).
+handles no `webglcontextlost`: an item of the unit's contract); the revisions' K2 by inspection = its `## Revisions`:
+both arms now draw each group opaque into a 4× MSAA target, resolve and copy to the visible default framebuffer.
 
 **Dev loop (builders' development reads, never of record):** Xvfb + SwiftShader (4× MSAA, 4 subpixel bits, 8192
 textures), each run with its host admission, the `#open` button's height and Chromium's
@@ -246,13 +247,11 @@ within K3's bounds as on the panel (same off-ideal cases, 56/56 repeatability). 
 neither sigma arm. A dev-loop miss is never ruled the software's alone: the panel's ANGLE (Mesa, HD 530) also reports SUBPIXEL_BITS 4, and
 gl2 r5's panel misses traced to the mesh itself (below), so the panel's C0 of record decides every case.
 
-## Arm C (one surface) — scope open, ruling owed (user)
+## Arm C (one surface) — built and measured (user ruling 12-08)
 
-Fact: C (A's geometry + today's Canvas 2D label painter into a hidden full-size sheet, uploaded + composited in
-GL, one visible canvas) was never built (`.scratch/g4c/g4d-k2-notes.md`). C0 cannot grade it on `0cc8d74`'s
-bytes: `tools/layout-budget/page.ts` records text calls only on a canvas inside the host
-(`host.contains(this.canvas)`), `labelLayer()` needs ≥ 2 host canvases, `hideLabels` hides by CSS ⇒ a one-surface
-arm has no readable, hideable sheet → K3c faults it; making those reads optional would pass a broken transfer.
+C = `gl2sheet` (`wt/builder-44` `8aaa3dc`; its revisions take gl2's geometry): A's geometry + today's Canvas 2D label
+painter into a hidden full-size sheet, uploaded + composited in GL, one visible canvas. k3s's one-surface checker grades
+it (`.agent/contracts/k3s.md`, which carries C-L1–C-L5 below as its rows).
 
 scientist-10 (non-author, `.scratch/agents/scientist-10.md`, validator rc 0; probe `scientist-10/floor.mjs`, rerun
 by MAIN byte-identical) on MAIN's staged screen (C2 on A + B first, build C only if a two-layer arm leaves ≥ 1 pp):
@@ -265,7 +264,7 @@ by MAIN byte-identical) on MAIN's staged screen (C2 on A + B first, build C only
 | Z4 | fail(high): wording per outcome names stacks, metric, profile, intervals + what stays unmeasured; never "cannot win", "equivalent", "the most performant label path" |
 | Z5 | pass: C enters timing only after C-L1–C-L5 below, qualified on the final tree holding every registered arm; A, B and C C0s rerun there |
 
-Draft rows if C is built (unrun; scientist-10 Z5):
+Rows for C (scientist-10 Z5), landed as k3s's contract:
 
 | id | observation | positive + planted negatives |
 |---|---|---|

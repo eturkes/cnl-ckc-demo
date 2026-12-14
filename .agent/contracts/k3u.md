@@ -244,6 +244,12 @@ case pins the grader as it stands, base-green by design: a firing record, uncred
 - Qualification roster (R5): `--arm canvas` 24 control lines a cell + `reflect` on 1152 light and dark = 146, 968 cases
   (960 refusals, 8 legal); `--arm glref` 11 a cell = 66, 138 cases (114 refusals, 24 legal); 212 lines, 1,106 cases.
 
+## Close (S7)
+
+The requalification of record (`--arm canvas`, `--arm glref`, `--arm glsheet`) passed on the spike tree `8bcff2c` on the
+Intel panel (`g4d.md` `## K3 qualification state (g4h)`), and the C0 of record ran on both spike arms and on C there
+(`.agent/contracts/k3s.md` `## S7 state`): each fails every cell by its own MIN/MAX join, never by a grader refusal.
+
 ## Red witnesses
 
 - P1: `wt/tester-15` `d13af31`, `pnpm exec vitest run tests/layout-budget-fidelity.blind.test.ts` → 3
