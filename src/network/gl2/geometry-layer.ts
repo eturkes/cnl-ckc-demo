@@ -153,6 +153,7 @@ export const geometryLayer = (gl: WebGL2RenderingContext) => {
     gl.vertexAttribDivisor(2, 1);
     gl.bindVertexArray(null);
 
+    const buildMesh = edgeMesh();
     let edges: readonly Edge[] = [];
     let vertices = 0;
     let dotCount = 0;
@@ -180,10 +181,11 @@ export const geometryLayer = (gl: WebGL2RenderingContext) => {
         if (width === 0 || height === 0) return false;
         // Only zoom changes screen-fixed stroke geometry; a pan moves both meshes by uniform alone.
         if (zoom !== meshZoom || dpr !== meshRatio) {
-          const data = edgeMesh(edges, zoom, dpr);
+          const mesh = buildMesh(edges, zoom, dpr);
           gl.bindBuffer(gl.ARRAY_BUFFER, edgeBuffer);
-          gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-          vertices = data.length / 2;
+          if (mesh.used !== 0)
+            gl.bufferData(gl.ARRAY_BUFFER, mesh.xy, gl.STATIC_DRAW, 0, mesh.used);
+          vertices = mesh.used / 2;
           meshZoom = zoom;
           meshRatio = dpr;
         }
