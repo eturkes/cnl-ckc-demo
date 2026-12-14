@@ -1129,7 +1129,7 @@ export const MUTANTS = [
         new: '              keptWorld: world(clause, call),',
       },
     ],
-    check: { test: 'tests/graph-condition-merges.test.ts', name: 'records 28 negated folds' },
+    check: { test: 'tests/graph-condition-merges.test.ts', name: 'records 13 negated folds' },
   },
   {
     label: 'inv graph-annotations: threshold scope taken from the comparison goal',
@@ -1189,7 +1189,7 @@ export const MUTANTS = [
     ],
     check: {
       test: 'tests/graph-shortcut-justification.test.ts',
-      name: 'records the 67 shortcuts whose endpoint scopes contradict',
+      name: 'records the 54 shortcuts whose endpoint scopes contradict',
     },
   },
   {
