@@ -563,7 +563,7 @@ variant alike.
 - [ ] o2 acceptance suite `wt/tester-7` `cd5e569` (`Intent` + `Decisions` + `gi-interfaces.md`, 75
   cases, each seen red; red commands + counts in the `cd5e569` commit body): each unit merges the cases it turns green
   (merged onto the template refresh, never exact-tree);
-  unmerged after g5 part 1: A5.1, A5.2. Orientation evidence (spikes, MeSH sample, g2 review, loop count,
+  all 75 merged (A5 by n4 `0a9369c`) and green: `pnpm exec vitest run tests/acceptance-gi-` → 75/75 at `35f26e7`. Orientation evidence (spikes, MeSH sample, g2 review, loop count,
   pre-mortem) → `.agent/contracts/gi-orientation.md`; characterization `wt/tester-8` merged `35bbb06`.
 - [x] daa7191 g1 `kernel` frames: `tools/kb/frames.mjs` — a body reader that keeps `\+ (…)` groups and
   negation boxes, one frame per sentence VARIANT (consequent `ref(N)`, antecedent referents by
@@ -671,18 +671,18 @@ variant alike.
   `8cf98d1`, 5 of 5), green on the tree.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md` (resume body: "Continue the
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
-  `pnpm ci:gate <unit>` decides a unit. Committed: all work (k3s `f760768`, a8w `98983f5`, the S7 qualification record);
-  uncommitted: none. S7: the qualification of record passed on the spike tree `8bcff2c` (worktree `.scratch/worktrees/g4d-c0`
-  = `wip/g4d-spikes-k3u`, clean; canvas + glref + glsheet exit 0, `g4d.md` `## K3 qualification state (g4h)`); the spike
-  C0s never ran (`quiet-run.sh` refused: the NVIDIA driver loaded). NEXT: `gpu-run --status`; once `sudo lsof /dev/nvidia*`
-  is empty, `gpu-run --off`; on a quiet host `bash .scratch/g4c/s7/run-c0.sh` in the background (gl2 → sigma → gl2sheet,
-  `--fidelity --shots --keep-traces` into `.scratch/g4c/c0rec/`, reniced, the `periodOf` retry; it refuses unless the
-  harness bytes equal S7's) → A, B and C K2 + C0 into `g4d.md` `## Spike state` → close k3u + k3s → C2 three arms timed
-  (`pnpm layout:budget --c2 gl2,sigma,gl2sheet --arm gl2` in that tree, idle host, no boost) → K5 → MAIN's ruling → ≥ 3
-  `consultant`s + the advisor → `Decisions` → the g4d unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Other
-  worktrees, clean: `g4d-spikes` (`wip/g4d-spikes`), `n5` (`wip/g5-page`), `builder-44` (`wt/builder-44` `8aaa3dc`, merged
-  into the spike tree, not rerun alone). Teammates: none (roster `.scratch/agents/roster.md`). Owed by the user: the evidence-branch push go at d1 (every `wt/*`,
-  `wip/*`, `worktree-agent-*` branch absent from `origin`).
+  `pnpm ci:gate <unit>` decides a unit. S7: the qualification of record passed on the spike tree `8bcff2c` (worktree
+  `.scratch/worktrees/g4d-c0` = `wip/g4d-spikes-k3u`, clean; `g4d.md` `## K3 qualification state (g4h)`). NOW: the spike C0s
+  of record on `:7` (`.scratch/g4c/s7/run-c0.sh`: gl2 → sigma → gl2sheet, `--fidelity --shots --keep-traces` into
+  `.scratch/g4c/c0rec/`, progress `.scratch/g4c/s7/summary.txt`, tasks in `.scratch/agents/roster.md`); a refused or dead run →
+  `gpu-run --status`, `gpu-run --off` once `sudo lsof /dev/nvidia*` is empty, rerun the script (it refuses unless the harness
+  bytes equal S7's). NEXT: A, B and C K2 + C0 into `g4d.md` `## Spike state` → close k3u + k3s → C2 on every C0-eligible arm
+  (Z2: an arm failing C0 is ruled first; `pnpm layout:budget --c2 gl2,sigma,gl2sheet --arm gl2` in that tree under
+  `quiet-run.sh` with `QUIET_CAP` past its wall time, idle host, no boost) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the
+  advisor → `Decisions` → the g4d unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Other worktrees, clean:
+  `g4d-spikes` (`wip/g4d-spikes`), `n5` (`wip/g5-page`), `builder-44` (`wt/builder-44` `8aaa3dc`, merged into the spike
+  tree). Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*` branch absent from
+  `origin`).
 - [ ] k3u `kernel` K3 grader repairs before the C0 of record (`.agent/contracts/k3u.md`, review GI-4…GI-7), a grader
   change in its own unit: part 1 = the band on each group's union (GI-6), P1's place cache following the DOM (GI-7),
   GI-5's missing cases F51–F55 + tester-15's blind suite; part 2 (ruled after scientist-8 r2) = P5–P12: delivery step
