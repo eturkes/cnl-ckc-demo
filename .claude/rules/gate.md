@@ -21,7 +21,10 @@ steps it left unrun. `pnpm gate:chain` runs the chain untimed. The chain's per-r
 alone in place of `binding:check`, every red step reported. Its reach ends at vitest's module
 graph and ESLint's per-file cache: a suite reading a changed file through `fs` (rules, contracts,
 `kb/generated`) and a type-aware finding that moves with an imported file wait for
-`pnpm gate`, which alone decides a commit.
+`pnpm gate`, which decides every commit whose diff a full-gate-only step reads. A unit whose diff
+none reads (`CLAUDE.md`, report text, a prose file no suite or tool opens: `rg -l '<path>' tools
+tests` rc 1, doubt → full gate) skips it: `pnpm gate:fast` before the commit and `ci.yml`'s
+`pnpm gate` on the push to `main` decide (`CLAUDE.md` `Execution`).
 
 **Step ledger = `.gate-ledger.tsv`, gitignored, this host's record** (`tools/gate-ledger.mjs`):
 `pnpm gate` and `pnpm ci:gate` append one row per step they run — date, tree, gate, step,

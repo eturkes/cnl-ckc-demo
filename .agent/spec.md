@@ -684,7 +684,8 @@ variant alike.
   bytes equal S7's). NEXT: A, B and C K2 + C0 into `g4d.md` `## Spike state` → close k3u + k3s → C2 on every C0-eligible arm
   (Z2: an arm failing C0 is ruled first; `pnpm layout:budget --c2 gl2,sigma,gl2sheet --arm gl2` in that tree under
   `quiet-run.sh` with `QUIET_CAP` past its wall time, idle host, no boost) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the
-  advisor → `Decisions` → the g4d unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Other worktrees, clean:
+  advisor → `Decisions` → the g4d unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Spike + teammate branches land merged onto
+  the template refresh, never exact-tree. Other worktrees, clean:
   `g4d-spikes` (`wip/g4d-spikes`), `n5` (`wip/g5-page`), `builder-44` (`wt/builder-44` `8aaa3dc`, merged into the spike
   tree). Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*` branch absent from
   `origin`).
