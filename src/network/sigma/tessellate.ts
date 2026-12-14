@@ -1,14 +1,15 @@
 import { METRICS } from '../geometry.ts';
 
 const HALF_WIDTH = METRICS.lineWidth / 2;
-const CHORD_ERROR = 0.02; // Device px, separately for the centreline and each round join.
+const CHORD_ERROR = 0.045; // Device px, centreline.
+const JOIN_ERROR = 0.02; // Device px, round join.
 
 /** Reuses the vertex buffer and clip scratch across zooms; the caller uploads the slice before reuse. */
 export function edgeTessellator(edges: Float32Array, ratio: number) {
   // The chordal centreline and inscribed join can both lose coverage at a seam. Take their
   // outer envelope plus subpixel raster rounding, retaining the exact butt planes.
-  const h = HALF_WIDTH + (2 * CHORD_ERROR + 0.01) / ratio;
-  const step = 2 * Math.acos(1 - CHORD_ERROR / (h * ratio));
+  const h = HALF_WIDTH + (CHORD_ERROR + JOIN_ERROR + 0.01) / ratio;
+  const step = 2 * Math.acos(1 - JOIN_ERROR / (h * ratio));
   const cosStep = Math.cos(step);
   const capacity = 2 * (Math.ceil(Math.PI / step) + 8);
   const polygon = new Float64Array(capacity);
