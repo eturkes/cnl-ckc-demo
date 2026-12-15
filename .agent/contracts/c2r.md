@@ -413,13 +413,50 @@ development runs; logs `legs.log`):
 - Killed run: the runner killed `-9` after the lock's checkpoint → run.json parses (state `running`, 1 slot), no
   browser process left; the relaunch on that `--out` → exit 3 `session 1 was left running with no live process:
   incomplete, never restartable`. Accept A3 holds.
-- 10-pair leg (`--c2 gl2,sigma,gl2sheet --arm gl2 --n 10 --keep-traces`, admitted): every control fired; overheads at
+- 10-pair leg (`--c2 gl2,sigma,gl2sheet --arm gl2 --n 10 --keep-traces`, admitted): the clock, layer and three path
+  preflights fired; control:1 bound, control:2 never did, so the four-block control was never read; overheads at
   10 pairs `ok` — gl2 −2.30 ms on 16.8, sigma +0.70 on 22.9 (bar 1.145), gl2sheet −1.10 on 17.5; then
   `C2 terminal: slot-void-cap` at control:2 (restartable): 7 of 12 after-checks void (overhead:gl2 1, control:1 2,
   control:2 4), void after-idle 57.7–89.7 %, bound 93–97 %, against E1's 10 of 11 passing with turbo on.
 - Traces: the 10-pair leg's 23 kept traces hold no enclosed reporter (census positive control: 2 in the smoke's period
   trace); the differential over them reads 6,836 draws, 0 moved, 0 refused. The `--n 2` smoke's 26 kept traces: 2
   first-stage reporters repaired, 0 refused.
-- Before the C2 of record, scientist-13 rules two risks (`.scratch/agents/scientist-13.md`): sigma's 12 pooled pairs
-  resampled at 10 read `exceeded` 20 % of draws (gl2 2.8 %, gl2sheet 1.9 %), and `exceeded` is final; at 7 voids in 12
-  the record's ~37 slots seldom complete under the four-attempt cap.
+- The `--n 2` smoke ran with turbo on (its `modes` read `0`) and without admission: its pairs and traces are another
+  epoch, never pooled with turbo-off readings.
+- scientist-13 (`.scratch/agents/scientist-13.md`) on two risks before the C2 of record. BM6: the one admitted 10-pair
+  batch per arm, redrawn iid as a plug-in (not a false-alarm rate), re-reads sigma `exceeded` 17.07 % at 10 pairs, 5.73 %
+  at 50, 1.68 % at 100 (gl2, gl2sheet 0.64 % at 10), and `exceeded` is final; the traced side alone carries the trace
+  start, a clock mark, a 300 ms wait and the trace flush (`overheadPairs`), so pairs compare two paths, and traced-first
+  differences read lower on all three arms. Voids: 38 host-sensitive slots (lock, 3 overheads, 4 controls, 30 planned); at
+  7 of 12 lost the plug-in first-session completion under the four-attempt cap is 0.93 %.
+- Ambient probe (no browser, under the wrapper, turbo off, 30 min, `.scratch/g4c/c2r/ambient/`): 126 of 359 5 s windows
+  read < 90 % idle (median 92.0 %); a miss 60 s later follows 44 % of misses and 30 % of passes. The desktop browsers
+  outside the run hold the largest share in miss windows (6.8 % + 3.1 % of the machine, against 1.3 % + 1.1 % in passing
+  windows). The probe bounds ambient load alone; the run's own share rests on `## Split` (median 1.1 %).
+
+## Rulings on scientist-13 (MAIN; `.scratch/agents/scientist-13.md`, advisor-reviewed) — open work before the C2 of record
+
+- R3 adopt: every C2 session runs `--keep-traces`; the manifest binds the setting (a byte change), so no restart session
+  drops it. The flag keeps the B2 pan traces with their ownership sidecars (plus a refused period's trace), not every
+  capture; it never makes a run development.
+- R1 adopt, in order. (1) The overhead path is asymmetric: the traced side alone carries `Tracing.start`, a clock mark
+  before, a 300 ms wait and a clock mark after, then the trace flush (`overheadPairs`); both sides get the same bracket
+  and the same settle after each measurement, in both callers (C2 and the B3 campaign). (2) Development diagnostics per
+  arm before the pair count is fixed: a sham A/A (tracing off on both sides) and a +2.5 ms plant in the traced side's
+  draw callback (`__budgetDrawBusy`), which must read `exceeded`. (3) Then C2 alone reads BM6 over B batches of 10
+  pairs per arm, each batch its own admitted slot in balanced arm order, values sealed until every overhead batch binds,
+  `overheadState` once over each arm's concatenated pairs; B from the sham's null spread (scientist-13's planning
+  figure: 10 batches, a ~5 % three-arm false stop under its sharp-null scenario). `overheadState`, its OR and B3's ten
+  pairs stay. A grader change inside c2r: R1 + R4 + g4.md BM6 amended for C2, a `Decisions` pin-edit entry, red-first
+  cases (partial, duplicate and misordered batches; both threshold arms).
+- R2: the ambient probe (`## A3`) explains the voids without an own-load term (ambient 35 % of windows against 7 of 19
+  natural after-checks), so the 18-pair browser split is dropped. The quiet setting is the user's call, asked and still
+  open: which of the two desktop browsers outside the run the wrapper freezes, if any, and when turbo-off blocks may
+  run. Under the chosen setting the 30-min probe runs again (`.scratch/g4c/c2r/ambient/ambient.mjs`); cap 4 stays when
+  the miss rate 60–90 s after a pass is under ~0.2 with no clustering (the bound recomputed for the final slot count),
+  else cap 8 lands prospectively in the byte batch.
+- The run summary prints "controls fired" from `controlFailed` alone, so a session that stopped before its four-block
+  control reads it too (the 10-pair leg; `f7120c1`'s body repeats it) → fixed red-first in the byte batch, naming the
+  controls that ran.
+- Byte rule: every harness change above lands in one commit before the requalification (canvas, glref, glsheet) and the
+  three C0s.
