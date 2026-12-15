@@ -300,17 +300,24 @@ export const contention = (sys = SYS) => {
 };
 
 /**
- * Waits for admission, polling every 30 s until `deadline` (epoch ms), on an idle miss alone: any other failed
- * predicate returns at once (c2r R4: a before-check waits on idle and is terminal on anything else).
+ * Waits for admission, polling every 30 s until `deadline` (epoch ms). `idleOnly` (a C2 slot, c2r R4) waits on an
+ * idle miss alone and returns at once on any other failed predicate, which is terminal there; B1–B4 and `--pilot`
+ * keep waiting on every miss.
  *
  * @param {number} deadline
  * @param {(line: string) => void} log
  * @param {() => Promise<Admission>} [check]
+ * @param {{ idleOnly?: boolean }} [options]
  */
-export const awaitAdmission = async (deadline, log, check = () => admission()) => {
+export const awaitAdmission = async (
+  deadline,
+  log,
+  check = () => admission(),
+  { idleOnly = false } = {},
+) => {
   for (;;) {
     const a = await check();
-    if (a.admitted || a.failed !== 'idle' || Date.now() >= deadline) return a;
+    if (a.admitted || (idleOnly && a.failed !== 'idle') || Date.now() >= deadline) return a;
     log(`host: waiting — ${String(a.reason)} (load ${a.telemetry.load1.toFixed(2)})`);
     await sleep(Math.max(0, Math.min(30000, deadline - Date.now())));
   }

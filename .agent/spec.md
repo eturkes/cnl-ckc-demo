@@ -288,6 +288,10 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   claim `inconclusive: overhead` in the campaign too, which kept its claims before.
 - **A host reference needs its passing Recalibration record** (c2r R3, a pin edit): a reference without one reads `no host
   reference` for B1–B4, `--pilot` and C2, so each host runs one `--calibrate` before its next admitted run.
+- **A frame reporter swapped with any one open pipeline stage repairs; any other enclosing slice refuses** (c2r A3, a
+  grader change under the pin-edit ruling): Chrome's export swaps ends with whichever stage is open as the reporter
+  begins — the second stage too, each repaired end a viz frame display. T016 (an unrelated enclosing slice read as no
+  inversion) now refuses; its original form fires on the repair (`.agent/contracts/c2r.md` `## A3`).
 - **Superseded statements surface in three places**: the answer whose recommendation family holds
   them (rec12-imp08 S1–S3 → "How should clinicians treat opioid use disorder?"), the chat as
   KB-tagged parts, and the corpus browser. Each names the statement, its superseding source and
@@ -684,9 +688,11 @@ variant alike.
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
   `pnpm ci:gate <unit>` decides a unit. Spike tree = `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` at `d402a9f`, clean);
   C0 of record passed six of six for sigma r2, gl2 r6, gl2sheet r6 (`g4d.md` `## Spike state`). NOW: unit c2r (row below, contract `.agent/contracts/c2r.md`; consultant-20 r1 + r2, tester-17, consultant-21 + consultant-22 r1 + r2 ruled):
-  code + suites + Stryker (A2) committed with the unit; open — `pnpm ci:gate c2r`, then A3 on the spike tree (main merged into
-  `.scratch/worktrees/g4d-c0`; `--calibrate` there under `QUIET_NOTURBO=1`, then `--c2 gl2,sigma --arm gl2 --n 1` with a planted
-  void, a planted refusal and a killed session). Then the
+  code + suites + Stryker (A2) landed (`d4a7e91`, ci:gate green); A3's first smoke found R9a's second-stage swap (`c2r.md`
+  `## A3`), repaired + `awaitAdmission` scoped to C2 (consultant-23 rules the new survivors + T016). Open — A3 on the spike tree
+  (main merged into `.scratch/worktrees/g4d-c0`): the smoke again; overhead readings at full pairs per arm (BM6's OR, before any
+  run of record); `--calibrate` under `QUIET_NOTURBO=1`; a leg reaching `completed` with `--keep-traces` (inversions repaired vs
+  refused counted); a planted void, a planted refusal, a killed session + refused relaunch. Then the
   requalification (canvas, glref, glsheet) + three C0s again on its bytes (byte rule), `--calibrate` under turbo off
   (`QUIET_NOTURBO=1 .scratch/g4c/quiet-run.sh`), the C2 of record. Scratch: the tripwire + retry loop (`.scratch/g4c/s7/run-c2*.sh`)
   retire; C2 attempts 1–2 (void, `.scratch/g4c/c2rec/`) and recalibrations 1–6 (`.scratch/g4c/s7/recal-*`) stay as records.

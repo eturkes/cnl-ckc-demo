@@ -1794,7 +1794,7 @@ const batch = async (
     return record;
   };
   if (admit) {
-    record.before = await awaitAdmission(until, log);
+    record.before = await awaitAdmission(until, log, undefined, { idleOnly: inC2 });
     if (!record.before.admitted) {
       end('host-before', `inconclusive: host (${String(record.before.reason)})`);
       return line();

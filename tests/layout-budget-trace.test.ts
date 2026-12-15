@@ -335,8 +335,13 @@ describe('c2r A2 survivor cases (consultant-22 rulings)', () => {
       { ...ev('Activation', 'e', 6250, '0x1'), cat: 'other' },
     ]);
   });
-  it('T016 only the named first stage marks a reporter inverted', () => {
-    presents([
+  // T016 (re-ruled under R9a any open stage): the export's swap is name-blind — any slice of the id open as the root
+  // begins trades ends with it — so an enclosing slice that is no pipeline stage cannot be repaired and refuses.
+  it('T016b an inverted shape whose open slice is no pipeline stage refuses, its chain whole', () => {
+    refusesChain(inverted(spec).map((e) => (e.name === BIF ? { ...e, name: 'Unrelated' } : e)));
+  });
+  it('T016 an enclosing slice that is no pipeline stage refuses', () => {
+    refusesChain([
       ...wellNested({ ...spec, frameTime: 4700 }),
       ev('Unrelated', 'b', 4600, '0x1'),
       ev('Unrelated', 'e', 9500, '0x1'),
@@ -474,5 +479,141 @@ describe('c2r A2 survivor cases, round 3 (consultant-22 r2 rulings)', () => {
     ];
     refusesChain([...inverted(spec), ...twins]);
     refusesChain([...twins, ...inverted(spec)]);
+  });
+});
+
+// c2r R9a, any open stage: Chrome's export swaps the reporter's end with the end of whichever stage was open when the
+// reporter's root began, not the first stage alone. Witnessed with the second stage open: three kept traces, each
+// repaired end equal to viz's `Display::FrameDisplayed` (zoom 1082: 16.671 ms; period 9: 33.324 ms; split 899: 33.317 ms).
+describe('c2r R9a any open stage', () => {
+  /** A well-nested reporter's export when its root began inside the second stage: the end names trade with it. */
+  const invertedAtSecond = ({ id, n, state, frameTime, cuts }: Spec): TraceEvent[] => {
+    const [s0 = 0, s1 = 0, s2 = 0] = cuts;
+    const end = cuts[cuts.length - 1] as number;
+    return [
+      ev(BIF, 'b', s0, id),
+      ev(BIF, 'e', s1, id),
+      ev(STAGES[0] as string, 'b', s1, id),
+      ev('PipelineReporter', 'b', frameTime, id, begin(n, state)),
+      ev('PipelineReporter', 'e', s2, id),
+      ...STAGES.slice(1).flatMap((name, i) => [
+        ev(name, 'b', cuts[i + 2] as number, id),
+        ev(name, 'e', cuts[i + 3] as number, id),
+      ]),
+      ev(STAGES[0] as string, 'e', end, id),
+    ];
+  };
+  const fullCuts = (lead: number, gaps: number[]) =>
+    gaps.reduce(
+      (acc, g) => [...acc, (acc[acc.length - 1] as number) + g],
+      [4800, 5100, 6400 + lead],
+    );
+
+  it('R9a the kept zoom trace: draw 794 presents at its frame display, the other draws as before', () => {
+    const rows = [
+      [790, 4, 1141970219680, 1058, 1141970232560],
+      [791, 4, 1141970424379, 1070, 1141970449217],
+      [792, 4, 1141970578438, 1079, 1141970599225],
+      [793, 4, 1141970601985, 1081, 1141970615890],
+      // Viz stamps Display::FrameDisplayed at 1141970632562 (16.671 ms), the open second stage's end; the export's
+      // reporter end 1141970620055 (4.164 ms) is that stage's own.
+      [794, 4, 1141970618558, 1082, 1141970632562],
+      [795, 4, 1141970636672, 1083, 1141970649224],
+      [796, 4, 1141970652760, 1084, 1141970665895],
+      [797, 4, 1141970669728, 1085, 1141970682558],
+      [798, 4, 1141970686183, 1086, 1141970699228],
+    ];
+    expect(presentedDraws(load('trace-inverted-send-zoom.json'))).toEqual(
+      rows.map(([seq, gen, m, beginFrame, presented]) => ({
+        seq,
+        gen,
+        mark: m,
+        beginFrame,
+        presented,
+      })),
+    );
+  });
+
+  it('R9a the kept period trace: draw 2 presents at its frame display, every draw in order', () => {
+    // Each presentation is a Display::FrameDisplayed of the kept trace; draw 2's export end was 0.263 ms after its
+    // reporter began, before draw 1's presentation, which refused the read (`presentations out of order at draw 2`).
+    const rows = [
+      [1, -1, 1071298223639, 8, 1071298247610],
+      [2, -1, 1071298230943, 9, 1071298264272],
+      [3, -1, 1071298248163, 10, 1071298280932],
+      [4, -1, 1071298265620, 11, 1071298297600],
+      [5, -1, 1071298281717, 12, 1071298314253],
+      [6, -1, 1071298298544, 13, 1071298330919],
+    ];
+    expect(presentedDraws(load('trace-inverted-send-period.json'))).toEqual(
+      rows.map(([seq, gen, m, beginFrame, presented]) => ({
+        seq,
+        gen,
+        mark: m,
+        beginFrame,
+        presented,
+      })),
+    );
+  });
+
+  it('R9a inverting a well-nested reporter at its second stage changes no presentation, under any event order', () => {
+    holds(
+      fc.property(
+        fc.integer({ min: 1, max: 400 }),
+        fc.array(fc.integer({ min: 1, max: 3000 }), { minLength: 5, maxLength: 5 }),
+        fc.integer({ min: 1, max: 1299 }),
+        fc.nat(),
+        fc.boolean(),
+        (lead, gaps, early, rotate, reverse) => {
+          const cuts = fullCuts(lead, gaps);
+          const spec = { id: '0x1', n: 42, state: 'STATE_PRESENTED_ALL', frameTime: 4700, cuts };
+          const sound = presentedDraws(scene(42, wellNested(spec)));
+          const swapped = invertedAtSecond({ ...spec, frameTime: 5100 + early });
+          const k = rotate % swapped.length;
+          const order = [...swapped.slice(k), ...swapped.slice(0, k)];
+          const read = presentedDraws(scene(42, reverse ? order.reverse() : order));
+          expect(read).toEqual(sound);
+        },
+      ),
+    );
+  });
+
+  it('R9a a reporter inverted at its second stage without the stage chain is refused', () => {
+    const cuts = fullCuts(10, [100, 100, 100, 100, 100]);
+    const swapped = invertedAtSecond({
+      id: '0x1',
+      n: 42,
+      state: 'STATE_PRESENTED_ALL',
+      frameTime: 5200,
+      cuts,
+    });
+    // Commit removed: the chain from the reporter's apparent end no longer reaches the open stage's end in order.
+    const broken = swapped.filter((e) => e.name !== 'Commit');
+    refuses(
+      () => presentedDraws(scene(42, broken)),
+      'frame 42 reporter inverted without its stage chain',
+    );
+  });
+
+  it('R9a a selected reporter enclosed by two open slices is refused', () => {
+    // The split trace's frame 899 PARTIAL shape on a selected reporter: the submit stage and its first sub-stage
+    // both open at the root's begin, so the swap partner is not one stage.
+    const id = '0x1';
+    const events = [
+      ev(BIF, 'b', 5000, id),
+      ev(BIF, 'e', 5150, id),
+      ev('SubmitCompositorFrameToPresentationCompositorFrame', 'b', 5200, id),
+      ev('SubmitToReceiveCompositorFrame', 'b', 5200, id),
+      ev('PipelineReporter', 'b', 5250, id, begin(42, 'STATE_PRESENTED_ALL')),
+      ev('PipelineReporter', 'e', 5340, id),
+      ev('ReceiveCompositorFrameToStartDraw', 'b', 5340, id),
+      ev('ReceiveCompositorFrameToStartDraw', 'e', 9000, id),
+      ev('SubmitCompositorFrameToPresentationCompositorFrame', 'e', 21600, id),
+      ev('SubmitToReceiveCompositorFrame', 'e', 21600, id),
+    ];
+    refuses(
+      () => presentedDraws(scene(42, events)),
+      'frame 42 reporter inverted without its stage chain',
+    );
   });
 });
