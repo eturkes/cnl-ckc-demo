@@ -689,10 +689,10 @@ variant alike.
   `pnpm ci:gate <unit>` decides a unit. Spike tree = `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` at `d402a9f`, clean);
   C0 of record passed six of six for sigma r2, gl2 r6, gl2sheet r6 (`g4d.md` `## Spike state`). NOW: unit c2r (row below, contract `.agent/contracts/c2r.md`; consultant-20 r1 + r2, tester-17, consultant-21 + consultant-22 r1 + r2 ruled):
   code + suites + Stryker (A2) landed (`d4a7e91`, ci:gate green); A3's first smoke found R9a's second-stage swap (`c2r.md`
-  `## A3`), repaired + `awaitAdmission` scoped to C2 (consultant-23 rules the new survivors + T016). Open — A3 on the spike tree
-  (main merged into `.scratch/worktrees/g4d-c0`): the smoke again; overhead readings at full pairs per arm (BM6's OR, before any
-  run of record); `--calibrate` under `QUIET_NOTURBO=1`; a leg reaching `completed` with `--keep-traces` (inversions repaired vs
-  refused counted); a planted void, a planted refusal, a killed session + refused relaunch. Then the
+  `## A3`), repaired + `awaitAdmission` scoped to C2 (consultant-23 rules the new survivors + T016). A3 ran (`c2r.md` `## A3`, legs): Accept A3 holds;
+  calibrated under turbo off (453.3 ms); the 10-pair leg ended `slot-void-cap` (7 of 12 after-checks void) and sigma's BM6
+  resample reads `exceeded` in 20 % of 10-pair draws → scientist-13 rules both (`.scratch/agents/scientist-13.md`), then MAIN's
+  ruling, any grader change red-first inside c2r, the C2 of record with `--keep-traces`. Then the
   requalification (canvas, glref, glsheet) + three C0s again on its bytes (byte rule), `--calibrate` under turbo off
   (`QUIET_NOTURBO=1 .scratch/g4c/quiet-run.sh`), the C2 of record. Scratch: the tripwire + retry loop (`.scratch/g4c/s7/run-c2*.sh`)
   retire; C2 attempts 1–2 (void, `.scratch/g4c/c2rec/`) and recalibrations 1–6 (`.scratch/g4c/s7/recal-*`) stay as records.

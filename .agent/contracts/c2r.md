@@ -321,6 +321,8 @@ read them before R4–R9 froze. No rule here depends on them; the C2 of record r
   can still select (scientist-12 S2 toy: 0 → −4 pp). R5's diagnostics expose it; unexplained outcome-linked voids ⇒ the
   ruling withholds inference.
 - Turbo off is a host-relative stress profile: no phone, turbo-on or cross-host claim.
+- Before `d9e73ce` an inverted reporter could read early with no refusal (`## A3`: zoom draw 794, 12.507 ms): a timed
+  record whose traces were not kept cannot be re-read under the repair, so no earlier timed figure carries over to C2.
 
 ## Rulings on tester-17 (MAIN; `.scratch/agents/tester-17.md`, blind suites `wt/tester-17` `aaefb23`)
 
@@ -399,3 +401,25 @@ draw 1's presentation. R9a now repairs any one open pipeline stage (R9a above).
   (`enclosing.length > 1` → `false`); `awaitAdmission` 18 killed, 3 timeouts, 1 uncovered (the default `check`) → consultant-23 R2 + R5
   specified → the two cases above and "stops at the deadline itself" → 19 killed, 3 timeouts. Rulings in
   `.agent/contracts/mnt5-stryker.md` `## c2r` (W001 open, as the mixed-category rows).
+
+A3 legs (`.scratch/g4c/c2r/a3/a3-legs.sh` under `QUIET_NOTURBO=1 QUIET_CAP=9000 quiet-run.sh`, spike tree at `d9e73ce` merged,
+development runs; logs `legs.log`):
+
+- `--calibrate --settle 180` → reference 453.3 ms (block medians 453.0–453.3, spread 1.0005, held-out −0.03 %), exit 0.
+- Planted void (`LAYOUT_BUDGET_PLANT=lock:1`, `--c2 gl2,sigma --arm gl2 --n 1`, admitted): lock #1 journaled
+  `inconclusive: host after (a planted void)`, lock #2 bound. The session then ended `C2 terminal: overhead` (final):
+  sigma's one pair read +5.40 ms on 25.3 ms untraced.
+- Planted refusal (`overhead:gl2:1:refused`) → `C2 terminal: refused` at overhead:gl2 #1 (final), exit 2.
+- Killed run: the runner killed `-9` after the lock's checkpoint → run.json parses (state `running`, 1 slot), no
+  browser process left; the relaunch on that `--out` → exit 3 `session 1 was left running with no live process:
+  incomplete, never restartable`. Accept A3 holds.
+- 10-pair leg (`--c2 gl2,sigma,gl2sheet --arm gl2 --n 10 --keep-traces`, admitted): every control fired; overheads at
+  10 pairs `ok` — gl2 −2.30 ms on 16.8, sigma +0.70 on 22.9 (bar 1.145), gl2sheet −1.10 on 17.5; then
+  `C2 terminal: slot-void-cap` at control:2 (restartable): 7 of 12 after-checks void (overhead:gl2 1, control:1 2,
+  control:2 4), void after-idle 57.7–89.7 %, bound 93–97 %, against E1's 10 of 11 passing with turbo on.
+- Traces: the 10-pair leg's 23 kept traces hold no enclosed reporter (census positive control: 2 in the smoke's period
+  trace); the differential over them reads 6,836 draws, 0 moved, 0 refused. The `--n 2` smoke's 26 kept traces: 2
+  first-stage reporters repaired, 0 refused.
+- Before the C2 of record, scientist-13 rules two risks (`.scratch/agents/scientist-13.md`): sigma's 12 pooled pairs
+  resampled at 10 read `exceeded` 20 % of draws (gl2 2.8 %, gl2sheet 1.9 %), and `exceeded` is final; at 7 voids in 12
+  the record's ~37 slots seldom complete under the four-attempt cap.
