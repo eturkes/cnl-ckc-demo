@@ -317,3 +317,46 @@ read them before R4–R9 froze. No rule here depends on them; the C2 of record r
   can still select (scientist-12 S2 toy: 0 → −4 pp). R5's diagnostics expose it; unexplained outcome-linked voids ⇒ the
   ruling withholds inference.
 - Turbo off is a host-relative stress profile: no phone, turbo-on or cross-host claim.
+
+## Rulings on tester-17 (MAIN; `.scratch/agents/tester-17.md`, blind suites `wt/tester-17` `aaefb23`)
+
+13 of 229 blind runner cases failed on MAIN's implementation; the trace suite passed whole. Each ruled against this contract:
+
+- T2's eight pair cases (3/4/5 over 6, 6 over 7–11) = a harness defect: the pair matrix is built once, and `units()` handed
+  every input the same list, which row 2's change edited in place, so every later row-6 input carried a refusal. MAIN's
+  fix: `units()` copies its list; every expectation stays.
+- T5 "unordered closure keys" = an implementation defect: `≠` between closures is deep inequality (`referenceUsable`
+  reads "deep-equal"), and `recalibrate` compared JSON text, key order included → `canonical` (keys sorted) in
+  `recalibrate`, `referenceUsable`, admission and `sessionOpen`.
+- T6 "empty protocol" = adopted reading: a verdict the protocol never wrote is `malformed: protocol.verdict`; a written
+  `fail` is `failed`.
+- T6 "candidate runs differ" and "reported safe spread" = implementation defects against consultant-20 r2 K3 ("checks
+  every recorded field against the candidate", "re-derives spread"): the published `runs` must equal the candidate's,
+  and the recorded `spread` must equal the re-derived one. MAIN's own case that kept a reordered list usable had the wrong
+  expectation and now reads `inconsistent: candidate`.
+
+## Stryker (A2)
+
+Every mutant left alive is ruled by a non-author: consultant-21 on `runner.mjs`, consultant-22 (two rounds) on R9's lines of
+`trace.mjs`; counts and the per-survivor table in `.agent/contracts/mnt5-stryker.md` `## c2r`. Three defects came out of
+it, each fixed with its case red first: a held-out idle miss whose candidate could not be set aside read retryable; R9a
+accepted coextensive or crossing stages beside one chosen chain; and it read only paired reporter slices, so an unpaired
+reporter event inside the repaired span went unseen. The repair now requires the whole top-level chain and reads the id's
+raw reporter events.
+
+## Red witnesses
+
+- runner suite red: 89 of 98 on throwing stubs of every `runner.mjs` export (the stub module written over
+  `tools/layout-budget/runner.mjs`, then `pnpm exec vitest run tests/layout-budget-runner.test.ts`); the 9 green are
+  R3's option-domain cases, which pass vacuously on a throwing stub — their credit is Stryker's (A2).
+- trace suite red: 11 of 15 on `9b4c938`'s extractor (`git show 9b4c938:tools/layout-budget/trace.mjs >
+  tools/layout-budget/trace.mjs && pnpm exec vitest run tests/layout-budget-trace.test.ts`).
+- host suite red: 19 of 19 on `9b4c938`'s `tools/layout-budget/host.mjs`, with throwing stubs for the exports it lacked
+  (`acquireLock`, `fileStore`, `loadReference`; `calibrationLaunch` in `runner.mjs`); its 7 admission cases timed out
+  against the old admission, which reads the real host, and failed by assertion with `admission` stubbed as well.
+- blind suites red (tester-17, `aaefb23` on `wt/tester-17`): runner 229 of 229 on a throwing stub; trace 19 of 21 on
+  `9b4c938`'s extractor, the 2 green pinning the well-nested and the equal-end single-stage reporter — their credit is
+  Stryker's (A2).
+- A2 reds: the R030 case on the runner before its fix (`canRetry` true); the trace cases "any other reporter event …
+  paired or not", "a second top-level stage spanning a chain stage" and "a stage crossing two chain stages" on the
+  extractor before the full-chain repair (3 of 12 in that block).

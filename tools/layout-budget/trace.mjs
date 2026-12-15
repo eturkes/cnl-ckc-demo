@@ -11,7 +11,7 @@
  * @typedef {{ frame_reporter?: FrameReport, chrome_frame_reporter?: FrameReport,
  *   begin_frame_id?: number, data?: { startTime?: number },
  *   event_latency?: { event_type?: string } }} TraceArgs
- * @typedef {{ name: string, ph: string, ts: number, dur?: number, pid: number, tid: number,
+ * @typedef {{ name: string, ph: string, ts: number, dur?: number, pid: number, tid: number, cat?: string,
  *   id?: string, id2?: { local?: string, global?: string }, args?: TraceArgs }} TraceEvent
  * @typedef {{ seq: number, gen: number, mark: number, beginFrame: number, presented: number | null }} Draw
  */
@@ -60,6 +60,112 @@ const asyncSlices = (events, name, pid) => {
   return slices;
 };
 
+const FRAME_CATEGORY = 'cc,benchmark,disabled-by-default-devtools.timeline.frame';
+const FIRST_STAGE = 'BeginImplFrameToSendBeginMainFrame';
+/** The stages after the first, in Chromium's order (`compositor_frame_reporter.cc`, Chromium 153.0.8010.12). */
+const STAGE_ORDER = [
+  'SendBeginMainFrameToCommit',
+  'Commit',
+  'EndCommitToActivation',
+  'Activation',
+  'EndActivateToSubmitCompositorFrame',
+  'SubmitCompositorFrameToPresentationCompositorFrame',
+];
+
+/**
+ * Every frame-category async slice of one process by id, paired like `asyncSlices` per id and name, and per id the
+ * times at which two same-name events of one phase coincide: there the array order alone decides the pairing.
+ *
+ * @param {readonly TraceEvent[]} events
+ * @param {number} pid
+ * @returns {{ tracks: Map<string, { name: string, begin: number, end: number }[]>, ties: Map<string, number[]>,
+ *   reporters: Map<string, TraceEvent[]> }} `reporters` = every frame-category `PipelineReporter` begin and end per id,
+ *   paired or not
+ */
+const frameTracks = (events, pid) => {
+  /** @type {Map<string, { name: string, begin: number, end: number }[]>} */
+  const tracks = new Map();
+  /** @type {Map<string, number[]>} */
+  const ties = new Map();
+  /** @type {Map<string, TraceEvent[]>} */
+  const reporters = new Map();
+  const seen = new Set();
+  const own = events.filter(
+    (e) => e.pid === pid && e.cat === FRAME_CATEGORY && (e.ph === 'b' || e.ph === 'e'),
+  );
+  for (const e of own) {
+    const key = JSON.stringify([asyncId(e), e.name, e.ph, e.ts]);
+    if (seen.has(key)) ties.set(asyncId(e), [...(ties.get(asyncId(e)) ?? []), e.ts]);
+    seen.add(key);
+    if (e.name === 'PipelineReporter')
+      reporters.set(asyncId(e), [...(reporters.get(asyncId(e)) ?? []), e]);
+  }
+  const names = new Set(own.filter((e) => e.ph === 'b').map((e) => e.name));
+  for (const name of names)
+    for (const { begin, end } of asyncSlices(
+      events.filter((e) => e.cat === FRAME_CATEGORY),
+      name,
+      pid,
+    )) {
+      const key = asyncId(begin);
+      const list = tracks.get(key) ?? [];
+      list.push({ name, begin: begin.ts, end: end.ts });
+      tracks.set(key, list);
+    }
+  return { tracks, ties, reporters };
+};
+
+/**
+ * A reporter's end, repairing Chrome's export (c2r R9a): its root begins at the frame time while its first stage
+ * begins at the controller's clock, and when the stage begins first the timestamp-sorted export swaps the two end
+ * names, so the reporter "ends" at the first stage's end and that stage at the presentation. The whole witnessed shape
+ * alone is repaired; any other inversion reads `null` (unrepairable). An end the stage shares is no inversion.
+ *
+ * @param {{ name: string, begin: number, end: number }[]} track the id's frame-category slices
+ * @param {readonly TraceEvent[]} reporterEvents the id's `PipelineReporter` begins and ends, paired or not
+ * @param {number} begin
+ * @param {number} end
+ * @returns {number | null}
+ */
+const reporterEnd = (track, reporterEvents, begin, end) => {
+  const enclosing = track.filter((s) => s.name === FIRST_STAGE && s.begin <= begin && s.end > end);
+  const [outer] = enclosing;
+  if (outer === undefined) return end;
+  if (enclosing.length > 1) return null;
+  // No other reporter event of the id inside the span the repair claims: the reporter's own exported end aside.
+  let ownEnd = false;
+  for (const e of reporterEvents) {
+    if (!(e.ts > begin && e.ts < outer.end)) continue;
+    if (!ownEnd && e.ph === 'e' && e.ts === end) ownEnd = true;
+    else return null;
+  }
+  // The stages overlapping the span from the apparent end on: the top-level ones (none strictly inside another) must
+  // chain from the apparent end to the enclosing stage's end, each where the previous ended,
+  // in Chromium's order, the last the submission's presentation. Coextensive or crossing stages cannot chain.
+  const after = track.filter(
+    (s) =>
+      s.name !== FIRST_STAGE && s.name !== 'PipelineReporter' && s.end > end && s.begin < outer.end,
+  );
+  const top = after
+    .filter(
+      (s) =>
+        !after.some(
+          (o) =>
+            o !== s && o.begin <= s.begin && s.end <= o.end && (o.begin < s.begin || s.end < o.end),
+        ),
+    )
+    .sort((a, b) => a.begin - b.begin || a.end - b.end);
+  let cut = end;
+  let rank = -1;
+  for (const s of top) {
+    const r = STAGE_ORDER.indexOf(s.name);
+    if (s.begin !== cut || r <= rank) return null;
+    rank = r;
+    cut = s.end;
+  }
+  return cut === outer.end && rank === STAGE_ORDER.length - 1 ? cut : null;
+};
+
 /** @param {readonly TraceEvent[]} events */
 const drawMarks = (events) =>
   events
@@ -83,11 +189,18 @@ export const presentedDraws = (events) => {
   const frames = events.filter(
     (e) => e.name === 'ProxyMain::BeginMainFrame' && e.ph === 'X' && e.pid === pid,
   );
-  /** @type {Map<number, { state: string, source: string, tree: string, missing: boolean, end: number }[]>} */
+  /** @type {Map<number, { state: string, source: string, tree: string, missing: boolean, begin: number, end: number | null, ambiguous: boolean }[]>} */
   const reporters = new Map();
+  const { tracks, ties, reporters: reporterEvents } = frameTracks(events, pid);
   for (const { begin, end } of asyncSlices(events, 'PipelineReporter', pid)) {
     const report = begin.args?.frame_reporter ?? begin.args?.chrome_frame_reporter;
     const sequence = Number(report?.frame_sequence);
+    const repaired = reporterEnd(
+      tracks.get(asyncId(begin)) ?? [],
+      reporterEvents.get(asyncId(begin)) ?? [],
+      begin.ts,
+      end.ts,
+    );
     const list = reporters.get(sequence) ?? [];
     list.push({
       state: String(report?.state),
@@ -97,7 +210,11 @@ export const presentedDraws = (events) => {
         report?.has_missing_content === true ||
         report?.checkerboarded_needs_raster === true ||
         report?.checkerboarded_needs_record === true,
-      end: end.ts,
+      begin: begin.ts,
+      end: repaired,
+      ambiguous: (ties.get(asyncId(begin)) ?? []).some(
+        (ts) => ts >= begin.ts && ts <= Math.max(end.ts, repaired ?? end.ts),
+      ),
     });
     reporters.set(sequence, list);
   }
@@ -121,11 +238,16 @@ export const presentedDraws = (events) => {
       throw new TraceError(`main frame ${String(beginFrame)} has several presented reporters`);
     for (const r of own) pairs.add(`${r.source}/${r.tree}`);
     const presented = shown[0];
+    if (presented?.ambiguous === true)
+      throw new TraceError(`frame ${String(beginFrame)} reporter pairing is ambiguous`);
+    const end = presented === undefined ? null : presented.end;
+    if (presented !== undefined && end === null)
+      throw new TraceError(`frame ${String(beginFrame)} reporter inverted without its stage chain`);
     if (presented?.missing === true)
       throw new TraceError(`main frame ${String(beginFrame)} presented with missing content`);
-    if (presented !== undefined && presented.end < e.ts)
+    if (end !== null && end < e.ts)
       throw new TraceError(`draw ${String(seq)} presented before its mark`);
-    return { seq, gen, mark: e.ts, beginFrame, presented: presented?.end ?? null };
+    return { seq, gen, mark: e.ts, beginFrame, presented: end };
   });
   if (pairs.size > 1) throw new TraceError('draws join several frame sources or layer trees');
   // One presentation shows one canvas state: of draws presented in one physical frame, the last

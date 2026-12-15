@@ -258,7 +258,9 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   `periodOf`'s, so a recurrence is never kept and the arm reruns whole. Accept: `periodOf` keeps its trace when the
   read refuses (a harness change: it lands where the runs of record are taken again anyway), then a recurrence's kept trace
   read and classified — a reporter quirk the extraction then tolerates, with that trace as its pinned case, or a page
-  defect fixed. `pri` low.
+  defect fixed. The first half landed with c2r R9c: a refused read writes `trace-period-<viewport>-<ms>.json` into the run's
+  record directory. The second shape, `draw 2 presented before its mark`, matches R9's reporter inversion, which R9a now
+  repairs; no kept trace confirms it for this read. `pri` low.
 - **The fidelity grader grades on one thread.** A 1152 × 660 cell of `pnpm layout:budget --fidelity` takes about 42 min,
   its Node grader near one full core at a 1-min load of 3–5 (`glref`, `0cc8d74`), so a three-arm requalification takes
   hours, and a busy host pushes a cell past the 1 h unit cap (load 52: the stopped `0cc8d74` requalification). Accept:

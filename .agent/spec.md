@@ -282,6 +282,12 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
 - **The queued-cancel case queues its cancel as step 2 begins** (`tests/solution-streaming.test.ts`),
   an approved edit: its cancel rode a 5 ms timer armed after answer 1, and a stall of 4 ms or more
   before the session's own yield let it land before step 2 on a sound tree. Every assertion stays.
+- **BM6 reads one way in C2 and the campaign; an unread overhead bars every decisive claim** (c2r R1, a grader change
+  under the pin-edit ruling): tracing costs too much past 2 ms OR past 5 % of the untraced median, as g4.md writes it —
+  `overheadOf` read the AND, so +1.8 ms at 30 ms passed — and an overhead the batch could not read now makes every decisive
+  claim `inconclusive: overhead` in the campaign too, which kept its claims before.
+- **A host reference needs its passing Recalibration record** (c2r R3, a pin edit): a reference without one reads `no host
+  reference` for B1–B4, `--pilot` and C2, so each host runs one `--calibrate` before its next admitted run.
 - **Superseded statements surface in three places**: the answer whose recommendation family holds
   them (rec12-imp08 S1–S3 → "How should clinicians treat opioid use disorder?"), the chat as
   KB-tagged parts, and the corpus browser. Each names the statement, its superseding source and
@@ -677,10 +683,10 @@ variant alike.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md` (resume body: "Continue the
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
   `pnpm ci:gate <unit>` decides a unit. Spike tree = `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` at `d402a9f`, clean);
-  C0 of record passed six of six for sigma r2, gl2 r6, gl2sheet r6 (`g4d.md` `## Spike state`). NOW: unit c2r (row below,
-  contract `.agent/contracts/c2r.md`): C2 cannot finish on this shared host as built (scientist-12, `.scratch/agents/scientist-12.md`);
-  R9 first — classify the late-main-frame refusal from its kept trace (`.scratch/g4c/traceprobe/run-2`), then a `consultant`
-  on the contract, MAIN's code + a blind `tester`, Stryker, `pnpm ci:gate c2r`. Then merge into the spike tree, the
+  C0 of record passed six of six for sigma r2, gl2 r6, gl2sheet r6 (`g4d.md` `## Spike state`). NOW: unit c2r (row below, contract `.agent/contracts/c2r.md`; consultant-20 r1 + r2, tester-17, consultant-21 + consultant-22 r1 + r2 ruled):
+  code + suites + Stryker (A2) committed with the unit; open — `pnpm ci:gate c2r`, then A3 on the spike tree (main merged into
+  `.scratch/worktrees/g4d-c0`; `--calibrate` there under `QUIET_NOTURBO=1`, then `--c2 gl2,sigma --arm gl2 --n 1` with a planted
+  void, a planted refusal and a killed session). Then the
   requalification (canvas, glref, glsheet) + three C0s again on its bytes (byte rule), `--calibrate` under turbo off
   (`QUIET_NOTURBO=1 .scratch/g4c/quiet-run.sh`), the C2 of record. Scratch: the tripwire + retry loop (`.scratch/g4c/s7/run-c2*.sh`)
   retire; C2 attempts 1–2 (void, `.scratch/g4c/c2rec/`) and recalibrations 1–6 (`.scratch/g4c/s7/recal-*`) stay as records.

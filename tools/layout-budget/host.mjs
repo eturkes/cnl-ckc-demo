@@ -1,28 +1,40 @@
-// Host admission (`.agent/contracts/g4.md` `## Budgets (g4c)` E5): CPU idle over 5 s, a fixed
-// single-thread calibration against this host's quiet reference, and the telemetry each batch
-// records. The reference is host-local (machine facts never enter the tree).
+// Host admission (`.agent/contracts/g4.md` `## Budgets (g4c)` E5, `.agent/contracts/c2r.md` R2 + R3): CPU idle
+// over 5 s, a fixed single-thread calibration against this host's quiet reference, the telemetry each batch records,
+// the lock every admitted run and `--calibrate` hold, and the reference store `recalibrate` writes through. The
+// reference is host-local (machine facts never enter the tree).
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import {
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
 import { hostname, loadavg } from 'node:os';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
+import { atomicWrite, canonical, referenceUsable } from './runner.mjs';
+
 export const IDLE_MIN = 0.9;
 export const CALIBRATION_TOLERANCE = 0.05;
-export const REFERENCE = fileURLToPath(
-  new URL(
-    '../../node_modules/.cache/cnl-ckc-demo/layout-budget/host-reference.json',
-    import.meta.url,
-  ),
+export const SYS = '/sys';
+export const STORE = fileURLToPath(
+  new URL('../../node_modules/.cache/cnl-ckc-demo/layout-budget/', import.meta.url),
 );
+export const REFERENCE = join(STORE, 'host-reference.json');
+export const LOCK = join(STORE, 'host-reference.lock');
 
 /** @param {number} ms */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** @returns {{ idle: number, iowait: number, total: number }} */
-const cpuTimes = () => {
-  const fields = (readFileSync('/proc/stat', 'utf8').split('\n')[0] ?? '')
+/** @param {string} stat @returns {{ idle: number, iowait: number, total: number }} */
+const cpuTimes = (stat) => {
+  const fields = (readFileSync(stat, 'utf8').split('\n')[0] ?? '')
     .trim()
     .split(/\s+/u)
     .slice(1, 9)
@@ -33,15 +45,21 @@ const cpuTimes = () => {
   return { idle, iowait, total: user + nice + system + idle + iowait + irq + softirq + steal };
 };
 
-/** Share of all CPUs idle over `ms` (iowait excluded) and the iowait share apart. @param {number} [ms] */
-export const cpuShares = async (ms = 5000) => {
-  const a = cpuTimes();
+/**
+ * Share of all CPUs idle over `ms` (iowait excluded) and the iowait share apart; both NaN when no CPU time passed,
+ * which admission reads `unread`.
+ *
+ * @param {number} [ms]
+ * @param {string} [stat]
+ */
+export const cpuShares = async (ms = 5000, stat = '/proc/stat') => {
+  const a = cpuTimes(stat);
   await sleep(ms);
-  const b = cpuTimes();
+  const b = cpuTimes(stat);
   const total = b.total - a.total;
-  return total === 0
-    ? { idle: 0, iowait: 0 }
-    : { idle: (b.idle - a.idle) / total, iowait: (b.iowait - a.iowait) / total };
+  return total > 0
+    ? { idle: (b.idle - a.idle) / total, iowait: (b.iowait - a.iowait) / total }
+    : { idle: Number.NaN, iowait: Number.NaN };
 };
 /** @param {number} [ms] */
 export const idleShare = async (ms = 5000) => (await cpuShares(ms)).idle;
@@ -52,15 +70,6 @@ export const idleShare = async (ms = 5000) => (await cpuShares(ms)).idle;
 const SCRIPT =
   '(()=>{const t=performance.now();let x=1;for(let i=0;i<3e8;i++)x=(Math.imul(x,1103515245)+12345)|0;' +
   'process.stdout.write(String(performance.now()-t)+" "+x)})()';
-
-/** The reference's closure: a change in any part needs a new `--calibrate` (scientist-2 r4 D1). */
-const closure = () => ({
-  host: hostname(),
-  node: process.version,
-  workload: createHash('sha256').update(SCRIPT).digest('hex'),
-  governor: telemetry().governor,
-  ac: telemetry().ac,
-});
 
 /**
  * The calibration workload: 3 × 10⁸ `Math.imul` steps in a fresh Node child (wall ms), the
@@ -73,158 +82,331 @@ export const calibrate = () => {
   return { median: /** @type {number} */ (runs[2]), runs };
 };
 
-/** @param {string} path */
-const readNumber = (path) => {
+/** @param {string} path @returns {string | null} */
+const readText = (path) => {
   try {
-    return Number(readFileSync(path, 'utf8').trim());
+    return readFileSync(path, 'utf8').trim();
   } catch {
     return null;
   }
 };
+/** @param {string} path */
+const readNumber = (path) => {
+  const text = readText(path);
+  return text === null ? null : Number(text);
+};
+/** A counter file's value, null when unreadable or not a non-negative integer. @param {string} path */
+const readCount = (path) => {
+  const text = readText(path);
+  return text !== null && /^\d+$/u.test(text) ? Number(text) : null;
+};
 
-/** Telemetry recorded with every admission check. */
-export const telemetry = () => {
-  const cpus = readdirSync('/sys/devices/system/cpu').filter((d) => /^cpu\d+$/u.test(d));
+/** Telemetry recorded with every admission check. @param {string} [sys] */
+export const telemetry = (sys = SYS) => {
+  const cpu = `${sys}/devices/system/cpu`;
+  // CPU number order: a per-CPU list compares element by element across reads.
+  const cpus = readdirSync(cpu)
+    .filter((d) => /^cpu\d+$/u.test(d))
+    .sort((a, b) => Number(a.slice(3)) - Number(b.slice(3)));
   const mhz = cpus
-    .map((c) => readNumber(`/sys/devices/system/cpu/${c}/cpufreq/scaling_cur_freq`))
+    .map((c) => readNumber(`${cpu}/${c}/cpufreq/scaling_cur_freq`))
     .filter((v) => v !== null)
     .map(Number);
-  const throttle = cpus
-    .map((c) => readNumber(`/sys/devices/system/cpu/${c}/thermal_throttle/core_throttle_count`))
-    .reduce((/** @type {number} */ a, v) => a + (v ?? 0), 0);
-  const ac = readdirSync('/sys/class/power_supply')
-    .filter((d) => d.startsWith('AC') || d.startsWith('ADP'))
-    .map((d) => readNumber(`/sys/class/power_supply/${d}/online`));
-  const temps = existsSync('/sys/class/thermal')
-    ? readdirSync('/sys/class/thermal')
+  const throttle = cpus.map((c) => readCount(`${cpu}/${c}/thermal_throttle/core_throttle_count`));
+  const supplies = `${sys}/class/power_supply`;
+  const ac = existsSync(supplies)
+    ? readdirSync(supplies)
+        .filter((d) => d.startsWith('AC') || d.startsWith('ADP'))
+        .map((d) => readNumber(`${supplies}/${d}/online`))
+    : [];
+  const zones = `${sys}/class/thermal`;
+  const temps = existsSync(zones)
+    ? readdirSync(zones)
         .filter((d) => d.startsWith('thermal_zone'))
-        .map((d) => readNumber(`/sys/class/thermal/${d}/temp`))
+        .map((d) => readNumber(`${zones}/${d}/temp`))
         .filter((v) => v !== null)
         .map(Number)
     : [];
-  /** @type {string | null} */
-  let governor = null;
-  try {
-    governor = readFileSync('/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor', 'utf8').trim();
-  } catch {
-    // no cpufreq: the governor is unknown
-  }
   return {
     load1: loadavg()[0] ?? 0,
     mhz: mhz.length === 0 ? null : mhz.reduce((a, v) => a + v, 0) / mhz.length / 1000,
-    governor,
+    governor: readText(`${cpu}/cpu0/cpufreq/scaling_governor`),
     ac: ac.length === 0 ? null : ac.every((v) => v === 1),
-    throttleCount: throttle,
+    noTurbo: readText(`${cpu}/intel_pstate/no_turbo`),
+    throttle,
+    throttleCount: throttle.reduce((/** @type {number} */ a, v) => a + (v ?? 0), 0),
     maxTempC: temps.length === 0 ? null : Math.max(...temps) / 1000,
   };
 };
 
-export const readReference = () =>
-  existsSync(REFERENCE)
-    ? /** @type {{ median: number, runs: number[], at: string, closure?: unknown }} */ (
-        JSON.parse(readFileSync(REFERENCE, 'utf8'))
-      )
-    : null;
+/** @param {ReturnType<typeof telemetry>} t */
+const closureOf = (t) => ({
+  host: hostname(),
+  node: process.version,
+  workload: createHash('sha256').update(SCRIPT).digest('hex'),
+  governor: t.governor,
+  ac: t.ac,
+  noTurbo: t.noTurbo,
+});
+/**
+ * The reference's closure: a change in any part needs a new `--calibrate` (scientist-2 r4 D1); the turbo mode
+ * among them, so a reference taken in one mode refuses every batch in the other (c2r R2).
+ *
+ * @param {string} [sys]
+ */
+export const closure = (sys = SYS) => closureOf(telemetry(sys));
 
-/** Writes the quiet reference, refusing unless the idle check holds before and after it. */
-export const writeReference = async () => {
-  const before = await idleShare();
-  if (before < IDLE_MIN) return { ok: false, reason: `idle ${pct(before)} < ${pct(IDLE_MIN)}` };
-  const cal = calibrate();
-  const after = await idleShare();
-  if (after < IDLE_MIN) return { ok: false, reason: `idle after ${pct(after)} < ${pct(IDLE_MIN)}` };
-  mkdirSync(dirname(REFERENCE), { recursive: true });
-  const record = {
-    ...cal,
-    closure: closure(),
-    at: new Date().toISOString(),
-    idle: [before, after],
-    telemetry: telemetry(),
-  };
-  writeFileSync(REFERENCE, `${JSON.stringify(record, null, 1)}\n`);
-  return { ok: true, record };
+/**
+ * The reference, its bytes read once: `id` = their sha256, `value` the record when `referenceUsable` accepts it.
+ *
+ * @param {string} [path]
+ * @param {(path: string) => Buffer | string} [read]
+ * @returns {{ value: { median: number, runs: number[], closure: unknown } | null, id: string | null, reason: string | null }}
+ */
+export const loadReference = (path = REFERENCE, read = readFileSync) => {
+  /** @type {Buffer | string} */
+  let bytes;
+  try {
+    bytes = read(path);
+  } catch (cause) {
+    const code = /** @type {{ code?: unknown }} */ (cause).code;
+    return {
+      value: null,
+      id: null,
+      reason: code === 'ENOENT' ? 'absent' : `unreadable: ${String(code)}`,
+    };
+  }
+  const id = createHash('sha256').update(bytes).digest('hex');
+  /** @type {unknown} */
+  let value;
+  try {
+    value = JSON.parse(String(bytes));
+  } catch {
+    return { value: null, id, reason: 'malformed: json' };
+  }
+  const reason = referenceUsable(value);
+  return reason === null
+    ? {
+        value: /** @type {{ median: number, runs: number[], closure: unknown }} */ (value),
+        id,
+        reason,
+      }
+    : { value: null, id, reason };
 };
+
+/** The usable reference, else null (c2r R3). @param {string} [path] */
+export const readReference = (path = REFERENCE) => loadReference(path).value;
 
 /** @param {number} x */
 const pct = (x) => `${(100 * x).toFixed(1)} %`;
 
 /**
- * One admission check: idle ≥ 90 % over 5 s and the calibration within ±5 % of the reference.
- *
- * @returns {Promise<{ admitted: boolean, reason: string | null, idle: number, calibration: number | null, reference: number | null, telemetry: ReturnType<typeof telemetry> }>}
+ * @typedef {{ admitted: boolean, failed: 'reference' | 'closure' | 'unread' | 'idle' | 'calibration' | null,
+ *   reason: string | null, idle: number, iowait: number, calibration: number | null, reference: number | null,
+ *   referenceId: string | null, telemetry: ReturnType<typeof telemetry> }} Admission
  */
-export const admission = async () => {
-  const reference = readReference();
-  const { idle, iowait } = await cpuShares();
-  const base = { idle, iowait, telemetry: telemetry(), reference: reference?.median ?? null };
-  if (reference === null)
-    return {
-      admitted: false,
-      reason: 'no host reference (run --calibrate)',
-      calibration: null,
-      ...base,
-    };
-  if (JSON.stringify(reference.closure) !== JSON.stringify(closure()))
-    return {
-      admitted: false,
-      reason: `the reference closure changed (${JSON.stringify(reference.closure)} → ${JSON.stringify(closure())}): run --calibrate`,
-      calibration: null,
-      ...base,
-    };
-  if (idle < IDLE_MIN)
-    return {
-      admitted: false,
-      reason: `idle ${pct(idle)} < ${pct(IDLE_MIN)}`,
-      calibration: null,
-      ...base,
-    };
-  const { median } = calibrate();
-  const drift = median / reference.median - 1;
+
+/**
+ * One admission check (c2r R2): `failed` names the first failing predicate in order — the reference (absent or
+ * unusable), its closure, an unread idle share or calibration, idle ≥ 90 % over 5 s, the calibration within ±5 % of
+ * the reference. The reference's bytes are read once and named by their digest.
+ *
+ * @param {{ sys?: string, reference?: string, read?: (path: string) => Buffer | string,
+ *   shares?: () => Promise<{ idle: number, iowait: number }>, calibrate?: () => { median: number } }} [deps]
+ * @returns {Promise<Admission>}
+ */
+export const admission = async ({
+  sys = SYS,
+  reference = REFERENCE,
+  read = readFileSync,
+  shares = () => cpuShares(),
+  calibrate: measure = calibrate,
+} = {}) => {
+  const ref = loadReference(reference, read);
+  const { idle, iowait } = await shares();
+  const t = telemetry(sys);
+  const base = {
+    idle,
+    iowait,
+    telemetry: t,
+    reference: ref.value?.median ?? null,
+    referenceId: ref.id,
+  };
+  /**
+   * @param {NonNullable<Admission['failed']>} failed
+   * @param {string} reason
+   * @param {number | null} [calibration]
+   * @returns {Admission}
+   */
+  const refuse = (failed, reason, calibration = null) => ({
+    admitted: false,
+    failed,
+    reason,
+    calibration,
+    ...base,
+  });
+  if (ref.value === null)
+    return refuse('reference', `host reference ${String(ref.reason)} (run --calibrate)`);
+  const now = closureOf(t);
+  if (canonical(ref.value.closure) !== canonical(now))
+    return refuse(
+      'closure',
+      `the reference closure changed (${JSON.stringify(ref.value.closure)} → ${JSON.stringify(now)}): run --calibrate`,
+    );
+  if (!Number.isFinite(idle)) return refuse('unread', 'idle share unread');
+  if (idle < IDLE_MIN) return refuse('idle', `idle ${pct(idle)} < ${pct(IDLE_MIN)}`);
+  const { median } = measure();
+  if (!Number.isFinite(median)) return refuse('unread', 'calibration unread');
+  const drift = median / ref.value.median - 1;
   if (Math.abs(drift) > CALIBRATION_TOLERANCE)
-    return {
-      admitted: false,
-      reason: `calibration ${median.toFixed(1)} ms is ${pct(drift)} off ${reference.median.toFixed(1)} ms`,
-      calibration: median,
-      ...base,
-    };
-  return { admitted: true, reason: null, calibration: median, ...base };
+    return refuse(
+      'calibration',
+      `calibration ${median.toFixed(1)} ms is ${pct(drift)} off ${ref.value.median.toFixed(1)} ms`,
+      median,
+    );
+  return { admitted: true, failed: null, reason: null, calibration: median, ...base };
 };
 
 /**
  * Low-rate CPU telemetry through a batch (scientist-2 r4 D1): the all-CPU idle share every 2 s,
- * recorded, never used to stop a batch.
+ * recorded, never used to stop a batch; and every turbo mode read, at start, each tick and stop (c2r R2 `modes`).
+ *
+ * @param {string} [sys]
  */
-export const contention = () => {
+export const contention = (sys = SYS) => {
+  const turbo = `${sys}/devices/system/cpu/intel_pstate/no_turbo`;
   /** @type {number[]} */
   const idle = [];
-  let previous = cpuTimes();
+  /** @type {(string | null)[]} */
+  const modes = [readText(turbo)];
+  let previous = cpuTimes('/proc/stat');
   const timer = setInterval(() => {
-    const now = cpuTimes();
+    const now = cpuTimes('/proc/stat');
     const total = now.total - previous.total;
     if (total > 0) idle.push((now.idle - previous.idle) / total);
     previous = now;
+    modes.push(readText(turbo));
   }, 2000);
   return () => {
     clearInterval(timer);
+    modes.push(readText(turbo));
     return {
       samples: idle.length,
       minIdle: idle.length === 0 ? null : Math.min(...idle),
       meanIdle: idle.length === 0 ? null : idle.reduce((a, v) => a + v, 0) / idle.length,
+      modes,
     };
   };
 };
 
 /**
- * Waits for admission, polling every 30 s until `deadline` (epoch ms).
+ * Waits for admission, polling every 30 s until `deadline` (epoch ms), on an idle miss alone: any other failed
+ * predicate returns at once (c2r R4: a before-check waits on idle and is terminal on anything else).
  *
  * @param {number} deadline
  * @param {(line: string) => void} log
+ * @param {() => Promise<Admission>} [check]
  */
-export const awaitAdmission = async (deadline, log) => {
+export const awaitAdmission = async (deadline, log, check = () => admission()) => {
   for (;;) {
-    const check = await admission();
-    if (check.admitted || Date.now() >= deadline) return check;
-    log(`host: waiting — ${String(check.reason)} (load ${check.telemetry.load1.toFixed(2)})`);
+    const a = await check();
+    if (a.admitted || a.failed !== 'idle' || Date.now() >= deadline) return a;
+    log(`host: waiting — ${String(a.reason)} (load ${a.telemetry.load1.toFixed(2)})`);
     await sleep(Math.max(0, Math.min(30000, deadline - Date.now())));
   }
 };
+
+/** @param {number} pid */
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (cause) {
+    return /** @type {{ code?: unknown }} */ (cause).code === 'EPERM';
+  }
+};
+
+let lockTemps = 0;
+/**
+ * `host-reference.lock` (c2r R2): one holder across every admitted run and `--calibrate`. The pid is written whole
+ * before the lock appears (a hard link of a finished temp file); a holder whose pid is gone is set aside as
+ * `<lock>.stale-<ms>`; a live one refuses by pid. `release` removes the lock only while it names this holder.
+ *
+ * @param {string} [path]
+ * @param {{ pid?: number, alive?: (pid: number) => boolean, now?: () => number }} [options]
+ */
+export const acquireLock = (
+  path = LOCK,
+  { pid = process.pid, alive: live = alive, now = Date.now } = {},
+) => {
+  mkdirSync(dirname(path), { recursive: true });
+  const temp = `${path}.tmp-${String(process.pid)}-${String(lockTemps++)}`;
+  writeFileSync(temp, `${String(pid)}\n`);
+  try {
+    for (let tries = 0; tries < 3; tries++) {
+      try {
+        linkSync(temp, path);
+        return {
+          release: () => {
+            if (readText(path) === String(pid)) unlinkSync(path);
+          },
+        };
+      } catch (cause) {
+        if (/** @type {{ code?: unknown }} */ (cause).code !== 'EEXIST') throw cause;
+      }
+      const holder = Number(readText(path));
+      if (Number.isInteger(holder) && holder > 0 && live(holder))
+        throw new Error(`${path} is held by pid ${String(holder)}`);
+      try {
+        renameSync(path, `${path}.stale-${String(now())}`);
+      } catch (cause) {
+        if (/** @type {{ code?: unknown }} */ (cause).code !== 'ENOENT') throw cause;
+      }
+    }
+    throw new Error(`${path}: no hold after three tries`);
+  } finally {
+    unlinkSync(temp);
+  }
+};
+
+/**
+ * The reference store `recalibrate` writes through: name `<n>` = `<dir>/host-<n>.json`, every write a temp file
+ * renamed over its target.
+ *
+ * @param {string} [dir]
+ * @returns {import('./runner.mjs').Store}
+ */
+export const fileStore = (dir = STORE) => {
+  /** @param {string} name */
+  const at = (name) => join(dir, `host-${name}.json`);
+  return {
+    exists: (name) => existsSync(at(name)),
+    read: (name) => /** @type {unknown} */ (JSON.parse(readFileSync(at(name), 'utf8'))),
+    write: (name, value) => {
+      mkdirSync(dir, { recursive: true });
+      atomicWrite({ writeFileSync, renameSync }, at(name), `${JSON.stringify(value, null, 1)}\n`);
+    },
+    rename: (from, to) => {
+      renameSync(at(from), at(to));
+    },
+  };
+};
+
+/**
+ * The real host behind `recalibrate`: a clock anchored at process start (so a set-aside stamp is unique across
+ * runs), 5 s idle shares, the calibration, per-CPU throttle counts, the closure and the file store.
+ *
+ * @param {string} [dir]
+ * @param {string} [sys]
+ * @returns {import('./runner.mjs').RecalibrationDeps}
+ */
+export const hostDeps = (dir = STORE, sys = SYS) => ({
+  now: () => performance.timeOrigin + performance.now(),
+  wall: () => new Date().toISOString(),
+  sleep,
+  idle: () => idleShare(),
+  calibrate,
+  throttle: () => telemetry(sys).throttle,
+  closure: () => closure(sys),
+  store: fileStore(dir),
+});
