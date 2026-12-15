@@ -65,7 +65,7 @@ glsheet` runs together (k3s: `arm-glsheet.ts`, the reference rasterizer with its
 WebGL canvas), 3 canvases × 2 themes, each planted fault refused by its named predicate.
 
 Rulings on scientist-7's leads (`.scratch/agents/scientist-7.md`) and on the finds of the build — MAIN's own
-pass, the independent appraisal owed (review GI-4):
+pass, independently appraised (review GI-4, closed at k3s S7):
 
 - **S2 adopted — the Canvas arm is no positive of the ideal.** Its cell reads `repeatability` (a second
   showing and the backing byte-equal: a control that must hold) and `nominal accuracy` (`measured`, never
@@ -151,35 +151,46 @@ pass, the independent appraisal owed (review GI-4):
   Canvas 2D's own path on the 1152 canvas alone. Every control holds its table's roster; a refusal with neither a key
   nor a pixel count beyond its clean case reads `uncorroborated`, for MAIN's ruling.
 
-Canvas 2D against the ideal — `measured`, never a bound or an exemption (candidates grade against the ideal):
+Canvas 2D against the ideal — `measured`, never a bound or an exemption (candidates grade against the ideal; k3s S7):
 | canvas | theme | repeatability (a control) | within K3's bounds (`measured`) |
 |---|---|---|---|
-| 288 × 320 @ 2 | light | 56/56 | 35/56 |
-| 288 × 320 @ 2 | dark | 56/56 | 35/56 |
-| 343 × 440 @ 3 | light | 56/56 | 34/56 |
-| 343 × 440 @ 3 | dark | 56/56 | 35/56 |
-| 1152 × 660 @ 1 | light | 56/56 | 43/56 |
-| 1152 × 660 @ 1 | dark | 56/56 | 43/56 |
+| 288 × 320 @ 2 | light | 56/56 | 27/56 |
+| 288 × 320 @ 2 | dark | 56/56 | 27/56 |
+| 343 × 440 @ 3 | light | 56/56 | 25/56 |
+| 343 × 440 @ 3 | dark | 56/56 | 25/56 |
+| 1152 × 660 @ 1 | light | 56/56 | 29/56 |
+| 1152 × 660 @ 1 | dark | 56/56 | 29/56 |
 
-Every isolated stroke, head and dot case is inside the bounds on all six cells. Off the ideal: the 26-line
-fan's curve slab widths at both pixel phases on the two phone canvases (`wide26`), and whole views alone —
-solid pixels of dots and lines (`band dots <class>`, `band edge`) and pixels within a head's reach
-(`heads`, `fan26 tip`) in the still, fan and gesture views (19 of the 21 off cases on a phone cell, all 13
-on the desktop cell). Where same-paint strokes cross at shallow angles Canvas 2D's coverage differs from
-the union the ideal draws; the cut that named this (`.scratch` runs of 12-07) read up to 2,150 solid px in
-a fan view.
+Every isolated stroke, head and dot case is inside the bounds on all six cells. Off the ideal: fans whose strokes of
+one paint overlap — `opposite2` at both pixel phases on the phone canvases (band edge, both tips), `tight26` at both
+phases on every canvas (band edge), `wide26` (band edge; on the phones also curve slab widths, at both phases), `mixed31`
+on 343 × 440 (band edge, a tip) — and every whole view (23 of 24 on 288 × 320, where `focus-acute` is inside; 24 of 24
+on the others): solid pixels of lines and dots (`band edge`, `band dots <class>`) and, on the desktop fit, `heads`.
+12-07's 34–43 of 56 were read by the grader before k3u and k3s; the counts are `measured`, never graded.
 
-Intel panel qualification of record (`.scratch/g4c/quiet-run.sh`; 12-07 19:55–21:34, run from
-`wip/g4h-png-tests` `79e863b`, whose `tools/layout-budget.mjs` + `tools/layout-budget/` the landing tree
-keeps; log `.scratch/g4c/qual3.log`, records `.scratch/g4c/qual3/<arm>/run.json`): `--arm canvas` exit 0
-and `--arm glref` exit 0. The reference rasterizer reads `primitives, fans + scenes` pass, 60/60 cases, on
-all six cells; the Canvas rows are the table above. Every planted fault was refused in full (n of n) by its
-named predicate beyond its clean case: 204 control lines, 1,092 cases — 144 lines on the Canvas arm's faults
-(978 cases; the mirrored fans read legal 4/4 on every cell), 60 lines on the reference rasterizer's label,
-preview and GL-only faults (114 cases). An earlier run of 12-07 on `cc199f3` read the same counts and is
-void: the gold changed after it (the curve's butt ends, a solid without a colour). This qualification is void in
-turn under the run-of-record rule: k3u parts 1–5 and k3s changed the harness after it, and k3s's requalification of
-record on the spike tree (`.agent/contracts/k3s.md` S7: canvas, glref and glsheet) replaces it.
+**Intel panel qualification of record = k3s S7** (`.scratch/g4c/quiet-run.sh` on `:7`, `--keep-traces`; tree `8bcff2c`
+on `wip/g4d-spikes-k3u` = `f760768` + the `gl2`, `sigma` and `gl2sheet` arms, its `tools/layout-budget.mjs` +
+`tools/layout-budget/` = `f760768`'s but for the arm registry: `arms.mjs`, `page.ts` `LOADERS`, three one-line
+`arm-*.ts`; logs `.scratch/g4c/s7/<arm>.log`, records `.scratch/g4c/s7/<arm>/run.json`). `--arm canvas` exit 0
+(12-08, 4,410 s), `--arm glsheet` exit 0 (12-08, 11,857 s), `--arm glref` exit 0 (12-09, 8,953 s; its third attempt —
+the first passed the 1 h unit cap in the 1152 dark cell at a 1-min load of 15–19 from other sessions, the second stopped
+at the 375 dark cell's display-period read on `TraceError: draw 2 presented before its mark` (queue row `The
+display-period read refused a sound page's trace once`); neither stop was a grade, and every cell each had graded
+passed). Canvas repeatability 56/56 on six cells (table above); the reference rasterizer `primitives, fans + scenes`
+60/60 on six cells; the one-surface reference 74/74 on six cells — the 60 shared cases + 14 `detached:` still views,
+each passing on every cell. Every planted fault refused n of n by its named predicate beyond its clean case: canvas
+144 lines (960 cases) + 2 legal lines (8 cases, the mirrored fans on 1152); glref 60 lines (114 cases) + 6 legal (24);
+glsheet 174 lines (252 cases: the 29 sheet controls on each cell). No `VACUOUS`, `MISSED` or `uncorroborated`
+line. The 12-07 qualification on `79e863b` (`qual3`) is void under the run-of-record rule.
+
+- **Runs of record on a shared host (MAIN, S7).** An untimed fidelity run raises its grader and browser to nice −5 (a
+  loop beside the run): a cell grades for up to 42 min on one core, other sessions' load starved one past the 1 h unit
+  cap, and priority moves no graded value. Timed runs (`--c2`, the budgets) take no boost: they run on an idle host
+  under admission. A `TraceError` from the display-period read (`periodOf`, before a cell's units) reruns the arm
+  whole, at most twice, each attempt kept and reported; any other exit 3 stops the run. A spike's C0 of record runs only
+  after the qualification on the same bytes passed mechanically (exit 0; no `VACUOUS`, `MISSED` or `uncorroborated`
+  line; every control n of n), so no spike reading precedes the grader's. `quiet-run.sh` refuses while the NVIDIA
+  driver is loaded, which another session may hold.
 
 ## K4 state (g4h)
 
@@ -192,7 +203,7 @@ arm dominant by K5's rule; an endpoint preflight — the first arm's leg ends ar
 the camera), another arm ending > 0.5 device px off, at another zoom or on other content is refused. The
 reading (`c2Reading`) = missed display slots / total per arm with K5's paired contrasts, `measured`;
 fewer than 30 whole admitted blocks → no speed conclusion. Order and drift readings (by place, by half)
-are reported for a ruling, never graded. MAIN's reading of Q4; appraisal owed (review GI-4).
+are reported for a ruling, never graded. MAIN's reading of Q4, appraised under review GI-4 (closed at k3s S7).
 Development runs (12-07, `--n 2 --no-admission`, Canvas with the Cytoscape adapter as second arm — no
 reading of record): both arms pass the path preflight; the Canvas arm's overhead reads −3.00 ms against
 31.7 ms, the Cytoscape adapter's is unread (its fit tap selects another concept); the control fires —
@@ -216,19 +227,33 @@ checker's final bytes; no run of record exists on them yet.
 |---|---|---|---|
 | gl2 | 1 `275ac46` | fail on the first gold: 54, 54, 46, 46, 38, 38 of 60 | a spike defect: its head fragment took the minimum of three half-plane coverages, which inks 1–11 faint pixels past each corner |
 | gl2 | 2 `380767a` (distance to the triangle) | first gold: 320 and 1152 pass, 375 reads 53 of 60 | one solid pixel a view beside a shared fan tip |
-| gl2 | 3 `90669a2` (coverage union under MIN/MAX blending) | first gold: 375 fails 7 of 60 by that one pixel; gold with true butt ends (`3d765fe`'s bytes): pass, 60 of 60 in each cell | the pixel was the gold's defect (F37), never the spike's: the candidate revision |
-| sigma | the port at `275ac46` | pass, 60 of 60 in each cell, on the first gold and on `3d765fe`'s bytes | — |
+| gl2 | 3 `90669a2` (coverage union under MIN/MAX blending) | first gold: 375 fails 7 of 60 by that one pixel; gold with true butt ends (`3d765fe`'s bytes): pass, 60 of 60 in each cell | the pixel was the gold's defect (F37), never the spike's: superseded: k3u's union band (GI-6, GI-10) reads its MIN/MAX join as max(a, b), never a union |
+| gl2 | 3, C0 of record (S7's grader, spike tree `8bcff2c`, Intel panel) | fail in all six cells: 320 28, 375 27, 1152 30 of 60, light = dark; fans (opposite2, mixed31, wide26, tight26) + every whole scene, `band edge` and `tip p/q` | a seam wherever same-group primitives abut (U4) |
+| gl2 | 4–5 `d268244` → `383cf54` → `0e7de69` (`wt/builder-45`), merged `72ecb5f` | dev loop: gl2 58/60 and gl2sheet 58/60 at 320, each miss one of four samples at an abutment of two primitives under a 1/16 px snap; 1152 fit cut 35/35. C0 of record (panel, SUBPIXEL_BITS 4): 320 57/60 both themes — focus-opioid, block-pan-held, block-pan-settled, one solid pixel each, one sample lost (23–29 codes) — a mesh defect: the lost sample lies 0.029 / 0.021 px inside two R6 shafts and 0.003 / 0.016 px outside their chord-inscribed tubes (offline replay; the snap covers it); 375 + 1152 60/60 both themes (4 of 6 cells pass); r6 = circumscribed curves | the union per sample (4× MSAA, opaque per group, RGBA8 → same-format texture → one texelFetch draw), junction vertices shared, a packed screen-adaptive mesh |
+| gl2 | 6 `bc2e312` (`wt/builder-45`), merged `d402a9f` | C0 of record: pass, 60/60 in all six cells (rc 0, 3849 s); offline: 0 of 2,844,450 R6 samples outside the mesh (r5: 558,847) | curved tubes and join sectors circumscribed by tangent envelopes (over-cover ≤ the sagitta bound); straight tubes, butt planes and heads exact |
+| gl2sheet | 6 = gl2 r6's geometry (`d402a9f`) | C0 of record: pass, 60/60 in all six cells (rc 0, 4142 s), every label check clean | the one-surface composite on gl2 r6's mesh |
+| sigma | the port at `275ac46` | pass, 60 of 60 in each cell, on the first gold and on `3d765fe`'s bytes | superseded by k3u's union band |
+| sigma | the port, C0 of record (same grader, tree and panel) | fail in all six cells: 320 29, 375 28, 1152 32 of 60, light = dark; fans + scenes alone, every isolate passes | the same MIN/MAX join (`programs.ts`) |
+| sigma | 2 `e996504` → `38b5261` (`wt/builder-46`), merged `72ecb5f` | dev loop: 320 59/60, the miss one sample at an abutment of two straight lines under a 1/16 px snap. C0 of record: pass, 60/60 in all six cells (375 + 1152: rc 0, 3781 s) | welded sample union, 0.045 px chord bound |
+| gl2sheet | `wt/builder-44` `8aaa3dc` on gl2 r3, C0 of record (same grader, tree and panel) | fail in all six cells: 320 28, 375 27, 1152 30 of 60, light = dark; the same fans + scenes as gl2 | gl2 r3's join, which it imports; its revision = gl2 r5's (dev loop: 320 58/60, the two SwiftShader pixels gl2 keeps, every label check clean); its r5 C0 was stopped after 2 min, no verdict — gl2 r5 already fails 320 by its mesh, and gl2sheet r6 beside gl2 r6 isolates the composite on one geometry |
 
 Revision 2 was not run again on the repaired gold. K2's notes sit in `.scratch/g4c/g4d-k2-notes.md` (gl2
-handles no `webglcontextlost`: an item of the unit's contract).
+handles no `webglcontextlost`: an item of the unit's contract); the revisions' K2 by inspection = its `## Revisions`:
+both arms now draw each group opaque into a 4× MSAA target, resolve and copy to the visible default framebuffer.
 
-## Arm C (one surface) — scope open, ruling owed (user)
+**Dev loop (builders' development reads, never of record):** Xvfb + SwiftShader (4× MSAA, 4 subpixel bits, 8192
+textures), each run with its host admission, the `#open` button's height and Chromium's
+`--force-device-scale-factor=1` held locally and reverted; graded at 320 light alone, where the Canvas 2D arm reads 27/56
+within K3's bounds as on the panel (same off-ideal cases, 56/56 repeatability). glref never draws there (its 7 × 7 mask);
+375 runs off scale 3 by 7.5 × 10⁻⁹; at 1152 sigma's screenshot differs from its own GL backing by ≤ 11 codes, so 1152 grades
+neither sigma arm. A dev-loop miss is never ruled the software's alone: the panel's ANGLE (Mesa, HD 530) also reports SUBPIXEL_BITS 4, and
+gl2 r5's panel misses traced to the mesh itself (below), so the panel's C0 of record decides every case.
 
-Fact: C (A's geometry + today's Canvas 2D label painter into a hidden full-size sheet, uploaded + composited in
-GL, one visible canvas) was never built (`.scratch/g4c/g4d-k2-notes.md`). C0 cannot grade it on `0cc8d74`'s
-bytes: `tools/layout-budget/page.ts` records text calls only on a canvas inside the host
-(`host.contains(this.canvas)`), `labelLayer()` needs ≥ 2 host canvases, `hideLabels` hides by CSS ⇒ a one-surface
-arm has no readable, hideable sheet → K3c faults it; making those reads optional would pass a broken transfer.
+## Arm C (one surface) — built and measured (user ruling 12-08)
+
+C = `gl2sheet` (`wt/builder-44` `8aaa3dc`; its revisions take gl2's geometry): A's geometry + today's Canvas 2D label
+painter into a hidden full-size sheet, uploaded + composited in GL, one visible canvas. k3s's one-surface checker grades
+it (`.agent/contracts/k3s.md`, which carries C-L1–C-L5 below as its rows).
 
 scientist-10 (non-author, `.scratch/agents/scientist-10.md`, validator rc 0; probe `scientist-10/floor.mjs`, rerun
 by MAIN byte-identical) on MAIN's staged screen (C2 on A + B first, build C only if a two-layer arm leaves ≥ 1 pp):
@@ -241,7 +266,7 @@ by MAIN byte-identical) on MAIN's staged screen (C2 on A + B first, build C only
 | Z4 | fail(high): wording per outcome names stacks, metric, profile, intervals + what stays unmeasured; never "cannot win", "equivalent", "the most performant label path" |
 | Z5 | pass: C enters timing only after C-L1–C-L5 below, qualified on the final tree holding every registered arm; A, B and C C0s rerun there |
 
-Draft rows if C is built (unrun; scientist-10 Z5):
+Rows for C (scientist-10 Z5), landed as k3s's contract:
 
 | id | observation | positive + planted negatives |
 |---|---|---|
@@ -264,6 +289,7 @@ leads, each a contract row of the g4d production unit, graded where its one arm 
 | U4 | no comment or commit claims a MIN/MAX blend joins coverages as a union (R33-1) | gl2 r3's MIN/MAX = max(a, b); r2 vs r3 is decided by C0 of record |
 | U5 | a DPR-only change rebuilds both backings; gl2 recovers from a lost context (R33-3) | the ResizeObserver sees no CSS size change; K2 runs a static profile |
 | U6 | R6's band edge exactly: solid colour wherever R6's own shapes leave no contour within 1 px, and none graded where they do (k3u GI-10, scientist-9 r2) | the band's lattice reads R6 through 1/8 px samples and the curves' chords: a centre 1–1 + √2/16 px from a contour, or on a slit only the chords open, reads band (ungraded); a centre whose true edge the chords move past 1 px reads solid, and the miss rescue adjudicates a group's missed solids alone, never a missed background |
+| U7 | a zoom step's geometry rebuild ≤ 4 ms median on the full view (375 × 812 @ 3, unthrottled), the frame callback inside one refresh | C0 grades pixels, C2 a pan alone; B2 times zoom at 4× CPU. gl2 r4's per-zoom tube mesh: 82.5 ms; r5: 3.82 ms; sigma r2: 3.90 ms rebuild, 4.80 ms callback |
 
 ## Red witnesses (g4h)
 

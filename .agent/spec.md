@@ -282,6 +282,12 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
 - **The queued-cancel case queues its cancel as step 2 begins** (`tests/solution-streaming.test.ts`),
   an approved edit: its cancel rode a 5 ms timer armed after answer 1, and a stall of 4 ms or more
   before the session's own yield let it land before step 2 on a sound tree. Every assertion stays.
+- **BM6 reads one way in C2 and the campaign; an unread overhead bars every decisive claim** (c2r R1, a grader change
+  under the pin-edit ruling): tracing costs too much past 2 ms OR past 5 % of the untraced median, as g4.md writes it —
+  `overheadOf` read the AND, so +1.8 ms at 30 ms passed — and an overhead the batch could not read now makes every decisive
+  claim `inconclusive: overhead` in the campaign too, which kept its claims before.
+- **A host reference needs its passing Recalibration record** (c2r R3, a pin edit): a reference without one reads `no host
+  reference` for B1–B4, `--pilot` and C2, so each host runs one `--calibrate` before its next admitted run.
 - **Superseded statements surface in three places**: the answer whose recommendation family holds
   them (rec12-imp08 S1–S3 → "How should clinicians treat opioid use disorder?"), the chat as
   KB-tagged parts, and the corpus browser. Each names the statement, its superseding source and
@@ -563,9 +569,7 @@ variant alike.
 - [ ] o2 acceptance suite `wt/tester-7` `cd5e569` (`Intent` + `Decisions` + `gi-interfaces.md`, 75
   cases, each seen red; red commands + counts in the `cd5e569` commit body): each unit merges the cases it turns green
   (merged onto the template refresh, never exact-tree);
-  unmerged after g5 part 1: A5.1, A5.2; A8's canvas mock returns `show` + `destroy` alone and its fetch mock refuses
-  the layout route, so A8 grades a page whose drawing failed (reviewer-35 register) — widening both is a grader change
-  in its own unit, before g5 part 2's page calls g4b's `zoomTo` or `camera`. Orientation evidence (spikes, MeSH sample, g2 review, loop count,
+  all 75 merged (A5 by n4 `0a9369c`) and green: `pnpm exec vitest run tests/acceptance-gi-` → 75/75 at `35f26e7`. Orientation evidence (spikes, MeSH sample, g2 review, loop count,
   pre-mortem) → `.agent/contracts/gi-orientation.md`; characterization `wt/tester-8` merged `35bbb06`.
 - [x] daa7191 g1 `kernel` frames: `tools/kb/frames.mjs` — a body reader that keeps `\+ (…)` groups and
   negation boxes, one frame per sentence VARIANT (consequent `ref(N)`, antecedent referents by
@@ -633,20 +637,6 @@ variant alike.
   ruling: co-presentation declared, premises enforced): P1's layer gate, the per-run premise read-back,
   the layer controls, the declared assumption on every verdict; a grader change in its own unit,
   before any g4d spike grades.
-- [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md`. Host =
-  the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit. Timed + fidelity
-  runs = `.scratch/g4c/quiet-run.sh <cmd>` (private X server `:7`; refuses while the NVIDIA driver is loaded; a
-  1152 cell grades ~42 min CPU-bound in one Node thread, so a run of record needs a quiet host). Session 12-08 = the
-  `claude` launcher (GPT lanes + advisor); roster `.scratch/agents/roster.md`. k3s's checker (rounds 1–3, scientist-11
-  + r2) and its Stryker record land before S7; k3u and k3s both close at S7's requalification of record on the spike
-  tree (rebase `wip/g4d-spikes-k3u` onto k3s, register `gl2sheet` from `wt/builder-44` `8aaa3dc` with its declared
-  topology, then canvas + glref + glsheet, which also closes GI-4). NEXT after S7: C0 of A, B and C with `--shots` → C2
-  three arms, timed (host otherwise idle) → K5 → MAIN's ruling → ≥ 3 `consultant`s + the advisor → `Decisions` → the
-  g4d unit → g4c's pilot + campaign. Then g5 part 2, g6, g7, r1, d1. Worktrees, clean: `g4d-spikes`, `g4d-c0`
-  (`wip/g4d-spikes-k3u`: main's harness + the gl2 and sigma arms of `wip/g4d-spikes` `d509492`), `n5` = `wip/g5-page`,
-  `requal` (detached `0cc8d74`), `k3s-old` (`wip/k3s-old-checker`); `builder-44` = `wt/builder-44` (stopped).
-  Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*` branch absent
-  from `origin`).
 - [x] dcf32cc g4h `kernel` spike-check harness (`.agent/contracts/g4d.md` K1–K5, `g4d-appraisal.md` rows = the full
   rules), a grader change in its own unit, before any spike grades: (1) K1 arm registry — the page
   refuses an unknown `?arm=` by name (today it falls back to Canvas 2D), `--arm <name>` validated
@@ -679,7 +669,39 @@ variant alike.
 - [x] 5239b43 cig gate defect: `pnpm ci:gate` rerun on an unchanged commit watched that commit's earlier red run — its run
   lookup listed runs by branch + commit before GitHub listed the new push's run. Fix: the runs listed before the
   push are excluded. Accept: `tests/ci-gate.test.ts` "a rerun of an unchanged commit …", seen red.
-- [ ] k3u `kernel` K3 grader repairs before the C0 of record (`.agent/contracts/k3u.md`, review GI-4…GI-7), a grader
+- [x] 4e75298 msel gate defect (researcher-9 lead): two `tools/mutants.mjs` checks selected test names the re-pinned
+  figures had renamed (`records 28 negated folds` → 13, `records the 67 shortcuts …` → 54), so `pnpm mutate` refused
+  both at baseline (`selects no test on the pristine tree`, exit 2). Fix: the two names. Accept: both mutants killed
+  (`pnpm mutate 'inv graph-condition-merges'`, `… 'inv graph-shortcut-justification'` → 1/1 each); the in-gate selector
+  check → `.agent/deferred.md` row `The gate grades each mutant's code anchor but never the test name its check selects`.
+- [x] 98983f5 a8w grader change (reviewer-35 register, o2 row): the blind A8 + A9.2 cases mocked the canvas with `show` +
+  `destroy` alone and refused every fetch but the network asset, so they graded a page whose drawing never loaded
+  (old suite green on that page at `f760768`). Fix: the mock adapter carries `NetworkCanvas`'s whole surface, both
+  network routes are served, and each case starts once the first view reached the canvas with no drawing notice and no
+  other request; every assertion stays. Accept: the widened suite red with the layout route refused (`wip/a8w-red`
+  `8cf98d1`, 5 of 5), green on the tree.
+- [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md` (resume body: "Continue the
+  open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
+  `pnpm ci:gate <unit>` decides a unit. Spike tree = `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` at `d402a9f`, clean);
+  C0 of record passed six of six for sigma r2, gl2 r6, gl2sheet r6 (`g4d.md` `## Spike state`). NOW: unit c2r (row below, contract `.agent/contracts/c2r.md`; consultant-20 r1 + r2, tester-17, consultant-21 + consultant-22 r1 + r2 ruled):
+  code + suites + Stryker (A2) committed with the unit; open — `pnpm ci:gate c2r`, then A3 on the spike tree (main merged into
+  `.scratch/worktrees/g4d-c0`; `--calibrate` there under `QUIET_NOTURBO=1`, then `--c2 gl2,sigma --arm gl2 --n 1` with a planted
+  void, a planted refusal and a killed session). Then the
+  requalification (canvas, glref, glsheet) + three C0s again on its bytes (byte rule), `--calibrate` under turbo off
+  (`QUIET_NOTURBO=1 .scratch/g4c/quiet-run.sh`), the C2 of record. Scratch: the tripwire + retry loop (`.scratch/g4c/s7/run-c2*.sh`)
+  retire; C2 attempts 1–2 (void, `.scratch/g4c/c2rec/`) and recalibrations 1–6 (`.scratch/g4c/s7/recal-*`) stay as records.
+  NEXT: the C2 readings into `## Spike state` → K5 → a `scientist` on C2 + U7 (MAIN reruns U7's zoom cost, turbo mode pinned)
+  → MAIN's ruling (`.scratch/g4d/ruling-draft.md`) → ≥ 3 `consultant`s + the advisor → `Decisions` → the g4d unit → g4c's
+  pilot + campaign (turbo off: scientist-12 S1). Then g5 part 2, g6, g7, r1, d1. Spike + teammate branches land merged onto
+  the template refresh, never exact-tree; holding branches `wt/builder-45` + `wt/builder-46` (merged into the spike tree) stay
+  until the g4d unit lands. Other worktrees, clean: `g4d-spikes` (`wip/g4d-spikes`), `n5` (`wip/g5-page`), `builder-44`
+  (`wt/builder-44` `8aaa3dc`), `builder-45`, `builder-46`. Owed by the user: the evidence-branch push go at d1 (every `wt/*`,
+  `wip/*`, `worktree-agent-*` branch absent from `origin`).
+- [ ] c2r `kernel` C2 runner on a shared host (contract `.agent/contracts/c2r.md`, scientist-12 ruled), a grader change in its
+  own unit before C2 grades: BM6 = the written OR; turbo-off mode lock; `--calibrate` = the Recalibration protocol with
+  candidate + promotion; host-only slot replacement (≤ 4 per slot) with a post-close settle; per-attempt journal +
+  checkpoint; typed terminal outcomes + sessions; R9 late main frames. `pnpm ci:gate c2r`.
+- [x] e14c71c k3u `kernel` K3 grader repairs before the C0 of record (`.agent/contracts/k3u.md`, review GI-4…GI-7), a grader
   change in its own unit: part 1 = the band on each group's union (GI-6), P1's place cache following the DOM (GI-7),
   GI-5's missing cases F51–F55 + tester-15's blind suite; part 2 (ruled after scientist-8 r2) = P5–P12: delivery step
   by step, rest observed or capped (capped = unresolved), non-vacuous controls, K5's fixed order, P1's drawn-canvas
@@ -691,7 +713,7 @@ variant alike.
   legal positive: vouching only beside a settled ideal clean fan under a mirror witness, planted on glref on every
   canvas + on Canvas 2D at 1152, rosters on every control, refusals' corroboration reported (`## Part 5`); then one
   requalification (`--arm canvas` + `--arm glref`) on the panel display and the C0 of record on both spike arms.
-- [ ] k3s `kernel` one-surface label checker (user ruling 12-08; `.agent/contracts/g4d.md` `## Arm C` C-L1–C-L5 →
+- [x] e14c71c k3s `kernel` one-surface label checker (user ruling 12-08; `.agent/contracts/g4d.md` `## Arm C` C-L1–C-L5 →
   contract `.agent/contracts/k3s.md`), a grader change in its own unit before any spike C0 of record: the census-keyed
   one-surface branch, the page's upload/composite/tap record, the declared topology per arm, the response frame's own
   sheet, calls and G, the glsheet fixture + 29 sheet controls (scientist-11 A1–A8 + r2 ruled in rounds 2–3); reds

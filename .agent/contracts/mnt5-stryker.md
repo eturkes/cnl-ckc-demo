@@ -1750,3 +1750,80 @@ carry: a callable with own fields, a fault prefix no reader emits, bytes past an
 | S12 | 403:9 | ConditionalExpression | `typeof c !== 'object'` → false (census) | survived | a primitive c reads String(undefined) = 'undefined', not a kind, false; null caught: equivalent; consultant-19: pass: open — non-null primitives stringify their absent kind to undefined; a callable with both required fields differs only outside the page-record domain (separate census defect below) |
 | S13 | 434:31 | Regex | `/^([^:]+?): /u` → `/([^:]+?): /u` (inMotion) | survived | for a fault whose text before its first ': ' holds no ':' (every predicate name the readers emit) the leftmost match starts at 0 either way; they differ only for text holding ':' before its first ': ' — no reader emits one: equivalent over the emitted faults (open beyond them); consultant-19: pass: open — every fault from the three readers passed to inMotion starts with a nonempty colon-free label then colon-space; arbitrary other strings are never graded by this helper |
 | S14 | 457:19 | EqualityOperator | `p < N` → `p <= N` (geometryMotionFaults) | survived | the extra index reads undefined in both images, ?? 0, gap 0: equivalent; consultant-19: pass: open — for RGBA images of exactly 4 × width × height bytes the extra iteration sees undefined on both sides, gap 0; trailing data is not an image pixel and no malformed-length contract is declared |
+
+## c2r — the C2 runner's pure decisions and R9a's repair (`.agent/contracts/c2r.md` A2)
+
+`STRYKER_SUITE='tests/layout-budget-runner*.test.ts' STRYKER_MUTATE=tools/layout-budget/runner.mjs pnpm stryker` (MAIN's suite +
+tester-17's blind one): 807 killed, 66 survived, 9 uncovered, 1 by a timeout → consultant-21 (`.scratch/agents/consultant-21.md`, a
+non-author) ruled all 76: 36 specified, 40 equivalent or open. The specified ones became the cases `c2r A2 survivor cases
+(consultant-21 rulings)`; one was a defect — a held-out idle miss whose candidate could not be set aside read retryable — fixed,
+its case red first. Final run: 845 killed, 34 survived, 4 uncovered, 1 by a timeout, each one of the 40 rows ruled before
+(matched by mutator, replacement, source line and column).
+
+`STRYKER_SUITE='tests/layout-budget-trace*.test.ts' STRYKER_MUTATE=<R9's lines of tools/layout-budget/trace.mjs>`: 158 killed, 41
+survived, 4 uncovered, 1 by a timeout → consultant-22 (`.scratch/agents/consultant-22.md`) ruled 46: 36 specified, 10 equivalent,
+naming two defects — coextensive or crossing stages passed one chosen chain, and an unpaired or partly-inside reporter event
+of the id went unseen. The repair reads the whole top-level chain and the id's raw reporter events (cases `c2r A2 survivor
+cases`, three red first); the five mixed-category root rows MAIN ruled open (Chrome emits `PipelineReporter` in the frame
+category alone; g4c's root pairing stays as its suite pins it), and their mutants left with the removed paired-slice check.
+Round 2 → 209 killed, 18 survived, 2 uncovered: 6 round-1 equivalents + 14 new, ruled by consultant-22 r2
+(`.scratch/agents/consultant-22-r2.md`): 4 specified → cases V008 + V010–V012, 10 equivalent. Final run: 213 killed, 14
+survived, 2 uncovered. The differential over the 139 kept traces after the repair: only run-2's draw 655 changes, as before.
+
+| id | site | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| R009 | `runner.mjs:54:79` | StringLiteral | `""` | NoCoverage | equivalent: The `named` fallback is unreachable: null is barred before its calls and all typed non-null failures are in FAILURES. |
+| R072 | `runner.mjs:440:86` | StringLiteral | `"Stryker was here!"` | NoCoverage | open: R6 requires refusing a final terminal; it does not prescribe the suffix when its session record lacks a reason. |
+| R075 | `runner.mjs:447:11` | ArrayDeclaration | `["Stryker was here"]` | NoCoverage | equivalent: The fallback is diagnostic-only; its injected key is absent from the generated manifest and from non-object valid JSON roots, so both prop |
+| R076 | `runner.mjs:453:74` | StringLiteral | `""` | NoCoverage | open: When manifest roots differ but no key is identified, R6 requires refusal, not the `its root` suffix. |
+| R001 | `runner.mjs:7:23` | ConditionalExpression | `true` | Survived | equivalent: Number.isFinite is already noncoercing and false for every non-number; the typeof predicate adds no result. |
+| R007 | `runner.mjs:54:28` | ConditionalExpression | `true` | Survived | equivalent: Null conjunct → true: non-null is checked before both calls to `named`. |
+| R008 | `runner.mjs:54:28` | LogicalOperator | `failed !== null \|\| FAILURES.has(failed)` | Survived | equivalent: `named` receives only non-null enum members; both AND and OR select the same reason (as R006). |
+| R007 | `runner.mjs:54:28` | ConditionalExpression | `true` | Survived | equivalent: Null conjunct → true: non-null is checked before both calls to `named`. |
+| R011 | `runner.mjs:57:45` | ConditionalExpression | `true` | Survived | equivalent: Left conjunct → true: `admitted` is boolean; the ternary reaches its false arm only when `admitted === false`. |
+| R014 | `runner.mjs:74:28` | ConditionalExpression | `false` | Survived | equivalent: When host-before supplies a non-null admission with null failure, falling through returns `record` via `named(null)` anyway. |
+| R019 | `runner.mjs:106:7` | ConditionalExpression | `false` | Survived | equivalent: When host-after admits, coherence guarantees `failed=null`; branch removal still returns terminal `record` via `named(null)`. |
+| R020 | `runner.mjs:120:25` | StringLiteral | ```` | Survived | open: Interface fixes TypeError for an invalid attempt, not its message. |
+| R021 | `runner.mjs:121:62` | StringLiteral | ```` | Survived | open: Interface fixes TypeError for an invalid cap, not its message (as R020). |
+| R022 | `runner.mjs:128:23` | StringLiteral | ```` | Survived | open: Interface fixes TypeError for an invalid class, not its message (as R020). |
+| R023 | `runner.mjs:159:26` | StringLiteral | ```` | Survived | open: Interface specifies a pre-dependency throw for a bad option; it does not pin the option error text. |
+| R024 | `runner.mjs:173:51` | StringLiteral | `""` | Survived | open: Dropping `settle` changes only option error text (as R023). |
+| R025 | `runner.mjs:174:54` | StringLiteral | `""` | Survived | open: Dropping `gap` changes only option error text (as R023). |
+| R026 | `runner.mjs:175:58` | StringLiteral | `""` | Survived | open: Dropping `spread` changes only option error text (as R023). |
+| R027 | `runner.mjs:176:73` | StringLiteral | `""` | Survived | open: Dropping `tolerance` changes only option error text (as R023). |
+| R029 | `runner.mjs:177:69` | StringLiteral | `""` | Survived | open: Dropping `idleMin` changes only option error text (as R023). |
+| R034 | `runner.mjs:234:11` | EqualityOperator | `wait >= 0` | Survived | open: Interface step 5 states the start time, not whether a zero-length wait calls `sleep(0)` or is elided; as opposed to R033, this never passes a ne |
+| R035 | `runner.mjs:257:28` | UpdateOperator | `k--` | Timeout | detected: Stryker's timeout (a case without a sentinel loops first); the R035 case fails on it by its sentinel, run alone |
+| R053 | `runner.mjs:332:28` | EqualityOperator | `Math.abs(spread - p.spread) >= 1e-12` | Survived | equivalent: Positive block medians imply spread ≥1 (or overflow). Near any finite spread ≥1 two floating values differ by a multiple of 2⁻⁵³ or coarse |
+| R055 | `runner.mjs:335:27` | EqualityOperator | `Math.abs(drift - p.drift) >= 1e-12` | Survived | open: Interface does not set a binary64 epsilon for recorded/re-derived drift agreement; the changed case is computed drift 0 vs recorded 1e−12, not t |
+| R056 | `runner.mjs:350:61` | UpdateOperator | `temps--` | Survived | open: Interface requires a sibling temp path with distinct `<n>` per write, not an unsigned or increasing counter; decreasing signed counters keep wri |
+| R061 | `runner.mjs:396:31` | ConditionalExpression | `false` | Survived | equivalent: A successful regexp match always has capture 2 because `[1-9]` is mandatory; a failed match is already refused by the first capture check. |
+| R063 | `runner.mjs:407:66` | EqualityOperator | `a <= b` | Survived | open: R6 requires deep equality, not ascending canonical bytes. Mutant emits reverse key order on the pinned Node for the exercised corpus; all consum |
+| R063 | `runner.mjs:407:66` | EqualityOperator | `a >= b` | Survived | open: R6 requires deep equality, not ascending canonical bytes. Mutant emits reverse key order on the pinned Node for the exercised corpus; all consum |
+| R065 | `runner.mjs:407:79` | ConditionalExpression | `true` | Survived | equivalent: Replacing the second comparison with true changes equal-key comparisons only; distinct object keys compare the same. |
+| R065 | `runner.mjs:407:79` | ConditionalExpression | `false` | Survived | equivalent: Replacing the second comparison with true changes equal-key comparisons only; distinct object keys compare the same. |
+| R067 | `runner.mjs:407:79` | EqualityOperator | `a >= b` | Survived | equivalent: `a >= b` in the second test differs from `a > b` only for equality; Object.entries has unique keys. |
+| R067 | `runner.mjs:407:79` | EqualityOperator | `a <= b` | Survived | equivalent: `a >= b` in the second test differs from `a > b` only for equality; Object.entries has unique keys. |
+| R068 | `runner.mjs:422:36` | ConditionalExpression | `false` | Survived | open: Direct helper call with undefined frozen manifest behaves differently, but R6 describes on-disk manifest files; the launcher passes null for abs |
+| R069 | `runner.mjs:428:7` | ConditionalExpression | `false` | Survived | open: A generated current manifest never equals missing frozen null/undefined. Removing the early refusal changes only refusal detail/precedence, unpi |
+| R070 | `runner.mjs:430:7` | ConditionalExpression | `false` | Survived | open: Completed still refuses as a non-terminal state; R6 does not pin the explanatory wording (and both messages name completed). |
+| R071 | `runner.mjs:430:22` | StringLiteral | `""` | Survived | open: Same as R070: substituting the completed comparison changes the refusal message, never opens a new session. |
+| R073 | `runner.mjs:445:7` | ConditionalExpression | `true` | Survived | open: Only mismatch diagnostics change: current manifest is an object and a parsed, non-fresh primitive frozen root can be enumerated without throwing |
+| R074 | `runner.mjs:445:7` | LogicalOperator | `isObject(manifest) \|\| isObject(frozen)` | Survived | open: Same as R073: permitting key diagnosis for a malformed primitive frozen root changes detail, not refusal. |
+| R005 | `runner.mjs:41:61` | StringLiteral | `""` | Survived | equivalent: `idle` is dispatched before `named` on both its call paths, so deleting it from FAILURES changes no class. |
+| V001 | `trace.mjs:199:37` | ArrayDeclaration | `["Stryker was here"]` | NoCoverage | equivalent: the injected string has no `name` field and cannot match FIRST_STAGE; without an enclosure the original end is returned |
+| V002 | `trace.mjs:200:45` | ArrayDeclaration | `["Stryker was here"]` | NoCoverage | equivalent: the injected string has no numeric `ts`; it cannot enter the open-window check or count as a root event |
+| T009 | `trace.mjs:98:74` | ArrayDeclaration | `["Stryker was here"]` | Survived | equivalent: the added nonnumeric string is NaN in the inclusive numeric range comparisons; real tie timestamps are still checked |
+| V003 | `trace.mjs:101:67` | ArrayDeclaration | `["Stryker was here"]` | Survived | equivalent: same as V002: the extra accumulator entry is skipped before `ph` or own-end checks |
+| T010 | `trace.mjs:103:25` | MethodExpression | `own` | Survived | equivalent: including names seen only on an end adds no paired slices; the pairing helper still needs a begin (as T011) |
+| T011 | `trace.mjs:103:43` | ConditionalExpression | `true` | Survived | equivalent: same broadened name roster as T010; a paired name already has a begin |
+| T012 | `trace.mjs:103:43` | EqualityOperator | `e.ph !== 'b'` | Survived | equivalent: using end names instead of begin names still includes every successfully paired name; a begin-only name yields no slice |
+| T015 | `trace.mjs:111:39` | ArrayDeclaration | `["Stryker was here"]` | Survived | equivalent: the added primitive has no name corresponding to an enclosing, reporter, or pinned stage; all three selectors discard it |
+| V004 | `trace.mjs:139:20` | ConditionalExpression | `true` | Survived | equivalent: the real root end is already in the open window. A newly exemptible begin at its timestamp is still a second root event: whichever arrives |
+| V005 | `trace.mjs:139:36` | ConditionalExpression | `true` | Survived | equivalent: the real root end is already in the open window. An extra end at another timestamp cannot become the only event; the second root event sti |
+| V006 | `trace.mjs:139:59` | BooleanLiteral | `false` | Survived | equivalent: clearing ownEnd can admit only duplicate e events at the exact exported end, already refused by the tie check even if shape repair succeed |
+| V007 | `trace.mjs:147:33` | ConditionalExpression | `true` | Survived | equivalent: the selected root slice finishes exactly at the cutoff. An earlier FIFO sibling also ends no later than the cutoff; a later overlapping si |
+| V009 | `trace.mjs:154:13` | ConditionalExpression | `true` | Survived | equivalent: a slice cannot strictly contain itself; comparing it to itself makes both strict endpoint comparisons false |
+| V013 | `trace.mjs:157:42` | ArithmeticOperator | `a.end + b.end` | Survived | equivalent: only equal starts use this tie-break; two retained stages at the same start already cannot chain in either order because slices advance st |
+| V014 | `trace.mjs:157:21` | LogicalOperator | `a.begin - b.begin && a.end - b.end` | Survived | equivalent: on every valid chain both starts and ends strictly increase, so ordering by end on distinct starts gives the same order. An invalid set ca |
+| T037 | `trace.mjs:215:47` | ArrayDeclaration | `["Stryker was here"]` | Survived | equivalent: same as T009: the nonnumeric fallback timestamp cannot pass the range checks |

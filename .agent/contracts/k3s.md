@@ -167,3 +167,13 @@ broken transfer.
   red (1/29) on `[{ kind: 'webgl', visible: true }, { kind: ['webgl'], visible: false }]`, read one-surface there.
 - Stryker credit: `.agent/contracts/mnt5-stryker.md` `## k3s` (436 killed; 14 survivors ruled by consultant-19, 7
   equivalent, 7 open).
+
+## S7 state
+
+- Qualification of record: met on the spike tree `8bcff2c` (`wip/g4d-spikes-k3u` = `f760768` + `gl2`, `sigma` and
+  `builder-44`'s `gl2sheet`, each arm's layer set declared from `g4d.md` K5's arm designs) — canvas, glref and glsheet exit
+  0, every count in `g4d.md` `## K3 qualification state (g4h)`; GI-4 closed, GI-12 qualified.
+- Closed: A, B and C K2 by inspection (`.scratch/g4c/g4d-k2-notes.md`) and their C0 of record on the same bytes (`8bcff2c`,
+  Intel panel): gl2 28 / 27 / 30, sigma 29 / 28 / 32, gl2sheet 28 / 27 / 30 of 60 at 320 / 375 / 1152, light = dark — every
+  cell fails by the arms' MIN/MAX join (U4), every label check on gl2sheet clean. The arms' revisions and their C0s are
+  g4d's (`g4d.md` `## Spike state`).
