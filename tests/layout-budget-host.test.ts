@@ -9,10 +9,11 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   acquireLock,
   admission,
+  awaitAdmission,
   closure,
   contention,
   cpuShares,
@@ -313,5 +314,79 @@ describe('c2r R3 fileStore', () => {
     expect(existsSync(join(dir, 'host-reference.archived-12.json'))).toBe(true);
     expect(store.exists('candidate')).toBe(false);
     expect(readdirSync(dir).filter((f) => f.includes('.tmp-'))).toEqual([]);
+  });
+});
+
+describe('c2r R4 awaitAdmission scope', () => {
+  const miss = (failed: string) => ({
+    admitted: false,
+    failed,
+    reason: `${failed} miss`,
+    telemetry: { load1: 0.5 },
+  });
+  const pass = { admitted: true, failed: null, reason: null, telemetry: { load1: 0.5 } };
+  /** A check answering `answers` in turn, counting its calls. */
+  const sequence = (answers: object[]) => {
+    let calls = 0;
+    const check = () => Promise.resolve(answers[Math.min(calls++, answers.length - 1)]);
+    return { check, calls: () => calls };
+  };
+
+  it('outside C2 waits past a non-idle miss until the check admits (B1–B4, --pilot keep waiting)', async () => {
+    const s = sequence([miss('calibration'), pass]);
+    const a = await awaitAdmission(Date.now() + 40, () => undefined, s.check as never);
+    expect(a.admitted).toBe(true);
+    expect(s.calls()).toBe(2);
+  });
+
+  it('in C2 returns at once on a non-idle miss (R4: terminal at once)', async () => {
+    const s = sequence([miss('calibration'), pass]);
+    const a = await awaitAdmission(Date.now() + 40, () => undefined, s.check as never, {
+      idleOnly: true,
+    });
+    expect(a.failed).toBe('calibration');
+    expect(s.calls()).toBe(1);
+  });
+
+  it('in C2 waits on an idle miss alone, logging what it waits on', async () => {
+    const s = sequence([miss('idle'), pass]);
+    const lines: string[] = [];
+    const a = await awaitAdmission(Date.now() + 40, (l) => lines.push(l), s.check as never, {
+      idleOnly: true,
+    });
+    expect(a.admitted).toBe(true);
+    expect(s.calls()).toBe(2);
+    expect(lines).toEqual(['host: waiting — idle miss (load 0.50)']);
+  });
+
+  it('returns the last miss once the deadline passes', async () => {
+    const s = sequence([miss('idle')]);
+    const a = await awaitAdmission(Date.now() + 30, () => undefined, s.check as never, {
+      idleOnly: true,
+    });
+    expect(a.failed).toBe('idle');
+    // It sleeps until the deadline between checks (at most 30 s), so a 30 ms deadline sees two or three checks.
+    expect(s.calls()).toBeGreaterThanOrEqual(2);
+    expect(s.calls()).toBeLessThanOrEqual(3);
+  });
+
+  it('stops at the deadline itself: a check ending exactly on it is the last (consultant-23 R5)', async () => {
+    vi.useFakeTimers({ now: 1000 });
+    try {
+      let calls = 0;
+      const check = () => {
+        calls++;
+        return calls === 1
+          ? new Promise((resolve) => setTimeout(() => resolve(miss('idle')), 30))
+          : Promise.resolve(pass);
+      };
+      const pending = awaitAdmission(1030, () => undefined, check as never, { idleOnly: true });
+      await vi.runAllTimersAsync();
+      const a = await pending;
+      expect(a.failed).toBe('idle');
+      expect(calls).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -1,0 +1,4188 @@
+[
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298129694,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x3" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 3,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "state": "STATE_DROPPED",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298136332,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x3" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298136339,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x3" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298136339,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x3" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298136957,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x3" }
+  },
+  {
+    "name": "Commit",
+    "ph": "b",
+    "ts": 1071298136957,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x3" }
+  },
+  {
+    "name": "Commit",
+    "ph": "e",
+    "ts": 1071298137048,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x3" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "b",
+    "ts": 1071298137048,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x3" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "e",
+    "ts": 1071298137182,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x3" }
+  },
+  {
+    "name": "Activation",
+    "ph": "b",
+    "ts": 1071298137182,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x3" }
+  },
+  {
+    "name": "Activation",
+    "ph": "e",
+    "ts": 1071298137238,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x3" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "b",
+    "ts": 1071298137238,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x3" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "e",
+    "ts": 1071298137332,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x3" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298137332,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x3" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298146360,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 4,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 1,
+        "state": "STATE_NO_UPDATE_DESIRED",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298147788,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298152802,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298152802,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298160441,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "e",
+    "ts": 1071298160441,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298179692,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 6,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 2,
+        "state": "STATE_DROPPED",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298183897,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298186505,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298186505,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298191842,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Commit",
+    "ph": "b",
+    "ts": 1071298191842,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Commit",
+    "ph": "e",
+    "ts": 1071298191914,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "b",
+    "ts": 1071298191914,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "e",
+    "ts": 1071298193177,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Activation",
+    "ph": "b",
+    "ts": 1071298193177,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Activation",
+    "ph": "e",
+    "ts": 1071298193237,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "b",
+    "ts": 1071298193237,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "e",
+    "ts": 1071298193553,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298193553,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "b",
+    "ts": 1071298193553,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "e",
+    "ts": 1071298193662,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298196358,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 7,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 2,
+        "state": "STATE_PRESENTED_ALL",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298205719,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298205728,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298205728,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298206561,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Commit",
+    "ph": "b",
+    "ts": 1071298206561,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Commit",
+    "ph": "e",
+    "ts": 1071298206613,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "b",
+    "ts": 1071298206613,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "e",
+    "ts": 1071298206842,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Activation",
+    "ph": "b",
+    "ts": 1071298206842,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Activation",
+    "ph": "e",
+    "ts": 1071298206873,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "b",
+    "ts": 1071298206873,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "e",
+    "ts": 1071298207066,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298207066,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "b",
+    "ts": 1071298207066,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "e",
+    "ts": 1071298207171,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "b",
+    "ts": 1071298207171,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298207194,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "e",
+    "ts": 1071298207194,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "e",
+    "ts": 1071298207364,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "b",
+    "ts": 1071298207364,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298213024,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 8,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 2,
+        "state": "STATE_PRESENTED_ALL",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298214386,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "e",
+    "ts": 1071298216596,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Swap",
+    "ph": "b",
+    "ts": 1071298216596,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Swap",
+    "ph": "e",
+    "ts": 1071298216837,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298216837,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298222172,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298222172,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "ph": "X",
+    "ts": 1071298222428,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "cc,benchmark",
+    "dur": 1800,
+    "args": { "begin_frame_id": 8 }
+  },
+  {
+    "name": "budget:draw:1:-1",
+    "ph": "I",
+    "ts": 1071298223639,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "blink.user_timing"
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298224227,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Commit",
+    "ph": "b",
+    "ts": 1071298224227,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Commit",
+    "ph": "e",
+    "ts": 1071298224259,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "b",
+    "ts": 1071298224259,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "e",
+    "ts": 1071298224332,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Activation",
+    "ph": "b",
+    "ts": 1071298224332,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Activation",
+    "ph": "e",
+    "ts": 1071298224357,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "b",
+    "ts": 1071298224357,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "e",
+    "ts": 1071298224436,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298224436,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "b",
+    "ts": 1071298224436,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "e",
+    "ts": 1071298224522,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "b",
+    "ts": 1071298224522,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298230767,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "e",
+    "ts": 1071298230777,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "b",
+    "ts": 1071298230777,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298230800,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298230800,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "ph": "X",
+    "ts": 1071298230830,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "cc,benchmark",
+    "dur": 378,
+    "args": { "begin_frame_id": 9 }
+  },
+  {
+    "name": "budget:draw:2:-1",
+    "ph": "I",
+    "ts": 1071298230943,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "blink.user_timing"
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298230948,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298230948,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "e",
+    "ts": 1071298230948,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298230948,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 9,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 2,
+        "state": "STATE_PRESENTED_ALL",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "e",
+    "ts": 1071298231208,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Swap",
+    "ph": "b",
+    "ts": 1071298231208,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "e",
+    "ts": 1071298231211,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Commit",
+    "ph": "b",
+    "ts": 1071298231211,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Commit",
+    "ph": "e",
+    "ts": 1071298231234,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "b",
+    "ts": 1071298231234,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "e",
+    "ts": 1071298231323,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Activation",
+    "ph": "b",
+    "ts": 1071298231323,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Activation",
+    "ph": "e",
+    "ts": 1071298231342,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "b",
+    "ts": 1071298231342,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Swap",
+    "ph": "e",
+    "ts": 1071298231449,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298231449,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "e",
+    "ts": 1071298231460,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298231460,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "b",
+    "ts": 1071298231460,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "e",
+    "ts": 1071298231579,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "b",
+    "ts": 1071298231579,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298247608,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 10,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 2,
+        "state": "STATE_PRESENTED_ALL",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298247610,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298247610,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "e",
+    "ts": 1071298247610,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298247974,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "e",
+    "ts": 1071298247976,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "b",
+    "ts": 1071298247976,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298248014,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298248014,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "ph": "X",
+    "ts": 1071298248052,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "cc,benchmark",
+    "dur": 385,
+    "args": { "begin_frame_id": 10 }
+  },
+  {
+    "name": "budget:draw:3:-1",
+    "ph": "I",
+    "ts": 1071298248163,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "blink.user_timing"
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298248489,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Commit",
+    "ph": "b",
+    "ts": 1071298248489,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Commit",
+    "ph": "e",
+    "ts": 1071298248514,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "b",
+    "ts": 1071298248514,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "e",
+    "ts": 1071298248578,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Activation",
+    "ph": "b",
+    "ts": 1071298248578,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Activation",
+    "ph": "e",
+    "ts": 1071298248598,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "b",
+    "ts": 1071298248598,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "e",
+    "ts": 1071298248638,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298248638,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "b",
+    "ts": 1071298248638,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "e",
+    "ts": 1071298248677,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Swap",
+    "ph": "b",
+    "ts": 1071298248677,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "e",
+    "ts": 1071298248719,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "b",
+    "ts": 1071298248719,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Swap",
+    "ph": "e",
+    "ts": 1071298248877,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298248877,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298264270,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 11,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 2,
+        "state": "STATE_PRESENTED_ALL",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298264272,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298264272,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298264272,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298265397,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "e",
+    "ts": 1071298265413,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "b",
+    "ts": 1071298265413,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298265429,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298265429,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "ph": "X",
+    "ts": 1071298265486,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "cc,benchmark",
+    "dur": 408,
+    "args": { "begin_frame_id": 11 }
+  },
+  {
+    "name": "budget:draw:4:-1",
+    "ph": "I",
+    "ts": 1071298265620,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "blink.user_timing"
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "e",
+    "ts": 1071298265808,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Swap",
+    "ph": "b",
+    "ts": 1071298265808,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298265893,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Commit",
+    "ph": "b",
+    "ts": 1071298265893,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Commit",
+    "ph": "e",
+    "ts": 1071298265909,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "b",
+    "ts": 1071298265909,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "e",
+    "ts": 1071298265995,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Activation",
+    "ph": "b",
+    "ts": 1071298265995,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Activation",
+    "ph": "e",
+    "ts": 1071298266024,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "b",
+    "ts": 1071298266024,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Swap",
+    "ph": "e",
+    "ts": 1071298266043,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298266043,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "e",
+    "ts": 1071298266153,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298266153,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "b",
+    "ts": 1071298266153,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "e",
+    "ts": 1071298266233,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "b",
+    "ts": 1071298266233,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298280932,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298280932,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "e",
+    "ts": 1071298280932,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298280932,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 12,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 2,
+        "state": "STATE_PRESENTED_ALL",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298281535,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "e",
+    "ts": 1071298281571,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "b",
+    "ts": 1071298281571,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298281575,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298281575,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "ph": "X",
+    "ts": 1071298281609,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "cc,benchmark",
+    "dur": 347,
+    "args": { "begin_frame_id": 12 }
+  },
+  {
+    "name": "budget:draw:5:-1",
+    "ph": "I",
+    "ts": 1071298281717,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "blink.user_timing"
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298281943,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Commit",
+    "ph": "b",
+    "ts": 1071298281943,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Commit",
+    "ph": "e",
+    "ts": 1071298281965,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "b",
+    "ts": 1071298281965,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "e",
+    "ts": 1071298282034,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Activation",
+    "ph": "b",
+    "ts": 1071298282034,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "e",
+    "ts": 1071298282045,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Swap",
+    "ph": "b",
+    "ts": 1071298282045,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Activation",
+    "ph": "e",
+    "ts": 1071298282054,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "b",
+    "ts": 1071298282054,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "e",
+    "ts": 1071298282090,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298282090,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "b",
+    "ts": 1071298282090,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "e",
+    "ts": 1071298282172,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "b",
+    "ts": 1071298282172,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Swap",
+    "ph": "e",
+    "ts": 1071298282254,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298282254,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298297592,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 13,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 2,
+        "state": "STATE_PRESENTED_ALL",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298297600,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298297600,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "e",
+    "ts": 1071298297600,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298298354,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "e",
+    "ts": 1071298298366,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "b",
+    "ts": 1071298298366,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298298387,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298298387,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "ph": "X",
+    "ts": 1071298298436,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "cc,benchmark",
+    "dur": 311,
+    "args": { "begin_frame_id": 13 }
+  },
+  {
+    "name": "budget:draw:6:-1",
+    "ph": "I",
+    "ts": 1071298298544,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "blink.user_timing"
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298298750,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Commit",
+    "ph": "b",
+    "ts": 1071298298750,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Commit",
+    "ph": "e",
+    "ts": 1071298298766,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "b",
+    "ts": 1071298298766,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "e",
+    "ts": 1071298298818,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Activation",
+    "ph": "b",
+    "ts": 1071298298818,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Activation",
+    "ph": "e",
+    "ts": 1071298298832,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "b",
+    "ts": 1071298298832,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "e",
+    "ts": 1071298298920,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Swap",
+    "ph": "b",
+    "ts": 1071298298920,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "e",
+    "ts": 1071298298998,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298298998,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "b",
+    "ts": 1071298298998,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "e",
+    "ts": 1071298299118,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "b",
+    "ts": 1071298299118,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Swap",
+    "ph": "e",
+    "ts": 1071298299142,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298299142,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298314253,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298314253,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "e",
+    "ts": 1071298314253,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298314260,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 14,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 2,
+        "state": "STATE_PRESENTED_ALL",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "e",
+    "ts": 1071298314597,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "b",
+    "ts": 1071298314597,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298314646,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298314667,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298314667,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "ph": "X",
+    "ts": 1071298314730,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "cc,benchmark",
+    "dur": 291,
+    "args": { "begin_frame_id": 14 }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298315024,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Commit",
+    "ph": "b",
+    "ts": 1071298315024,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Commit",
+    "ph": "e",
+    "ts": 1071298315044,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "b",
+    "ts": 1071298315044,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "e",
+    "ts": 1071298315057,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Swap",
+    "ph": "b",
+    "ts": 1071298315057,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "e",
+    "ts": 1071298315120,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Activation",
+    "ph": "b",
+    "ts": 1071298315120,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Activation",
+    "ph": "e",
+    "ts": 1071298315136,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "b",
+    "ts": 1071298315136,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Swap",
+    "ph": "e",
+    "ts": 1071298315258,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298315258,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "e",
+    "ts": 1071298315383,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298315383,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "b",
+    "ts": 1071298315383,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "e",
+    "ts": 1071298315470,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "b",
+    "ts": 1071298315470,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298330919,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298330919,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "e",
+    "ts": 1071298330919,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298330920,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 15,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 2,
+        "state": "STATE_PRESENTED_ALL",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "e",
+    "ts": 1071298331319,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "b",
+    "ts": 1071298331319,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298331366,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298331393,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298331393,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "ph": "X",
+    "ts": 1071298331465,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "cc,benchmark",
+    "dur": 484,
+    "args": { "begin_frame_id": 15 }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "e",
+    "ts": 1071298331859,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Swap",
+    "ph": "b",
+    "ts": 1071298331859,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298331962,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Commit",
+    "ph": "b",
+    "ts": 1071298331962,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Commit",
+    "ph": "e",
+    "ts": 1071298332015,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "b",
+    "ts": 1071298332015,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "e",
+    "ts": 1071298332110,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Activation",
+    "ph": "b",
+    "ts": 1071298332110,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Activation",
+    "ph": "e",
+    "ts": 1071298332136,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "b",
+    "ts": 1071298332136,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Swap",
+    "ph": "e",
+    "ts": 1071298332138,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298332138,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "e",
+    "ts": 1071298332197,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298332197,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "b",
+    "ts": 1071298332197,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "e",
+    "ts": 1071298332288,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "b",
+    "ts": 1071298332288,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298347579,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 16,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 2,
+        "state": "STATE_PRESENTED_ALL",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298347582,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298347582,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "e",
+    "ts": 1071298347582,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "e",
+    "ts": 1071298347826,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "b",
+    "ts": 1071298347826,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298347855,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298347884,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298347884,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "ph": "X",
+    "ts": 1071298347918,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "cc,benchmark",
+    "dur": 316,
+    "args": { "begin_frame_id": 16 }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298348235,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Commit",
+    "ph": "b",
+    "ts": 1071298348235,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "e",
+    "ts": 1071298348238,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Swap",
+    "ph": "b",
+    "ts": 1071298348238,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Commit",
+    "ph": "e",
+    "ts": 1071298348261,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "b",
+    "ts": 1071298348261,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "e",
+    "ts": 1071298348329,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Activation",
+    "ph": "b",
+    "ts": 1071298348329,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Activation",
+    "ph": "e",
+    "ts": 1071298348346,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "b",
+    "ts": 1071298348346,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Swap",
+    "ph": "e",
+    "ts": 1071298348490,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298348490,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "e",
+    "ts": 1071298348550,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298348550,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "b",
+    "ts": 1071298348550,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "e",
+    "ts": 1071298348645,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "b",
+    "ts": 1071298348645,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298364236,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298364236,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "e",
+    "ts": 1071298364236,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298364242,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 17,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 2,
+        "state": "STATE_PRESENTED_ALL",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298364985,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "e",
+    "ts": 1071298365017,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "b",
+    "ts": 1071298365017,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298365030,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298365030,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "ph": "X",
+    "ts": 1071298365091,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "cc,benchmark",
+    "dur": 330,
+    "args": { "begin_frame_id": 17 }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298365462,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Commit",
+    "ph": "b",
+    "ts": 1071298365462,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Commit",
+    "ph": "e",
+    "ts": 1071298365486,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "b",
+    "ts": 1071298365486,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "e",
+    "ts": 1071298365548,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Activation",
+    "ph": "b",
+    "ts": 1071298365548,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Activation",
+    "ph": "e",
+    "ts": 1071298365564,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "b",
+    "ts": 1071298365564,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "e",
+    "ts": 1071298365601,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298365601,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "b",
+    "ts": 1071298365601,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "e",
+    "ts": 1071298365698,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "b",
+    "ts": 1071298365698,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "e",
+    "ts": 1071298365857,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Swap",
+    "ph": "b",
+    "ts": 1071298365857,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Swap",
+    "ph": "e",
+    "ts": 1071298366079,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298366079,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298380900,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298380900,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "e",
+    "ts": 1071298380900,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298380902,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 18,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 2,
+        "state": "STATE_PRESENTED_ALL",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298381418,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "e",
+    "ts": 1071298381421,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "b",
+    "ts": 1071298381421,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298381484,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298381484,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "ph": "X",
+    "ts": 1071298381568,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "cc,benchmark",
+    "dur": 414,
+    "args": { "begin_frame_id": 18 }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298382037,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Commit",
+    "ph": "b",
+    "ts": 1071298382037,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Commit",
+    "ph": "e",
+    "ts": 1071298382079,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "b",
+    "ts": 1071298382079,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "e",
+    "ts": 1071298382164,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Activation",
+    "ph": "b",
+    "ts": 1071298382164,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Activation",
+    "ph": "e",
+    "ts": 1071298382189,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "b",
+    "ts": 1071298382189,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "e",
+    "ts": 1071298382234,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298382234,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "b",
+    "ts": 1071298382234,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "e",
+    "ts": 1071298382286,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Swap",
+    "ph": "b",
+    "ts": 1071298382286,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "e",
+    "ts": 1071298382343,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "b",
+    "ts": 1071298382343,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Swap",
+    "ph": "e",
+    "ts": 1071298382518,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298382518,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298397559,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298397559,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "e",
+    "ts": 1071298397559,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298397560,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 19,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 2,
+        "state": "STATE_PRESENTED_ALL",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298398123,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298398164,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298398164,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "e",
+    "ts": 1071298398175,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "b",
+    "ts": 1071298398175,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "ph": "X",
+    "ts": 1071298398209,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "cc,benchmark",
+    "dur": 426,
+    "args": { "begin_frame_id": 19 }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298398638,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Commit",
+    "ph": "b",
+    "ts": 1071298398638,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Commit",
+    "ph": "e",
+    "ts": 1071298398673,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "b",
+    "ts": 1071298398673,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "e",
+    "ts": 1071298398805,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Activation",
+    "ph": "b",
+    "ts": 1071298398805,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "e",
+    "ts": 1071298398809,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Swap",
+    "ph": "b",
+    "ts": 1071298398809,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "Activation",
+    "ph": "e",
+    "ts": 1071298398830,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "b",
+    "ts": 1071298398830,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "e",
+    "ts": 1071298399126,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298399126,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "b",
+    "ts": 1071298399126,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Swap",
+    "ph": "e",
+    "ts": 1071298399150,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298399150,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "e",
+    "ts": 1071298399293,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "b",
+    "ts": 1071298399293,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298414220,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 20,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 2,
+        "state": "STATE_PRESENTED_ALL",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298414221,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298414221,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "e",
+    "ts": 1071298414221,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298415069,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "e",
+    "ts": 1071298415082,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "b",
+    "ts": 1071298415082,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298415126,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298415126,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "ph": "X",
+    "ts": 1071298415218,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "cc,benchmark",
+    "dur": 486,
+    "args": { "begin_frame_id": 20 }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298415710,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Commit",
+    "ph": "b",
+    "ts": 1071298415710,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Commit",
+    "ph": "e",
+    "ts": 1071298415768,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "b",
+    "ts": 1071298415768,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "e",
+    "ts": 1071298415774,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Swap",
+    "ph": "b",
+    "ts": 1071298415774,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "e",
+    "ts": 1071298415907,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Activation",
+    "ph": "b",
+    "ts": 1071298415907,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Activation",
+    "ph": "e",
+    "ts": 1071298415943,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "b",
+    "ts": 1071298415943,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "e",
+    "ts": 1071298416033,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298416033,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "b",
+    "ts": 1071298416033,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Swap",
+    "ph": "e",
+    "ts": 1071298416069,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298416069,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "e",
+    "ts": 1071298416185,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "b",
+    "ts": 1071298416185,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298430881,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298430881,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "e",
+    "ts": 1071298430881,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298430881,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 21,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 2,
+        "state": "STATE_PRESENTED_ALL",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298431185,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "e",
+    "ts": 1071298431263,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "b",
+    "ts": 1071298431263,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "e",
+    "ts": 1071298431281,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "b",
+    "ts": 1071298431281,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "ProxyMain::BeginMainFrame",
+    "ph": "X",
+    "ts": 1071298431370,
+    "pid": 2696856,
+    "tid": 2696856,
+    "cat": "cc,benchmark",
+    "dur": 590,
+    "args": { "begin_frame_id": 21 }
+  },
+  {
+    "name": "StartDrawToSwapStart",
+    "ph": "e",
+    "ts": 1071298431923,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "Swap",
+    "ph": "b",
+    "ts": 1071298431923,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SendBeginMainFrameToCommit",
+    "ph": "e",
+    "ts": 1071298431966,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Commit",
+    "ph": "b",
+    "ts": 1071298431966,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Commit",
+    "ph": "e",
+    "ts": 1071298432022,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "b",
+    "ts": 1071298432022,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndCommitToActivation",
+    "ph": "e",
+    "ts": 1071298432136,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Activation",
+    "ph": "b",
+    "ts": 1071298432136,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Activation",
+    "ph": "e",
+    "ts": 1071298432170,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "b",
+    "ts": 1071298432170,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "EndActivateToSubmitCompositorFrame",
+    "ph": "e",
+    "ts": 1071298432240,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298432240,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "b",
+    "ts": 1071298432240,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "Swap",
+    "ph": "e",
+    "ts": 1071298432291,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "b",
+    "ts": 1071298432291,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SubmitToReceiveCompositorFrame",
+    "ph": "e",
+    "ts": 1071298432414,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "ReceiveCompositorFrameToStartDraw",
+    "ph": "b",
+    "ts": 1071298432414,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x4" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "b",
+    "ts": 1071298447541,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" },
+    "args": {
+      "frame_reporter": {
+        "frame_sequence": 22,
+        "frame_source": 4294967296,
+        "layer_tree_host_id": 2,
+        "state": "STATE_PRESENTED_ALL",
+        "has_missing_content": false,
+        "checkerboarded_needs_raster": false,
+        "checkerboarded_needs_record": false
+      }
+    }
+  },
+  {
+    "name": "SwapEndToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298447544,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "SubmitCompositorFrameToPresentationCompositorFrame",
+    "ph": "e",
+    "ts": 1071298447544,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "PipelineReporter",
+    "ph": "e",
+    "ts": 1071298447544,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x19" }
+  },
+  {
+    "name": "BeginImplFrameToSendBeginMainFrame",
+    "ph": "b",
+    "ts": 1071298448288,
+    "pid": 2696856,
+    "tid": 2696871,
+    "cat": "cc,benchmark,disabled-by-default-devtools.timeline.frame",
+    "id2": { "local": "0x7" }
+  }
+]

@@ -116,10 +116,12 @@ const frameTracks = (events, pid) => {
 };
 
 /**
- * A reporter's end, repairing Chrome's export (c2r R9a): its root begins at the frame time while its first stage
- * begins at the controller's clock, and when the stage begins first the timestamp-sorted export swaps the two end
- * names, so the reporter "ends" at the first stage's end and that stage at the presentation. The whole witnessed shape
- * alone is repaired; any other inversion reads `null` (unrepairable). An end the stage shares is no inversion.
+ * A reporter's end, repairing Chrome's export (c2r R9a): its root begins at the frame time while its stages begin at
+ * the controller's clock, and when a stage is still open as the root begins the timestamp-sorted export swaps the two
+ * end names, so the reporter "ends" at that stage's end and the stage at the presentation — the first stage or the
+ * second, both witnessed. The whole witnessed shape alone is repaired: exactly one slice of the id open across the
+ * reporter's apparent span, a pipeline stage; any other inversion reads `null` (unrepairable). An end the stage shares
+ * is no inversion.
  *
  * @param {{ name: string, begin: number, end: number }[]} track the id's frame-category slices
  * @param {readonly TraceEvent[]} reporterEvents the id's `PipelineReporter` begins and ends, paired or not
@@ -128,10 +130,12 @@ const frameTracks = (events, pid) => {
  * @returns {number | null}
  */
 const reporterEnd = (track, reporterEvents, begin, end) => {
-  const enclosing = track.filter((s) => s.name === FIRST_STAGE && s.begin <= begin && s.end > end);
+  const enclosing = track.filter((s) => s.begin <= begin && s.end > end);
   const [outer] = enclosing;
   if (outer === undefined) return end;
-  if (enclosing.length > 1) return null;
+  // The chain's starting rank: the first stage precedes the pinned order (-1).
+  const first = STAGE_ORDER.indexOf(outer.name);
+  if (enclosing.length > 1 || (first < 0 && outer.name !== FIRST_STAGE)) return null;
   // No other reporter event of the id inside the span the repair claims: the reporter's own exported end aside.
   let ownEnd = false;
   for (const e of reporterEvents) {
@@ -141,10 +145,10 @@ const reporterEnd = (track, reporterEvents, begin, end) => {
   }
   // The stages overlapping the span from the apparent end on: the top-level ones (none strictly inside another) must
   // chain from the apparent end to the enclosing stage's end, each where the previous ended,
-  // in Chromium's order, the last the submission's presentation. Coextensive or crossing stages cannot chain.
+  // in Chromium's order after the enclosing stage, the last the submission's presentation. Coextensive or crossing
+  // stages cannot chain.
   const after = track.filter(
-    (s) =>
-      s.name !== FIRST_STAGE && s.name !== 'PipelineReporter' && s.end > end && s.begin < outer.end,
+    (s) => s !== outer && s.name !== 'PipelineReporter' && s.end > end && s.begin < outer.end,
   );
   const top = after
     .filter(
@@ -156,7 +160,7 @@ const reporterEnd = (track, reporterEvents, begin, end) => {
     )
     .sort((a, b) => a.begin - b.begin || a.end - b.end);
   let cut = end;
-  let rank = -1;
+  let rank = first;
   for (const s of top) {
     const r = STAGE_ORDER.indexOf(s.name);
     if (s.begin !== cut || r <= rank) return null;

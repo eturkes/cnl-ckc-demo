@@ -1765,10 +1765,21 @@ survived, 4 uncovered, 1 by a timeout → consultant-22 (`.scratch/agents/consul
 naming two defects — coextensive or crossing stages passed one chosen chain, and an unpaired or partly-inside reporter event
 of the id went unseen. The repair reads the whole top-level chain and the id's raw reporter events (cases `c2r A2 survivor
 cases`, three red first); the five mixed-category root rows MAIN ruled open (Chrome emits `PipelineReporter` in the frame
-category alone; g4c's root pairing stays as its suite pins it), and their mutants left with the removed paired-slice check.
+category alone — all 240,444 such events across the 139 kept traces carry the one category
+`cc,benchmark,disabled-by-default-devtools.timeline.frame`; g4c's root pairing stays as its suite pins it), and their mutants left with the removed paired-slice check.
 Round 2 → 209 killed, 18 survived, 2 uncovered: 6 round-1 equivalents + 14 new, ruled by consultant-22 r2
 (`.scratch/agents/consultant-22-r2.md`): 4 specified → cases V008 + V010–V012, 10 equivalent. Final run: 213 killed, 14
 survived, 2 uncovered. The differential over the 139 kept traces after the repair: only run-2's draw 655 changes, as before.
+
+c2r A3 (any open stage, `c2r.md` `## A3`), consultant-23 (`.scratch/agents/consultant-23.md`) ruling:
+`STRYKER_SUITE='tests/layout-budget-trace*.test.ts' STRYKER_MUTATE=tools/layout-budget/trace.mjs:132-171` (`reporterEnd`):
+118 killed, 8 survived — V004–V007, V009, V013, V014 at their new lines, plus W001 `enclosing.length > 1` → `false`
+(`trace.mjs:138`): open — equivalent on R9a's single-category domain (a second enclosing slice lands top-level in
+`after` and refuses the chain), not on a mixed-category root end, which the five mixed-category rows above leave open.
+`STRYKER_SUITE='tests/layout-budget-host*.test.ts' STRYKER_MUTATE=tools/layout-budget/host.mjs:312-324`
+(`awaitAdmission`): the default check, uncovered → specified (R2) → `tests/layout-budget-host-default.test.ts`; then 18
+killed, 3 timeouts, 1 survived — W002 `Date.now() >= deadline` → `>` (`host.mjs:320`): specified (R5: a check ending exactly
+on the deadline is the last) → the fake-clock case "stops at the deadline itself"; final: 19 killed, 3 timeouts.
 
 | id | site | mutator | replacement | status | reading |
 | --- | --- | --- | --- | --- | --- |

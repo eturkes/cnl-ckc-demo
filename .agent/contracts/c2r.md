@@ -179,15 +179,19 @@ reading uses (R9).
   reporter "ends" at the first stage's end and the first stage "ends" at the presentation (kept trace, async id `0x1`:
   stage 38.427, reporter 38.707–46.150, stages 46.150 → 88.682, the first stage's end 88.682 =
   `Display::FrameDisplayed` 88.682). Draw 655 presents at 88.682 ms, after its mark (65.091). A reporter quirk; the page is
-  sound.
+  sound. The swap is name-blind: whichever stage is still open as the root begins trades ends with it — the second stage
+  `SendBeginMainFrameToCommit` as well (`## A3`: four reporters in three kept traces, each repaired end equal to viz's
+  `Display::FrameDisplayed`).
   - R9a repair, in the reporter slices: on one pid + async id, events of category
     `cc,benchmark,disabled-by-default-devtools.timeline.frame` paired per id + name as `asyncSlices` pairs (timestamp
-    order, an end before a begin at one µs, first in first out). A reporter is INVERTED when a
-    `BeginImplFrameToSendBeginMainFrame` slice on its id begins at or before it and ends strictly after it — order-free, so
+    order, an end before a begin at one µs, first in first out). A reporter is INVERTED when any slice on its id begins at
+    or before it and ends strictly after it — order-free, so
     a permutation of the event array changes nothing; a single-stage reporter whose two ends share one µs is not inverted
-    (the swap moved no time). The repair needs the whole witnessed shape: exactly one such enclosing stage; the reporter's
+    (the swap moved no time). The repair needs the whole witnessed shape: exactly one such enclosing slice, a pipeline stage
+    (`BeginImplFrameToSendBeginMainFrame` or one of the pinned order); the reporter's
     end shares its µs with a stage begin on that id; from there the top-level stages chain, each beginning where the
-    previous ended, in the pinned order (K10 r2), the last the submit-to-presentation stage; the enclosing stage's end
+    previous ended, in the pinned order (K10 r2) after the enclosing stage's own place, the last the submit-to-presentation
+    stage; the enclosing stage's end
     equals the last stage's end; no other `PipelineReporter` event of that id lies
     between. Then the reporter ends at the enclosing stage's end. When the draw's selected reporter (its sequence's one
     `STATE_PRESENTED_ALL`) is inverted and misses a clause → `TraceError: frame <N> reporter inverted without its stage
@@ -360,3 +364,38 @@ raw reporter events.
 - A2 reds: the R030 case on the runner before its fix (`canRetry` true); the trace cases "any other reporter event …
   paired or not", "a second top-level stage spanning a chain stage" and "a stage crossing two chain stages" on the
   extractor before the full-chain repair (3 of 12 in that block).
+
+## A3
+
+The A3 smoke (`--c2 gl2,sigma,gl2sheet --arm gl2 --n 2 --no-admission` on the panel, spike tree at `d4a7e91` merged)
+ended `C2 terminal: error — presentations out of order at draw 2 (slot path:gl2sheet; final)`: `periodOf`'s read of
+the gl2sheet batch refused, and R9c kept its trace. Draw 2's reporter (frame 9) began 0.148 ms after
+`SendBeginMainFrameToCommit`, so the export swapped their ends: the reporter "ended" 0.263 ms after it began, before
+draw 1's presentation. R9a now repairs any one open pipeline stage (R9a above).
+
+- Census over the 139 kept traces plus the smoke's (120,305 reporters, `.scratch/g4c/c2r/a3/census-any.mjs`): 7 enclosed
+  — the first stage 2 (run-2's 923 ALL + PARTIAL), the second stage 4 (zoom 1082, split 899 ALL, the smoke's 9 on the
+  renderer and the browser), the submit stage with its first sub-stage open 1 (split 899 PARTIAL, never selected; two
+  enclosing slices → unrepairable). Every repaired second-stage end equals a `Display::FrameDisplayed` of its trace:
+  16.671 ms (zoom 1082), 33.317 ms (split 899), 33.324 ms (smoke 9).
+- Differential `d4a7e91` → the repair over the 140 traces (37,104 draws): 1 moved — `dev/pilot15` zoom draw 794,
+  +12.507 ms to its frame display, read 1.497 ms after its mark before without a refusal; 2 refusals now read
+  (`dev/seg-b2-2` draw 779 at its frame display, the smoke's period trace); 0 newly refused.
+- T016 (consultant-22 r1, specified) read an unrelated slice enclosing a reporter as no inversion; the swap is
+  name-blind, so that reading took the other slice's end. Re-ruled (MAIN, pin-edit ruling): an enclosing slice that is
+  no pipeline stage refuses. Its original form fires on the repair: `frame 42 reporter inverted without its stage chain`.
+- `awaitAdmission` waited on an idle miss alone in every caller; R4 binds C2 slots, so B1–B4 and `--pilot` keep waiting
+  on every miss (`idleOnly`, set by a C2 batch).
+- Reds: `git show d4a7e91:tools/layout-budget/trace.mjs > tools/layout-budget/trace.mjs && pnpm exec vitest run
+  tests/layout-budget-trace.test.ts -t "R9a any open stage"` → 5 of 5 red (the two-slice case re-timed so its apparent
+  end follows the mark, then red by assertion); `git show d4a7e91:tools/layout-budget/host.mjs >
+  tools/layout-budget/host.mjs && pnpm exec vitest run tests/layout-budget-host.test.ts -t "awaitAdmission scope"` → 1 of
+  4 red (the B1–B4 wait); the other three pin C2's wait, credited by Stryker.
+- `tests/layout-budget-host-default.test.ts` (consultant-23 R2, specified): `awaitAdmission`'s default check against an
+  in-memory host (reference bytes, two `/proc/stat` snapshots, a two-CPU `/sys`) on a fake clock.
+  host default suite red: 1 of 1 with the default planted `() => undefined` (`TypeError: Cannot read properties of
+  undefined (reading 'admitted')`).
+- Stryker: `reporterEnd` 118 killed, 8 survived — 7 are V004–V007, V009, V013, V014 at their new lines, 1 new
+  (`enclosing.length > 1` → `false`); `awaitAdmission` 18 killed, 3 timeouts, 1 uncovered (the default `check`) → consultant-23 R2 + R5
+  specified → the two cases above and "stops at the deadline itself" → 19 killed, 3 timeouts. Rulings in
+  `.agent/contracts/mnt5-stryker.md` `## c2r` (W001 open, as the mixed-category rows).
