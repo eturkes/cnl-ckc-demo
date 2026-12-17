@@ -125,7 +125,7 @@ reading uses (R9).
   `--cause "<text>"` (recorded) names what changed; 6 consecutive retryable misses since the last pass or cause → refuse.
   Under turbo off a non-idle miss falsifies scientist-12 S1 → MAIN + a scientist rule it; never a search for a passing
   reference. `readReference` returns null for a reference `referenceUsable` refuses.
-- R4 C2 slots, fixed in schedule order before any data: `lock`, `overhead:<arm>:<b>` per arm and batch (T3), `control:1`…`control:4`,
+- R4 C2 slots, fixed in schedule order before any data: `lock`, `overhead:<arm>` per arm, `control:1`…`control:4`,
   `planned:1`…`planned:30` (`--n` scales the planned count as today, a development plan). An attempt = one batch (the lock:
   its before-check, lock and after-check). Class = `attemptClass` from the record's typed fields alone, never a measured
   value. `host` → 60 s cooldown → the same slot again (same order, fresh browser); `slotStep` caps a slot at 4 attempts. A
@@ -460,29 +460,3 @@ development runs; logs `legs.log`):
   controls that ran.
 - Byte rule: every harness change above lands in one commit before the requalification (canvas, glref, glsheet) and the
   three C0s.
-
-## Byte batch (rows T1–T7; MAIN, from the rulings above) — one harness commit before the requalification
-
-- T1 Symmetric bracket (`overheadStep`, `tools/layout-budget/runner.mjs`, both callers through `overheadPairs`): every
-  measurement = clock mark → measure → 300 ms hold → clock mark, then the flush (traced side alone: the bracket runs inside
-  `Tracing.start` … `Tracing.end` + its data), then `OVERHEAD_SETTLE` = 500 ms on both sides, then the full view's
-  reset. The traced side's only extra = the trace itself + its flush.
-- T2 `--overhead real | sham | plant` (default `real`; `sham` + `plant` = development): `sham` = both sides untraced,
-  each through T1's bracket; `plant` = `sham` + 2.5 ms busy in every draw callback of the T side's measurement
-  (`__budgetDrawBusy`), witnessed per T measurement by an `__budgetBusyApplied` span ≥ 2.5 ms, else a refusal `plant:
-  never landed`. The T side alternates first/second as today.
-- T3 C2 BM6 over B batches: overhead slots `overhead:<arm>:<b>`, b = 1…B (`PLAN.overheadBatches`; `--overhead-batches`
-  = development), round b = the arms rotated left by b − 1 (`overheadSlots`), each slot one batch of `overheadPairs`
-  pairs, its unit sealed (R5). Once every overhead slot binds, `overheadPooled` reads the bound payloads in journal order:
-  ids ≠ the schedule (a batch missing, one twice, out of order) → every arm `unread`; a payload not holding exactly one
-  unit with `selection.traced` + `.untraced` of the batch's pair count → its arm `unread`; else each arm's pairs
-  concatenated in batch order → `overheadState` once. Any arm not `ok` → terminal `overhead` (final). B3's campaign keeps
-  its one batch of 10. The manifest binds B, the pair count and the mode.
-- T4 `--overhead-only` (development): the session ends after T3's reading, state `diagnostic`, each arm's reading in
-  run.json; `sessionOpen` refuses every later session (`reads diagnostic`); exit 0.
-- T5 `--keep-traces`: the manifest records `keepTraces`; an of-record C2 without it refuses before any slot.
-- T6 Summary (`controlsLine`): `controls DID NOT ALL FIRE` when one did not fire; else `controls fired: <names>` and,
-  for a C2 session, `; not run: <names>` — its controls (clock, layers, `path:<arm>`, the four-block `control C2`,
-  `endpoint:<arm>`) never credited; elsewhere the names are the control claims recorded.
-- T7 Slot cap: 4 stays unless the re-probe under the user's quiet setting reads the miss rate 60–90 s after a pass ≥ ~0.2 or
-  clustered; then 8, in this batch.

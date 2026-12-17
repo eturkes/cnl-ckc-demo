@@ -1053,9 +1053,7 @@ describe('c2r T1 + T2 overheadStep', () => {
     ['an unknown mode', 'T', 'trace'],
   ])('T2 %s refuses before any step', async (_what, side, mode) => {
     const r = recorder();
-    await expect(
-      overheadStep(side as 'T', mode as 'real', r.deps),
-    ).rejects.toThrow(TypeError);
+    await expect(overheadStep(side as 'T', mode as 'real', r.deps)).rejects.toThrow(TypeError);
     expect(r.log).toEqual([]);
   });
 });
@@ -1103,7 +1101,8 @@ describe('c2r T3 overheadSlots + overheadPooled', () => {
   function overheadSlotsIds(a: string[], b: number) {
     const out: string[] = [];
     for (let r = 1; r <= b; r++)
-      for (let i = 0; i < a.length; i++) out.push(`overhead:${a[(i + r - 1) % a.length] as string}:${String(r)}`);
+      for (let i = 0; i < a.length; i++)
+        out.push(`overhead:${a[(i + r - 1) % a.length] as string}:${String(r)}`);
     return out;
   }
   const full = (da: number[][], db: number[][]) =>
@@ -1113,26 +1112,77 @@ describe('c2r T3 overheadSlots + overheadPooled', () => {
     });
   it('T3 pools each arm in batch order before one median: the 2 ms arm and the 5 % arm', () => {
     // a: differences 0, 0, 3, 3 → lower middle 0 → ok; per-batch medians would read 0 and 3.
-    // b: 1.6 ms on 30 ms passes 5 % (1.5) under 2 ms.
-    const read = overheadPooled(full([[0, 0], [3, 3]], [[1.6, 1.6], [1.6, 1.6]]), arms, { batches: 2, pairs });
+    // b: 1.75 ms on 30 ms passes 5 % (1.5) under 2 ms; binary-exact, so the difference is exact.
+    const read = overheadPooled(
+      full(
+        [
+          [0, 0],
+          [3, 3],
+        ],
+        [
+          [1.75, 1.75],
+          [1.75, 1.75],
+        ],
+      ),
+      arms,
+      { batches: 2, pairs },
+    );
     expect(read).toEqual({
       a: { state: 'ok', median: 0, untraced: 30, pairs: 4, reason: null },
-      b: { state: 'exceeded', median: 1.6, untraced: 30, pairs: 4, reason: null },
+      b: { state: 'exceeded', median: 1.75, untraced: 30, pairs: 4, reason: null },
     });
-    const abs = overheadPooled(full([[2.5, 2.5], [2.5, 0]], [[1, 1], [1, 1]]), arms, { batches: 2, pairs });
-    expect(abs['a']).toEqual({ state: 'exceeded', median: 2.5, untraced: 30, pairs: 4, reason: null });
+    const abs = overheadPooled(
+      full(
+        [
+          [2.5, 2.5],
+          [2.5, 0],
+        ],
+        [
+          [1, 1],
+          [1, 1],
+        ],
+      ),
+      arms,
+      { batches: 2, pairs },
+    );
+    expect(abs['a']).toEqual({
+      state: 'exceeded',
+      median: 2.5,
+      untraced: 30,
+      pairs: 4,
+      reason: null,
+    });
     expect(abs['b']?.state).toBe('ok');
   });
   const unreadAll = (reason: string) =>
-    Object.fromEntries(arms.map((a) => [a, { state: 'unread', median: null, untraced: null, pairs: 0, reason }]));
-  const good = full([[0, 0], [0, 0]], [[0, 0], [0, 0]]);
+    Object.fromEntries(
+      arms.map((a) => [a, { state: 'unread', median: null, untraced: null, pairs: 0, reason }]),
+    );
+  const good = full(
+    [
+      [0, 0],
+      [0, 0],
+    ],
+    [
+      [0, 0],
+      [0, 0],
+    ],
+  );
   it.each([
     ['a batch missing', good.slice(0, 3), 'a batch missing'],
-    ['a batch bound twice', [...good.slice(0, 3), good[2]], 'a batch bound twice'],
-    ['batches out of order', [good[1], good[0], good[2], good[3]], 'batches out of order'],
-    ['a batch outside the schedule', [...good, batch('overhead:a:3', [0, 0])], 'a batch outside the schedule'],
+    ['a batch bound twice', [...good.slice(0, 3), ...good.slice(2, 3)], 'a batch bound twice'],
+    [
+      'batches out of order',
+      [...good.slice(1, 2), ...good.slice(0, 1), ...good.slice(2)],
+      'batches out of order',
+    ],
+    [
+      'a batch outside the schedule',
+      [...good, batch('overhead:a:3', [0, 0])],
+      'a batch outside the schedule',
+    ],
   ])('T3 %s reads every arm unread', (_what, bound, reason) => {
-    expect(overheadPooled(bound as typeof good, arms, { batches: 2, pairs })).toEqual(unreadAll(reason as string));
+    expect(overheadPooled(bound, arms, { batches: 2, pairs })).toEqual(unreadAll(reason));
   });
   it.each([
     ['a short selection', { selection: { traced: [30], untraced: [30] } }],
@@ -1155,7 +1205,7 @@ describe('c2r T3 overheadSlots + overheadPooled', () => {
       reason: 'batch overhead:b:2 holds no 2-pair selection',
     });
   });
-  it('T3 agrees with overheadState over each arm\'s concatenation', () => {
+  it("T3 agrees with overheadState over each arm's concatenation", () => {
     holds(
       fc.property(
         fc.integer({ min: 1, max: 3 }),
@@ -1177,7 +1227,11 @@ describe('c2r T3 overheadSlots + overheadPooled', () => {
             const mine = bound.filter((b) => b.slot.split(':')[1] === arm);
             const traced = mine.flatMap((b) => b.values[0]?.selection.traced ?? []);
             const untraced = mine.flatMap((b) => b.values[0]?.selection.untraced ?? []);
-            expect(read[arm]).toEqual({ ...overheadState({ traced, untraced }), pairs: batches * n, reason: null });
+            expect(read[arm]).toEqual({
+              ...overheadState({ traced, untraced }),
+              pairs: batches * n,
+              reason: null,
+            });
           }
         },
       ),
@@ -1187,13 +1241,21 @@ describe('c2r T3 overheadSlots + overheadPooled', () => {
 
 describe('c2r T2 + T3 parsePlant batch slots', () => {
   it('T3 an overhead batch slot parses with its batch', () => {
-    expect(parsePlant('overhead:gl2:3:1')).toEqual({ slot: 'overhead:gl2:3', attempt: 1, refused: false });
+    expect(parsePlant('overhead:gl2:3:1')).toEqual({
+      slot: 'overhead:gl2:3',
+      attempt: 1,
+      refused: false,
+    });
     expect(parsePlant('overhead:gl2sheet:10:2:refused')).toEqual({
       slot: 'overhead:gl2sheet:10',
       attempt: 2,
       refused: true,
     });
-    expect(parsePlant('overhead:gl2:1')).toEqual({ slot: 'overhead:gl2', attempt: 1, refused: false });
+    expect(parsePlant('overhead:gl2:1')).toEqual({
+      slot: 'overhead:gl2',
+      attempt: 1,
+      refused: false,
+    });
     expect(() => parsePlant('overhead:gl2:0:1')).toThrow(/LAYOUT_BUDGET_PLANT/u);
   });
 });
@@ -1201,14 +1263,20 @@ describe('c2r T2 + T3 parsePlant batch slots', () => {
 describe('c2r T4 sessionOpen after a diagnostic session', () => {
   it('T4 a diagnostic session is never followed', () => {
     expect(
-      sessionOpen([{ k: 1, state: 'diagnostic', restart: false, alive: false }], { a: 1 }, { a: 1 }),
+      sessionOpen(
+        [{ k: 1, state: 'diagnostic', restart: false, alive: false }],
+        { a: 1 },
+        { a: 1 },
+      ),
     ).toEqual({ refused: 'session 1 reads diagnostic' });
   });
 });
 
 describe('c2r T6 controlsLine', () => {
   it('T6 names the controls that fired and, for C2, those never run', () => {
-    expect(controlsLine({ failed: false, fired: ['clock', 'layers'] })).toBe('controls fired: clock, layers');
+    expect(controlsLine({ failed: false, fired: ['clock', 'layers'] })).toBe(
+      'controls fired: clock, layers',
+    );
     expect(
       controlsLine({
         failed: false,
