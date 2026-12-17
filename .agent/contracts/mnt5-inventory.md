@@ -195,6 +195,7 @@ record is `.claude/rules/firing.md`.
 | `tests/layout-budget-input.test.ts` | off | the per-leg generator check alone: no pooled reading, the per-leg policy on every run | text | `.agent/contracts/c2m.md input suite red: 7 of 10` |
 | `tests/layout-budget-layers.test.ts` | off | the original layer grading with no unplantable reading | text | `.agent/contracts/c2m.md layers suite red: 3 of 7` |
 | `tests/layout-budget-host-darwin.test.ts` | off | a darwin host stubbed over the base host: no macOS reader, no pressure, no process table; an admission without the thermal state | text | `.agent/contracts/c2m.md host-darwin suite red: 11 of 13` |
+| `tests/layout-budget-host-system.test.ts` | off | the host's default system readers dropped, re-keyed or left running (default-operator mutants of host.mjs) | text | `.agent/contracts/mnt5-stryker.md host-system suite alone: 122 killed` |
 | `tests/layout-budget-runner-darwin.test.ts` | off | the CLI's old attempt projection and the Linux-only runner: no darwin power mode, no thermal deadline, no premise, no darwin reference check | text | `.agent/contracts/c2m.md runner-darwin suite red: 10 of 13` |
 | `tests/layout-budget-profile.blind.test.ts` | off | the c2m stubs of `5b846a1` (tester-18, blind from `## Interface`) | text | `.agent/contracts/c2m.md blind profile red: 40 of 60` |
 | `tests/layout-budget-input.blind.test.ts` | off | the c2m stubs of `5b846a1` (tester-18, blind from `## Interface`) | text | `.agent/contracts/c2m.md blind input red: 11 of 19` |

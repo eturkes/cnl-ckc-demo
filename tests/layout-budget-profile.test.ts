@@ -259,3 +259,50 @@ describe('c2m M1 b the batch-end GPU identity', () => {
     );
   });
 });
+
+describe('c2m survivor cases (consultant-25 rulings P002–P009, P016, P024–P027)', () => {
+  it('P002, P003, P005: reads a sole lowpowermode line wherever it starts and whatever pads it', () => {
+    expect(parseLowPowerMode('notlowpowermode 0')).toBeNull();
+    expect(parseLowPowerMode('lowpowermode 1')).toBe('1');
+    expect(parseLowPowerMode(' lowpowermode 1 ')).toBe('1');
+  });
+  it('P006, P007, P009: reads a ps line with anything before or after its four columns as unread', () => {
+    for (const line of [
+      'noise 1 0 Ss Tue Nov 17 19:57:48 2026',
+      '1 0 Ss Tue Nov 17 19:57:48 2026 extra',
+      '1 0 Ss Tue Nov 17 19:57:48 2026x',
+    ])
+      expect(parseProcessTable(line), line).toBeNull();
+  });
+  it('P008: reads the four ps columns whatever whitespace separates them', () => {
+    expect(parseProcessTable('1 0  Ss Tue Nov 17 19:57:48 2026')).toEqual(
+      new Map([[1, { ppid: 0, start: 'Tue Nov 17 19:57:48 2026', zombie: false }]]),
+    );
+  });
+  it('P016: reads a counter that is no number as unread, never coerced', () => {
+    const zero = { user: 0, nice: 0, sys: 0, idle: 0, irq: 0 };
+    expect(
+      idleBetween(
+        [{ times: { ...zero, user: '0' as unknown as number } }],
+        [{ times: { ...zero, user: 10, idle: 90 } }],
+      ),
+    ).toBeNaN();
+  });
+  it("P024–P027: keeps the start read's feature status and driver in the GPU record", () => {
+    expect(
+      gpuRecord({
+        featureStatus: {
+          gpu_compositing: 'enabled',
+          rasterization: 'enabled',
+          '2d_canvas': 'enabled',
+        },
+        devices: [{ vendorId: 0x8086, deviceId: 1, driverVendor: 'Mesa', driverVersion: '25.1' }],
+      }),
+    ).toMatchObject({
+      gpu_compositing: 'enabled',
+      rasterization: 'enabled',
+      canvas2d: 'enabled',
+      driver: 'Mesa 25.1',
+    });
+  });
+});

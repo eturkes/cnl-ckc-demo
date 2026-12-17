@@ -255,6 +255,12 @@ consultant-24 (`## Rulings`).
   155 red — blind profile red: 40 of 60; blind input red: 11 of 19; blind layers red: 4 of 11;
   blind host-darwin red: 18 of 25; blind runner-darwin red: 17 of 40.
 
+## Stryker
+
+Two non-author consultants ruled every mutant round 2 left alive (consultant-25: profile, input, layers 47; consultant-26:
+host, runner 50): 63 specified → cases passing on the tree (no defect), the rest equivalent or open; round 3 leaves 34 alive, each
+ruled. Commands, counts and every residual row → `.agent/contracts/mnt5-stryker.md` `## c2m`.
+
 ## Limits
 
 - A Mac C2 speaks for this Mac's cadence at this load (scientist-14 S2): its own estimand, never pooled with ThinkPad

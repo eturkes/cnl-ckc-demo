@@ -1845,3 +1845,66 @@ loop counters decremented, an endless loop), 1 survived — R061 at its new site
 | V013 | `trace.mjs:157:42` | ArithmeticOperator | `a.end + b.end` | Survived | equivalent: only equal starts use this tie-break; two retained stages at the same start already cannot chain in either order because slices advance st |
 | V014 | `trace.mjs:157:21` | LogicalOperator | `a.begin - b.begin && a.end - b.end` | Survived | equivalent: on every valid chain both starts and ends strictly increase, so ordering by end on distinct starts gives the same order. An invalid set ca |
 | T037 | `trace.mjs:215:47` | ArrayDeclaration | `["Stryker was here"]` | Survived | equivalent: same as T009: the nonnumeric fallback timestamp cannot pass the range checks |
+
+## c2m — the macOS host port (`.agent/contracts/c2m.md` `## Stryker`)
+
+Round 1 (MAIN's suites alone, before tester-18's rulings changed the code) — pure 400 killed / 54 survived, layers 105 / 12,
+host 115 / 27 + 46 uncovered + 1 timeout, runner 120 / 8 — superseded by round 2 and never ruled.
+
+Round 2, MAIN's suites + tester-18's blind ones at `wip/c2m` `b773ff8`:
+`STRYKER_SUITE='tests/layout-budget-{profile,profile.blind,input,input.blind,layers,layers.blind}.test.ts'
+STRYKER_MUTATE=tools/layout-budget/profile.mjs,tools/layout-budget/input.mjs,tools/layout-budget/layers.mjs`: 528 killed,
+47 survived → consultant-25 (`.scratch/agents/consultant-25.md`, a non-author) ruled all 47: 24 specified, 20 equivalent,
+3 open. `STRYKER_SUITE='tests/layout-budget-host*.test.ts' STRYKER_MUTATE=<host.mjs's changed lines>`: 152 killed, 2 timeouts,
+24 survived, 19 uncovered; `STRYKER_SUITE='tests/layout-budget-runner*.test.ts' STRYKER_MUTATE=<runner.mjs's changed lines>`:
+123 killed, 5 survived → consultant-26 (`.scratch/agents/consultant-26.md`) ruled all 50: 39 specified, 6 equivalent, 5 open
+(the two timeouts among the specified: `awaitAdmission`'s return condition killed only by a sibling suite's real wait
+outliving Stryker's timeout). The changed-line ranges come from `git diff -U0 5791e90` per file
+(`.scratch/g4c/c2m/stryker/chain2.sh`).
+
+The specified rows became cases, each passing on the tree — no defect: `c2m survivor cases (consultant-25 rulings …)`,
+`c2m M15 survivor cases` and `c2m W3 survivor cases` in MAIN's profile, input and layers suites; the new
+`tests/layout-budget-host-system.test.ts` (H001–H045: `/proc`, `spawnSync`, `loadavg` and the interval timer served
+from memory or faked, so the host's DEFAULT readers run without a Mac); N005 in `tests/layout-budget-runner-darwin.test.ts`.
+Round 3, the same commands: pure 552 killed, 23 survived; host 188 killed, 2 timeouts, 5 survived, 2 uncovered; runner 124
+killed, 4 survived — the 34 left alive each a row ruled equivalent or open below (matched by file, line, column, mutator and
+replacement). The two timeouts (H001, H002, `host.mjs:337` → `false`) die by assertion in the new suite alone
+(`STRYKER_MUTATE=tools/layout-budget/host.mjs:337-337`: 6 killed); host-system suite alone: 122 killed over host.mjs's
+changed lines.
+
+| id | site | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| I001 | `input.mjs:18:22` | ConditionalExpression | `false` | Survived | equivalent — For a trace-derived window a null rate implies fewer than two ticks, so the retained tick check returns the same fault. |
+| I002 | `input.mjs:18:41` | ConditionalExpression | `false` | Survived | equivalent — For a trace-derived window a null max gap implies fewer than two ticks, so the retained tick check returns the same fault. |
+| I005 | `input.mjs:76:11` | ConditionalExpression | `false` | Survived | equivalent — Removing only the tick test leaves the null-rate test; all trace-derived sub-two-tick windows have null rate. |
+| I003 | `input.mjs:76:11` | LogicalOperator | `w.ticks < 2 && w.rate === null` | Survived | equivalent — A sub-two-tick window has a null rate; the combined AND still catches it, and the retained finite-positive guard catches null independently. |
+| I005 | `input.mjs:76:11` | ConditionalExpression | `false` | Survived | equivalent — Removing only the tick test leaves the null-rate test; all trace-derived sub-two-tick windows have null rate. |
+| I007 | `input.mjs:76:26` | ConditionalExpression | `false` | Survived | equivalent — The retained Number.isFinite check rejects null with the same no-rate fault, regardless of tick count. |
+| I010 | `input.mjs:76:74` | EqualityOperator | `w.rate >= 0` | Survived | open — M15 requires a refusal, not its pool diagnostic wording: zero with ≥2 ticks makes the pooled rate 0, still below the positive bar; the per-leg refusal… |
+| L010 | `layers.mjs:74:33` | StringLiteral | `"Stryker was here!"` | Survived | equivalent — The replacement changes only the fallback string for an absent outcome. Neither fallback is a content or endpoint refusal; the miss still prints… |
+| P001 | `profile.mjs:25:32` | OptionalChaining | `found[0][1]` | Survived | equivalent — One result from matchAll guarantees found[0] is a match array; removing optional chaining does not affect the capture or cardinality rule. |
+| P004 | `profile.mjs:46:28` | Regex | `/^[ \t]*lowpowermode[ \t]+(\S)[ \t]*$/gmu` | Survived | open — M6 specifies a single valid 0/1 line and unread values, but leaves mixed output (one valid declaration plus a multi-character invalid declaration) und… |
+| P010 | `profile.mjs:77:9` | MethodExpression | `line` | Survived | open — M9 does not prescribe whether whitespace-only padding beside valid ps rows is ignored or makes the table unread; the change affects only that distinct… |
+| P011 | `profile.mjs:79:33` | ConditionalExpression | `false` | Survived | equivalent — The regex either returns null (caught by the first check) or supplies mandatory PPID group 2; its individual undefined check cannot fire. |
+| P012 | `profile.mjs:79:55` | ConditionalExpression | `false` | Survived | equivalent — As P011, but mandatory stat group 3. |
+| P013 | `profile.mjs:79:77` | ConditionalExpression | `false` | Survived | equivalent — As P011, but mandatory lstart group 4. |
+| P014 | `profile.mjs:89:7` | ConditionalExpression | `true` | Survived | equivalent — Map keys come only from Number(pid); a redundant delete(null) cannot remove a row or affect table size. |
+| P015 | `profile.mjs:103:7` | ConditionalExpression | `false` | Survived | equivalent — With no before CPUs, the loop adds no deltas and the retained total > 0 guard still returns NaN; the roster mismatch check also stays. |
+| P017 | `profile.mjs:112:9` | LogicalOperator | `(typeof x !== 'number' \|\| typeof y !== 'number') && !Number.isFinite(x` | Survived | equivalent — The joined guard misses only non-finite numeric before counters: ±Infinity still fails the range/reset checks against a finite after, and NaN po… |
+| P020 | `profile.mjs:112:9` | ConditionalExpression | `false` | Survived | equivalent — Before-counter typeof is redundant with Number.isFinite(x), which already refuses nonnumbers. |
+| P019 | `profile.mjs:112:9` | LogicalOperator | `typeof x !== 'number' && typeof y !== 'number'` | Survived | equivalent — Even when just one counter is nonnumeric, the retained Number.isFinite checks reject it without coercion. |
+| P020 | `profile.mjs:112:9` | ConditionalExpression | `false` | Survived | equivalent — Before-counter typeof is redundant with Number.isFinite(x), which already refuses nonnumbers. |
+| P021 | `profile.mjs:113:9` | ConditionalExpression | `false` | Survived | equivalent — After-counter typeof is redundant with Number.isFinite(y), which already refuses nonnumbers. |
+| P022 | `profile.mjs:124:10` | ConditionalExpression | `true` | Survived | equivalent — Every admitted delta is nonnegative; a zero total implies zero idle, so 0/0 is the same NaN. Overflow to +Infinity follows the same original quo… |
+| P023 | `profile.mjs:124:10` | EqualityOperator | `total >= 0` | Survived | equivalent — The comparison changes only at ±0, where the idle sum is also zero and 0/0 is the same NaN. |
+| H011 | `host.mjs:469:28` | StringLiteral | `"Stryker was here!"` | NoCoverage | equivalent — on a readable Linux kernel /proc/<pid>/stat record the start-time field exists, so the fallback literal is never selected; ENOENT skips the row.… |
+| H025 | `host.mjs:515:55` | StringLiteral | `"Stryker was here!"` | NoCoverage | equivalent — same failure-path masking as H021: when native child stdout is not a string, status is not 0 and out()/table() never use the fallback text. |
+| H014 | `host.mjs:500:13` | ArrowFunction | `() => undefined` | Survived | open — M1 preserves Linux reads and decisions, with no Linux peer of the M8 thermal predicate. The newly exposed Linux pressure() no-pressure sentinel change… |
+| H021 | `host.mjs:515:13` | ConditionalExpression | `true` | Survived | equivalent — on native spawnSync with its fixed UTF-8 pipe, status 0 yields string stdout; missing/null stdout can occur only on a failed result whose stdout… |
+| H038 | `host.mjs:553:40` | StringLiteral | `"Stryker was here!"` | Survived | equivalent — all three telemetry parsers reject both the empty string and Stryker was here!; both yield exactly the same null telemetry and closure. Neither … |
+| H042 | `host.mjs:609:20` | ConditionalExpression | `false` | Survived | open — M4 requires no sample for an unread tick, but does not specify the raw contention minimum on an empty set. Infinity is observable at the direct seam; … |
+| H043 | `host.mjs:610:21` | ConditionalExpression | `false` | Survived | open — M4 as H042: raw empty mean NaN differs from null, but no samples are added and both journal as null. The contract does not pin the raw empty mean. |
+| N003 | `runner.mjs:213:5` | ConditionalExpression | `true` | Survived | open — M1 requires the producer to tag Darwin telemetry; M7 selects the grader platform from the slot and defines its power endpoint checks, but does not spe… |
+| N004 | `runner.mjs:214:5` | ConditionalExpression | `true` | Survived | open — M1/M7 as N003 for the after bracket. A genuine Linux bracket has no lowPowerMode field, so even without the platform guard it cannot match the Darwin … |
+| N001 | `runner.mjs:174:61` | StringLiteral | `""` | Survived | equivalent — replacing the set's idle member cannot change a contract-admitted attempt: host-before idle returns before-idle-deadline directly, host-after id… |
+| N002 | `runner.mjs:174:69` | StringLiteral | `""` | Survived | equivalent — host-before thermal is handled before the set lookup; a real host-after thermal requires a warm after-state, so an admitted nominal before class… |

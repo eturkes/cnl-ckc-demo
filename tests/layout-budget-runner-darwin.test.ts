@@ -240,6 +240,11 @@ describe('c2m M6 + M8 the macOS recalibration', () => {
     unread.closure['ac'] = null;
     (unread.protocol['candidate'] as Record<string, unknown>)['closure'] = unread.closure;
     expect(referenceUsable(unread)).toBe('inconsistent: power');
+    // N005 (consultant-26): an unread low-power mode beside a readable source is unusable too.
+    const unreadMode = structuredClone(ref);
+    unreadMode.closure['lowPowerMode'] = null;
+    (unreadMode.protocol['candidate'] as Record<string, unknown>)['closure'] = unreadMode.closure;
+    expect(referenceUsable(unreadMode)).toBe('inconsistent: power');
   });
 });
 

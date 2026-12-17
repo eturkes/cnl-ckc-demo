@@ -135,3 +135,18 @@ describe('c2m M15 scope', () => {
     expect(inputPolicy({ platform: 'linux', c2: false, scenario: 'pan' })).toBe('per-leg');
   });
 });
+
+describe('c2m M15 survivor cases (consultant-25 rulings I006, I008, I009)', () => {
+  // T = 20 ms: the pooled bar is 0.9 · 2000 / 20 = 90 ticks/s; both legs share one locked record (one direction).
+  const lock = { moves: 2, ticks: 2, span: 10, rate: 100, maxGap: 10 };
+  const two = (rate: number): Input => ({ moves: 2, ticks: 2, span: 10, rate, maxGap: 10 });
+  it('I006: pools legs of exactly two distinct ticks', () => {
+    expect(poolsFault([two(100), two(100)], [lock, lock], 20)).toBeNull();
+  });
+  it('I008: refuses a leg whose rate is not finite rather than pooling it', () => {
+    expect(poolsFault([two(50), two(Number.POSITIVE_INFINITY)], [lock, lock], 20)).not.toBeNull();
+  });
+  it('I009: refuses a leg whose rate is negative rather than pooling it', () => {
+    expect(poolsFault([two(100), two(-300)], [lock, lock], 20)).not.toBeNull();
+  });
+});

@@ -110,3 +110,52 @@ describe('c2m M14 the unplantable desynchronized plant on macOS', () => {
     expect(r).toEqual({ misses: ['offscreen: opened'], unplantable: ['desynchronized'] });
   });
 });
+
+describe('c2m W3 survivor cases (consultant-25 rulings L001–L009)', () => {
+  const linux = (over: Record<string, string>) =>
+    layerMisses(outcomes(over), new Map(), 'linux', ARM);
+  it("L001–L004: a fault refused under another fault's premise is a miss", () => {
+    const cases: [string, string][] = [
+      ['desynchronized', 'endpoint: a canvas was transferred offscreen'],
+      ['offscreen', 'endpoint: the geometry canvas preserves its drawing buffer'],
+      ['z-order', 'endpoint: a canvas was transferred offscreen'],
+      ['low-res', 'endpoint: the label canvas sits below the geometry canvas'],
+    ];
+    for (const [fault, reading] of cases)
+      expect(linux({ [fault]: reading }), fault).toEqual({
+        misses: [`${fault}: ${reading}`],
+        unplantable: [],
+      });
+  });
+  it('L005, L006: a missing layer fires only on a refusal that is the never-drawn generation alone', () => {
+    for (const reading of [
+      'endpoint: unrelated; content: generation 4 never drawn',
+      'content: generation 4 never drawn is not the reason',
+    ])
+      expect(linux({ split: reading }), reading).toEqual({
+        misses: [`split: ${reading}`],
+        unplantable: [],
+      });
+  });
+  it('L007: a generation of several digits fires', () => {
+    expect(linux({ split: 'content: generation 12 never drawn' })).toEqual({
+      misses: [],
+      unplantable: [],
+    });
+  });
+  it('L008: a premise refusal must open as an endpoint refusal', () => {
+    const reading = 'different:a canvas was transferred offscreen';
+    expect(linux({ offscreen: reading })).toEqual({
+      misses: [`offscreen: ${reading}`],
+      unplantable: [],
+    });
+  });
+  it('L009: a refusal naming the planted premise among others fires', () => {
+    expect(
+      linux({
+        offscreen:
+          'endpoint: the geometry canvas preserves its drawing buffer; a canvas was transferred offscreen',
+      }),
+    ).toEqual({ misses: [], unplantable: [] });
+  });
+});
