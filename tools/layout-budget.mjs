@@ -1010,8 +1010,7 @@ const b2Run = async (
         const before = await page.evaluate((k) => window.budget.beginLeg(k), i);
         const sent = await runLeg(cdp, leg);
         await released(page, i, leg, ups);
-        const after = await page.evaluate((k) => window.budget.endLeg(k), i);
-        cameras.push({ before, after, sent, dither: startDelay });
+        await page.evaluate((k) => window.budget.endLeg(k), i);
         // Drain (scientist-2 r5 E4): the leg's last camera revision is drawn before the next leg
         // begins, so a slow frame never carries one leg's final update into the next.
         await page
@@ -1022,6 +1021,11 @@ const b2Run = async (
           .catch(() => {
             throw new Refusal(`input: leg ${String(i)} final update never drawn`);
           });
+        // c2i G14: the camera after a leg is read once it drained — a deferred final update (the late-final control's,
+        // 200 ms after the release) belongs to its leg and can land after the end mark once the stream returns at its
+        // last ack; Chrome's slower gesture completion had hidden that race.
+        const after = await page.evaluate(() => window.budget.camera());
+        cameras.push({ before, after, sent, dither: startDelay });
         await sleep(6 * PERIOD.nominal);
       }
       await sleep(500);
