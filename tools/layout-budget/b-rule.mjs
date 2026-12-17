@@ -194,7 +194,10 @@ export const readOverhead = (dir, mode, batches) => {
   if (JSON.stringify(field(run, 'manifest.arms')) !== JSON.stringify(ARMS))
     throw new Error(`${dir}: arms differ`);
   for (const p of run.preflights ?? [])
-    if (p.cls !== 'bound') throw new Error(`${dir}: preflight ${p.slot} ${p.cls}`);
+    // A structural preflight gets one attempt; a host void (its after-check) is non-terminal and its control's firing
+    // reads from the claims below, so only another class refuses.
+    if (p.cls !== 'bound' && p.cls !== 'host')
+      throw new Error(`${dir}: preflight ${p.slot} ${p.cls}`);
   const record =
     /** @type {{ claims?: { name: string, control?: boolean, verdict: string }[] }} */ (
       json(at('record.json'))

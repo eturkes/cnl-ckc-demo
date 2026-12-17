@@ -167,6 +167,46 @@ describe('c2r T8b B rule', () => {
     ).toThrow(/overhead:gl2:1 holds no 10 finite pairs/u);
   });
 
+  it('B9 a structural preflight voided by its host check stays valid input; any other unbound class refuses', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'b-rule-pre-'));
+    const make = (cls: string) => {
+      const s = join(dir, cls, 'session-1');
+      mkdirSync(join(s, 'sealed'), { recursive: true });
+      const planned = ['overhead:gl2:1', 'overhead:sigma:1', 'overhead:gl2sheet:1'];
+      for (const slot of planned)
+        writeFileSync(
+          join(s, 'sealed', `${slot.replaceAll(':', '-')}.json`),
+          JSON.stringify({ slot, values: [{ selection: batch([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) }] }),
+        );
+      writeFileSync(
+        join(s, 'run.json'),
+        JSON.stringify({
+          state: 'diagnostic',
+          manifest: {
+            arms: ['gl2', 'sigma', 'gl2sheet'],
+            plan: { slots: planned, overheadPairs: 10, overheadBatches: 1, overheadMode: 'plant' },
+          },
+          preflights: [
+            { slot: 'clock', attempt: 1, cls, reason: cls === 'host' ? 'idle' : 'control' },
+            { slot: 'layers', attempt: 1, cls: 'bound', reason: null },
+          ],
+          slots: planned.map((slot) => ({
+            slot,
+            cls: 'bound',
+            sealed: `sealed/${slot.replaceAll(':', '-')}.json`,
+          })),
+        }),
+      );
+      writeFileSync(
+        join(s, 'record.json'),
+        JSON.stringify({ claims: [{ name: 'control clock 375', control: true, verdict: 'fail' }] }),
+      );
+      return join(dir, cls);
+    };
+    expect(readOverhead(make('host'), 'plant', 1).arms.gl2?.length).toBe(1);
+    expect(() => readOverhead(make('terminal'), 'plant', 1)).toThrow(/preflight clock terminal/u);
+  });
+
   it('B8 the plant matches the sham on arms, platform, build, browser, GPU, asset, pair count and reference mode', () => {
     const m = {
       arms: ['gl2', 'sigma', 'gl2sheet'],

@@ -542,13 +542,22 @@ development runs; logs `legs.log`):
 >
 > Select the first B with Σ_a max(p_a0,p_a1) ≤ .05. At this B require every q_a0, q_a1 and r_a ≥ .95. Report the full table; no such B or failed power → no C2 of record pending a new design and ruling, no larger-B rescue or redraw. Otherwise pin that B before requalification. These are per-screen planning targets only. Real C2 keeps T1–T7, unshifted pooled raw R1 once/arm, unread or exceeded final, no statistical repeat or interim look; B3 and K5 unchanged.
 
-- Implementation: `tools/layout-budget/b-rule.mjs` (sha256 `24f21133de7c69873cd0afba07210075a5171948eafc63f2d71dd88d48ca38d6` at this declaration) +
+- Implementation: `tools/layout-budget/b-rule.mjs` (sha256 `24f21133de7c69873cd0afba07210075a5171948eafc63f2d71dd88d48ca38d6` at this declaration, `59ced19`; `181901e36c276e4fa43961fe4681d7a8d981d9678e2302a420b80b51aa04cced` after the
+  amendment below) +
   `tests/layout-budget-b-rule.test.ts` B1–B8; b-rule suite red: 8 of 8 (`wip/t8b-red` `af962fb`, every export a
   throwing stub; `pnpm exec vitest run tests/layout-budget-b-rule.test.ts`). Wiring check on the old two-batch sham, an
   input T8b excludes: B 30 p0 .1573 / .0358 / .0032, p1 0 / 0 / .0001 beside scientist-17's own .1583 / .0356 / .0040 and
   0 / 0 / 0. The one reading: `pnpm -s exec node tools/layout-budget/b-rule.mjs .scratch/g4c/c2m/g8/t8-sham-10
   .scratch/g4c/c2m/g8/t8-plant` → one JSON report, exit 0 = a B, 2 = none, run once; `t8-sham-10`'s log is never read
   before it.
+- Amendment before the reading (MAIN): the first invocation at `59ced19` stopped `invalid input: …/t8-plant: preflight clock
+  host` (`.scratch/g4c/c2m/g8/t8/t8b-attempt-1.json`: the stop alone, no sham value computed or shown). The plant's clock
+  preflight read its control fired (`control clock 375: fail — a paused anchor held, a map 1 ms wrong refused`) and its
+  host after-check void (idle 84.8 %); the runner gives a structural preflight one attempt and classes that void
+  non-terminal, and scientist-17 read the plant as valid input (S5). The script's check — every preflight `bound` — was
+  stricter than T8b's "valid diagnostic sessions, controls": it now refuses a preflight of any class but `bound` or `host`,
+  each control's firing read from the claims as before. Red first: b-rule B9 red: 1 of 9 on `59ced19`'s script
+  (`wip/t8b-red` `c15d7e8`). T8b's text is unchanged; its one reading follows on the amended script.
 - Rulings on scientist-17 (MAIN; `.scratch/agents/scientist-17.md`, validator 0 problems):
   - S1 fail(low) accepted → the cause above; the frame-phase mechanism stays a lead, not identified (|D| to 19.4 ms, one
     T of 44.3 ms): a later probe records intended phase, release, rAF start and mark together.
