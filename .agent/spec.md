@@ -707,10 +707,14 @@ variant alike.
   `--overhead-only`, keep-traces of record, the named controls clause; red `wip/c2r5-red`), no teammate running. The
   user ruled the C2 host = the MacBook Air M3 (12-17, `Decisions`; question r3 `.scratch/g4c/c2r/ask-quiet-r3.json`, scientist-14
   `.scratch/agents/scientist-14.md`, Mac probes `.scratch/g4c/c2r/mac/`). NEXT, in order: (1) unit c2m (row below): contract `.agent/contracts/c2m.md` ruled on scientist-15 + consultant-24
-  (`## Rulings`) + the advisor; M15 waits on the leg measurement running on the Mac clone (scratch harness, eight
-  development sessions `~/.cache/c2m/chain-5.sh` → `~/.cache/c2m/legs.jsonl` + `chain-5.done`) → M15 ruled → a `tester`
-  blind suite on the Interface beside MAIN's red-first code + Stryker → ci:gate → a real Linux `--budget none` under
-  `quiet-run.sh` → merge into the spike tree → re-bundle to the Mac clone (its scratch patch dropped); (2) on the Mac, M12 in
+  (`## Rulings`) + the advisor, M15 amended on the leg log (moves pool with rate). Code + MAIN's suites on holding branch
+  `wip/c2m` (red witness `wip/c2m-red` `abbcbb2`: 45 of 58 cases red on stubs, 13 base-green owed Stryker credit; worktree
+  `.scratch/worktrees/c2m-red`); the Mac leg log still runs (`~/.cache/c2m/chain-5.sh` → `legs.jsonl`, `chain-5.done`) →
+  lock-leg spread ruled → full layout-budget suites + gate:fast → a `tester` blind suite on the Interface → Stryker over
+  profile/input/layers/host darwin/runner changes, survivors ruled by a non-author → inventory rows for the five new suites
+  → M13 docs (g4.md E1 E2 E5 Input, g4i W3, c2r R2–R4 R6 amended with originals; gate.md lane, firing.md row,
+  toolchain.md; claims:seed) → squash onto `main` → ci:gate c2m → a real Linux `--budget none` under `quiet-run.sh` →
+  merge into the spike tree → re-bundle to the Mac clone (its scratch patch dropped); (2) on the Mac, M12 in
   order: ambient (T7's macOS form), `--calibrate`, `--budget none`, teardown read-back, a development C2 between two
   `--calibrate` runs, per arm the sham and plant legs (`--overhead sham|plant --overhead-batches 2 --overhead-only`) → B (T8)
   + T7's cap; (3) B + the cap into `PLAN` + the contract, one commit, ci:gate, merge into the spike tree; (4) on the Mac: the requalification (canvas, glref, glsheet) + three C0s on

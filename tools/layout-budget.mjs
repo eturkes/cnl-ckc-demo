@@ -26,15 +26,26 @@ import {
   acquireLock,
   admission,
   awaitAdmission,
-  contention,
+  darwinHost,
   hostDeps,
+  linuxHost,
   loadReference,
   STORE,
-  telemetry,
 } from './layout-budget/host.mjs';
+import {
+  descendantsOf,
+  gpuChange,
+  gpuProblems,
+  gpuRecord,
+  livesIn,
+  profileOf,
+} from './layout-budget/profile.mjs';
+import { generatorFault, inputPolicy, legFault, poolsFault } from './layout-budget/input.mjs';
+import { LAYER_FAULTS, layerMisses, UNPLANTABLE } from './layout-budget/layers.mjs';
 import {
   atomicWrite,
   attemptClass,
+  attemptOf,
   calibrationLaunch,
   controlsLine,
   overheadPooled,
@@ -185,7 +196,7 @@ const PAN_SPEED = 40;
  *   | 'untimed' | 'skipped'} BatchCode  c2r R7
  * @typedef {{ label: string, viewport: Viewport, count: number, code: BatchCode, status: string,
  *   before: Admission | null, after: Admission | null, gpu: Record<string, unknown> | null,
- *   period: number | null, contention: ReturnType<ReturnType<typeof contention>> | null,
+ *   period: number | null, contention: import('./layout-budget/host.mjs').Contention | null,
  *   settle: Awaited<ReturnType<typeof settle>> | null, units: unknown[], afterReal?: Admission | null,
  *   planted?: boolean }} BatchRecord
  * @typedef {{ verdict: Verdict | 'pilot' | 'measured', summary: string, control?: boolean,
@@ -351,7 +362,19 @@ const chromiumPath = () => {
       readJson(join(core, 'browsers.json'))
     ).browsers.find((b) => b.name === 'chromium');
   if (descriptor === undefined) return fatal('playwright declares no chromium revision');
-  const path = join(CACHE, `chromium-${descriptor.revision}`, 'chrome-linux64', 'chrome');
+  // c2m M2: the macOS build is an app bundle (Apple silicon alone, M1).
+  const path =
+    platform === 'darwin'
+      ? join(
+          CACHE,
+          `chromium-${descriptor.revision}`,
+          'chrome-mac-arm64',
+          'Google Chrome for Testing.app',
+          'Contents',
+          'MacOS',
+          'Google Chrome for Testing',
+        )
+      : join(CACHE, `chromium-${descriptor.revision}`, 'chrome-linux64', 'chrome');
   if (!existsSync(path))
     fatal(
       `pinned Chromium ${descriptor.revision} missing at ${path}. Install from the project root:\n${INSTALL}`,
@@ -376,41 +399,14 @@ const displayEnv = () => {
   return { ...process.env, DISPLAY: display, XAUTHORITY: xauthority };
 };
 
-/** E2 over `SystemInfo.getInfo`: hardware compositing, raster and 2D canvas on the Intel GPU. */
+/** E2 over `SystemInfo.getInfo`: hardware compositing, raster and 2D canvas on this host's GPU (c2m M3). */
 const gpuOf = async (/** @type {Browser} */ browser) => {
   const cdp = await browser.newBrowserCDPSession();
   const { gpu } = await cdp.send('SystemInfo.getInfo');
   await cdp.detach();
-  const status = /** @type {Record<string, string>} */ (gpu.featureStatus ?? {});
-  const aux = /** @type {Record<string, unknown>} */ (gpu.auxAttributes ?? {});
-  const device = gpu.devices[0];
-  const text = (/** @type {unknown} */ v) => (typeof v === 'string' ? v : '');
-  const renderer = text(aux['glRenderer']);
-  const implementation = text(aux['glImplementationParts']);
-  const record = {
-    gpu_compositing: status['gpu_compositing'],
-    rasterization: status['rasterization'],
-    canvas2d: status['2d_canvas'],
-    vendorId: device?.vendorId,
-    deviceId: device?.deviceId,
-    driver: `${String(device?.driverVendor)} ${String(device?.driverVersion)}`,
-    glRenderer: renderer,
-    glImplementation: implementation,
-    displayType: aux['displayType'],
-    skia: aux['skiaBackendType'],
-  };
-  const problems = [
-    ...['gpu_compositing', 'rasterization', '2d_canvas']
-      .filter((k) => status[k] !== 'enabled')
-      .map((k) => `${k} ${String(status[k])}`),
-    ...(device?.vendorId === 0x8086 ? [] : [`vendor ${String(device?.vendorId)}`]),
-    ...(/Intel/u.test(renderer) && !/SwiftShader|llvmpipe/iu.test(renderer)
-      ? []
-      : [`renderer ${renderer}`]),
-    // SwiftShader can report accelerated paths `enabled` (researcher-6 T5): the GL implementation decides.
-    ...(/swiftshader|software/iu.test(implementation) ? ['software GL'] : []),
-  ];
-  return { record, problem: problems.length === 0 ? null : problems.join('; ') };
+  const info = /** @type {import('./layout-budget/profile.mjs').SystemGpu} */ (gpu);
+  const problems = gpuProblems(info, platform);
+  return { record: gpuRecord(info), problem: problems.length === 0 ? null : problems.join('; ') };
 };
 
 // ---------------------------------------------------------------- build + serve
@@ -1171,26 +1167,6 @@ const witnessed = (name, units, faultsOf) => {
 };
 
 /**
- * The generator delivered the intended input (scientist-2 r5 E3): at least two distinct ticks, at
- * ≥ 90 % of its nominal rate (two moves per display period) and no gap over two periods. Applied to
- * the calibration lock and to every measured leg alike; a fault is the input's, never the renderer's.
- *
- * @param {{ ticks: number, rate: number | null, maxGap: number | null }} w
- * @param {number} period
- * @returns {string | null}
- */
-const generatorFault = (w, period) => {
-  const nominal = 2000 / period;
-  if (w.ticks < 2 || w.rate === null || w.maxGap === null)
-    return `${String(w.ticks)} generated ticks`;
-  if (w.rate < 0.9 * nominal)
-    return `generated ${w.rate.toFixed(1)} ticks/s < ${(0.9 * nominal).toFixed(1)}`;
-  if (w.maxGap > 2 * period)
-    return `a ${w.maxGap.toFixed(1)} ms generator gap > ${(2 * period).toFixed(1)}`;
-  return null;
-};
-
-/**
  * Grades one run's windows (input, B2) → its intervals and its stalls (recognition and final
  * latency per leg), every leg kept apart and pooled per run (D5). `EventLatency` agreement is a
  * recorded diagnostic, never a refusal (scientist-2 r5 E4).
@@ -1198,9 +1174,10 @@ const generatorFault = (w, period) => {
  * @param {GestureRun} run
  * @param {Locked[]} expected each window's locked generator record (calibration)
  * @param {number} period
+ * @param {{ pool?: boolean }} [options] `pool` (c2m M15, `inputPolicy`): the rate bar reads each direction pooled
  * @returns {{ intervals: number[], stalls: number[], initial: number[] }}
  */
-const intervalsOf = (run, expected, period) => {
+const intervalsOf = (run, expected, period, { pool = false } = {}) => {
   if (run.windows.length !== expected.length)
     throw new Refusal(
       `input: ${String(run.windows.length)} gesture windows for ${String(expected.length)}`,
@@ -1212,15 +1189,8 @@ const intervalsOf = (run, expected, period) => {
   /** @type {number[]} */
   const initial = [];
   for (const [i, w] of run.windows.entries()) {
-    const want = /** @type {Locked} */ (expected[i]);
-    const fault = generatorFault(w, period);
-    if (fault !== null) throw new Refusal(`input: leg ${String(i)} ${fault}`);
-    if (w.moves < 0.9 * want.moves)
-      throw new Refusal(`input: ${String(w.moves)} generated moves for ${String(want.moves)}`);
-    if (w.span < 0.9 * want.span)
-      throw new Refusal(
-        `input: leg ${String(i)} generated over ${w.span.toFixed(0)} ms for ${want.span.toFixed(0)}`,
-      );
+    const fault = legFault(w, /** @type {Locked} */ (expected[i]), period, i, { pooled: pool });
+    if (fault !== null) throw new Refusal(`input: ${fault}`);
     if (w.freeze !== null) {
       intervals.push(w.freeze);
       continue;
@@ -1235,6 +1205,8 @@ const intervalsOf = (run, expected, period) => {
         /** @type {number} */ (w.presented[k]) - /** @type {number} */ (w.presented[k - 1]),
       );
   }
+  const pooled = pool ? poolsFault(run.windows, expected, period) : null;
+  if (pooled !== null) throw new Refusal(`input: ${pooled}`);
   return { intervals, stalls, initial };
 };
 
@@ -1734,68 +1706,37 @@ const withTimeout = (promise, ms, what) =>
     new Promise((_, reject) => setTimeout(() => reject(new Error(`timeout: ${what}`)), ms)),
   ]);
 
+/** @param {{ pid: number, start: string }} p */
+const processKey = (p) => `${String(p.pid)}:${p.start}`;
 /**
- * Every live descendant of this process, by pid and start time (`/proc/<pid>/stat` field 22), so a pid reused after
- * an exit never reads as the same process.
+ * Every descendant of this process in one table of the host's (c2m M9), by pid and start, so a pid reused after an exit
+ * never reads as the same process; null when the table is unread.
  *
- * @returns {{ pid: number, start: string }[]}
+ * @returns {{ pid: number, start: string }[] | null}
  */
 const descendants = () => {
-  /** @type {Map<number, number[]>} */
-  const children = new Map();
-  /** @type {Map<number, string>} */
-  const starts = new Map();
-  for (const name of readdirSync('/proc')) {
-    if (!/^\d+$/u.test(name)) continue;
-    const fields = procFields(Number(name));
-    if (fields === null) continue;
-    const pid = Number(name);
-    const ppid = Number(fields[1]);
-    starts.set(pid, fields[19] ?? '');
-    children.set(ppid, [...(children.get(ppid) ?? []), pid]);
-  }
-  /** @type {{ pid: number, start: string }[]} */
-  const found = [];
-  const queue = [process.pid];
-  for (let next = queue.shift(); next !== undefined; next = queue.shift())
-    for (const child of children.get(next) ?? []) {
-      found.push({ pid: child, start: starts.get(child) ?? '' });
-      queue.push(child);
-    }
-  return found;
-};
-/**
- * A process's stat fields from its state on (the command name may hold spaces and parentheses, so fields resume
- * after its last `)`); null once it has exited.
- *
- * @param {number} pid
- */
-const procFields = (pid) => {
-  try {
-    const stat = readFileSync(`/proc/${String(pid)}/stat`, 'utf8');
-    return stat.slice(stat.lastIndexOf(')') + 2).split(' ');
-  } catch {
-    return null;
-  }
+  const table = host.table();
+  return table === null ? null : descendantsOf(table, process.pid);
 };
 const SETTLE = { cap: 30_000, quiet: 2_000, poll: 100 };
 /**
- * c2r R4's post-close settle: the browser's processes, read before its close, gone (a zombie counts gone), then
- * 2 s; past 30 s the batch reads `settle`. A proxy for split D2's own-scope bound, never a causal claim.
+ * c2r R4's post-close settle: the browser's processes, read before its close, gone (a zombie counts gone, whatever
+ * its parent now), then 2 s; past 30 s the batch reads `settle`. One table a poll; an unread table keeps every
+ * process alive for that poll (c2m M9). A proxy for split D2's own-scope bound, never a causal claim.
  *
  * @param {{ pid: number, start: string }[]} tree
  */
 const settle = async (tree) => {
   const t0 = performance.now();
-  /** @param {{ pid: number, start: string }} p */
-  const lives = (p) => {
-    const fields = procFields(p.pid);
-    return fields !== null && fields[0] !== 'Z' && fields[19] === p.start;
+  /** @param {{ pid: number, start: string }[]} list */
+  const living = (list) => {
+    const table = host.table();
+    return table === null ? list : list.filter((p) => livesIn(table, p));
   };
-  let left = tree.filter(lives);
+  let left = living(tree);
   while (left.length > 0 && performance.now() - t0 < SETTLE.cap) {
     await sleep(SETTLE.poll);
-    left = left.filter(lives);
+    left = living(left);
   }
   if (left.length === 0) await sleep(SETTLE.quiet);
   return {
@@ -1860,23 +1801,41 @@ const batch = async (
     return record;
   };
   if (admit) {
-    record.before = await awaitAdmission(until, log, undefined, { idleOnly: inC2 });
+    record.before = await awaitAdmission(until, log, () => admission({ host }), {
+      hostOnly: inC2,
+    });
     if (!record.before.admitted) {
       end('host-before', `inconclusive: host (${String(record.before.reason)})`);
       return line();
     }
   }
-  const stop = contention();
-  const earlier = new Set(descendants().map((p) => `${String(p.pid)}:${p.start}`));
+  const stop = host.contention();
   /** @type {Browser | null} */
   let browser = null;
   /** @type {{ error: unknown } | null} */
   let thrown = null;
-  /** @type {{ pid: number, start: string }[]} */
+  /** @type {{ pid: number, start: string }[] | null} */
   let tree = [];
+  /** An inventory read the batch could not make (c2m M9): the batch reads `settle` by its name. */
+  /** @type {string | null} */
+  let inventory = null;
+  /** The browser's processes: the descendants a table taken before the close adds to the pre-launch table. */
+  /** @type {() => { pid: number, start: string }[] | null} */
+  let captureTree = () => [];
   try {
+    const before = descendants();
+    if (before === null) {
+      inventory = 'process inventory unread before launch';
+      throw new Error(inventory);
+    }
+    const earlier = new Set(before.map(processKey));
     browser = await launch();
-    const gpu = await gpuOf(browser);
+    const launched = /** @type {Browser} */ (browser);
+    captureTree = () => {
+      const after = descendants();
+      return after === null ? null : after.filter((p) => !earlier.has(processKey(p)));
+    };
+    const gpu = await gpuOf(launched);
     record.gpu = gpu.record;
     if (gpu.problem !== null) end('gpu-before', `inconclusive: gpu (${gpu.problem})`);
     else {
@@ -1889,7 +1848,7 @@ const batch = async (
           try {
             record.units.push(
               await withTimeout(
-                unit(browser, period, i),
+                unit(launched, period, i),
                 untimed ? UNTIMED_TIMEOUT : UNIT_TIMEOUT,
                 `${label} unit ${String(i)}`,
               ),
@@ -1900,18 +1859,21 @@ const batch = async (
             log(`${label}: refused — ${cause.message}`);
           }
         }
-        // The GPU must still be the Intel hardware path when the batch ends (scientist-2 r4 D1).
-        const still = await gpuOf(browser);
-        if (still.problem !== null) end('gpu-after', `inconclusive: gpu after (${still.problem})`);
+        // The GPU must still be the start's hardware path when the batch ends (scientist-2 r4 D1, c2m M1 b).
+        const still = await gpuOf(launched);
+        const changed = still.problem ?? gpuChange(gpu.record, still.record);
+        if (changed !== null) end('gpu-after', `inconclusive: gpu after (${changed})`);
       }
     }
   } catch (cause) {
-    thrown = { error: cause };
-    end('error', `error: ${cause instanceof Error ? cause.message : String(cause)}`);
+    if (inventory === null) {
+      thrown = { error: cause };
+      end('error', `error: ${cause instanceof Error ? cause.message : String(cause)}`);
+    }
   } finally {
     if (browser !== null) {
       // Read before the close: a process that exits with it leaves no parent link to follow afterwards.
-      tree = descendants().filter((p) => !earlier.has(`${String(p.pid)}:${p.start}`));
+      tree = captureTree();
       try {
         await browser.close();
       } catch (cause) {
@@ -1921,24 +1883,33 @@ const batch = async (
     }
     record.contention = stop();
   }
-  record.settle = await settle(tree);
-  if (!record.settle.quiet)
-    end(
-      'settle',
-      `inconclusive: settle (${String(record.settle.left)} browser processes alive after ${String(record.settle.ms)} ms)`,
-    );
+  if (inventory === null && browser !== null && tree === null)
+    inventory = 'process inventory unread before close';
+  if (inventory === null && browser !== null && tree?.length === 0)
+    inventory = 'no browser process found';
+  if (inventory !== null) {
+    record.settle = { ms: 0, processes: 0, left: 0, quiet: false };
+    end('settle', `inconclusive: settle (${inventory})`);
+  } else {
+    record.settle = await settle(tree ?? []);
+    if (!record.settle.quiet)
+      end(
+        'settle',
+        `inconclusive: settle (${String(record.settle.left)} browser processes alive after ${String(record.settle.ms)} ms)`,
+      );
+  }
   if (thrown !== null) {
     line();
     if (!inC2) throw thrown.error;
     return record;
   }
   if (admit && record.code === 'ok') {
-    record.after = await admission();
+    record.after = await admission({ host });
     // The reason stays with the batch: foreign load and a throttled CPU read apart (D1).
     if (!record.after.admitted)
       end(
         'host-after',
-        `inconclusive: host after (${String(record.after.reason)}; throttle count ${String(record.after.telemetry.throttleCount)})`,
+        `inconclusive: host after (${String(record.after.reason)}; ${host.pressureText(record.after.telemetry)})`,
       );
   }
   if (record.code === 'ok' && untimed) record.code = 'untimed';
@@ -2295,6 +2266,16 @@ const recalibrations = () => {
     );
 };
 
+/** c2m M1: the host form, read once before any lock, calibration, browser lookup or build; every host read goes through it. */
+const platform = (() => {
+  try {
+    return profileOf(process.platform, process.arch);
+  } catch (cause) {
+    return fatal(cause instanceof Error ? cause.message : String(cause));
+  }
+})();
+const host = platform === 'darwin' ? darwinHost() : linuxHost();
+
 /** c2r R2: `host-reference.lock` for the whole process, released on exit; a live holder refuses the run. */
 const holdLock = () => {
   try {
@@ -2317,7 +2298,7 @@ if (flag('--calibrate')) {
   /** @type {ReturnType<typeof recalibrate>} */
   let pending;
   try {
-    pending = recalibrate(hostDeps(), { settle: Number(settleS) * 1000 });
+    pending = recalibrate(hostDeps(undefined, undefined, host), { settle: Number(settleS) * 1000 });
   } catch (error) {
     fatal(`--calibrate refused: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -2327,7 +2308,7 @@ if (flag('--calibrate')) {
   atomicWrite(
     { writeFileSync, renameSync },
     join(STORE, `host-recalibration-${String(at)}.json`),
-    `${JSON.stringify({ at: new Date(at).toISOString(), cause: cause ?? null, pass: result.pass, canRetry: result.canRetry, reason: result.reason, telemetry: telemetry(), record: result.record }, null, 1)}\n`,
+    `${JSON.stringify({ at: new Date(at).toISOString(), cause: cause ?? null, pass: result.pass, canRetry: result.canRetry, reason: result.reason, telemetry: host.telemetry(), record: result.record }, null, 1)}\n`,
   );
   const r = result.record;
   const medians = [...r.blocks, r.candidate, r.heldOut]
@@ -2347,7 +2328,8 @@ if (!noAdmission && !flag('--fidelity')) holdLock();
 const watchdogAt = performance.now();
 const watchdog = setTimeout(() => fatal(`whole-run timeout ${String(WHOLE_RUN)} ms`), WHOLE_RUN);
 const chrome = chromiumPath();
-const display = displayEnv();
+// c2m M2: macOS launches on the console user's window server with the process environment as it stands.
+const display = platform === 'darwin' ? { ...process.env } : displayEnv();
 armCheck();
 log(`building the budget page → ${relative(ROOT, DIST)}`);
 await build({
@@ -2405,7 +2387,7 @@ const lock = {
   plant,
   admission: noAdmission ? 'skipped' : 'E5',
   argv,
-  host: telemetry(),
+  host: host.telemetry(),
 };
 log(`run → ${relative(ROOT, out)}${develop ? ' (development n — never a certification)' : ''}`);
 
@@ -2535,45 +2517,46 @@ const clockControlled = async (vp, label, options = {}) => {
   return b;
 };
 
-/**
- * g4i W3: the layer gate's and the premises' controls, on the synthetic two-layer arm through the
- * real opening path — the drawn-generation wait, the profile check, the premise read-back. The
- * clean fixture must open; each fault must be refused by its own reading.
- */
-const LAYER_FAULTS = /** @type {[string, string | null][]} */ ([
-  ['split', null],
-  ['no-geometry', null],
-  ['no-labels', null],
-  ['desynchronized', 'the geometry canvas is desynchronized'],
-  ['preserve', 'the geometry canvas preserves its drawing buffer'],
-  ['offscreen', 'a canvas was transferred offscreen'],
-  ['z-order', 'the label canvas sits below the geometry canvas'],
-  ['low-res', 'the labels canvas backs '],
-]);
-/** A missing layer reads as a generation never drawn; a broken premise opens with its name. @param {string} reading @param {string | null} premise */
-const refusedAs = (reading, premise) =>
-  premise === null
-    ? /^content: generation \d+ never drawn$/u.test(reading)
-    : reading.startsWith('endpoint: ') &&
-      reading
-        .slice(10)
-        .split('; ')
-        .some((p) => p.startsWith(premise));
+/** g4i W3: the layer gate's and the premises' controls (`layers.mjs`), on the synthetic two-layer arm through the real opening path. */
+/** @typedef {[string, string] | [string, string, unknown]} LayerOutcome */
 
-/** @param {Browser} browser @param {Viewport} vp @returns {Promise<[string, string][]>} */
+/**
+ * Each fault's page reading; a fault this host cannot plant (c2m M14) carries the fixture's witness of its request.
+ *
+ * @param {Browser} browser @param {Viewport} vp @returns {Promise<LayerOutcome[]>}
+ */
 const layerControl = async (browser, vp) => {
-  /** @type {[string, string][]} */
+  /** @type {LayerOutcome[]} */
   const outcomes = [];
+  const listed = UNPLANTABLE[platform];
   for (const fault of ['clean', 'arm-mismatch', ...LAYER_FAULTS.map(([f]) => f)]) {
     const { context, page, cdp } = await newPage(browser, vp, { arm: 'fixture2', fault });
     // g4d K1's control: a page opened for the fixture, recorded as the timed arm, must be refused.
     if (fault === 'arm-mismatch') armOfPage.set(page, campaignArm);
+    /** @type {string} */
+    let reading;
     try {
       await opened(page, cdp, vp, 3000);
-      outcomes.push([fault, 'opened']);
+      reading = 'opened';
     } catch (cause) {
-      if (!(cause instanceof Refusal)) throw cause;
-      outcomes.push([fault, cause.message]);
+      if (!(cause instanceof Refusal)) {
+        await context.close();
+        throw cause;
+      }
+      reading = cause.message;
+    }
+    try {
+      outcomes.push(
+        Object.hasOwn(listed, fault)
+          ? [
+              fault,
+              reading,
+              await page.evaluate(
+                () => /** @type {{ __budgetFixture?: unknown }} */ (window).__budgetFixture ?? null,
+              ),
+            ]
+          : [fault, reading],
+      );
     } finally {
       await context.close();
     }
@@ -2592,29 +2575,24 @@ const layersControlled = async (vp, label, options = {}) => {
   const b = await batch(name, vp, 1, (browser) => layerControl(browser, vp), options);
   if (options.c2 === true && b.units.length === 0) return b;
   const unit = b.units[0];
-  const outcomes = unit === undefined || isRefused(unit) ? null : new Map(unit);
-  const misses =
-    outcomes === null
-      ? ['never ran']
-      : [
-          ...(outcomes.get('clean') === 'opened'
-            ? []
-            : [`clean: ${String(outcomes.get('clean'))}`]),
-          ...(outcomes.get('arm-mismatch') ===
-          `content: the page loaded arm fixture2, not ${campaignArm}`
-            ? []
-            : [`arm-mismatch: ${String(outcomes.get('arm-mismatch'))}`]),
-          ...LAYER_FAULTS.filter(([f, premise]) => !refusedAs(outcomes.get(f) ?? '', premise)).map(
-            ([f]) => `${f}: ${String(outcomes.get(f))}`,
-          ),
-        ];
+  const entries = unit === undefined || isRefused(unit) ? null : unit;
+  const outcomes = entries === null ? null : new Map(entries.map(([f, r]) => [f, r]));
+  /** @type {Map<string, unknown>} */
+  const witnesses = new Map(
+    (entries ?? []).flatMap((e) =>
+      e.length === 3 ? [/** @type {[string, unknown]} */ ([e[0], e[2]])] : [],
+    ),
+  );
+  const { misses, unplantable } = layerMisses(outcomes, witnesses, platform, campaignArm);
   recordClaim(name, {
     verdict: misses.length === 0 ? 'fail' : outcomes === null ? 'inconclusive' : 'pass',
     control: true,
-    reasons: outcomes === null ? [] : [...outcomes].map(([f, r]) => `${f}: ${r}`),
+    reasons: (entries ?? []).map((e) =>
+      e.length === 3 ? `${e[0]}: ${e[1]} (witness ${JSON.stringify(e[2])})` : `${e[0]}: ${e[1]}`,
+    ),
     summary:
       misses.length === 0
-        ? `the clean fixture opened; an arm mismatch refused; ${String(LAYER_FAULTS.length)} faults refused by name`
+        ? `the clean fixture opened; an arm mismatch refused; ${String(LAYER_FAULTS.length - unplantable.length)} faults refused by name${unplantable.length === 0 ? '' : `; ${String(unplantable.length)} unplantable (${unplantable.join(', ')})`}`
         : `not refused as planted: ${misses.join(' | ')}`,
   });
   if (misses.length > 0) {
@@ -3129,24 +3107,40 @@ const fidelityCell = async (vp, theme) => {
 const pathPreflight = async (vp, arm, schedule, options = {}) => {
   /** @type {string[]} */
   const faults = [];
+  // c2m M15: a darwin C2 path's zoom runs read the rate bar per direction pooled; each leg's own reading is kept.
+  const pool = inputPolicy({ platform, c2: options.c2 === true, scenario: 'zoom' }) === 'pooled';
+  /** @type {string[]} */
+  const witness = [];
   const check = await batch(
     `pilot controls ${arm}`,
     vp,
     1,
     async (browser, period) => {
+      const expected = expectedInput('zoom', schedule);
+      /** @param {string} name @param {GestureRun} run */
+      const keep = (name, run) => {
+        if (!pool) return;
+        for (const [i, w] of run.windows.entries())
+          witness.push(
+            `${name} leg ${String(i)}: ${String(w.moves)} moves, ${String(w.ticks)} ticks over ${w.span.toFixed(0)} ms, ${String(w.rate?.toFixed(1))} ticks/s, max gap ${String(w.maxGap?.toFixed(1))} ms; per leg ${legFault(w, /** @type {Locked} */ (expected[i]), period, i) ?? 'pass'}`,
+          );
+        witness.push(`${name} pooled: ${poolsFault(run.windows, expected, period) ?? 'pass'}`);
+      };
       const zoom = (/** @type {Record<string, number>} */ control) =>
         b2Run(browser, vp, 'zoom', schedule, { arm, period, control });
       const clean = await zoom({});
+      keep('clean', clean);
       try {
-        intervalsOf(clean, expectedInput('zoom', schedule), period);
+        intervalsOf(clean, expected, period, { pool });
       } catch (cause) {
         if (!(cause instanceof Refusal)) throw cause;
         faults.push(`clean run refused: ${cause.message}`);
       }
       const late = await zoom({ finalLate: 200 });
+      keep('late', late);
       faults.push(...lateFaults(late).map((f) => `late final ${f}`));
       try {
-        const graded = intervalsOf(late, expectedInput('zoom', schedule), period);
+        const graded = intervalsOf(late, expected, period, { pool });
         if (!(Math.max(-Infinity, ...graded.intervals, ...graded.stalls) > 50))
           faults.push('late final: no interval or stall over 50 ms');
       } catch (cause) {
@@ -3185,6 +3179,7 @@ const pathPreflight = async (vp, arm, schedule, options = {}) => {
   recordClaim(`control pilot paths ${arm}`, {
     verdict: faults.length === 0 ? 'fail' : 'pass',
     control: true,
+    ...(pool ? { reasons: witness } : {}),
     summary:
       faults.length === 0
         ? 'clean run valid; late update once per leg, in its window; spans bound; 3/3 missing frames refused'
@@ -3429,7 +3424,7 @@ let c2Record = null;
 /**
  * @typedef {{ slot: string, attempt: number, order: readonly string[] | null, start: string, end: string,
  *   code: BatchCode, status: string, cls: string, reason: string | null, before: Admission | null,
- *   after: Admission | null, afterReal: Admission | null, planted: boolean, modes: (string | null)[],
+ *   after: Admission | null, afterReal: Admission | null, planted: boolean, modes: (string | null)[] | null,
  *   contention: unknown, settle: unknown, gpu: unknown, period: number | null,
  *   units: { arm: unknown, refused?: unknown }[], sealed: string | null }} JournalRow
  * @typedef {{ version: 1, session: number, pid: number, state: 'running' | 'completed' | 'terminal' | 'diagnostic',
@@ -3454,6 +3449,8 @@ const C2_RULES = {
   headroom: 120_000,
   maxSessions: 3,
 };
+/** The before-check deadlines a session cap turns into `session-cap-host` (c2r R4, c2m M8). */
+const HOST_DEADLINES = new Set(['before-idle-deadline', 'before-thermal-deadline']);
 /** @param {number} pid */
 const pidAlive = (pid) => {
   try {
@@ -3513,19 +3510,45 @@ const c2 = async () => {
   const reference = noAdmission ? null : loadReference();
   if (reference !== null && reference.value === null)
     fatal(`C2 needs a usable host reference (${String(reference.reason)}): run --calibrate`);
-  const closed = /** @type {{ noTurbo?: unknown } | null | undefined} */ (
-    reference?.value?.closure
-  );
-  const mode = typeof closed?.noTurbo === 'string' ? closed.noTurbo : null;
-  if (!development && mode !== '1')
+  const closed =
+    /** @type {{ noTurbo?: unknown, ac?: unknown, lowPowerMode?: unknown } | null | undefined} */ (
+      reference?.value?.closure
+    );
+  // c2r R2 (Linux: turbo off) | c2m M7 (macOS: on AC, low-power mode off) — the mode the reference was taken in.
+  const turbo = typeof closed?.noTurbo === 'string' ? closed.noTurbo : null;
+  const power = {
+    ac: typeof closed?.ac === 'boolean' ? closed.ac : null,
+    lowPowerMode: typeof closed?.lowPowerMode === 'string' ? closed.lowPowerMode : null,
+  };
+  const mode = platform === 'darwin' ? power : turbo;
+  if (!development && platform === 'linux' && turbo !== '1')
     fatal(
-      `an of-record C2 needs a turbo-off reference (mode 1); the reference reads mode ${String(mode)}`,
+      `an of-record C2 needs a turbo-off reference (mode 1); the reference reads mode ${String(turbo)}`,
+    );
+  if (!development && platform === 'darwin' && !(power.ac === true && power.lowPowerMode === '0'))
+    fatal(
+      `an of-record C2 needs a reference taken on AC with low-power mode off; the reference reads ${JSON.stringify(power)}`,
     );
   // c2r T5: the C2 of record keeps its traces, and the manifest binds that, so no later session drops them.
   if (!development && !keepTraces) fatal('an of-record C2 runs with --keep-traces');
-  const probe = await launch();
-  const renderer = (await gpuOf(probe)).record.glRenderer;
-  await probe.close();
+  // c2m M1 a: the manifest's probe refuses before any session, by name, on a launch or GPU problem.
+  /** @type {{ record: ReturnType<typeof gpuRecord>, problem: string | null }} */
+  let probed;
+  try {
+    const probe = await launch();
+    try {
+      probed = await gpuOf(probe);
+    } finally {
+      await probe.close();
+    }
+  } catch (cause) {
+    return fatal(
+      `C2 refused before any session: launch (${cause instanceof Error ? cause.message : String(cause)})`,
+    );
+  }
+  if (probed.problem !== null)
+    return fatal(`C2 refused before any session: gpu (${probed.problem})`);
+  const renderer = probed.record.glRenderer;
   /** @type {Record<string, unknown>} */
   const manifest = {
     arms: c2Arms,
@@ -3552,6 +3575,7 @@ const c2 = async () => {
       headroom: C2_RULES.headroom,
       settle: SETTLE,
     },
+    ...(platform === 'darwin' ? { platform } : {}),
     referenceId: reference?.id ?? null,
     referenceMode: mode,
     harness: lock.digests.harness,
@@ -3667,20 +3691,12 @@ const c2 = async () => {
       ? b.units.some(isRefused)
         ? { cls: 'terminal', reason: 'refused' }
         : { cls: 'bound', reason: null }
-      : attemptClass(
-          {
-            code: b.code,
-            units: b.units,
-            before: b.before,
-            after: b.after,
-            modes: b.contention?.modes ?? [],
-          },
-          {
-            count: spec.count,
-            referenceId: reference?.id ?? '',
-            ...(spec.arms === undefined ? {} : { arms: spec.arms }),
-          },
-        );
+      : attemptClass(attemptOf(b), {
+          count: spec.count,
+          referenceId: reference?.id ?? '',
+          platform,
+          ...(spec.arms === undefined ? {} : { arms: spec.arms }),
+        });
   /**
    * @param {BatchRecord} b
    * @param {import('./layout-budget/runner.mjs').AttemptClass} cls
@@ -3701,7 +3717,7 @@ const c2 = async () => {
     after: b.after,
     afterReal: b.afterReal ?? null,
     planted: b.planted === true,
-    modes: b.contention?.modes ?? [],
+    modes: attemptOf(b).modes,
     contention: b.contention,
     settle: b.settle,
     gpu: b.gpu,
@@ -3777,7 +3793,7 @@ const c2 = async () => {
         );
       }
       let cls = planted(id, attempt, b, natural, spec);
-      if (cls.reason === 'before-idle-deadline' && wait.cap)
+      if (HOST_DEADLINES.has(String(cls.reason)) && wait.cap)
         cls = { cls: 'terminal', reason: 'session-cap-host' };
       if (spec.seal === true) b.units = /** @type {(T | Refused)[]} */ (b.units.map(stubOf));
       run.slots.push(
@@ -3830,7 +3846,7 @@ const c2 = async () => {
       typeof u === 'object' && u !== null ? u : { witness: u ?? null },
     );
     let cls = classify({ ...b, units }, { count });
-    if (cls.reason === 'before-idle-deadline' && wait.cap)
+    if (HOST_DEADLINES.has(String(cls.reason)) && wait.cap)
       cls = { cls: 'terminal', reason: 'session-cap-host' };
     if (cls.reason === 'refused' || (cls.cls !== 'terminal' && controlFailed))
       cls = { cls: 'terminal', reason: 'control' };

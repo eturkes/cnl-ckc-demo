@@ -342,7 +342,7 @@ describe('c2r R4 awaitAdmission scope', () => {
   it('in C2 returns at once on a non-idle miss (R4: terminal at once)', async () => {
     const s = sequence([miss('calibration'), pass]);
     const a = await awaitAdmission(Date.now() + 40, () => undefined, s.check as never, {
-      idleOnly: true,
+      hostOnly: true,
     });
     expect(a.failed).toBe('calibration');
     expect(s.calls()).toBe(1);
@@ -352,7 +352,7 @@ describe('c2r R4 awaitAdmission scope', () => {
     const s = sequence([miss('idle'), pass]);
     const lines: string[] = [];
     const a = await awaitAdmission(Date.now() + 40, (l) => lines.push(l), s.check as never, {
-      idleOnly: true,
+      hostOnly: true,
     });
     expect(a.admitted).toBe(true);
     expect(s.calls()).toBe(2);
@@ -362,7 +362,7 @@ describe('c2r R4 awaitAdmission scope', () => {
   it('returns the last miss once the deadline passes', async () => {
     const s = sequence([miss('idle')]);
     const a = await awaitAdmission(Date.now() + 30, () => undefined, s.check as never, {
-      idleOnly: true,
+      hostOnly: true,
     });
     expect(a.failed).toBe('idle');
     // It sleeps until the deadline between checks (at most 30 s), so a 30 ms deadline sees two or three checks.
@@ -380,7 +380,7 @@ describe('c2r R4 awaitAdmission scope', () => {
           ? new Promise((resolve) => setTimeout(() => resolve(miss('idle')), 30))
           : Promise.resolve(pass);
       };
-      const pending = awaitAdmission(1030, () => undefined, check as never, { idleOnly: true });
+      const pending = awaitAdmission(1030, () => undefined, check as never, { hostOnly: true });
       await vi.runAllTimersAsync();
       const a = await pending;
       expect(a.failed).toBe('idle');

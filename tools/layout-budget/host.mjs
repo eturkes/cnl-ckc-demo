@@ -2,7 +2,7 @@
 // over 5 s, a fixed single-thread calibration against this host's quiet reference, the telemetry each batch records,
 // the lock every admitted run and `--calibrate` hold, and the reference store `recalibrate` writes through. The
 // reference is host-local (machine facts never enter the tree).
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
   linkSync,
@@ -14,10 +14,17 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { hostname, loadavg } from 'node:os';
+import { cpus as cpuList, hostname, loadavg } from 'node:os';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
+import {
+  idleBetween,
+  parseLowPowerMode,
+  parsePowerSource,
+  parseProcessTable,
+  parseThermal,
+} from './profile.mjs';
 import { atomicWrite, canonical, referenceUsable } from './runner.mjs';
 
 export const IDLE_MIN = 0.9;
@@ -201,30 +208,33 @@ export const readReference = (path = REFERENCE) => loadReference(path).value;
 const pct = (x) => `${(100 * x).toFixed(1)} %`;
 
 /**
- * @typedef {{ admitted: boolean, failed: 'reference' | 'closure' | 'unread' | 'idle' | 'calibration' | null,
- *   reason: string | null, idle: number, iowait: number, calibration: number | null, reference: number | null,
- *   referenceId: string | null, telemetry: ReturnType<typeof telemetry> }} Admission
+ * @typedef {{ admitted: boolean,
+ *   failed: 'reference' | 'closure' | 'unread' | 'idle' | 'thermal' | 'calibration' | null, reason: string | null,
+ *   idle: number, iowait: number | null, calibration: number | null, reference: number | null,
+ *   referenceId: string | null, telemetry: Telemetry }} Admission
  */
 
 /**
- * One admission check (c2r R2): `failed` names the first failing predicate in order — the reference (absent or
- * unusable), its closure, an unread idle share or calibration, idle ≥ 90 % over 5 s, the calibration within ±5 % of
- * the reference. The reference's bytes are read once and named by their digest.
+ * One admission check (c2r R2, c2m M8): `failed` names the first failing predicate in order — the reference (absent or
+ * unusable), its closure, an unread idle share or pressure, idle ≥ 90 % over 5 s, the host's pressure (macOS: a thermal
+ * state above nominal), the calibration within ±5 % of the reference. The reference's bytes are read once and named by
+ * their digest.
  *
- * @param {{ sys?: string, reference?: string, read?: (path: string) => Buffer | string,
- *   shares?: () => Promise<{ idle: number, iowait: number }>, calibrate?: () => { median: number } }} [deps]
+ * @param {{ sys?: string, host?: Host, reference?: string, read?: (path: string) => Buffer | string,
+ *   shares?: () => Promise<{ idle: number, iowait: number | null }>, calibrate?: () => { median: number } }} [deps]
  * @returns {Promise<Admission>}
  */
 export const admission = async ({
   sys = SYS,
+  host = linuxHost(sys),
   reference = REFERENCE,
   read = readFileSync,
-  shares = () => cpuShares(),
+  shares = () => host.shares(),
   calibrate: measure = calibrate,
 } = {}) => {
   const ref = loadReference(reference, read);
   const { idle, iowait } = await shares();
-  const t = telemetry(sys);
+  const t = host.telemetry();
   const base = {
     idle,
     iowait,
@@ -247,14 +257,17 @@ export const admission = async ({
   });
   if (ref.value === null)
     return refuse('reference', `host reference ${String(ref.reason)} (run --calibrate)`);
-  const now = closureOf(t);
+  const now = host.closure(t);
   if (canonical(ref.value.closure) !== canonical(now))
     return refuse(
       'closure',
       `the reference closure changed (${JSON.stringify(ref.value.closure)} → ${JSON.stringify(now)}): run --calibrate`,
     );
   if (!Number.isFinite(idle)) return refuse('unread', 'idle share unread');
+  const pressure = host.pressure(t);
+  if (pressure === 'unread') return refuse('unread', `${host.pressureText(t)} unread`);
   if (idle < IDLE_MIN) return refuse('idle', `idle ${pct(idle)} < ${pct(IDLE_MIN)}`);
+  if (pressure === 'warm') return refuse('thermal', `${host.pressureText(t)} above nominal`);
   const { median } = measure();
   if (!Number.isFinite(median)) return refuse('unread', 'calibration unread');
   const drift = median / ref.value.median - 1;
@@ -299,25 +312,29 @@ export const contention = (sys = SYS) => {
   };
 };
 
+/** The misses a C2 before-check waits out: the host's own state, never its record (c2r R4, c2m M8). */
+const HOST_MISSES = new Set(['idle', 'thermal']);
+
 /**
- * Waits for admission, polling every 30 s until `deadline` (epoch ms). `idleOnly` (a C2 slot, c2r R4) waits on an
- * idle miss alone and returns at once on any other failed predicate, which is terminal there; B1–B4 and `--pilot`
- * keep waiting on every miss.
+ * Waits for admission, polling every 30 s until `deadline` (epoch ms). `hostOnly` (a C2 slot, c2r R4) waits on an
+ * idle or thermal miss alone and returns at once on any other failed predicate, which is terminal there; B1–B4 and
+ * `--pilot` keep waiting on every miss.
  *
  * @param {number} deadline
  * @param {(line: string) => void} log
  * @param {() => Promise<Admission>} [check]
- * @param {{ idleOnly?: boolean }} [options]
+ * @param {{ hostOnly?: boolean }} [options]
  */
 export const awaitAdmission = async (
   deadline,
   log,
   check = () => admission(),
-  { idleOnly = false } = {},
+  { hostOnly = false } = {},
 ) => {
   for (;;) {
     const a = await check();
-    if (a.admitted || (idleOnly && a.failed !== 'idle') || Date.now() >= deadline) return a;
+    if (a.admitted || (hostOnly && !HOST_MISSES.has(String(a.failed))) || Date.now() >= deadline)
+      return a;
     log(`host: waiting — ${String(a.reason)} (load ${a.telemetry.load1.toFixed(2)})`);
     await sleep(Math.max(0, Math.min(30000, deadline - Date.now())));
   }
@@ -401,19 +418,209 @@ export const fileStore = (dir = STORE) => {
 
 /**
  * The real host behind `recalibrate`: a clock anchored at process start (so a set-aside stamp is unique across
- * runs), 5 s idle shares, the calibration, per-CPU throttle counts, the closure and the file store.
+ * runs), 5 s idle shares, the calibration, the host's throttle list (Linux: per-CPU counts; macOS: `[thermal]`), the
+ * closure, the host's BASE premise (macOS: c2m M6 + M8) and the file store.
  *
  * @param {string} [dir]
  * @param {string} [sys]
+ * @param {Host} [host]
  * @returns {import('./runner.mjs').RecalibrationDeps}
  */
-export const hostDeps = (dir = STORE, sys = SYS) => ({
+export const hostDeps = (dir = STORE, sys = SYS, host = linuxHost(sys)) => ({
   now: () => performance.timeOrigin + performance.now(),
   wall: () => new Date().toISOString(),
   sleep,
-  idle: () => idleShare(),
+  idle: async () => (await host.shares()).idle,
   calibrate,
-  throttle: () => telemetry(sys).throttle,
-  closure: () => closure(sys),
+  throttle: () => host.telemetry().throttle,
+  closure: () => host.closure(host.telemetry()),
+  ...(host.premise === undefined ? {} : { premise: host.premise }),
   store: fileStore(dir),
 });
+
+/**
+ * A process table from `/proc` (Linux, c2m M9): pid → its parent, start time (`stat` field 22) and zombie state; null
+ * when `/proc` cannot be listed.
+ *
+ * @returns {import('./profile.mjs').ProcessTable | null}
+ */
+export const procTable = () => {
+  /** @type {import('./profile.mjs').ProcessTable} */
+  const table = new Map();
+  let names;
+  try {
+    names = readdirSync('/proc');
+  } catch {
+    return null;
+  }
+  for (const name of names) {
+    if (!/^\d+$/u.test(name)) continue;
+    let stat;
+    try {
+      stat = readFileSync(`/proc/${name}/stat`, 'utf8');
+    } catch {
+      continue; // exited between the listing and the read
+    }
+    // The command name may hold spaces and parentheses: fields resume after its last `)`.
+    const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+    table.set(Number(name), {
+      ppid: Number(fields[1]),
+      start: fields[19] ?? '',
+      zombie: fields[0] === 'Z',
+    });
+  }
+  return table;
+};
+
+/**
+ * @typedef {ReturnType<typeof telemetry> | DarwinTelemetry} Telemetry
+ * @typedef {{ platform: 'darwin', load1: number, mhz: null, governor: null, ac: boolean | null,
+ *   lowPowerMode: '0' | '1' | null, noTurbo: null, thermal: 0 | 1 | 2 | 3 | null, throttle: (0 | 1 | 2 | 3 | null)[],
+ *   throttleCount: null, maxTempC: null }} DarwinTelemetry
+ * @typedef {{ samples: number, minIdle: number | null, meanIdle: number | null, modes: (string | null)[] | null }} Contention
+ * @typedef {{ platform: 'linux' | 'darwin', shares(ms?: number): Promise<{ idle: number, iowait: number | null }>,
+ *   telemetry(): Telemetry, closure(t: Telemetry): Record<string, unknown>,
+ *   pressure(t: Telemetry): 'unread' | 'warm' | null, pressureText(t: Telemetry): string,
+ *   contention(): () => Contention, table(): import('./profile.mjs').ProcessTable | null,
+ *   premise?: (base: { closure: unknown, throttle: (number | null)[] }) => string | null }} Host
+ */
+
+/**
+ * The Linux host (c2m M1): `/proc` + `/sys` as before the port.
+ *
+ * @param {string} [sys]
+ * @returns {Host}
+ */
+export const linuxHost = (sys = SYS) => ({
+  platform: 'linux',
+  shares: (ms = 5000) => cpuShares(ms),
+  telemetry: () => telemetry(sys),
+  closure: (t) => closureOf(/** @type {ReturnType<typeof telemetry>} */ (t)),
+  pressure: () => null,
+  pressureText: (t) => `throttle count ${String(t.throttleCount)}`,
+  contention: () => contention(sys),
+  table: procTable,
+});
+
+/** A bounded child's stdout, its exit status and pid (c2m M9: the `ps` child leaves its own row out). */
+/** @typedef {(cmd: string, args: string[]) => { status: number | null, stdout: string, pid: number }} Exec */
+
+/** @type {Exec} */
+const execBounded = (cmd, args) => {
+  const r = spawnSync(cmd, args, {
+    encoding: 'utf8',
+    timeout: 5000,
+    env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' },
+  });
+  return {
+    status: r.status,
+    stdout: typeof r.stdout === 'string' ? r.stdout : '',
+    pid: r.pid ?? 0,
+  };
+};
+
+const THERMAL = [
+  '-l',
+  'JavaScript',
+  '-e',
+  'ObjC.import("Foundation"); $.NSProcessInfo.processInfo.thermalState',
+];
+
+/**
+ * The macOS host (c2m M4, M6–M10): `os.cpus()` ticks, `pmset`, `thermalState` and `ps` through injected readers; every
+ * read that fails or parses to nothing reads null, never a value.
+ *
+ * @param {{ exec?: Exec, cpus?: () => readonly { times: Record<string, number> }[], load?: () => number,
+ *   host?: () => string, wait?: (ms: number) => Promise<void>, every?: (fn: () => void, ms: number) => () => void }} [deps]
+ * @returns {Host}
+ */
+export const darwinHost = ({
+  exec = execBounded,
+  cpus = cpuList,
+  load = () => loadavg()[0] ?? 0,
+  host = hostname,
+  wait = sleep,
+  every = (fn, ms) => {
+    const timer = setInterval(fn, ms);
+    return () => {
+      clearInterval(timer);
+    };
+  },
+} = {}) => {
+  /** @param {string} cmd @param {string[]} args */
+  const out = (cmd, args) => {
+    const r = exec(cmd, args);
+    return r.status === 0 ? r.stdout : '';
+  };
+  /** @returns {DarwinTelemetry} */
+  const read = () => {
+    const thermal = parseThermal(out('osascript', THERMAL));
+    return {
+      platform: 'darwin',
+      load1: load(),
+      mhz: null,
+      governor: null,
+      ac: parsePowerSource(out('pmset', ['-g', 'batt'])),
+      lowPowerMode: parseLowPowerMode(out('pmset', ['-g'])),
+      noTurbo: null,
+      thermal,
+      throttle: [thermal],
+      throttleCount: null,
+      maxTempC: null,
+    };
+  };
+  /** @param {Telemetry} t */
+  const thermalOf = (t) => ('thermal' in t ? t.thermal : null);
+  return {
+    platform: 'darwin',
+    shares: async (ms = 5000) => {
+      const a = cpus();
+      await wait(ms);
+      return { idle: idleBetween(a, cpus()), iowait: null };
+    },
+    telemetry: read,
+    closure: (t) => ({
+      host: host(),
+      node: process.version,
+      workload: createHash('sha256').update(SCRIPT).digest('hex'),
+      platform: 'darwin',
+      ac: t.ac,
+      lowPowerMode: 'lowPowerMode' in t ? t.lowPowerMode : null,
+    }),
+    pressure: (t) => {
+      const state = thermalOf(t);
+      return state === null ? 'unread' : state > 0 ? 'warm' : null;
+    },
+    pressureText: (t) => `thermal state ${String(thermalOf(t))}`,
+    contention: () => {
+      /** @type {number[]} */
+      const idle = [];
+      let previous = cpus();
+      const stop = every(() => {
+        const now = cpus();
+        const share = idleBetween(previous, now);
+        if (Number.isFinite(share)) idle.push(share);
+        previous = now;
+      }, 2000);
+      return () => {
+        stop();
+        return {
+          samples: idle.length,
+          minIdle: idle.length === 0 ? null : Math.min(...idle),
+          meanIdle: idle.length === 0 ? null : idle.reduce((a, v) => a + v, 0) / idle.length,
+          modes: null,
+        };
+      };
+    },
+    table: () => {
+      const r = exec('ps', ['-axo', 'pid=,ppid=,stat=,lstart=']);
+      return r.status === 0 ? parseProcessTable(r.stdout, r.pid) : null;
+    },
+    premise: ({ closure: c, throttle }) => {
+      const power = /** @type {{ ac?: unknown, lowPowerMode?: unknown }} */ (c);
+      if (power.ac === null || power.ac === undefined) return 'unread';
+      if (power.lowPowerMode === null || power.lowPowerMode === undefined) return 'unread';
+      return throttle.length === 1 && throttle[0] === 0 ? null : 'thermal';
+    },
+  };
+};
