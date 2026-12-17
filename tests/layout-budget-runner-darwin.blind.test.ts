@@ -12,7 +12,7 @@ import { darwinClosure, darwinReading, macReference } from './support/c2m-fixtur
 import { holds } from './support/property';
 
 const referenceId = 'b'.repeat(64);
-const oneSlot = { platform: 'darwin', count: 1, arms: ['a'], referenceId };
+const oneSlot = { platform: 'darwin', count: 1, arms: ['a'], referenceId } as const;
 const bracket = (failed: string | null = null, telemetry = darwinReading()) => ({
   admitted: failed === null,
   failed,
@@ -232,9 +232,9 @@ const recalibration = (
   };
   let throttleRead = 0;
   const premise = vi.fn(
-    ({ closure, throttle: states }: { closure: Power; throttle: (number | null)[] }) => {
+    ({ throttle: states }: { closure: unknown; throttle: (number | null)[] }) => {
       if (states[0] !== 0) return 'thermal';
-      return closure.ac === null || closure.lowPowerMode === null ? 'unread' : null;
+      return closed.ac === null || closed.lowPowerMode === null ? 'unread' : null;
     },
   );
   const deps = {

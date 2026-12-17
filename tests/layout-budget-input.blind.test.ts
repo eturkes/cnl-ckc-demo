@@ -17,8 +17,8 @@ const window = (moves: number, ticks: number, span: number, rate: number, maxGap
   rate,
   maxGap,
 });
-const lockOut = { moves: 64, span: 522.588, rate: 120.554 };
-const lockIn = { moves: 60, span: 484.172, rate: 121.858 };
+const lockOut = window(64, 64, 522.588, 120.554, 13);
+const lockIn = window(60, 60, 484.172, 121.858, 13);
 const locked = Array.from({ length: 12 }, (_, i) => (i < 6 ? lockOut : lockIn));
 const lateZoom = [
   window(63, 63, 516.844, 119.9588, 13.477),
@@ -85,7 +85,7 @@ describe('T5 input route and individual legs', () => {
   });
   it('M15 and g4 Input: inclusive generator and span/moves boundaries', () => {
     const t = 20;
-    const want = { moves: 100, span: 500, rate: 100 };
+    const want = window(100, 51, 500, 100, 10);
     const leg = window(90, 2, 450, 90, 40);
     expect(legFault(leg, want, t, 0, { pooled: false })).toBeNull();
     expect(legFault({ ...leg, moves: 89 }, want, t, 0, { pooled: false })).not.toBeNull();
@@ -125,7 +125,7 @@ describe('T6 pooled zoom path', () => {
     expect(zoomFault(legs)).not.toBeNull();
   });
   it('M15 pool exactly on both inclusive bars passes', () => {
-    const want = { moves: 100, span: 500, rate: 100 };
+    const want = window(100, 51, 500, 100, 10);
     const legs = [window(88, 43, 500, 90, 18), window(92, 43, 500, 90, 18)];
     expect(poolsFault(legs, [want, want], 20)).toBeNull();
     expect(poolsFault([{ ...legs[0]!, moves: 87 }, legs[1]!], [want, want], 20)).not.toBeNull();

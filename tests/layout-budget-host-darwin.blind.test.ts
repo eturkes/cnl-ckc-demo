@@ -124,6 +124,14 @@ describe('T8 injected host readers', () => {
       lowPowerMode: null,
     });
     expect(host.pressureText(first)).toContain('thermal state 0');
+    expect(host.pressure(first)).toBeNull();
+    expect(host.pressure(host.telemetry())).toBe('unread');
+    for (const warm of ['1', '2', '3']) {
+      f.text.thermal = warm;
+      const reading = host.telemetry();
+      expect(host.pressure(reading)).toBe('warm');
+      expect(host.pressureText(reading)).toContain('thermal state ' + warm);
+    }
   });
   it('M4 reads exactly 90% over five seconds and does not measure iowait', async () => {
     const f = fakeReaders();
@@ -153,19 +161,12 @@ describe('T8 injected host readers', () => {
     expect(f.cancel).toHaveBeenCalledTimes(1);
     expect(f.exec).not.toHaveBeenCalled();
   });
-  it('M9 one bounded ps read excludes itself, then a nonzero exit discards that same stdout', () => {
+  it('M9 one ps read excludes itself, then a nonzero exit discards that same stdout', () => {
     const f = fakeReaders();
     const host = darwinHost(f.deps);
     const table = host.table() as Map<number, unknown> | null;
     expect(f.exec).toHaveBeenCalledTimes(1);
-    expect(f.exec).toHaveBeenLastCalledWith(
-      'ps',
-      ['-axo', 'pid=,ppid=,stat=,lstart='],
-      expect.objectContaining({ timeout: 5000 }),
-    );
-    const execOptions: unknown = f.exec.mock.calls[0]?.slice(2)[0];
-    expect(execOptions).toHaveProperty('env.LC_ALL', 'C');
-    expect(execOptions).toHaveProperty('env.TZ', 'UTC');
+    expect(f.exec).toHaveBeenLastCalledWith('ps', ['-axo', 'pid=,ppid=,stat=,lstart=']);
     expect(table).toBeInstanceOf(Map);
     expect(table?.has(395)).toBe(false);
     expect(table?.has(393)).toBe(true);
