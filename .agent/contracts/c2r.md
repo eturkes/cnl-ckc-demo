@@ -557,7 +557,14 @@ development runs; logs `legs.log`):
   non-terminal, and scientist-17 read the plant as valid input (S5). The script's check — every preflight `bound` — was
   stricter than T8b's "valid diagnostic sessions, controls": it now refuses a preflight of any class but `bound` or `host`,
   each control's firing read from the claims as before. Red first: b-rule B9 red: 1 of 9 on `59ced19`'s script
-  (`wip/t8b-red` `c15d7e8`). T8b's text is unchanged; its one reading follows on the amended script.
+  (`wip/t8b-red` `c15d7e8`). T8b's text is unchanged; its one reading follows on the amended script. The loosening
+  admits the plant alone: attempt 1 read the sham first, and the sham passed the stricter check.
+- The reading (`8b7acf9`, ci:gate green; `.scratch/g4c/c2m/g8/t8/t8b.json`, exit 0): **B 10**. Raw, before any
+  transformation: sham ok over 100 pairs an arm (gl2 −0.60 / 16.4, sigma −0.20 / 18.1, gl2sheet −0.10 / 16.5 ms), plant
+  exceeded (2.50 / 2.20 / 2.40 ms); sign-flip p .094 / .461 / 1.0, each above .0167. Σ_a max(p_a0, p_a1): .2443 at B 3,
+  .1299 at B 5, .0344 at B 10, .0092 at B 15; at B 10 every q0, q1 and r reads 1.000. B 10 is `PLAN.overheadBatches`
+  already and T7's cap 4 stands, so the byte batch carries no harness byte. Result check before it steers step 8:
+  scientist-17 r2 (`.scratch/agents/scientist-17-r2.md`, V1–V3).
 - Rulings on scientist-17 (MAIN; `.scratch/agents/scientist-17.md`, validator 0 problems):
   - S1 fail(low) accepted → the cause above; the frame-phase mechanism stays a lead, not identified (|D| to 19.4 ms, one
     T of 44.3 ms): a later probe records intended phase, release, rAF start and mark together.

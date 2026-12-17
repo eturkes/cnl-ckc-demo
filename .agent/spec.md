@@ -719,14 +719,13 @@ variant alike.
   `9eff30f`, clean); C0 of record passed six of six for sigma r2, gl2 r6, gl2sheet r6 (`g4d.md` `## Spike state`), voided for
   C2 by the byte rule once the harness changes. C2 host = the MacBook Air M3 (user 12-17, `Decisions`): clone at `9eff30f` (git
   bundle), M11 wrapper + probes in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/m12/`. NOW: c2i G8 on the Mac through step 7 on `2a49c2f` (c2i's bytes; records
-  `.scratch/g4c/c2m/g8/`, MAIN's step-6 reading `step6.md`, chain `.scratch/c2m/g8-chain.sh` there): step 4 rc 0; step 6's
-  dev C2 completed (every control fired, 0 % missed every arm, BM6 ok, calibrations 224.5 → 225.5 ms over 2,058 s); T8's sham
-  read ok and its plant exceeded, but T8 read no B → T8b declared (`.agent/contracts/c2r.md` `## T8b`, scientist-17); the
-  blind 10-batch sham `t8-sham-10` ran on the Mac after it, its log never read. NEXT: fetch `t8-sham-10` (tar, never its
-  log), `pnpm -s exec node tools/layout-budget/b-rule.mjs .scratch/g4c/c2m/g8/t8-sham-10 .scratch/g4c/c2m/g8/t8-plant` once →
-  a B: `PLAN.overheadBatches` + c2r in one byte batch, ci:gate → step 8 (requalification + three C0s on Metal + Graphite) →
-  the first ten-pair real batch's time checked against B's session (S5) → step 9 (the C2 of record, read under c2i's
-  declared sensitivity, `## Limits`); no B or failed power → no C2 of record, a new design, told to the user. Steps 1–3
+  `.scratch/g4c/c2m/g8/`, MAIN's step-6 reading `step6.md`): step 4 rc 0; step 6's dev C2 completed (every control fired,
+  0 % missed every arm, BM6 ok, calibrations 224.5 → 225.5 ms); T8 read no B → T8b (`.agent/contracts/c2r.md` `## T8b`)
+  read **B 10** at `8b7acf9` on the blind sham (= `PLAN.overheadBatches`, T7 cap 4 stands: no harness byte changes);
+  scientist-17 r2 checks that reading (`.scratch/agents/scientist-17-r2.md`, marker `scientist-17-DONE-2`). NEXT: r2
+  harvested → merge `main` into the spike tree, re-bundle to the Mac → step 8 (requalification `--fidelity` canvas, glref,
+  glsheet + three C0s on Metal + Graphite, `.agent/contracts/c2m.md` M12) → step 9 (`--calibrate` after a cool-down, then
+  the C2 of record `--keep-traces --until`, 65 slots at B 10; read under c2i's declared sensitivity, `## Limits`). Steps 1–3
   passed on `9eff30f` (ambient 32 min, f 0.0056 → T7 cap 4 under `m12/t7-rule.md`). Records that stay:
   `.scratch/g4c/c2m/mac-logs/chain5/`, `.scratch/g4c/c2m/m12/` (own-generator probes), `.scratch/g4c/c2i/` (Linux runs,
   Stryker), the ThinkPad pieces (`quiet-run.sh` `QUIET_PAUSE`, `.scratch/g4c/quiet-wait.mjs`, `.scratch/g4c/c2r/block1.sh`),
