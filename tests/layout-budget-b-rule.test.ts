@@ -52,7 +52,12 @@ describe('c2r T8b B rule', () => {
 
   it('B4 q adds 2.5 ms to T after orientation, graded by overheadState on the same draw', () => {
     const zero = [batch([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])];
-    const r = nullRates(zero, 3, script(Array.from({ length: 6 }, (_, i) => (i % 2 ? 0.3 : 0.0))), 1);
+    const r = nullRates(
+      zero,
+      3,
+      script(Array.from({ length: 6 }, (_, i) => (i % 2 ? 0.3 : 0.0))),
+      1,
+    );
     expect(r).toEqual({ p: 0, q: 1 });
   });
 
@@ -76,7 +81,8 @@ describe('c2r T8b B rule', () => {
     });
     expect(chooseB([row(3, 0.2), row(5, 0.01, 0.94)])).toEqual({
       B: null,
-      reason: 'B 5 power under 0.95: gl2 q0 0.94, gl2 q1 0.94, sigma q0 0.94, sigma q1 0.94, gl2sheet q0 0.94, gl2sheet q1 0.94',
+      reason:
+        'B 5 power under 0.95: gl2 q0 0.94, gl2 q1 0.94, sigma q0 0.94, sigma q1 0.94, gl2sheet q0 0.94, gl2sheet q1 0.94',
     });
   });
 
@@ -109,13 +115,22 @@ describe('c2r T8b B rule', () => {
           gpuRenderer: 'g',
           network: 'n',
           referenceMode: { ac: true },
-          plan: { slots: ['lock', ...planned], overheadPairs: 10, overheadBatches: 1, overheadMode: mode },
+          plan: {
+            slots: ['lock', ...planned],
+            overheadPairs: 10,
+            overheadBatches: 1,
+            overheadMode: mode,
+          },
           ...over,
         },
         preflights: [{ slot: 'clock', cls: 'bound' }],
         slots: slots ?? [
           { slot: 'lock', cls: 'bound', sealed: null },
-          ...planned.map((slot) => ({ slot, cls: 'bound', sealed: `sealed/${slot.replaceAll(':', '-')}.json` })),
+          ...planned.map((slot) => ({
+            slot,
+            cls: 'bound',
+            sealed: `sealed/${slot.replaceAll(':', '-')}.json`,
+          })),
         ],
         ...top,
       };
@@ -131,15 +146,65 @@ describe('c2r T8b B rule', () => {
     expect(() =>
       readOverhead(write('sham', {}, [{ slot: 'lock', cls: 'bound', sealed: null }]), 'sham', 1),
     ).toThrow(/overhead:gl2:1 never bound/u);
-    expect(() => readOverhead(write('sham', {}, undefined, { state: 'completed' }), 'sham', 1)).toThrow(
-      /state completed, not diagnostic/u,
-    );
     expect(() =>
-      readOverhead(write('sham', {}, undefined, {}, [{ name: 'control clock 375', control: true, verdict: 'pass' }]), 'sham', 1),
+      readOverhead(write('sham', {}, undefined, { state: 'completed' }), 'sham', 1),
+    ).toThrow(/state completed, not diagnostic/u);
+    expect(() =>
+      readOverhead(
+        write('sham', {}, undefined, {}, [
+          { name: 'control clock 375', control: true, verdict: 'pass' },
+        ]),
+        'sham',
+        1,
+      ),
     ).toThrow(/control clock 375 did not fire/u);
     expect(() =>
-      readOverhead(write('sham', {}, undefined, {}, undefined, [1, 2, 3, 4, 5, 6, 7, 8, 9, Number.NaN]), 'sham', 1),
+      readOverhead(
+        write('sham', {}, undefined, {}, undefined, [1, 2, 3, 4, 5, 6, 7, 8, 9, Number.NaN]),
+        'sham',
+        1,
+      ),
     ).toThrow(/overhead:gl2:1 holds no 10 finite pairs/u);
+  });
+
+  it('B9 a structural preflight voided by its host check stays valid input; any other unbound class refuses', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'b-rule-pre-'));
+    const make = (cls: string) => {
+      const s = join(dir, cls, 'session-1');
+      mkdirSync(join(s, 'sealed'), { recursive: true });
+      const planned = ['overhead:gl2:1', 'overhead:sigma:1', 'overhead:gl2sheet:1'];
+      for (const slot of planned)
+        writeFileSync(
+          join(s, 'sealed', `${slot.replaceAll(':', '-')}.json`),
+          JSON.stringify({ slot, values: [{ selection: batch([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) }] }),
+        );
+      writeFileSync(
+        join(s, 'run.json'),
+        JSON.stringify({
+          state: 'diagnostic',
+          manifest: {
+            arms: ['gl2', 'sigma', 'gl2sheet'],
+            plan: { slots: planned, overheadPairs: 10, overheadBatches: 1, overheadMode: 'plant' },
+          },
+          preflights: [
+            { slot: 'clock', attempt: 1, cls, reason: cls === 'host' ? 'idle' : 'control' },
+            { slot: 'layers', attempt: 1, cls: 'bound', reason: null },
+          ],
+          slots: planned.map((slot) => ({
+            slot,
+            cls: 'bound',
+            sealed: `sealed/${slot.replaceAll(':', '-')}.json`,
+          })),
+        }),
+      );
+      writeFileSync(
+        join(s, 'record.json'),
+        JSON.stringify({ claims: [{ name: 'control clock 375', control: true, verdict: 'fail' }] }),
+      );
+      return join(dir, cls);
+    };
+    expect(readOverhead(make('host'), 'plant', 1).arms.gl2?.length).toBe(1);
+    expect(() => readOverhead(make('terminal'), 'plant', 1)).toThrow(/preflight clock terminal/u);
   });
 
   it('B8 the plant matches the sham on arms, platform, build, browser, GPU, asset, pair count and reference mode', () => {
@@ -156,7 +221,9 @@ describe('c2r T8b B rule', () => {
     };
     const plant = { ...m, plan: { overheadPairs: 10, overheadBatches: 2, overheadMode: 'plant' } };
     expect(profileFault(m, plant)).toBeNull();
-    expect(profileFault(m, { ...plant, harness: 'h2' })).toBe('plant differs from the sham in harness');
+    expect(profileFault(m, { ...plant, harness: 'h2' })).toBe(
+      'plant differs from the sham in harness',
+    );
     expect(profileFault(m, { ...plant, chunks: { gl2: [{ file: 'a', sha256: 'y' }] } })).toBe(
       'plant differs from the sham in chunks',
     );

@@ -315,6 +315,12 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   leg; `longGaps` and the sender's record ride each leg, never graded; a leg's after camera is read once the leg drained (the
   late-final control's update raced the end-mark read under this stream); C2 arms compare under this input alone. Contract
   `.agent/contracts/c2i.md`, appraised by scientist-16.
+- **The Mac sets BM6's B by T8b, declared before its sham was read** (c2r `## T8b`, scientist-17, a grader change under
+  the pin-edit ruling): T8 read no B on the Mac — its bootstrap of 20 sham pairs inherits their sample median, which sat at
+  the bar, at every B — so B comes from a fresh 10-batch A/A sham alone, the traced and untraced labels swapped at random per
+  pair and per whole batch, the worse model per arm summed over the arms ≤ 5 %, B from 3 to 60, a +2.5 ms shift and the real
+  plant each ≥ 95 % power, a batch sign-flip check first; no such B → no C2 of record until a new design. BM6 itself stays the
+  written raw OR, a tripwire that bounds no presentation cost.
 - **Superseded statements surface in three places**: the answer whose recommendation family holds
   them (rec12-imp08 S1–S3 → "How should clinicians treat opioid use disorder?"), the chat as
   KB-tagged parts, and the corpus browser. Each names the statement, its superseding source and
@@ -712,18 +718,16 @@ variant alike.
   `pnpm ci:gate <unit>` decides a unit. Spike tree = `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u`, `main` merged at
   `9eff30f`, clean); C0 of record passed six of six for sigma r2, gl2 r6, gl2sheet r6 (`g4d.md` `## Spike state`), voided for
   C2 by the byte rule once the harness changes. C2 host = the MacBook Air M3 (user 12-17, `Decisions`): clone at `9eff30f` (git
-  bundle), M11 wrapper + probes in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/m12/`. NOW: M12 on the Mac, from step 4. Steps 1–5 passed on `9eff30f`
-  (pinned SystemInfo = ANGLE Metal + Graphite, rAF 16.7 ms; ambient 32 min, f 0.0056, g 0 over 24 pairs, longest miss run 2 →
-  T7 cap 4 under the prospective rule `m12/t7-rule.md`; `--calibrate` 225.3 / 224.4 / 224.7 ms). Step 6 and the T8 sham ended
-  at a path preflight on Chrome's skipped gesture ticks; c2i (the harness's own touch stream, row below) landed for it, its
-  Linux run passed (`.agent/contracts/c2i.md` `## Linux run`). NEXT (c2i G8): merge `main` into the spike tree, re-bundle
-  to the Mac, then on c2i's bytes step 4 (`--budget none`) and step 6 (dev C2 ≥ 30 min between two `--calibrate` runs, with
-  scientist-16's step-6 checks: lock + legs against the plan — pan 480 moves, pinch n ticks / 2n slices —, drain, final + the
-  late update's own window per leg, the +40 ms control's applied spans, contacts in the viewport incl. the off-centre opioid
-  fit point, binding spans owned), the T8 sham + plant without `--n` (`--overhead sham|plant --overhead-batches 2
-  --overhead-only`), B (`.scratch/g4c/c2r/bm6/b-from-sham.mjs`) + the cap into `PLAN` + c2r, one byte batch, ci:gate → step 8
-  (requalification + three C0s) → step 9 (the C2 of record, read under c2i's declared sensitivity, `## Limits`). BM6 on
-  gl2sheet (chain-5 +1.30 ms over 14.8 ms) stays open until T8 reads (told to the user). Records that stay:
+  bundle), M11 wrapper + probes in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/m12/`. NOW: c2i G8 on the Mac through step 7 on `2a49c2f` (c2i's bytes; records
+  `.scratch/g4c/c2m/g8/`, MAIN's step-6 reading `step6.md`, chain `.scratch/c2m/g8-chain.sh` there): step 4 rc 0; step 6's
+  dev C2 completed (every control fired, 0 % missed every arm, BM6 ok, calibrations 224.5 → 225.5 ms over 2,058 s); T8's sham
+  read ok and its plant exceeded, but T8 read no B → T8b declared (`.agent/contracts/c2r.md` `## T8b`, scientist-17); the
+  blind 10-batch sham `t8-sham-10` ran on the Mac after it, its log never read. NEXT: fetch `t8-sham-10` (tar, never its
+  log), `pnpm -s exec node tools/layout-budget/b-rule.mjs .scratch/g4c/c2m/g8/t8-sham-10 .scratch/g4c/c2m/g8/t8-plant` once →
+  a B: `PLAN.overheadBatches` + c2r in one byte batch, ci:gate → step 8 (requalification + three C0s on Metal + Graphite) →
+  the first ten-pair real batch's time checked against B's session (S5) → step 9 (the C2 of record, read under c2i's
+  declared sensitivity, `## Limits`); no B or failed power → no C2 of record, a new design, told to the user. Steps 1–3
+  passed on `9eff30f` (ambient 32 min, f 0.0056 → T7 cap 4 under `m12/t7-rule.md`). Records that stay:
   `.scratch/g4c/c2m/mac-logs/chain5/`, `.scratch/g4c/c2m/m12/` (own-generator probes), `.scratch/g4c/c2i/` (Linux runs,
   Stryker), the ThinkPad pieces (`quiet-run.sh` `QUIET_PAUSE`, `.scratch/g4c/quiet-wait.mjs`, `.scratch/g4c/c2r/block1.sh`),
   C2 attempts 1–2 (`.scratch/g4c/c2rec/`), recalibrations 1–6 (`.scratch/g4c/s7/recal-*`), the A3 legs (`.scratch/g4c/c2r/a3/`),

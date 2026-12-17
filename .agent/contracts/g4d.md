@@ -249,6 +249,12 @@ within K3's bounds as on the panel (same off-ideal cases, 56/56 repeatability). 
 neither sigma arm. A dev-loop miss is never ruled the software's alone: the panel's ANGLE (Mesa, HD 530) also reports SUBPIXEL_BITS 4, and
 gl2 r5's panel misses traced to the mesh itself (below), so the panel's C0 of record decides every case.
 
+**Mac development C2 (c2i G8, `2a49c2f`, never of record):** 2 blocks, every arm 0 missed of 460–462 slots, each planned
+pan 464–465 draws at p50 16.7 ms — every arm presented every 60 Hz frame; the +40 ms control −66.07 pp. Every planned leg read
+input → presented 51.382–77.376 ms at recognition and 50.415–77.976 ms at its final update (mark → presented ≈ 39 ms), on
+all three arms alike: over B2's 50 ms criterion, so no B2 verdict on the Mac and g4c's B1–B4 host stays open; a platform or
+display latency until shown otherwise, never subtracted (`.agent/contracts/c2r.md` `## T8b` S6).
+
 ## Arm C (one surface) — built and measured (user ruling 12-08)
 
 C = `gl2sheet` (`wt/builder-44` `8aaa3dc`; its revisions take gl2's geometry): A's geometry + today's Canvas 2D label
