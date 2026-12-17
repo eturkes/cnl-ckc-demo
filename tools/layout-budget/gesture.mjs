@@ -180,18 +180,22 @@ export const play = async (plan, { send, now, wait, step }) => {
 /** The pointers a leg lifts at its release: a pan's one, a pinch's two. @param {Leg} leg @returns {number} */
 export const pointersOf = (leg) => (leg.kind === 'pinch' ? 2 : 1);
 
-/** The page must see a leg's release within this (c2i G10). */
-export const RELEASE_TIMEOUT = 2000;
+/**
+ * The page must see a leg's release within this (c2i G10): the drain's bound, because the release queues behind the
+ * renderer's own frames, which last 0.3–2.2 s on the Cytoscape adapter at 4× CPU (a 2 s bound refused its first pinch).
+ */
+export const RELEASE_TIMEOUT = 20_000;
 
 /**
- * c2i G10: a leg ends once the page has seen its release — its pointerups grown by the leg's pointers since `before` —
- * so its end mark never precedes the release; the stream's ack is no witness of it. `waitFor(count, timeout)` resolves
- * once the page has seen `count` pointerups and rejects past `timeout` ms. Null = released, else the fault.
+ * c2i G10: a leg ends once the page has seen its release — its pointer releases (`pointerup` or `pointercancel`, as the
+ * renderers read them) grown by the leg's pointers since `before` — so its end mark never precedes the release; the
+ * stream's ack is no witness of it. `waitFor(count, timeout)` resolves once the page has seen `count` releases and rejects
+ * past `timeout` ms. Null = released, else the fault.
  *
  * @param {(count: number, timeout: number) => Promise<unknown>} waitFor
  * @param {number} i
  * @param {Leg} leg
- * @param {number} before the pointerups the page had seen before the leg
+ * @param {number} before the releases the page had seen before the leg
  * @returns {Promise<string | null>}
  */
 export const releaseFault = async (waitFor, i, leg, before) => {

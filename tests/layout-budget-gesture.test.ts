@@ -314,7 +314,7 @@ describe('c2i G10 the release witness', () => {
     expect(pointersOf(pan)).toBe(1);
     expect(pointersOf(pinch)).toBe(2);
   });
-  it('waits for the pointerups seen before the leg plus its pointers, within 2 s', async () => {
+  it('waits for the releases seen before the leg plus its pointers, within the 20 s drain bound', async () => {
     const calls: [number, number][] = [];
     const waitFor = (count: number, timeout: number) => {
       calls.push([count, timeout]);
@@ -323,10 +323,10 @@ describe('c2i G10 the release witness', () => {
     expect(await releaseFault(waitFor, 3, pan, 7)).toBeNull();
     expect(await releaseFault(waitFor, 4, pinch, 8)).toBeNull();
     expect(calls).toEqual([
-      [8, 2000],
-      [10, 2000],
+      [8, 20_000],
+      [10, 20_000],
     ]);
-    expect(RELEASE_TIMEOUT).toBe(2000);
+    expect(RELEASE_TIMEOUT).toBe(20_000);
   });
   it('names the leg whose release never arrived', async () => {
     const never = () => Promise.reject(new Error('Timeout 2000ms exceeded'));

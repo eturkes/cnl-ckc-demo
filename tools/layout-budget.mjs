@@ -885,8 +885,17 @@ const runLeg = (cdp, leg) =>
     step: stepOf(PERIOD.nominal),
   });
 
-/** The pointerups the page has seen so far. @param {Page} page */
-const pointerups = (page) => page.evaluate(() => window.budget.starts().pointerups.length);
+/**
+ * The pointer releases the page has seen so far: `pointerup` and `pointercancel` apart (c2i G10).
+ *
+ * @param {Page} page
+ * @returns {Promise<{ up: number, cancel: number }>}
+ */
+const releasesOf = (page) =>
+  page.evaluate(() => {
+    const s = window.budget.starts();
+    return { up: s.ups, cancel: s.cancels };
+  });
 
 /**
  * c2i G10 (`releaseFault`): the page has seen the leg's release before its end mark, else the leg is refused.
@@ -894,20 +903,26 @@ const pointerups = (page) => page.evaluate(() => window.budget.starts().pointeru
  * @param {Page} page
  * @param {number} i
  * @param {Leg} leg
- * @param {number} before the pointerups seen before the leg
+ * @param {{ up: number, cancel: number }} before the releases seen before the leg
  */
 const released = async (page, i, leg, before) => {
+  const t0 = performance.now();
   const fault = await releaseFault(
     (count, timeout) =>
-      page.waitForFunction((n) => window.budget.starts().pointerups.length >= n, count, {
-        timeout,
-        polling: 50,
-      }),
+      page.waitForFunction(
+        (n) => window.budget.starts().ups + window.budget.starts().cancels >= n,
+        count,
+        {
+          timeout,
+          polling: 50,
+        },
+      ),
     i,
     leg,
-    before,
+    before.up + before.cancel,
   );
   if (fault !== null) throw new Refusal(`input: ${fault}`);
+  return performance.now() - t0;
 };
 
 /** c2i G9: the B2 runs this process made, each run's dither stream seeded `SEED` + its own index. */
@@ -996,20 +1011,20 @@ const b2Run = async (
         ).__budgetDrawBusy = ms;
       }, busy);
     await page.evaluate((c) => window.budget.control(c), control);
-    /** @type {{ before: Camera | null, after: Camera | null, sent: Sent, dither: number }[]} */
+    /** @type {{ before: Camera | null, after: Camera | null, sent: Sent, dither: number, release: { up: number, cancel: number, wait: number } }[]} */
     const cameras = [];
     const dither = ditherStream(SEED + b2Runs++);
     const events = await traced(cdp, page, async () => {
       await sleep(100);
       for (const [i, leg] of legs.entries()) {
-        const ups = await pointerups(page);
+        const ups = await releasesOf(page);
         // c2i G9: a seeded uniform start delay in [0, T), outside the leg's marks, so every arm meets one start-phase
         // distribution against the display by design.
         const startDelay = dither(period);
         await sleep(startDelay);
         const before = await page.evaluate((k) => window.budget.beginLeg(k), i);
         const sent = await runLeg(cdp, leg);
-        await released(page, i, leg, ups);
+        const releaseWait = await released(page, i, leg, ups);
         await page.evaluate((k) => window.budget.endLeg(k), i);
         // Drain (scientist-2 r5 E4): the leg's last camera revision is drawn before the next leg
         // begins, so a slow frame never carries one leg's final update into the next.
@@ -1025,7 +1040,14 @@ const b2Run = async (
         // 200 ms after the release) belongs to its leg and can land after the end mark once the stream returns at its
         // last ack; Chrome's slower gesture completion had hidden that race.
         const after = await page.evaluate(() => window.budget.camera());
-        cameras.push({ before, after, sent, dither: startDelay });
+        const now = await releasesOf(page);
+        cameras.push({
+          before,
+          after,
+          sent,
+          dither: startDelay,
+          release: { up: now.up - ups.up, cancel: now.cancel - ups.cancel, wait: releaseWait },
+        });
         await sleep(6 * PERIOD.nominal);
       }
       await sleep(500);
@@ -2213,7 +2235,7 @@ const lockSchedule = async (vp, browser, period) => {
   ];
   const events = await traced(cdp, page, async () => {
     for (const [i, leg] of probes.entries()) {
-      const ups = await pointerups(page);
+      const ups = await releasesOf(page);
       await page.evaluate((k) => window.budget.beginLeg(k), i);
       await runLeg(cdp, leg);
       await released(page, i, leg, ups);
