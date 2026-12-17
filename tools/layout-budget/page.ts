@@ -812,9 +812,13 @@ new PerformanceObserver((list) => {
     });
 }).observe({ type: 'event', durationThreshold: 16 } as PerformanceObserverInit);
 
-const starts = { click: NaN, buttonUp: NaN, pointerups: [] as number[] };
+const starts = { click: NaN, buttonUp: NaN, pointerups: [] as number[], ups: 0, cancels: 0 };
 button.addEventListener('pointerup', (e) => (starts.buttonUp = e.timeStamp));
 host.addEventListener('pointerup', (e) => starts.pointerups.push(e.timeStamp), { capture: true });
+// c2i G10: a pointer's release as the renderers read it — `pointerup`, or `pointercancel` where the browser took the gesture
+// (Cytoscape's container leaves touch handling to it); counted apart so a run record says which.
+host.addEventListener('pointerup', () => (starts.ups += 1), { capture: true });
+host.addEventListener('pointercancel', () => (starts.cancels += 1), { capture: true });
 
 let scene: NetworkScene | null = null;
 /** The shipped scene, kept apart from K3's synthetic ones. */

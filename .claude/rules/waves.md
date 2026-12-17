@@ -105,7 +105,8 @@ repo's deltas.
   `## Arm C`), `wip/a8w-red` `8cf98d1` (a8w's red: the widened A8 with the layout route refused; `.agent/contracts/g5.md`),
   `wt/tester-17` `aaefb23` (c2r's blind suites `tests/layout-budget-{runner,trace}.blind.test.ts`, `.agent/contracts/c2r.md`),
   `wt/tester-18` `156617d` (c2m's blind suites `tests/layout-budget-{profile,input,layers,host-darwin,runner-darwin}.blind.test.ts`,
-  merged as ruled, `.agent/contracts/c2m.md`), `wip/c2m-red` `abbcbb2` (c2m's red witness on stubs, same contract).
+  merged as ruled, `.agent/contracts/c2m.md`), `wip/c2m-red` `abbcbb2` (c2m's red witness on stubs, same contract), `wip/c2i-red` `849a402` (c2i's reds,
+  `.agent/contracts/c2i.md` `## Red witnesses`).
 - MAIN's units landed from branches, each cited by its landing commit: `wip/n1-palette`
   `c774baf`, `wip/n2-replay` `60a74c4`, `wip/n3-mutate-timeout` `2235854`, `wip/n4-artifacts`
   `49b1143`, `wip/n5-inventory` `ee0f5b2`, `wip/n9-comparison` `3cf1d13`, `wip/n11-copy-sweep`
