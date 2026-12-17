@@ -1,12 +1,17 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
+  ditherStream,
   legPlan,
   NEAR_SPAN,
   panPlan,
   pinchPlan,
   play,
+  pointersOf,
+  RELEASE_TIMEOUT,
+  releaseFault,
   stepOf,
+  type Leg,
   type Plan,
   type TouchPoint,
 } from '../tools/layout-budget/gesture.mjs';
@@ -282,5 +287,61 @@ describe('G4 play', () => {
       play(plan4(), { send: r.send, now: c.now, wait: c.wait, step: 0 }),
     ).rejects.toThrow(/step 0/u);
     expect(r.sent).toHaveLength(0);
+  });
+});
+
+describe('c2i G10 the release witness', () => {
+  const pan: Leg = { kind: 'pan', params: { x: 0, y: 0, xDistance: 160, yDistance: 0 } };
+  const pinch: Leg = { kind: 'pinch', scale: 1.5, centre: { x: 0, y: 0 }, speed: 200 };
+  it('a pan lifts one pointer, a pinch two', () => {
+    expect(pointersOf(pan)).toBe(1);
+    expect(pointersOf(pinch)).toBe(2);
+  });
+  it('waits for the pointerups seen before the leg plus its pointers, within 2 s', async () => {
+    const calls: [number, number][] = [];
+    const waitFor = (count: number, timeout: number) => {
+      calls.push([count, timeout]);
+      return Promise.resolve();
+    };
+    expect(await releaseFault(waitFor, 3, pan, 7)).toBeNull();
+    expect(await releaseFault(waitFor, 4, pinch, 8)).toBeNull();
+    expect(calls).toEqual([
+      [8, 2000],
+      [10, 2000],
+    ]);
+    expect(RELEASE_TIMEOUT).toBe(2000);
+  });
+  it('names the leg whose release never arrived', async () => {
+    const never = () => Promise.reject(new Error('Timeout 2000ms exceeded'));
+    expect(await releaseFault(never, 5, pinch, 0)).toBe('leg 5 release never delivered');
+  });
+});
+
+describe('c2i G9 the start dither', () => {
+  it('draws each delay in [0, T), one sequence per seed, another for the next seed', () => {
+    holds(
+      fc.property(
+        fc.integer({ min: 0, max: 2 ** 31 }),
+        fc.double({ min: 1, max: 40, noNaN: true }),
+        (seed, period) => {
+          const a = ditherStream(seed);
+          const b = ditherStream(seed);
+          const xs = Array.from({ length: 24 }, () => a(period));
+          expect(xs.every((x) => x >= 0 && x < period)).toBe(true);
+          expect(Array.from({ length: 24 }, () => b(period))).toEqual(xs);
+          const c = ditherStream(seed + 1);
+          expect(Array.from({ length: 24 }, () => c(period))).not.toEqual(xs);
+        },
+      ),
+    );
+  });
+  it('spreads uniformly: each tenth of T holds 8–12 % of 5,000 draws', () => {
+    const next = ditherStream(20261117);
+    const counts = Array.from({ length: 10 }, () => 0);
+    for (let k = 0; k < 5000; k++) {
+      const x = next(16.667);
+      counts[Math.floor((x / 16.667) * 10)]! += 1;
+    }
+    expect(counts.every((n) => n >= 400 && n <= 600)).toBe(true);
   });
 });
