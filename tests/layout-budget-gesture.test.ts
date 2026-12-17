@@ -1,0 +1,243 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import {
+  legPlan,
+  NEAR_SPAN,
+  panPlan,
+  pinchPlan,
+  play,
+  stepOf,
+  type Plan,
+  type TouchPoint,
+} from '../tools/layout-budget/gesture.mjs';
+import { holds } from './support/property';
+
+// c2i (.agent/contracts/c2i.md) G1–G4: the harness's own touch stream — a pan or pinch planned as touch steps, sent on an
+// absolute grid of half the display period, a late step sent late and never dropped, every ack awaited after the release.
+
+const T = 1000 / 60;
+const STEP = T / 2;
+const C = { x: 187.5, y: 300 };
+const near = (a: number, b: number, eps = 1e-9) =>
+  Math.abs(a - b) <= eps * Math.max(1, Math.abs(a), Math.abs(b));
+const spanOf = (points: readonly TouchPoint[]) => {
+  const [a, b] = points;
+  if (a === undefined || b === undefined) return NaN;
+  return Math.hypot(a.x - b.x, a.y - b.y);
+};
+const midOf = (points: readonly TouchPoint[]) => ({
+  x: points.reduce((s, p) => s + p.x, 0) / points.length,
+  y: points.reduce((s, p) => s + p.y, 0) / points.length,
+});
+
+describe('G1 panPlan', () => {
+  it('runs one pointer from its start to its end at the speed, one move a step (a 160 px pan at 40 px/s = 480)', () => {
+    const plan = panPlan({ x: C.x + 80, y: C.y }, { x: C.x - 80, y: C.y }, 40, STEP);
+    expect(plan.start).toEqual([{ x: C.x + 80, y: C.y, id: 1 }]);
+    expect(plan.moves).toHaveLength(480);
+    expect(plan.moves[0]).toEqual([{ x: C.x + 80 - 160 / 480, y: C.y, id: 1 }]);
+    expect(plan.moves.at(-1)).toEqual([{ x: C.x - 80, y: C.y, id: 1 }]);
+  });
+  it('holds for any segment, speed and step: n = round(duration / step) ≥ 1, equal increments, the end exact', () => {
+    const point = fc.record({
+      x: fc.double({ min: -500, max: 500, noNaN: true }),
+      y: fc.double({ min: -500, max: 500, noNaN: true }),
+    });
+    holds(
+      fc.property(
+        point,
+        point,
+        fc.double({ min: 5, max: 400, noNaN: true }),
+        fc.double({ min: 2, max: 20, noNaN: true }),
+        (from, to, speed, step) => {
+          const plan = panPlan(from, to, speed, step);
+          const n = Math.max(
+            1,
+            Math.round(((Math.hypot(to.x - from.x, to.y - from.y) / speed) * 1000) / step),
+          );
+          expect(plan.moves).toHaveLength(n);
+          expect(plan.start).toEqual([{ ...from, id: 1 }]);
+          expect(plan.moves.at(-1)).toEqual([{ ...to, id: 1 }]);
+          plan.moves.forEach((m, k) => {
+            const p = m[0] as TouchPoint;
+            expect(m).toHaveLength(1);
+            expect(p.id).toBe(1);
+            expect(near(p.x, from.x + ((to.x - from.x) * (k + 1)) / n, 1e-9)).toBe(true);
+            expect(near(p.y, from.y + ((to.y - from.y) * (k + 1)) / n, 1e-9)).toBe(true);
+          });
+        },
+      ),
+    );
+  });
+  it('refuses a speed or step that is not a positive finite number, by name', () => {
+    expect(() => panPlan(C, { x: 0, y: 0 }, 0, STEP)).toThrow(/speed 0/u);
+    expect(() => panPlan(C, { x: 0, y: 0 }, 40, Number.NaN)).toThrow(/step NaN/u);
+  });
+});
+
+describe('G2 pinchPlan', () => {
+  it('opens two pointers about the centre from the near span to scale × it (scale > 1)', () => {
+    const plan = pinchPlan(C, 1.495, 200, STEP);
+    expect(plan.start).toEqual([
+      { x: C.x, y: C.y - NEAR_SPAN / 2, id: 1 },
+      { x: C.x, y: C.y + NEAR_SPAN / 2, id: 2 },
+    ]);
+    expect(near(spanOf(plan.moves.at(-1) ?? []), NEAR_SPAN * 1.495)).toBe(true);
+    expect(plan.moves).toHaveLength(Math.round((((NEAR_SPAN * 0.495) / 200) * 1000) / STEP));
+  });
+  it('closes from near / scale to the near span (scale < 1)', () => {
+    const plan = pinchPlan(C, 0.644, 200, STEP);
+    expect(near(spanOf(plan.start), NEAR_SPAN / 0.644)).toBe(true);
+    expect(near(spanOf(plan.moves.at(-1) ?? []), NEAR_SPAN)).toBe(true);
+  });
+  it('holds for any scale, speed and step: end span / start span = scale, the midpoint fixed, the span monotonic at the speed', () => {
+    const scale = fc.oneof(
+      fc.double({ min: 0.1, max: 0.999, noNaN: true }),
+      fc.double({ min: 1.001, max: 10, noNaN: true }),
+    );
+    holds(
+      fc.property(
+        scale,
+        fc.double({ min: 20, max: 1000, noNaN: true }),
+        fc.double({ min: 2, max: 20, noNaN: true }),
+        (s, speed, step) => {
+          const plan = pinchPlan(C, s, speed, step);
+          const spans = [plan.start, ...plan.moves].map(spanOf);
+          const first = spans[0] as number;
+          const last = spans.at(-1) as number;
+          expect(near(last / first, s, 1e-9)).toBe(true);
+          expect(near(Math.min(first, last), NEAR_SPAN, 1e-9)).toBe(true);
+          expect(plan.moves).toHaveLength(
+            Math.max(2, Math.round(((Math.abs(last - first) / speed) * 1000) / step)),
+          );
+          for (const m of [plan.start, ...plan.moves]) {
+            expect(m.map((p) => p.id)).toEqual([1, 2]);
+            const mid = midOf(m);
+            expect(near(mid.x, C.x) && near(mid.y, C.y)).toBe(true);
+            expect(m.every((p) => p.x === C.x)).toBe(true);
+          }
+          for (let k = 1; k < spans.length; k++)
+            expect(
+              s > 1
+                ? (spans[k] as number) > (spans[k - 1] as number)
+                : (spans[k] as number) < (spans[k - 1] as number),
+            ).toBe(true);
+        },
+      ),
+    );
+  });
+  it('refuses a scale that is not a positive finite number, by name', () => {
+    for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY])
+      expect(() => pinchPlan(C, bad, 200, STEP)).toThrow(new RegExp(`scale ${String(bad)}`, 'u'));
+  });
+});
+
+describe('G3 legPlan', () => {
+  it('reads a pan leg from its start through its distance, finger following the content (g4.md: + 80 px to − 80 px)', () => {
+    const plan = legPlan(
+      { kind: 'pan', params: { x: C.x + 80, y: C.y, xDistance: 160, yDistance: 0 } },
+      T,
+    );
+    expect(plan).toEqual(panPlan({ x: C.x + 80, y: C.y }, { x: C.x - 80, y: C.y }, 40, STEP));
+    const v = legPlan(
+      { kind: 'pan', params: { x: C.x, y: C.y - 80, xDistance: 0, yDistance: -160 } },
+      T,
+    );
+    expect(v.moves.at(-1)).toEqual([{ x: C.x, y: C.y + 80, id: 1 }]);
+  });
+  it('reads a pinch leg about its centre at its speed, the step half the period', () => {
+    expect(legPlan({ kind: 'pinch', scale: 1.495, centre: C, speed: 200 }, T)).toEqual(
+      pinchPlan(C, 1.495, 200, STEP),
+    );
+    expect(stepOf(T)).toBe(STEP);
+  });
+});
+
+/** A fake monotonic clock: `wait` advances it by what it is asked plus any planted stall. */
+const clock = (stalls: Map<number, number> = new Map(), early = 0) => {
+  let t = 1000;
+  let calls = 0;
+  return {
+    now: () => t,
+    wait: async (ms: number) => {
+      calls++;
+      t += Math.max(0, ms - early) + (stalls.get(calls) ?? 0);
+      await Promise.resolve();
+    },
+  };
+};
+type Sent = { type: string; points: TouchPoint[]; at: number };
+const recorder = (now: () => number, fail?: (k: number) => Error | null) => {
+  const sent: Sent[] = [];
+  const acks: (() => void)[] = [];
+  const send = (type: string, points: TouchPoint[]) => {
+    sent.push({ type, points, at: now() });
+    const err = fail?.(sent.length - 1) ?? null;
+    if (err !== null) return Promise.reject(err);
+    return new Promise<void>((resolve) => acks.push(resolve));
+  };
+  return { sent, acks, send };
+};
+
+describe('G4 play', () => {
+  const plan: Plan = panPlan({ x: 100, y: 50 }, { x: 60, y: 50 }, 40, STEP);
+  it('sends the start, every move and the release in order, each at its due time on the absolute grid', async () => {
+    const c = clock();
+    const r = recorder(c.now);
+    const done = play(plan, { send: r.send, now: c.now, wait: c.wait, step: STEP });
+    // No ack yet: every step still goes out on time (no step waits on an earlier one's ack).
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(r.sent.map((s) => s.type)).toEqual([
+      'touchStart',
+      ...plan.moves.map(() => 'touchMove'),
+      'touchEnd',
+    ]);
+    expect(r.sent.map((s) => s.points)).toEqual([plan.start, ...plan.moves, []]);
+    const t0 = (r.sent[0] as Sent).at;
+    r.sent.forEach((s, k) => expect(near(s.at, t0 + k * STEP, 1e-12)).toBe(true));
+    let settled = false;
+    void done.then(() => (settled = true));
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    for (const ack of r.acks) ack();
+    await expect(done).resolves.toEqual({ steps: plan.moves.length + 2, late: 0, worst: 0 });
+  });
+  it('sends a step due during a stall at once after it, in order, never dropped; late counts steps over one step late', async () => {
+    const c = clock(new Map([[3, 50]]));
+    const r = recorder(c.now);
+    const done = play(plan, { send: r.send, now: c.now, wait: c.wait, step: STEP });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    for (const ack of r.acks) ack();
+    const res = await done;
+    expect(r.sent).toHaveLength(plan.moves.length + 2);
+    expect(r.sent.map((s) => s.points)).toEqual([plan.start, ...plan.moves, []]);
+    const t0 = (r.sent[0] as Sent).at;
+    const lags = r.sent.map((s, k) => s.at - (t0 + k * STEP));
+    expect(lags.every((l) => l >= -1e-9)).toBe(true);
+    expect(res.worst).toBeCloseTo(Math.max(...lags), 9);
+    expect(res.worst).toBeGreaterThan(40);
+    expect(res.late).toBe(lags.filter((l) => l > STEP).length);
+    expect(res.late).toBeGreaterThan(0);
+  });
+  it('never sends a step early: a wait that returns early is waited again', async () => {
+    const c = clock(new Map(), 1.5);
+    const r = recorder(c.now);
+    const done = play(plan, { send: r.send, now: c.now, wait: c.wait, step: STEP });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    for (const ack of r.acks) ack();
+    await done;
+    const t0 = (r.sent[0] as Sent).at;
+    r.sent.forEach((s, k) => expect(s.at).toBeGreaterThanOrEqual(t0 + k * STEP - 1e-9));
+  });
+  it('rejects with the first failed send after lifting the pointers, sending no further move and leaving no unhandled rejection', async () => {
+    const c = clock();
+    const boom = new Error('target closed');
+    const r = recorder(c.now, (k) => (k === 3 ? boom : null));
+    const done = play(plan, { send: r.send, now: c.now, wait: c.wait, step: STEP });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    for (const ack of r.acks) ack();
+    await expect(done).rejects.toBe(boom);
+    expect(r.sent.at(-1)?.type).toBe('touchEnd');
+    expect(r.sent.filter((s) => s.type === 'touchMove').length).toBeLessThan(plan.moves.length);
+  });
+});
