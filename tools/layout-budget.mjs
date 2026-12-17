@@ -40,7 +40,14 @@ import {
   livesIn,
   profileOf,
 } from './layout-budget/profile.mjs';
-import { generatorFault, inputPolicy, legFault, poolsFault } from './layout-budget/input.mjs';
+import {
+  firstLock,
+  generatorFault,
+  inputPolicy,
+  legFault,
+  LOCK_TRIES,
+  poolsFault,
+} from './layout-budget/input.mjs';
 import { LAYER_FAULTS, layerMisses, UNPLANTABLE } from './layout-budget/layers.mjs';
 import {
   atomicWrite,
@@ -3857,8 +3864,19 @@ const c2 = async () => {
 
   const locked = await slot('lock', 'C2 lock', {
     count: 1,
-    unit: async (browser) =>
-      (await lockSchedule(vp, browser)) ?? { refused: 'the lock failed the generator floor' },
+    // c2m M16: on macOS a lock the generator floor refuses is measured again, a fresh page each time.
+    unit: async (browser) => {
+      const { value, tries } = await firstLock(
+        LOCK_TRIES[platform],
+        () => lockSchedule(vp, browser),
+        (t, n) => {
+          log(`C2 lock: measurement ${String(t)} of ${String(n)} refused by the generator floor`);
+        },
+      );
+      return value === null
+        ? { refused: `the lock failed the generator floor (${String(tries)} measurements)` }
+        : { ...value, tries };
+    },
   });
   if (locked === null) return;
   const lockUnit = locked.units[0];

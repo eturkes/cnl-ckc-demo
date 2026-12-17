@@ -1867,7 +1867,7 @@ The specified rows became cases, each passing on the tree — no defect: `c2m su
 `tests/layout-budget-host-system.test.ts` (H001–H045: `/proc`, `spawnSync`, `loadavg` and the interval timer served
 from memory or faked, so the host's DEFAULT readers run without a Mac); N005 in `tests/layout-budget-runner-darwin.test.ts`.
 Round 3, the same commands: pure 552 killed, 23 survived; host 188 killed, 2 timeouts, 5 survived, 2 uncovered; runner 124
-killed, 4 survived — the 34 left alive each a row ruled equivalent or open below (matched by file, line, column, mutator and
+killed, 4 survived — the 34 left alive each a row ruled equivalent or open below (matched by start and end position, mutator and
 replacement). The two timeouts (H001, H002, `host.mjs:337` → `false`) die by assertion in the new suite alone
 (`STRYKER_MUTATE=tools/layout-budget/host.mjs:337-337`: 6 killed); host-system suite alone: 122 killed over host.mjs's
 changed lines.
@@ -1876,7 +1876,7 @@ changed lines.
 | --- | --- | --- | --- | --- | --- |
 | I001 | `input.mjs:18:22` | ConditionalExpression | `false` | Survived | equivalent — For a trace-derived window a null rate implies fewer than two ticks, so the retained tick check returns the same fault. |
 | I002 | `input.mjs:18:41` | ConditionalExpression | `false` | Survived | equivalent — For a trace-derived window a null max gap implies fewer than two ticks, so the retained tick check returns the same fault. |
-| I005 | `input.mjs:76:11` | ConditionalExpression | `false` | Survived | equivalent — Removing only the tick test leaves the null-rate test; all trace-derived sub-two-tick windows have null rate. |
+| I004 | `input.mjs:76:11` | ConditionalExpression | `false` | Survived | equivalent — Removing both tick/null tests leaves the finite-positive guard, which refuses the null rate of every sub-two-tick window. |
 | I003 | `input.mjs:76:11` | LogicalOperator | `w.ticks < 2 && w.rate === null` | Survived | equivalent — A sub-two-tick window has a null rate; the combined AND still catches it, and the retained finite-positive guard catches null independently. |
 | I005 | `input.mjs:76:11` | ConditionalExpression | `false` | Survived | equivalent — Removing only the tick test leaves the null-rate test; all trace-derived sub-two-tick windows have null rate. |
 | I007 | `input.mjs:76:26` | ConditionalExpression | `false` | Survived | equivalent — The retained Number.isFinite check rejects null with the same no-rate fault, regardless of tick count. |
@@ -1891,7 +1891,7 @@ changed lines.
 | P014 | `profile.mjs:89:7` | ConditionalExpression | `true` | Survived | equivalent — Map keys come only from Number(pid); a redundant delete(null) cannot remove a row or affect table size. |
 | P015 | `profile.mjs:103:7` | ConditionalExpression | `false` | Survived | equivalent — With no before CPUs, the loop adds no deltas and the retained total > 0 guard still returns NaN; the roster mismatch check also stays. |
 | P017 | `profile.mjs:112:9` | LogicalOperator | `(typeof x !== 'number' \|\| typeof y !== 'number') && !Number.isFinite(x` | Survived | equivalent — The joined guard misses only non-finite numeric before counters: ±Infinity still fails the range/reset checks against a finite after, and NaN po… |
-| P020 | `profile.mjs:112:9` | ConditionalExpression | `false` | Survived | equivalent — Before-counter typeof is redundant with Number.isFinite(x), which already refuses nonnumbers. |
+| P018 | `profile.mjs:112:9` | ConditionalExpression | `false` | Survived | equivalent — Dropping both typeof tests does not loosen Number.isFinite, which rejects nonnumbers without coercion. |
 | P019 | `profile.mjs:112:9` | LogicalOperator | `typeof x !== 'number' && typeof y !== 'number'` | Survived | equivalent — Even when just one counter is nonnumeric, the retained Number.isFinite checks reject it without coercion. |
 | P020 | `profile.mjs:112:9` | ConditionalExpression | `false` | Survived | equivalent — Before-counter typeof is redundant with Number.isFinite(x), which already refuses nonnumbers. |
 | P021 | `profile.mjs:113:9` | ConditionalExpression | `false` | Survived | equivalent — After-counter typeof is redundant with Number.isFinite(y), which already refuses nonnumbers. |
@@ -1908,3 +1908,9 @@ changed lines.
 | N004 | `runner.mjs:214:5` | ConditionalExpression | `true` | Survived | open — M1/M7 as N003 for the after bracket. A genuine Linux bracket has no lowPowerMode field, so even without the platform guard it cannot match the Darwin … |
 | N001 | `runner.mjs:174:61` | StringLiteral | `""` | Survived | equivalent — replacing the set's idle member cannot change a contract-admitted attempt: host-before idle returns before-idle-deadline directly, host-after id… |
 | N002 | `runner.mjs:174:69` | StringLiteral | `""` | Survived | equivalent — host-before thermal is handled before the set lookup; a real host-after thermal requires a warm after-state, so an admitted nominal before class… |
+
+M16 (`c2m.md` M16, the lock measured again on macOS): `STRYKER_SUITE='tests/layout-budget-{input,input.blind}.test.ts'
+STRYKER_MUTATE=tools/layout-budget/input.mjs:<LOCK_TRIES + firstLock>`: 20 killed, 1 timeout, 1 survived → consultant-25 r2
+(`.scratch/agents/consultant-25-r2.md`): M001 the TypeError's message emptied (`input.mjs:119:25`) open — M16 fixes the
+TypeError, not its text; M002 the loop body emptied (a timeout on the unbounded loop) specified → the loop bounded by its
+count, so the first-clean case kills it by assertion. Final: 20 killed, 1 survived (M001).

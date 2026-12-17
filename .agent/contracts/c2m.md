@@ -135,8 +135,20 @@ consultant-24 (`## Rulings`).
   never reached the kept bars): eight development sessions on the scratch harness log every window (Mac
   `~/.cache/c2m/legs.jsonl`); the first 96 pinch legs (8 zoom runs) held every span within 2 % of the lock's and every max
   gap ≤ 18.5 ms, and their slow legs fell short of moves in step with rate (106.2 ticks/s ↔ 57 of 64 moves, 108.2 ↔ 54 of
-  60), so the moves bar pools with the rate. The lock's pinch legs keep the per-leg rate, where a refusal is terminal
-  `refused`, final for its experiment: the lock-leg rate spread from the full log is ruled before the C2 of record.
+  60), so the moves bar pools with the rate. The lock keeps the per-leg rate; its spread is M16's. The full log
+  (`.scratch/g4c/c2m/mac-logs/chain5/legs.jsonl`, `replay-legs.mjs`): 22 zoom runs, 264 legs, 10 under the per-leg bar
+  (85.1–106.2 ticks/s), every pool passing (lowest 110.2), every span ≥ 97.6 % of the lock's, every max gap ≤ 18.8 ms —
+  spread, not a sustained shortfall.
+- M16 The C2 lock on macOS (g4.md Input; MAIN's ruling on M15's open item): scope = C2's `lock` slot on darwin, nothing
+  else — `--pilot`, B1–B4's schedule and Linux take one measurement. While the generator floor refuses the lock's pan,
+  pinch-out or pinch-in leg, the lock's unit measures the schedule again in a fresh page of the same batch, at most
+  `LOCK_TRIES.darwin = 4` measurements, each refused one logged; the first clean one is the lock, its unit recording
+  `tries`; four refused measurements refuse the unit (terminal `refused`, as before). Every bar the lock sets stays per
+  leg. Evidence: chain-5's eight sessions — sessions 3 and 4 ended `refused` at the pan lock (71.2 and 100.2 ticks/s) on a
+  host admitted before and after (idle 94–95 %) whose contention during the lock matched the passing sessions' (minimum
+  idle 0.66–0.73), and the path legs dip at random positions (M15's log). Selection: the lock precedes every arm's
+  measurement and is graded on the generator alone, so a repeat selects no arm. Lost guarantee: a lock taken on its
+  second to fourth measurement. Seam: `LOCK_TRIES` + `firstLock` (`tools/layout-budget/input.mjs`); red `f12c38e`.
 - M12 Validation on the Mac, in order, each step's record under `.scratch/g4c/c2m/` (scientist-14 S2 + S3, S7, C9):
   1. the landed code on the Mac clone (spike tree merged, bundle, `pnpm install --frozen-lockfile`, `pnpm kb:build`);
      the pinned launch's `SystemInfo` record kept;
@@ -259,7 +271,8 @@ consultant-24 (`## Rulings`).
 
 Two non-author consultants ruled every mutant round 2 left alive (consultant-25: profile, input, layers 47; consultant-26:
 host, runner 50): 63 specified → cases passing on the tree (no defect), the rest equivalent or open; round 3 leaves 34 alive, each
-ruled. Commands, counts and every residual row → `.agent/contracts/mnt5-stryker.md` `## c2m`.
+ruled. M16's seam: 20 killed, 1 timeout, 1 survived (consultant-25 r2). Commands, counts and every residual row →
+`.agent/contracts/mnt5-stryker.md` `## c2m`.
 
 ## Limits
 

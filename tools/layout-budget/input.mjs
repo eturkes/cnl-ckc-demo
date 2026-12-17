@@ -102,7 +102,7 @@ export const inputPolicy = ({ platform, c2, scenario }) =>
  * c2m M16: how many measurements C2's lock may take per host — on macOS the generator drops ticks now and then, so a
  * refused lock is measured again (a fresh page in the same batch) rather than ending the experiment.
  */
-export const LOCK_TRIES = /** @type {const} */ ({ linux: 1, darwin: 1 });
+export const LOCK_TRIES = /** @type {const} */ ({ linux: 1, darwin: 4 });
 
 /**
  * c2m M16: the first measurement that passes the generator floor, at most `tries`; `onRefused(t, tries)` after each
@@ -115,7 +115,12 @@ export const LOCK_TRIES = /** @type {const} */ ({ linux: 1, darwin: 1 });
  * @returns {Promise<{ value: T | null, tries: number }>}
  */
 export const firstLock = async (tries, measure, onRefused) => {
-  const value = await measure();
-  if (value === null) onRefused(1, tries);
-  return { value, tries: 1 };
+  if (!Number.isInteger(tries) || tries < 1)
+    throw new TypeError(`${String(tries)} lock measurements: not a positive integer`);
+  for (let t = 1; t <= tries; t++) {
+    const value = await measure();
+    if (value !== null) return { value, tries: t };
+    onRefused(t, tries);
+  }
+  return { value: null, tries };
 };

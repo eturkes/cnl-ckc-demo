@@ -706,16 +706,15 @@ variant alike.
   batch T1–T6 landed as commit c2r5 (`## Byte batch`: symmetric bracket, `--overhead sham|plant`, BM6 over B pooled batches,
   `--overhead-only`, keep-traces of record, the named controls clause; red `wip/c2r5-red`), no teammate running. The
   user ruled the C2 host = the MacBook Air M3 (12-17, `Decisions`; question r3 `.scratch/g4c/c2r/ask-quiet-r3.json`, scientist-14
-  `.scratch/agents/scientist-14.md`, Mac probes `.scratch/g4c/c2r/mac/`). NEXT, in order: (1) unit c2m (row below): contract `.agent/contracts/c2m.md` ruled on scientist-15 + consultant-24
-  (`## Rulings`) + the advisor, M15 amended on the leg log (moves pool with rate). Code + MAIN's suites on holding branch
-  `wip/c2m` (red witness `wip/c2m-red` `abbcbb2`: 45 of 58 cases red on stubs, 13 base-green owed Stryker credit; worktree
-  `.scratch/worktrees/c2m-red`); done on `wip/c2m`: gate:fast, M13 docs + claims, red witnesses + inventory rows, tester-18's
-  blind suites merged + ruled (`## Rulings on tester-18`, `wt/tester-18` `156617d`, tester stopped). Next: Stryker again
-  with the blind suites (`.scratch/g4c/c2m/stryker/chain.sh`, first pass there: pure 400 killed / 54 survived, layers
-  105 / 12, host 115 / 27 + 46 no-coverage, runner 120 / 8) → survivors ruled by a non-author `consultant` →
-  `mnt5-stryker.md` `## c2m`; the Mac leg log still runs (`~/.cache/c2m/chain-5.sh` → `legs.jsonl`, `chain-5.done`) →
-  lock-leg spread ruled before the C2 of record → squash onto `main` → ci:gate c2m → a real Linux `--budget none` under `quiet-run.sh` →
-  merge into the spike tree → re-bundle to the Mac clone (its scratch patch dropped); (2) on the Mac, M12 in
+  `.scratch/agents/scientist-14.md`, Mac probes `.scratch/g4c/c2r/mac/`). NEXT, in order: (1) unit c2m (row below) lands in the commit that drops this clause: contract
+  `.agent/contracts/c2m.md` M1–M16 (scientist-15 + consultant-24 + the advisor ruled; M16 = MAIN's lock ruling on chain-5's
+  log), MAIN's suites + tester-18's blind ones (`wt/tester-18` `156617d`), reds `wip/c2m-red` `abbcbb2` + M16's `f12c38e`,
+  Stryker ruled by consultant-25 + consultant-26 (`mnt5-stryker.md` `## c2m`); holding branch `wip/c2m` kept as evidence →
+  ci:gate c2m → push `main` → a real Linux `--budget none` under `quiet-run.sh` → merge into the spike tree → re-bundle to the
+  Mac clone (its scratch patch dropped). chain-5 (`.scratch/g4c/c2m/mac-logs/chain5/`, the scratch harness): 8 sessions,
+  none reached the planned blocks — path refusals M15 now pools (22 of 22 zoom runs pass), two pan-lock refusals (M16),
+  session 2's BM6 `exceeded` on gl2sheet (+1.30 ms over 14.8 ms untraced; gl2, sigma −0.1 ms) → M12 step 7's sham legs
+  read whether that is tracing or noise; a Mac C2 may stay inconclusive for gl2sheet (told to the user); (2) on the Mac, M12 in
   order: ambient (T7's macOS form), `--calibrate`, `--budget none`, teardown read-back, a development C2 between two
   `--calibrate` runs, per arm the sham and plant legs (`--overhead sham|plant --overhead-batches 2 --overhead-only`) → B (T8)
   + T7's cap; (3) B + the cap into `PLAN` + the contract, one commit, ci:gate, merge into the spike tree; (4) on the Mac: the requalification (canvas, glref, glsheet) + three C0s on
