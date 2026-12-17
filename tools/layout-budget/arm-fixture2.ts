@@ -22,10 +22,16 @@ export const mount = (host: HTMLElement, _onSelect: (id: string) => void) => {
   if (fault === 'low-res') labelCanvas.width = Math.round(labelCanvas.width / 2);
   if (fault === 'z-order') host.append(labelCanvas, geometryCanvas);
   else host.append(geometryCanvas, labelCanvas);
-  const gl = geometryCanvas.getContext('webgl2', {
+  const requested: WebGLContextAttributes = {
     desynchronized: fault === 'desynchronized',
     preserveDrawingBuffer: fault === 'preserve',
-  });
+  };
+  const gl = geometryCanvas.getContext('webgl2', requested);
+  // c2m M14: what was asked and what the browser returned, so a host that denies a plant shows it.
+  (window as unknown as { __budgetFixture?: unknown }).__budgetFixture = {
+    requested,
+    returned: gl?.getContextAttributes() ?? null,
+  };
   const labels =
     fault === 'offscreen'
       ? labelCanvas.transferControlToOffscreen().getContext('2d')

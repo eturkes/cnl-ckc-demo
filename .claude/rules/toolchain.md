@@ -39,7 +39,10 @@ paths:
   budgets need presented frames on the Intel GPU, which a headless shell and chromiumfish's
   SwiftShader never give. It installs beside the shell: `PLAYWRIGHT_BROWSERS_PATH=node_modules/.cache/ms-playwright
   pnpm exec playwright install chromium`; the lane refuses by name when it is missing, and reads a
-  batch whose `SystemInfo.getInfo` names no Intel hardware GL `inconclusive: gpu`.
+  batch whose `SystemInfo.getInfo` names no Intel hardware GL `inconclusive: gpu`. On macOS (arm64) the same
+  revision's `chrome-mac-arm64` build runs headed on the console user's window server, and a batch whose GPU read
+  names no Apple GPU on ANGLE's Metal path reads `inconclusive: gpu` (`.agent/contracts/g4.md` E1–E2, amended at
+  c2m).
 
 ## Package manager
 

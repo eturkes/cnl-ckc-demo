@@ -103,14 +103,16 @@ repo's deltas.
   `.agent/contracts/k3s.md` `## Red witnesses`), `wip/k3s-old-checker` `a964453` (S8: `0cc8d74`'s checker with the glsheet
   fixture alone, refusing a clean glsheet; same section), `wt/builder-44` `8aaa3dc` (spike C `gl2sheet`, `.agent/contracts/g4d.md`
   `## Arm C`), `wip/a8w-red` `8cf98d1` (a8w's red: the widened A8 with the layout route refused; `.agent/contracts/g5.md`),
-  `wt/tester-17` `aaefb23` (c2r's blind suites `tests/layout-budget-{runner,trace}.blind.test.ts`, `.agent/contracts/c2r.md`).
+  `wt/tester-17` `aaefb23` (c2r's blind suites `tests/layout-budget-{runner,trace}.blind.test.ts`, `.agent/contracts/c2r.md`),
+  `wt/tester-18` `156617d` (c2m's blind suites `tests/layout-budget-{profile,input,layers,host-darwin,runner-darwin}.blind.test.ts`,
+  merged as ruled, `.agent/contracts/c2m.md`), `wip/c2m-red` `abbcbb2` (c2m's red witness on stubs, same contract).
 - MAIN's units landed from branches, each cited by its landing commit: `wip/n1-palette`
   `c774baf`, `wip/n2-replay` `60a74c4`, `wip/n3-mutate-timeout` `2235854`, `wip/n4-artifacts`
   `49b1143`, `wip/n5-inventory` `ee0f5b2`, `wip/n9-comparison` `3cf1d13`, `wip/n11-copy-sweep`
   `ca26be9`, `wip/n12-frontmatter` `b52e01f`, `wip/n13-decoder` `eca6aca`,
   `wip/n17-index-control` `f312d8a` (revised on landing), `wip/n18-bounded-settle` `0d3ab54`,
   `wip/n19-review-page` `c1738c5`, `wip/n20-queued-cancel` `adaee3b`, `wip/n33-upstream-ui`
-  `5a3e015`, `wip/n35-error-steps` `9936ffa`, `wip/skf-stryker-filter` `566b8c1` (red `c16f8af`), `wip/n5-corpus-marks` `2d81712` (red `wip/n5-red` `8a9dabb`), `wip/n4-chat` `c546689` (red `wip/n4-red` `72efa1c`), `wip/g5-page` `b5cc3f5` (g5 part 1; reds `89ae332`, `a979a19`, `0538d2e`, `76aaea8`, `8d8a898`, `93dcfd5`), `wip/g4c-harness` `5c7529b` (+ the Cytoscape arm's bytes
+  `5a3e015`, `wip/n35-error-steps` `9936ffa`, `wip/skf-stryker-filter` `566b8c1` (red `c16f8af`), `wip/n5-corpus-marks` `2d81712` (red `wip/n5-red` `8a9dabb`), `wip/n4-chat` `c546689` (red `wip/n4-red` `72efa1c`), `wip/g5-page` `b5cc3f5` (g5 part 1; reds `89ae332`, `a979a19`, `0538d2e`, `76aaea8`, `8d8a898`, `93dcfd5`), `wip/c2m` `7a80779` (c2m; reds `wip/c2m-red` `abbcbb2` + M16's `f12c38e`), `wip/g4c-harness` `5c7529b` (+ the Cytoscape arm's bytes
   `wip/g4b-cytoscape-arm` `9819f7c`); the branches they re-applied stay too (`wip/m8-mutate-timeout`, `wip/m13-copy-sweep`,
   `wip/m14-frontmatter`, `wip/m15-artifacts`, `wip/f4-inventory`).
 - Research probe branches held as evidence, worktrees removed: `wt/res-m1-1` `36cc56f`

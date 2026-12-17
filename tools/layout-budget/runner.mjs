@@ -171,15 +171,53 @@ const CODES = new Set([
   'settle',
   'error',
 ]);
-const FAILURES = new Set(['reference', 'closure', 'unread', 'idle', 'calibration']);
+const FAILURES = new Set(['reference', 'closure', 'unread', 'idle', 'thermal', 'calibration']);
 
 /**
  * @typedef {{ admitted: boolean, failed: string | null, telemetry: { noTurbo: string | null,
- *   throttle: (number | null)[] }, referenceId: string | null }} Admission
+ *   throttle: (number | null)[], platform?: string, ac?: boolean | null, lowPowerMode?: string | null },
+ *   referenceId: string | null }} Admission
  * @typedef {{ code: string, units: unknown[], before: Admission | null, after: Admission | null,
- *   modes: (string | null)[] }} Attempt
+ *   modes: (string | null)[] | null }} Attempt
  * @typedef {{ cls: 'bound' | 'host' | 'terminal', reason: string | null }} AttemptClass
  */
+
+/**
+ * The attempt `attemptClass` reads off a batch record — the CLI's `classify` and its journal row share it (c2m
+ * Interface): a batch whose ticker never ran reads no mode sample; a macOS ticker's `null` stays `null`.
+ *
+ * @param {{ code: string, units: unknown[], before: Admission | null, after: Admission | null,
+ *   contention: { modes: (string | null)[] | null } | null }} batch
+ * @returns {Attempt}
+ */
+export const attemptOf = ({ code, units, before, after, contention }) => ({
+  code,
+  units,
+  before,
+  after,
+  modes: contention === null ? [] : contention.modes,
+});
+
+/**
+ * c2m M7: a macOS attempt's power endpoints — no mode sampled, both brackets read on macOS with the same readable
+ * power source and low-power mode.
+ *
+ * @param {Admission} before
+ * @param {Admission} after
+ * @param {(string | null)[] | null} modes
+ */
+const darwinPower = (before, after, modes) => {
+  const [p, q] = [before.telemetry, after.telemetry];
+  return (
+    modes === null &&
+    p.platform === 'darwin' &&
+    q.platform === 'darwin' &&
+    typeof p.ac === 'boolean' &&
+    typeof p.lowPowerMode === 'string' &&
+    q.ac === p.ac &&
+    q.lowPowerMode === p.lowPowerMode
+  );
+};
 
 /** @param {string} reason @returns {AttemptClass} */
 const terminal = (reason) => ({ cls: 'terminal', reason });
@@ -192,10 +230,11 @@ const coherent = (a) =>
 const count = (v) => Number.isInteger(v) && /** @type {number} */ (v) >= 0;
 
 /**
- * One attempt's class from its record's typed fields alone (R4, the numbered table): first match wins.
+ * One attempt's class from its record's typed fields alone (R4, the numbered table; c2m M7 + M8 on macOS): first match
+ * wins.
  *
  * @param {Attempt} attempt
- * @param {{ count: number, referenceId: string, arms?: readonly string[] }} slot
+ * @param {{ count: number, referenceId: string, arms?: readonly string[], platform?: 'linux' | 'darwin' }} slot
  * @returns {AttemptClass}
  */
 export const attemptClass = ({ code, units, before, after, modes }, slot) => {
@@ -205,7 +244,8 @@ export const attemptClass = ({ code, units, before, after, modes }, slot) => {
   if (code === 'refresh' || code === 'settle' || code === 'error') return terminal(code);
   if (code === 'host-before') {
     if (before === null || before.failed === null) return terminal('record');
-    return terminal(before.failed === 'idle' ? 'before-idle-deadline' : named(before.failed));
+    if (before.failed === 'idle') return terminal('before-idle-deadline');
+    return terminal(before.failed === 'thermal' ? 'before-thermal-deadline' : named(before.failed));
   }
   if (
     before === null ||
@@ -228,9 +268,18 @@ export const attemptClass = ({ code, units, before, after, modes }, slot) => {
   )
     return terminal('reference');
   if (after.failed === 'closure') return terminal('closure');
-  const mode = before.telemetry.noTurbo;
-  if (modes.length === 0 || modes.some((m) => m !== mode) || after.telemetry.noTurbo !== mode)
-    return terminal('mode');
+  if (slot.platform === 'darwin') {
+    if (!darwinPower(before, after, modes)) return terminal('mode');
+  } else {
+    const mode = before.telemetry.noTurbo;
+    if (
+      !Array.isArray(modes) ||
+      modes.length === 0 ||
+      modes.some((m) => m !== mode) ||
+      after.telemetry.noTurbo !== mode
+    )
+      return terminal('mode');
+  }
   const [a, b] = [before.telemetry.throttle, after.telemetry.throttle];
   if (a.length === 0 || a.length !== b.length || ![...a, ...b].every(count))
     return terminal('unread');
@@ -262,7 +311,12 @@ export const slotStep = (attempt, { cls, reason }, cap = 4) => {
 };
 
 /** Host exhaustion alone permits a new session (R6). */
-const RESTARTABLE = new Set(['slot-void-cap', 'before-idle-deadline', 'session-cap-host']);
+const RESTARTABLE = new Set([
+  'slot-void-cap',
+  'before-idle-deadline',
+  'before-thermal-deadline',
+  'session-cap-host',
+]);
 
 /**
  * @param {string} reason
@@ -282,6 +336,7 @@ export const sessionEnd = (reason, session, maxSessions = 3) =>
  *   rename(from: string, to: string): void }} Store
  * @typedef {{ now(): number, wall(): string, sleep(ms: number): Promise<void>, idle(): Promise<number>,
  *   calibrate(): { median: number, runs: number[] }, throttle(): (number | null)[], closure(): unknown,
+ *   premise?: (base: { closure: unknown, throttle: (number | null)[] }) => string | null,
  *   store: Store }} RecalibrationDeps
  * @typedef {{ settle: number, gap?: number, spread?: number, tolerance?: number, idleMin?: number }} RecalibrationOptions
  */
@@ -296,7 +351,8 @@ const option = (x, ok, name) => {
 /**
  * g4.md's Recalibration (R3): settle, three idle-bracketed median-of-five blocks a gap apart, their spread, a
  * candidate block written, a held-out block a gap after that write, then promotion. Any miss stops at once and
- * leaves no reference; an idle miss alone may be retried. Options are checked before any dep is called.
+ * leaves no reference; an idle miss alone may be retried. Options are checked before any dep is called. A host's
+ * `premise` (c2m M6 + M8: macOS reads thermal 0 and both power fields) grades the BASE; its miss is never retried.
  *
  * @param {RecalibrationDeps} deps
  * @param {RecalibrationOptions} options
@@ -358,8 +414,11 @@ const run = async (deps, o) => {
       store.rename('reference', record.archived);
     }
     await deps.sleep(o.settle);
-    const base = { closure: canonical(deps.closure()), throttle: deps.throttle() };
+    const closed = deps.closure();
+    const base = { closure: canonical(closed), throttle: deps.throttle() };
     if (base.throttle.length === 0 || !base.throttle.every(count)) return fail('unread');
+    const premise = deps.premise?.({ closure: closed, throttle: base.throttle }) ?? null;
+    if (premise !== null) return fail(premise);
     const t1 = deps.now();
     /** @param {number} start @returns {Promise<Block>} */
     const block = async (start) => {
@@ -468,6 +527,17 @@ export const referenceUsable = (value) => {
   if (!finite(p.drift) || Math.abs(drift - p.drift) > 1e-12 || Math.abs(drift) > opts.tolerance)
     return 'inconsistent: drift';
   if (canonical(closure) !== canonical(candidate.closure)) return 'inconsistent: closure';
+  // c2m M8: a macOS reference holds its nominal thermal state at every block, read beside readable power (M6).
+  if (closure.platform === 'darwin') {
+    if (typeof closure.ac !== 'boolean' || typeof closure.lowPowerMode !== 'string')
+      return 'inconsistent: power';
+    const nominal = (/** @type {unknown} */ b) =>
+      isObject(b) && canonical(b.throttle) === canonical([0]);
+    if (!(
+      /** @type {unknown[]} */ (blocks).every(nominal) && nominal(candidate) && nominal(heldOut)
+    ))
+      return 'inconsistent: thermal';
+  }
   return null;
 };
 

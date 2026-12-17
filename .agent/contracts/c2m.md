@@ -124,16 +124,31 @@ consultant-24 (`## Rulings`).
   path; never a claim that no desynchronized context arises elsewhere.
 - M15 Generator on macOS (g4.md Input; scientist-2 r5 E3): scope = the zoom runs of C2's `path:<arm>` preflights on
   darwin, nothing else — the lock, every pan, B1–B4 and `--pilot` keep the per-leg form. Per zoom run and direction (its
-  pinch-out legs, its pinch-in legs), never across runs, attempts, arms or directions, the rate bar reads the pool:
-  `1000 · Σ (ticks − 1) / Σ span_ms` over each leg's own tick span ≥ `0.9 · 2000 / T`. Every leg keeps ≥ 2 distinct ticks,
-  a finite positive rate, max gap ≤ 2T, moves ≥ 90 % and span ≥ 90 % of the lock's. The witness keeps each leg's ticks,
+  pinch-out legs, its pinch-in legs), never across runs, attempts, arms or directions, the rate and move-count bars read
+  the pool: rate `Σ (ticks − 1) / Σ ((ticks − 1) / rate)` over each leg's own tick span ≥ `0.9 · 2000 / T`, moves `Σ moves ≥
+  0.9 · Σ locked moves` — a macOS generator that drops ticks moves the gesture as far in the same span, so a slow leg is
+  short of both (legs1 `path:sigma` late run, leg 4: 57 of 64 moves over 527 ms, 106.2 ticks/s). Every leg keeps ≥ 2
+  distinct ticks, a finite positive rate, max gap ≤ 2T and span ≥ 90 % of the lock's. The witness keeps each leg's ticks,
   span, rate and per-leg verdict beside each pool's. Lost guarantee: one leg of a direction may run under 90 % of nominal
   while its pool holds (`[87.5, 120 × 5]` → 113.0 passes); the per-leg stall guard stays. If M12's recorded legs show a
-  sustained shortfall rather than spread, MAIN rules again before the C2 of record. Pending before its code (advisor): the
-  under-rate legs never reached the kept moves + span bars (the rate bar refuses first), and the lock's pinch legs keep the
-  per-leg rate, where a refusal is terminal `refused`, final for its experiment. Eight development sessions on the scratch
-  harness log every window (`.scratch/g4c/c2m/legs.jsonl`): moves + span against the lock on each under-rate leg, each
-  direction's pool on the refused runs, the lock legs' own rate spread. M15 is ruled again on them.
+  sustained shortfall rather than spread, MAIN rules again before the C2 of record. Measured (advisor: the under-rate legs
+  never reached the kept bars): eight development sessions on the scratch harness log every window (Mac
+  `~/.cache/c2m/legs.jsonl`); the first 96 pinch legs (8 zoom runs) held every span within 2 % of the lock's and every max
+  gap ≤ 18.5 ms, and their slow legs fell short of moves in step with rate (106.2 ticks/s ↔ 57 of 64 moves, 108.2 ↔ 54 of
+  60), so the moves bar pools with the rate. The lock keeps the per-leg rate; its spread is M16's. The full log
+  (`.scratch/g4c/c2m/mac-logs/chain5/legs.jsonl`, `replay-legs.mjs`): 22 zoom runs, 264 legs, 10 under the per-leg bar
+  (85.1–106.2 ticks/s), every pool passing (lowest 110.2), every span ≥ 97.6 % of the lock's, every max gap ≤ 18.8 ms —
+  spread, not a sustained shortfall.
+- M16 The C2 lock on macOS (g4.md Input; MAIN's ruling on M15's open item): scope = C2's `lock` slot on darwin, nothing
+  else — `--pilot`, B1–B4's schedule and Linux take one measurement. While the generator floor refuses the lock's pan,
+  pinch-out or pinch-in leg, the lock's unit measures the schedule again in a fresh page of the same batch, at most
+  `LOCK_TRIES.darwin = 4` measurements, each refused one logged; the first clean one is the lock, its unit recording
+  `tries`; four refused measurements refuse the unit (terminal `refused`, as before). Every bar the lock sets stays per
+  leg. Evidence: chain-5's eight sessions — sessions 3 and 4 ended `refused` at the pan lock (71.2 and 100.2 ticks/s) on a
+  host admitted before and after (idle 94–95 %) whose contention during the lock matched the passing sessions' (minimum
+  idle 0.66–0.73), and the path legs dip at random positions (M15's log). Selection: the lock precedes every arm's
+  measurement and is graded on the generator alone, so a repeat selects no arm. Lost guarantee: a lock taken on its
+  second to fourth measurement. Seam: `LOCK_TRIES` + `firstLock` (`tools/layout-budget/input.mjs`); red `f12c38e`.
 - M12 Validation on the Mac, in order, each step's record under `.scratch/g4c/c2m/` (scientist-14 S2 + S3, S7, C9):
   1. the landed code on the Mac clone (spike tree merged, bundle, `pnpm install --frozen-lockfile`, `pnpm kb:build`);
      the pinned launch's `SystemInfo` record kept;
@@ -160,19 +175,21 @@ consultant-24 (`## Rulings`).
 
 - `tools/layout-budget/profile.mjs` (pure): `profileOf(platform, arch)`; `parsePowerSource(text)`;
   `parseLowPowerMode(text)`; `parseThermal(text)`; `parseProcessTable(text, exclude)`; `idleBetween(a, b)` over
-  `os.cpus()`-shaped arrays; `gpuProblems(gpu, platform)` over `SystemInfo.getInfo`'s `gpu`; `gpuChange(a, b)` over two
-  records; `descendantsOf(table, root, before)`; `livesIn(table, process)`; `UNPLANTABLE`; `layerMisses(outcomes,
-  witnesses, platform, campaignArm)` (LAYER_FAULTS moves here); `generatorFault(w, period)` (moved, unchanged);
-  `poolFault(legs, period)`; `inputFault(windows, expected, period, { pool })` — the per-run input grading `intervalsOf`
-  throws on (legs sharing one locked record = one direction), `pool` set by the CLI for a darwin C2 `path:<arm>` zoom run
-  alone; `attemptOf(batch)` — the BatchRecord → Attempt projection `classify` and the journal row share (darwin `modes:
-  null` kept; Linux `[]` when no ticker ran).
-- `tools/layout-budget/host.mjs`: `linuxHost(sys)` + `darwinHost({ exec, cpus, now })` → `{ platform, shares(ms),
-  telemetry(), closure(telemetry), contention(), table(), premise?(base) }`; `admission({ host, … })`;
+  `os.cpus()`-shaped arrays; `gpuRecord(gpu)` + `gpuProblems(gpu, platform)` over `SystemInfo.getInfo`'s `gpu`;
+  `gpuChange(a, b)` over two records; `descendantsOf(table, root)`; `livesIn(table, process)`.
+- `tools/layout-budget/input.mjs` (pure): `generatorFault(w, period, { rate })` (moved; `rate: false` leaves its rate bar
+  to a pool); `legFault(w, want, period, i, { pooled })` — one leg in `intervalsOf`'s order and texts, `pooled` leaving
+  the rate and moves bars to `poolsFault(windows, expected, period)` (legs sharing one locked record = one direction), run
+  after the legs; `inputPolicy({ platform, c2, scenario })` → `pooled` for a darwin C2 zoom run alone.
+- `tools/layout-budget/layers.mjs` (pure): `LAYER_FAULTS` + `refusedAs` (moved); `UNPLANTABLE`; `layerMisses(outcomes,
+  witnesses, platform, campaignArm)` → `{ misses, unplantable }`.
+- `tools/layout-budget/host.mjs`: `linuxHost(sys)` + `darwinHost({ exec, cpus, load, host, wait, every })` → `{ platform,
+  shares(ms), telemetry(), closure(telemetry), pressure(telemetry), pressureText(telemetry), contention(), table(),
+  premise? }`; `procTable()` (Linux); `admission({ host, … })` (default `linuxHost(sys)`);
   `awaitAdmission(deadline, log, check, { hostOnly })` (`idleOnly` renamed: it waits on `idle` and `thermal`);
-  `hostDeps(dir, host)`.
-- `tools/layout-budget/runner.mjs`: `attemptClass(attempt, { …slot, platform })`; `sessionEnd` (RESTARTABLE gains
-  `before-thermal-deadline`); `recalibrate(deps)` with `deps.premise`; `referenceUsable`.
+  `hostDeps(dir, sys, host)`.
+- `tools/layout-budget/runner.mjs`: `attemptOf(batch)`; `attemptClass(attempt, { …slot, platform })`; `sessionEnd`
+  (RESTARTABLE gains `before-thermal-deadline`); `recalibrate(deps)` with `deps.premise`; `referenceUsable`.
 
 ## Accept
 
@@ -216,6 +233,46 @@ consultant-24 (`## Rulings`).
   S5 amend → M14. S6 fail(high) accepted → M15 + Gap (the static-page probes named; real path legs recorded in M12). S7
   amend → M12 (ambient first, clean dominant, T8 without `--n`, final-byte order). S8 amend → M1 b, M9, M12 step 6,
   Limits.
+
+## Rulings on tester-18 (MAIN; blind suites `wt/tester-18` `4341374`, report `.scratch/agents/tester-18.md`)
+
+155 cases, 92 red on the stubs of `5b846a1`; on MAIN's implementation 21 failed, each ruled:
+- T7 ×7 (a missed unplantable fault's text): the contract leaves the miss text open → MAIN's appended note dropped, so a
+  miss reads `<fault>: <reading>` as every other fault's does.
+- T2 `livesIn(null, p)`: M9's unread-table rule now lives in `livesIn` (an unread table keeps the process alive), the
+  settle routing through it.
+- T8 the bounded `ps` read: M9's 5 s bound, `LC_ALL=C` and `TZ=UTC` now ride each injected `exec` call, so the suite
+  grades them (`Exec` gains its options).
+- T8 `f.cpus`: a harness defect in the blind suite (its fixture never returned the `cpus` spy) → fixed in the test.
+- T9 ×9 + T12 ×1: the fixture's reference `runs` were the candidate's reordered, which c2r's tester-17 ruling reads
+  `inconsistent: candidate` → the fixture keeps the candidate's order.
+- T9 ×2 (exactly ±5 %): a defect against E5's inclusive "within ±5 %" — admission's ratio form read 420 / 400 − 1 as
+  0.050000000000000044 → `|median − reference| ≤ 0.05 · reference`; these two cases red on the ratio form. The same form
+  in `recalibrate`'s held-out check → `.agent/deferred.md` row `recalibrate and referenceUsable refuse a held-out block
+  exactly 5 % off its candidate`.
+- T12 the unread-thermal BASE: c2r R3 reads an unread throttle element `unread` before any premise, and M8's "(else
+  `thermal`)" names a warm state → the case expects `unread`, the premise uncalled.
+- Scope the suites leave to MAIN's suites and M12's Mac runs (no callable seam): cap attribution in slots vs structural
+  preflights, journal wiring, the M1/M2 launch, M7's of-record mode check.
+
+## Red witnesses
+
+- `wip/c2m-red` `abbcbb2` (stubs: every new reader wrong, the CLI's old attempt projection, the original layer and
+  per-leg generator grading moved unchanged): `pnpm exec vitest run tests/layout-budget-{profile,input,layers,host-darwin,runner-darwin}.test.ts`
+  → 45 of 58 red — profile suite red: 14 of 15; input suite red: 7 of 10; layers suite red: 3 of 7;
+  host-darwin suite red: 11 of 13; runner-darwin suite red: 10 of 13. The 13 base-green cases keep an original behaviour (the original
+  texts, the Linux reads, the grader-change evidence) or fail closed on a stub; each takes Stryker credit.
+- `wt/tester-18` `156617d` (the stubs of `5b846a1` + tester-18's stub exports), the blind suites as merged after the rulings
+  above: `pnpm exec vitest run tests/layout-budget-{profile,input,layers,host-darwin,runner-darwin}.blind.test.ts` → 90 of
+  155 red — blind profile red: 40 of 60; blind input red: 11 of 19; blind layers red: 4 of 11;
+  blind host-darwin red: 18 of 25; blind runner-darwin red: 17 of 40.
+
+## Stryker
+
+Two non-author consultants ruled every mutant round 2 left alive (consultant-25: profile, input, layers 47; consultant-26:
+host, runner 50): 63 specified → cases passing on the tree (no defect), the rest equivalent or open; round 3 leaves 34 alive, each
+ruled. M16's seam: 20 killed, 1 timeout, 1 survived (consultant-25 r2). Commands, counts and every residual row →
+`.agent/contracts/mnt5-stryker.md` `## c2m`.
 
 ## Limits
 

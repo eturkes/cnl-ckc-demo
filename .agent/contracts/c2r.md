@@ -117,6 +117,11 @@ reading uses (R9).
   `throttleCount` stays as the display sum). The closure gains `noTurbo`: a reference taken in one mode refuses
   every batch in the other (`closure`). The contention ticker records each `noTurbo` it reads (`modes`). Every admitted run (B1–B4, `--pilot`, a C2 session)
   holds `host-reference.lock` throughout, as `--calibrate` does; each admission reads the reference bytes once.
+  **Amended at c2m** (`.agent/contracts/c2m.md` M6, M8, M10; the text above stays the Linux form). On macOS `failed`
+  gains `thermal`, in the order reference → closure → unread (idle, then thermal) → idle → `thermal` → calibration;
+  the telemetry carries `platform: 'darwin'`, `ac`, `lowPowerMode`, `thermal` and `throttle: [thermal]`, its Linux-only
+  fields `null`; the closure = `{ host, node, workload, platform: 'darwin', ac, lowPowerMode }`; the ticker records
+  `modes: null` (it samples no power).
 - R3 `--calibrate` = g4.md's Recalibration through `recalibrate(deps, options)` (Interface): lock → set aside a stale
   candidate → archive the reference → settle (`--settle <s>`, default 180) → three idle-bracketed median-of-five blocks
   `gap` apart start-to-start → spread ≤ 1.02 → the candidate block at the fourth start, written → the held-out block
@@ -125,6 +130,11 @@ reading uses (R9).
   `--cause "<text>"` (recorded) names what changed; 6 consecutive retryable misses since the last pass or cause → refuse.
   Under turbo off a non-idle miss falsifies scientist-12 S1 → MAIN + a scientist rule it; never a search for a passing
   reference. `readReference` returns null for a reference `referenceUsable` refuses.
+  **Amended at c2m** (M6, M8). `recalibrate` calls the host's optional `premise(base)`: on macOS the BASE must read
+  thermal 0 (else `thermal`) and both power fields (else `unread`), neither retryable; a block whose `[thermal]`
+  differs from the BASE's misses `throttle`. `referenceUsable` refuses a darwin reference unless its power fields read
+  (`inconsistent: power`) and every block, the candidate and the held-out read `throttle: [0]` (`inconsistent:
+  thermal`).
 - R4 C2 slots, fixed in schedule order before any data: `lock`, `overhead:<arm>:<b>` per arm and batch (T3), `control:1`…`control:4`,
   `planned:1`…`planned:30` (`--n` scales the planned count as today, a development plan). An attempt = one batch (the lock:
   its before-check, lock and after-check). Class = `attemptClass` from the record's typed fields alone, never a measured
@@ -144,6 +154,14 @@ reading uses (R9).
   bound, never a causal claim. `c2.mjs`'s `BLOCKS` comment and g4d-appraisal Q4's "no optional replacements" bind K5's
   input — 30 records, none replaced inside the reading; R4's retry acts on a slot before its record exists, and B1–B4 and
   `--pilot` keep their batching.
+  **Amended at c2m** (M1 c–e, M7–M9). The before-check waits on idle and thermal alike; its deadline ends
+  `before-idle-deadline` | `before-thermal-deadline`, both restartable; a wait cut by the session cap reads
+  `session-cap-host` in slots and structural preflights alike. `attemptClass` takes the platform from the slot: on
+  darwin `modes` must be `null` and both brackets must read the same non-null `ac` + `lowPowerMode`, else `mode`; an
+  after thermal other than the before's → `throttle` and an unread one → `unread`, each terminal and ahead of an after
+  idle miss; on Linux a `modes` that is no array → `mode`. The settle reads the process inventory through the host's
+  table, one per poll: an unread table keeps every captured process alive (never quiet), an unread inventory or a
+  launched browser with no browser process found reads `settle`.
 - R5 Journal + checkpoints: `<out>/session-<k>/run.json` written atomically (temp in the same directory + rename) once
   before the first slot (state `running`, the manifest) and after EVERY attempt before the next starts; state `running` |
   `completed` | `terminal` {class reason, exit, restart: boolean, slot}. Journal row per attempt {session, slot, attempt,
@@ -161,6 +179,10 @@ reading uses (R9).
   2 for every other terminal. `sessionEnd` names the restartable reasons. The C2 of record = the first completed
   session; a completed session is never followed by another. An of-record session needs the reference's mode `1`; a
   development run (R8, `--no-admission`, `--n`) never enters an experiment that holds a non-development session.
+  **Amended at c2m** (M1, M7). A darwin manifest carries `platform: 'darwin'` and `referenceMode: { ac, lowPowerMode }`
+  (a Linux manifest keeps its keys), so `sessionOpen` refuses another platform, `--no-admission` included. An
+  of-record darwin C2 needs `{ ac: true, lowPowerMode: '0' }`, else it refuses before any slot by name. On both hosts
+  the manifest probe refuses a launch failure or a GPU problem by name before any session directory (exit 3).
 - R7 `batch()` returns a typed `code` beside its display status — `ok` | `host-before` | `host-after` | `gpu-before` |
   `gpu-after` | `refresh` | `settle` | `error` (`untimed` + `skipped` outside C2) — and logs exactly one status line on
   every return path; a non-finite period is `refresh`; a thrown launch, read or close error records code `error` with
