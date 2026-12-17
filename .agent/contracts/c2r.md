@@ -521,3 +521,49 @@ development runs; logs `legs.log`):
   ≥ 95 %; else the proxy cannot see 2.5 ms and the same ruling applies. A planning figure, not an error-rate guarantee.
 - T7 Slot cap: 4 stays unless the re-probe under the user's quiet setting reads the miss rate 60–90 s after a pass ≥ ~0.2 or
   clustered; then 8, in this batch.
+
+## T8b — the Mac's B rule (MAIN + scientist-17, declared before `t8-sham-10` is read)
+
+- T8 fired on the Mac (spike tree `2a49c2f`, c2i's bytes; sham + plant of 2 ten-pair batches an arm, records
+  `.scratch/g4c/c2m/g8/t8-{sham,plant}/`): no B — three-arm false stop .784 at B 3, .757–.777 at B 5–20
+  (`.scratch/g4c/c2r/bm6/b-from-sham.mjs`), plant power ≥ .982. Cause (scientist-17 S1): the plug-in bootstrap of 20 pairs
+  inherits their sample median; with 9 / 10 / 10 of 20 differences strictly above b (.815 / .950 / .790 ms), each arm's
+  stop tends to .5 as n grows, at every B. The sham's 95.86 % median intervals [−2.3, 4.2], [−1.7, 4.0], [−1.2, 1.9] ms
+  hold both 0 and b: no evidence of an A/A offset. T8 errs against its intent → T8b replaces it on the Mac, a grader
+  change under the pin-edit ruling (`.agent/spec.md` `Decisions`).
+- Retired before T8b was drafted: MAIN's recentred figures (B 30 at 3.9 % on sham + real pairs, B 10 at 3.8 % on the sham
+  alone) centred on the midpoint, not R1's lower nearest-rank median, and mixed traced pairs into the null (S3); they
+  set nothing below.
+- T8b (scientist-17 S2, verbatim):
+
+> For B use only the already named, still unread t8-sham-10 (A/A, 10 bound ten-pair selection batches per arm) and the original t8-plant (2 bound ten-pair selection batches per arm; raw T plant +2.5 ms). Same Mac, pinned build, arm, mode and admission protocol as T8; no --n. Require valid diagnostic sessions, controls and complete T3 rosters, matching arm/build/host profile; use only the journal’s bound sealed payloads in scheduled order. No development real data, initial two-batch sham, cadence or void values enter sizing. Record raw R1, D=T−U and order and batch summaries before transformation. For each sham arm let s_j=Σ sign(D) within batch j (ties 0). Compute p as the fraction of all 2¹⁰ vectors ε∈{−1,+1}¹⁰ with |Σ ε_j s_j|≥|Σ s_j|. Any p≤.05/3, invalid input, unread result, or any raw pooled plant arm not exceeded → stop without B.
+>
+> Candidates B = 3,5,10,15,20,30,40,50,60 in that order. For arm a=0,1,2 (gl2,sigma,gl2sheet), B and model m below, initialize stats.mjs generator (mulberry32) once to 20261217+1000m+100a+B; draw 20,000 replicates successively. m=0: sample 10B sham pairs with replacement; m=1: sample B intact sham batches with replacement. For each sampled unit use floor(U×roster length) on the next generator uniform, then the next uniform <.5 swaps T,U throughout that unit, otherwise keep; repeated units get independent swaps. Concatenate. Apply unmodified overheadState to all 10B pairs, recomputing **both** lower nearest-rank medians and the strict OR at original precision (p_am = exceeded fraction); on the same draw add 2.5 ms to T alone after orientation and grade again (q_am). m=2: sample 10B original plant pairs with replacement, one uniform per pair, no swap or shift; r_a = exceeded fraction.
+>
+> Select the first B with Σ_a max(p_a0,p_a1) ≤ .05. At this B require every q_a0, q_a1 and r_a ≥ .95. Report the full table; no such B or failed power → no C2 of record pending a new design and ruling, no larger-B rescue or redraw. Otherwise pin that B before requalification. These are per-screen planning targets only. Real C2 keeps T1–T7, unshifted pooled raw R1 once/arm, unread or exceeded final, no statistical repeat or interim look; B3 and K5 unchanged.
+
+- Implementation: `tools/layout-budget/b-rule.mjs` (sha256 `24f21133de7c69873cd0afba07210075a5171948eafc63f2d71dd88d48ca38d6` at this declaration) +
+  `tests/layout-budget-b-rule.test.ts` B1–B8; b-rule suite red: 8 of 8 (`wip/t8b-red` `af962fb`, every export a
+  throwing stub; `pnpm exec vitest run tests/layout-budget-b-rule.test.ts`). Wiring check on the old two-batch sham, an
+  input T8b excludes: B 30 p0 .1573 / .0358 / .0032, p1 0 / 0 / .0001 beside scientist-17's own .1583 / .0356 / .0040 and
+  0 / 0 / 0. The one reading: `pnpm -s exec node tools/layout-budget/b-rule.mjs .scratch/g4c/c2m/g8/t8-sham-10
+  .scratch/g4c/c2m/g8/t8-plant` → one JSON report, exit 0 = a B, 2 = none, run once; `t8-sham-10`'s log is never read
+  before it.
+- Rulings on scientist-17 (MAIN; `.scratch/agents/scientist-17.md`, validator 0 problems):
+  - S1 fail(low) accepted → the cause above; the frame-phase mechanism stays a lead, not identified (|D| to 19.4 ms, one
+    T of 44.3 ms): a later probe records intended phase, release, rAF start and mark together.
+  - S2 fail(high) accepted → T8b verbatim; no larger-B rescue, no redraw; no B or failed power → no C2 of record pending a
+    new design, told to the user.
+  - S3 fail(high) accepted → a sham-only null; the development C2's real pairs never enter sizing.
+  - S4 fail(med) accepted → BM6 stays the written raw OR, a selection-to-draw tripwire for a large positive median cost;
+    it bounds no presentation cost (g4.md BM6), and the +40 ms control never shows 1 pp resolved.
+  - S5 pass → T7's cap 4 stays; B 60 is the ceiling (≈ 5.5 h at 90 s a batch, 58 min headroom under the 7 h cap); no
+    ten-pair real batch is timed on the Mac yet, so step 9 starts only with that headroom checked against the chosen B.
+  - S6 fail(med) accepted → MAIN's step-6 reading amended: one `mds_stores` sample of 21.3 % fell inside the clean
+    gl2sheet zoom span (0 misses), so zero misses never show a burst absent; c2m's imbalance veto stays. The +40 ms applied
+    spans (c2i S7) are ruled met by the kept traces — 635 of 635 owned busy draws, frame begin → draw mark 39.858–41.791 ms
+    against 0.015–0.905 ms clean (scientist-17's `traces.mjs`, rerun by MAIN) — and the C2 control fails closed: a plant
+    that never landed leaves clean and busy equal and refuses dominance; `runArm` keeps dropping `applied`, no harness
+    change. Every planned leg read input → presented 51.382–77.376 ms at recognition and 50.415–77.976 ms at the final
+    update (`stall.mjs`, rerun): B2's criterion would fail there, so no B2 verdict on the Mac; carried to g4d's
+    `## Spike state`, g4c's host stays open.
