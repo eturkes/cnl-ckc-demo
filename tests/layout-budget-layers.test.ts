@@ -33,7 +33,7 @@ describe('g4i W3 on Linux (unchanged)', () => {
       unplantable: [],
     });
     expect(LAYER_FAULTS).toHaveLength(8);
-    expect(UNPLANTABLE.linux).toEqual({});
+    expect(UNPLANTABLE).toEqual({ linux: [], darwin: ['desynchronized'] });
   });
   it('names each miss: the clean fixture refused, the mismatch opened, a fault refused by another reading or never run', () => {
     expect(layerMisses(outcomes({ clean: 'endpoint: x' }), new Map(), 'linux', ARM).misses).toEqual(
@@ -66,7 +66,7 @@ describe('g4i W3 on Linux (unchanged)', () => {
 });
 
 describe('c2m M14 the unplantable desynchronized plant on macOS', () => {
-  it('the original grader refuses the M3 reading (the grader-change evidence)', () => {
+  it('the original grader refuses the Mac reading (the grader-change evidence)', () => {
     expect(
       layerMisses(outcomes({ desynchronized: 'opened' }), new Map(), 'linux', ARM).misses,
     ).toEqual(['desynchronized: opened']);

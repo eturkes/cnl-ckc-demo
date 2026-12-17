@@ -222,6 +222,14 @@ consultant-24 (`## Rulings`).
   amend → M12 (ambient first, clean dominant, T8 without `--n`, final-byte order). S8 amend → M1 b, M9, M12 step 6,
   Limits.
 
+## Red witnesses
+
+- `wip/c2m-red` `abbcbb2` (stubs: every new reader wrong, the CLI's old attempt projection, the original layer and
+  per-leg generator grading moved unchanged): `pnpm exec vitest run tests/layout-budget-{profile,input,layers,host-darwin,runner-darwin}.test.ts`
+  → 45 of 58 red — profile suite red: 14 of 15; input suite red: 7 of 10; layers suite red: 3 of 7;
+  host-darwin suite red: 11 of 13; runner-darwin suite red: 10 of 13. The 13 base-green cases keep an original behaviour (the original
+  texts, the Linux reads, the grader-change evidence) or fail closed on a stub; each takes Stryker credit.
+
 ## Limits
 
 - A Mac C2 speaks for this Mac's cadence at this load (scientist-14 S2): its own estimand, never pooled with ThinkPad

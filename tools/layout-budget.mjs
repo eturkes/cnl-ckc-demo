@@ -2547,7 +2547,7 @@ const layerControl = async (browser, vp) => {
     }
     try {
       outcomes.push(
-        Object.hasOwn(listed, fault)
+        listed.includes(fault)
           ? [
               fault,
               reading,

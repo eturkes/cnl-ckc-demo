@@ -15,12 +15,12 @@ export const LAYER_FAULTS = /** @type {[string, string | null][]} */ ([
 ]);
 
 /**
- * Faults a host's browser cannot plant, each with the context attribute the fixture requests: Chrome on macOS returns
- * no desynchronized WebGL2 context.
+ * Faults a host's browser cannot plant, each named after the context attribute the fixture requests: Chrome on macOS
+ * returns no desynchronized WebGL2 context.
  */
 export const UNPLANTABLE = /** @type {const} */ ({
-  linux: /** @type {Record<string, string>} */ ({}),
-  darwin: /** @type {Record<string, string>} */ ({ desynchronized: 'desynchronized' }),
+  linux: /** @type {readonly string[]} */ ([]),
+  darwin: /** @type {readonly string[]} */ (['desynchronized']),
 });
 
 /** A missing layer reads as a generation never drawn; a broken premise opens with its name. @param {string} reading @param {string | null} premise */
@@ -70,14 +70,12 @@ export const layerMisses = (outcomes, witnesses, platform, campaignArm) => {
     misses.push(`arm-mismatch: ${String(outcomes.get('arm-mismatch'))}`);
   for (const [fault, premise] of LAYER_FAULTS) {
     const reading = outcomes.get(fault);
-    const attribute = Object.hasOwn(listed, fault) ? listed[fault] : undefined;
-    if (attribute === undefined) {
+    if (!listed.includes(fault)) {
       if (!refusedAs(reading ?? '', premise)) misses.push(`${fault}: ${String(reading)}`);
-    } else if (reading === 'opened' && denied(witnesses.get(fault), attribute))
-      unplantable.push(fault);
+    } else if (reading === 'opened' && denied(witnesses.get(fault), fault)) unplantable.push(fault);
     else
       misses.push(
-        `${fault}: ${String(reading)} (unplantable here only when opened with ${attribute} requested true and returned false)`,
+        `${fault}: ${String(reading)} (unplantable here only when opened with ${fault} requested true and returned false)`,
       );
   }
   return { misses, unplantable };
