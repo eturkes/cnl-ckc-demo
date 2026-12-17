@@ -706,13 +706,17 @@ variant alike.
   batch T1–T6 landed as commit c2r5 (`## Byte batch`: symmetric bracket, `--overhead sham|plant`, BM6 over B pooled batches,
   `--overhead-only`, keep-traces of record, the named controls clause; red `wip/c2r5-red`), no teammate running. The
   user ruled the C2 host = the MacBook Air M3 (12-17, `Decisions`; question r3 `.scratch/g4c/c2r/ask-quiet-r3.json`, scientist-14
-  `.scratch/agents/scientist-14.md`, Mac probes `.scratch/g4c/c2r/mac/`). NEXT, in order: (1) unit c2m (row below):
-  feasibility on the Mac (repo at `~/Projects/cnl-ckc-demo` from a git bundle of the spike branch, install, `kb:build`,
-  playwright's pinned Chromium for mac-arm64, `--budget none`, a development C2) → contract `.agent/contracts/c2m.md` →
-  `consultant` + `scientist` before code → code red-first + Stryker → ci:gate → merge into the spike tree; (2) on the Mac: the
-  ambient probe (macOS form), `--calibrate`, per arm the sham and plant legs (`--c2 gl2,sigma,gl2sheet --arm gl2 --overhead
-  sham|plant --overhead-batches 2 --overhead-only`) → B (T8) + T7's cap; (3) B + the cap into `PLAN` + the contract, one
-  commit, ci:gate, merge into the spike tree; (4) on the Mac: the requalification (canvas, glref, glsheet) + three C0s on
+  `.scratch/agents/scientist-14.md`, Mac probes `.scratch/g4c/c2r/mac/`). NEXT, in order: (1) c2m landed `80c9893` (ci:gate run 50103481496 green, pushed; holding branch `wip/c2m` `7a80779` kept
+  as evidence); Linux `--budget none --no-admission` under `quiet-run.sh` rc 0 (clock + layers fired at 320 + 375, 8 faults
+  refused by name; an admitted run waits forever here: the 12-02 reference is legacy). chain-5 (`.scratch/g4c/c2m/mac-logs/chain5/`,
+  the scratch harness): no session reached the planned blocks — path refusals M15 pools (22 of 22 pass), two pan-lock
+  refusals (M16), session 2's BM6 `exceeded` on gl2sheet (+1.30 ms over 14.8 ms untraced; gl2, sigma −0.1 ms) → M12 step 7's
+  sham legs read tracing vs noise; a Mac C2 may stay inconclusive for gl2sheet (told to the user). Next: merge `main` into the
+  spike tree → re-bundle to the Mac clone (its scratch patch dropped) → M11's wrapper `.scratch/g4c/c2m/mac-run.sh` (copy to
+  the clone's `.scratch/c2m/`) + a macOS ambient probe (`darwinHost` 5 s windows → T7's reader `.scratch/g4c/c2r/ambient/t7.mjs`); (2) on the Mac, M12 in
+  order: ambient (T7's macOS form), `--calibrate`, `--budget none`, teardown read-back, a development C2 between two
+  `--calibrate` runs, per arm the sham and plant legs (`--overhead sham|plant --overhead-batches 2 --overhead-only`) → B (T8)
+  + T7's cap; (3) B + the cap into `PLAN` + the contract, one commit, ci:gate, merge into the spike tree; (4) on the Mac: the requalification (canvas, glref, glsheet) + three C0s on
   those bytes, `--calibrate`, the C2 of record (`--keep-traces`, `--until`). The ThinkPad pieces (`quiet-run.sh`
   `QUIET_PAUSE`, `.scratch/g4c/quiet-wait.mjs`, `.scratch/g4c/c2r/block1.sh`) stay as records. Scratch: the tripwire + retry loop (`.scratch/g4c/s7/run-c2*.sh`) retire; C2 attempts
   1–2 (`.scratch/g4c/c2rec/`), recalibrations 1–6 (`.scratch/g4c/s7/recal-*`), the A3 legs (`.scratch/g4c/c2r/a3/`) and the
@@ -728,7 +732,7 @@ variant alike.
   own unit before C2 grades: BM6 = the written OR; turbo-off mode lock; `--calibrate` = the Recalibration protocol with
   candidate + promotion; host-only slot replacement (≤ 4 per slot) with a post-close settle; per-attempt journal +
   checkpoint; typed terminal outcomes + sessions; R9 late main frames. `pnpm ci:gate c2r`.
-- [ ] c2m `kernel` C2 host port to the MacBook Air M3 (user ruling 12-17), a grader change in its own unit before C2 grades:
+- [x] 80c9893 c2m `kernel` C2 host port to the MacBook Air M3 (user ruling 12-17), a grader change in its own unit before C2 grades:
   g4.md E1 (headed on the macOS window server), E2 (Apple GPU through ANGLE Metal, no software path) and E5 (idle, the
   calibration closure, the throttle read and the process inventory on macOS) + the run wrapper, the Linux path kept;
   contract `.agent/contracts/c2m.md`, appraised by a `scientist` before any run. `pnpm ci:gate c2m`.

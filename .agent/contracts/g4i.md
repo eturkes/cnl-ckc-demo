@@ -31,6 +31,11 @@ detector), `tools/layout-budget.mjs` (premise checks, layer controls, the declar
   preserved buffer, offscreen transfer, z-order swapped, a label backing at half width → each
   `endpoint:` refusal naming its premise; else the run exits 3. `--budget none` runs the shared
   controls alone.
+  **Amended at c2m** (`.agent/contracts/c2m.md` M14, a grader change). The text above stays the Linux form. Chrome on
+  macOS returns no desynchronized WebGL2 context, so there the desynchronized fault reads `unplantable` iff its page
+  opened clean and the fixture's witness (`window.__budgetFixture`) reads `requested.desynchronized === true` and
+  `returned.desynchronized === false`; any other reading = the control did not fire. The claim names 7 refusals and
+  `1 unplantable (desynchronized)` — never 8 fired. On Linux a denied plant still fails.
 - **W2 retired as a timer**: a screencast samples frames and stamps capture time (scientist-5 G1/G2)
   ⇒ diagnostics for C0 alone.
 - **Moved to g4d's spike check** (scientist-4 Q2/Q3/Q5, built where a WebGL renderer first exists):
