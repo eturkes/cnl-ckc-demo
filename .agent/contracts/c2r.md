@@ -492,5 +492,10 @@ development runs; logs `legs.log`):
 - T6 Summary (`controlsLine`): `controls DID NOT ALL FIRE` when one did not fire; else `controls fired: <names>` and,
   for a C2 session, `; not run: <names>` — its controls (clock, layers, `path:<arm>`, the four-block `control C2`,
   `endpoint:<arm>`) never credited; elsewhere the names are the control claims recorded.
+- T8 B rule, declared before the sham runs: per arm, the sham's pooled pairs (≥ 2 batches) are the null; a bootstrap
+  (10,000 draws of n = 10 B pairs with replacement, seed 20261217) reads each arm's chance of `exceeded`, the three-arm
+  false stop = 1 − Π(1 − p); B = the smallest of 3, 5, 10, 15, 20 whose false stop ≤ 5 %, none → no C2 of record until MAIN
+  and a `scientist` rule. The plant must read `exceeded` on its own pooled pairs per arm, and its bootstrap at the chosen B
+  ≥ 95 %; else the proxy cannot see 2.5 ms and the same ruling applies. A planning figure, not an error-rate guarantee.
 - T7 Slot cap: 4 stays unless the re-probe under the user's quiet setting reads the miss rate 60–90 s after a pass ≥ ~0.2 or
   clustered; then 8, in this batch.
