@@ -28,6 +28,60 @@ export const overheadState = ({ traced, untraced }) => {
   return { state: median > 2 || median > 0.05 * base ? 'exceeded' : 'ok', median, untraced: base };
 };
 
+/**
+ * c2r T1 + T2: one BM6 measurement on side `T` or `U`.
+ *
+ * @param {'T' | 'U'} side
+ * @param {'real' | 'sham' | 'plant'} mode
+ * @param {{ trace(body: () => Promise<void>): Promise<unknown>, bracket(body: () => Promise<void>): Promise<unknown>,
+ *   measure(): Promise<number>, sleep(ms: number): Promise<void>, busy(ms: number): Promise<void>,
+ *   landed(): Promise<boolean> }} deps
+ * @param {{ hold?: number, settle?: number, plant?: number }} [options]
+ * @returns {Promise<{ proxy: number, landed: boolean | null }>}
+ */
+export const overheadStep = async (side, mode, deps, { hold = 300 } = {}) => {
+  let proxy = NaN;
+  if (side === 'T')
+    await deps.trace(async () => {
+      proxy = await deps.measure();
+      await deps.sleep(hold);
+    });
+  else proxy = await deps.measure();
+  return { proxy, landed: mode === 'plant' ? null : null };
+};
+
+/**
+ * c2r T3: the overhead slots in schedule order.
+ *
+ * @param {readonly string[]} arms
+ * @param {number} batches
+ * @returns {{ id: string, arm: string, batch: number }[]}
+ */
+export const overheadSlots = (arms, batches) => {
+  throw new Error(`overheadSlots(${String(arms.length)}, ${String(batches)}): not implemented`);
+};
+
+/**
+ * c2r T3: each arm's BM6 over its bound batches.
+ *
+ * @param {readonly { slot: string, values: unknown }[]} bound
+ * @param {readonly string[]} arms
+ * @param {{ batches: number, pairs: number }} plan
+ * @returns {Record<string, { state: 'ok' | 'exceeded' | 'unread', median: number | null, untraced: number | null,
+ *   pairs: number, reason: string | null }>}
+ */
+export const overheadPooled = (bound, arms, plan) => {
+  throw new Error(`overheadPooled(${String(bound.length)}, ${String(arms.length)}, ${String(plan.batches)}): not implemented`);
+};
+
+/**
+ * c2r T6: the run summary's controls clause.
+ *
+ * @param {{ failed: boolean, fired: readonly string[], expected?: readonly string[] | null }} controls
+ * @returns {string}
+ */
+export const controlsLine = ({ failed }) => `controls ${failed ? 'DID NOT ALL FIRE' : 'fired'}`;
+
 const CODES = new Set([
   'ok',
   'host-before',
