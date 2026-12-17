@@ -709,11 +709,12 @@ variant alike.
   `.scratch/agents/scientist-14.md`, Mac probes `.scratch/g4c/c2r/mac/`). NEXT, in order: (1) unit c2m (row below): contract `.agent/contracts/c2m.md` ruled on scientist-15 + consultant-24
   (`## Rulings`) + the advisor, M15 amended on the leg log (moves pool with rate). Code + MAIN's suites on holding branch
   `wip/c2m` (red witness `wip/c2m-red` `abbcbb2`: 45 of 58 cases red on stubs, 13 base-green owed Stryker credit; worktree
-  `.scratch/worktrees/c2m-red`); the Mac leg log still runs (`~/.cache/c2m/chain-5.sh` → `legs.jsonl`, `chain-5.done`) →
-  lock-leg spread ruled → full layout-budget suites + gate:fast → a `tester` blind suite on the Interface → Stryker over
-  profile/input/layers/host darwin/runner changes, survivors ruled by a non-author → inventory rows for the five new suites
-  → M13 docs (g4.md E1 E2 E5 Input, g4i W3, c2r R2–R4 R6 amended with originals; gate.md lane, firing.md row,
-  toolchain.md; claims:seed) → squash onto `main` → ci:gate c2m → a real Linux `--budget none` under `quiet-run.sh` →
+  `.scratch/worktrees/c2m-red`); done on `wip/c2m`: gate:fast, M13 docs + claims, red witnesses + inventory rows, tester-18's
+  blind suites merged + ruled (`## Rulings on tester-18`, `wt/tester-18` `156617d`, tester stopped). Next: Stryker again
+  with the blind suites (`.scratch/g4c/c2m/stryker/chain.sh`, first pass there: pure 400 killed / 54 survived, layers
+  105 / 12, host 115 / 27 + 46 no-coverage, runner 120 / 8) → survivors ruled by a non-author `consultant` →
+  `mnt5-stryker.md` `## c2m`; the Mac leg log still runs (`~/.cache/c2m/chain-5.sh` → `legs.jsonl`, `chain-5.done`) →
+  lock-leg spread ruled before the C2 of record → squash onto `main` → ci:gate c2m → a real Linux `--budget none` under `quiet-run.sh` →
   merge into the spike tree → re-bundle to the Mac clone (its scratch patch dropped); (2) on the Mac, M12 in
   order: ambient (T7's macOS form), `--calibrate`, `--budget none`, teardown read-back, a development C2 between two
   `--calibrate` runs, per arm the sham and plant legs (`--overhead sham|plant --overhead-batches 2 --overhead-only`) → B (T8)

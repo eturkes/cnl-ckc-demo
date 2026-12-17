@@ -73,10 +73,7 @@ export const layerMisses = (outcomes, witnesses, platform, campaignArm) => {
     if (!listed.includes(fault)) {
       if (!refusedAs(reading ?? '', premise)) misses.push(`${fault}: ${String(reading)}`);
     } else if (reading === 'opened' && denied(witnesses.get(fault), fault)) unplantable.push(fault);
-    else
-      misses.push(
-        `${fault}: ${String(reading)} (unplantable here only when opened with ${fault} requested true and returned false)`,
-      );
+    else misses.push(`${fault}: ${String(reading)}`);
   }
   return { misses, unplantable };
 };

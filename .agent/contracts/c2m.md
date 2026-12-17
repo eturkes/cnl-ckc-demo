@@ -222,6 +222,27 @@ consultant-24 (`## Rulings`).
   amend → M12 (ambient first, clean dominant, T8 without `--n`, final-byte order). S8 amend → M1 b, M9, M12 step 6,
   Limits.
 
+## Rulings on tester-18 (MAIN; blind suites `wt/tester-18` `4341374`, report `.scratch/agents/tester-18.md`)
+
+155 cases, 92 red on the stubs of `5b846a1`; on MAIN's implementation 21 failed, each ruled:
+- T7 ×7 (a missed unplantable fault's text): the contract leaves the miss text open → MAIN's appended note dropped, so a
+  miss reads `<fault>: <reading>` as every other fault's does.
+- T2 `livesIn(null, p)`: M9's unread-table rule now lives in `livesIn` (an unread table keeps the process alive), the
+  settle routing through it.
+- T8 the bounded `ps` read: M9's 5 s bound, `LC_ALL=C` and `TZ=UTC` now ride each injected `exec` call, so the suite
+  grades them (`Exec` gains its options).
+- T8 `f.cpus`: a harness defect in the blind suite (its fixture never returned the `cpus` spy) → fixed in the test.
+- T9 ×9 + T12 ×1: the fixture's reference `runs` were the candidate's reordered, which c2r's tester-17 ruling reads
+  `inconsistent: candidate` → the fixture keeps the candidate's order.
+- T9 ×2 (exactly ±5 %): a defect against E5's inclusive "within ±5 %" — admission's ratio form read 420 / 400 − 1 as
+  0.050000000000000044 → `|median − reference| ≤ 0.05 · reference`; these two cases red on the ratio form. The same form
+  in `recalibrate`'s held-out check → `.agent/deferred.md` row `recalibrate and referenceUsable refuse a held-out block
+  exactly 5 % off its candidate`.
+- T12 the unread-thermal BASE: c2r R3 reads an unread throttle element `unread` before any premise, and M8's "(else
+  `thermal`)" names a warm state → the case expects `unread`, the premise uncalled.
+- Scope the suites leave to MAIN's suites and M12's Mac runs (no callable seam): cap attribution in slots vs structural
+  preflights, journal wiring, the M1/M2 launch, M7's of-record mode check.
+
 ## Red witnesses
 
 - `wip/c2m-red` `abbcbb2` (stubs: every new reader wrong, the CLI's old attempt projection, the original layer and
@@ -229,6 +250,10 @@ consultant-24 (`## Rulings`).
   → 45 of 58 red — profile suite red: 14 of 15; input suite red: 7 of 10; layers suite red: 3 of 7;
   host-darwin suite red: 11 of 13; runner-darwin suite red: 10 of 13. The 13 base-green cases keep an original behaviour (the original
   texts, the Linux reads, the grader-change evidence) or fail closed on a stub; each takes Stryker credit.
+- `wt/tester-18` `156617d` (the stubs of `5b846a1` + tester-18's stub exports), the blind suites as merged after the rulings
+  above: `pnpm exec vitest run tests/layout-budget-{profile,input,layers,host-darwin,runner-darwin}.blind.test.ts` → 90 of
+  155 red — blind profile red: 40 of 60; blind input red: 11 of 19; blind layers red: 4 of 11;
+  blind host-darwin red: 18 of 25; blind runner-darwin red: 17 of 40.
 
 ## Limits
 

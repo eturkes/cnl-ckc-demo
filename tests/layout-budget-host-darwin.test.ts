@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -8,6 +9,7 @@ import {
   darwinHost,
   hostDeps,
   linuxHost,
+  procTable,
 } from '../tools/layout-budget/host.mjs';
 import { canonical } from '../tools/layout-budget/runner.mjs';
 
@@ -300,5 +302,27 @@ describe('c2m M8 a C2 before-check waits out a warm host', () => {
     expect(canonical(host.closure(host.telemetry()))).toBe(
       canonical(fake().host.closure(fake().host.telemetry())),
     );
+  });
+});
+
+describe('c2m M9 the Linux process table read off /proc', () => {
+  it('holds this process under its parent, alive, and a child whose name carries ") " under this process', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'c2m-proc-'));
+    const name = join(dir, 'x) y');
+    symlinkSync('/bin/sleep', name);
+    const child = spawn(name, ['30'], { stdio: 'ignore' });
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      const table = procTable();
+      expect(table).not.toBeNull();
+      const me = table?.get(process.pid);
+      expect(me).toMatchObject({ ppid: process.ppid, zombie: false });
+      expect(me?.start).toMatch(/^\d+$/u);
+      const row = table?.get(child.pid ?? -1);
+      expect(row).toMatchObject({ ppid: process.pid, zombie: false });
+      expect(row?.start).toMatch(/^\d+$/u);
+    } finally {
+      child.kill('SIGKILL');
+    }
   });
 });

@@ -290,6 +290,12 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   missing-commit traces each seen red — while the g4c suite's synthetic reporters and `trace-200-trimmed.json` gain the
   stage and flow events real traces hold, every assertion unchanged; a census over the kept traces names each newly
   refused draw. `pri` med.
+- **`recalibrate` and `referenceUsable` refuse a held-out block exactly 5 % off its candidate** —
+  `tools/layout-budget/runner.mjs` reads the held-out drift as `heldOut.median / candidate.median − 1` against `≤ 0.05`, and
+  that ratio reads 420 / 400 − 1 as 0.050000000000000044, so the inclusive bound c2r R3 states ("within ±5 % of it")
+  refuses its own edge; admission's same form was fixed at c2m on tester-18's red (`.agent/contracts/c2m.md` `## Rulings on
+  tester-18`). Accept: a held-out block at exactly ±5 % promotes and `referenceUsable` admits the record it writes, each
+  seen red on the ratio form, and 5.01 % still misses. `pri` low.
 
 ## Index — one line per `high` + `med` row
 

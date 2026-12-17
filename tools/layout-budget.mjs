@@ -1731,7 +1731,7 @@ const settle = async (tree) => {
   /** @param {{ pid: number, start: string }[]} list */
   const living = (list) => {
     const table = host.table();
-    return table === null ? list : list.filter((p) => livesIn(table, p));
+    return list.filter((p) => livesIn(table, p));
   };
   let left = living(tree);
   while (left.length > 0 && performance.now() - t0 < SETTLE.cap) {

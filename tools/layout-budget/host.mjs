@@ -271,7 +271,8 @@ export const admission = async ({
   const { median } = measure();
   if (!Number.isFinite(median)) return refuse('unread', 'calibration unread');
   const drift = median / ref.value.median - 1;
-  if (Math.abs(drift) > CALIBRATION_TOLERANCE)
+  // Within ±5 % inclusive: the ratio form reads 420 / 400 − 1 as 0.050000000000000044 and refused the bound itself.
+  if (Math.abs(median - ref.value.median) > CALIBRATION_TOLERANCE * ref.value.median)
     return refuse(
       'calibration',
       `calibration ${median.toFixed(1)} ms is ${pct(drift)} off ${ref.value.median.toFixed(1)} ms`,
@@ -503,15 +504,12 @@ export const linuxHost = (sys = SYS) => ({
 });
 
 /** A bounded child's stdout, its exit status and pid (c2m M9: the `ps` child leaves its own row out). */
-/** @typedef {(cmd: string, args: string[]) => { status: number | null, stdout: string, pid: number }} Exec */
+/** @typedef {{ timeout: number, env: Record<string, string | undefined> }} ExecOptions */
+/** @typedef {(cmd: string, args: string[], options: ExecOptions) => { status: number | null, stdout: string, pid: number }} Exec */
 
 /** @type {Exec} */
-const execBounded = (cmd, args) => {
-  const r = spawnSync(cmd, args, {
-    encoding: 'utf8',
-    timeout: 5000,
-    env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' },
-  });
+const execBounded = (cmd, args, { timeout, env }) => {
+  const r = spawnSync(cmd, args, { encoding: 'utf8', timeout, env });
   return {
     status: r.status,
     stdout: typeof r.stdout === 'string' ? r.stdout : '',
@@ -547,9 +545,11 @@ export const darwinHost = ({
     };
   },
 } = {}) => {
+  /** c2m M9: every read bounded at 5 s, in the C locale and UTC. @returns {ExecOptions} */
+  const bounded = () => ({ timeout: 5000, env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' } });
   /** @param {string} cmd @param {string[]} args */
   const out = (cmd, args) => {
-    const r = exec(cmd, args);
+    const r = exec(cmd, args, bounded());
     return r.status === 0 ? r.stdout : '';
   };
   /** @returns {DarwinTelemetry} */
@@ -613,7 +613,7 @@ export const darwinHost = ({
       };
     },
     table: () => {
-      const r = exec('ps', ['-axo', 'pid=,ppid=,stat=,lstart=']);
+      const r = exec('ps', ['-axo', 'pid=,ppid=,stat=,lstart='], bounded());
       return r.status === 0 ? parseProcessTable(r.stdout, r.pid) : null;
     },
     premise: ({ closure: c, throttle }) => {

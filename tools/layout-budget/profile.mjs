@@ -238,12 +238,14 @@ export const descendantsOf = (table, root) => {
 };
 
 /**
- * M9: a captured process lives while a row holds its pid and start and is no zombie, whatever its parent now.
+ * M9: a captured process lives while a row holds its pid and start and is no zombie, whatever its parent now; an
+ * unread table (null) keeps it alive for that poll, never quiet.
  *
- * @param {ProcessTable} table
+ * @param {ProcessTable | null} table
  * @param {{ pid: number, start: string }} p
  */
 export const livesIn = (table, p) => {
+  if (table === null) return true;
   const row = table.get(p.pid);
   return row !== undefined && !row.zombie && row.start === p.start;
 };

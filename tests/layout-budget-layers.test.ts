@@ -80,8 +80,6 @@ describe('c2m M14 the unplantable desynchronized plant on macOS', () => {
     });
   });
   it('fails closed on every other reading of the listed fault', () => {
-    const note =
-      ' (unplantable here only when opened with desynchronized requested true and returned false)';
     const cases: [string, unknown][] = [
       ['opened', null],
       ['opened', { requested: { desynchronized: false }, returned: { desynchronized: false } }],
@@ -98,7 +96,7 @@ describe('c2m M14 the unplantable desynchronized plant on macOS', () => {
         layerMisses(outcomes({ desynchronized: reading }), witnessed(w), 'darwin', ARM),
         JSON.stringify([reading, w]),
       ).toEqual({
-        misses: [`desynchronized: ${reading}${note}`],
+        misses: [`desynchronized: ${reading}`],
         unplantable: [],
       });
   });
