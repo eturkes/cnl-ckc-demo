@@ -124,16 +124,19 @@ consultant-24 (`## Rulings`).
   path; never a claim that no desynchronized context arises elsewhere.
 - M15 Generator on macOS (g4.md Input; scientist-2 r5 E3): scope = the zoom runs of C2's `path:<arm>` preflights on
   darwin, nothing else — the lock, every pan, B1–B4 and `--pilot` keep the per-leg form. Per zoom run and direction (its
-  pinch-out legs, its pinch-in legs), never across runs, attempts, arms or directions, the rate bar reads the pool:
-  `1000 · Σ (ticks − 1) / Σ span_ms` over each leg's own tick span ≥ `0.9 · 2000 / T`. Every leg keeps ≥ 2 distinct ticks,
-  a finite positive rate, max gap ≤ 2T, moves ≥ 90 % and span ≥ 90 % of the lock's. The witness keeps each leg's ticks,
+  pinch-out legs, its pinch-in legs), never across runs, attempts, arms or directions, the rate and move-count bars read
+  the pool: rate `Σ (ticks − 1) / Σ ((ticks − 1) / rate)` over each leg's own tick span ≥ `0.9 · 2000 / T`, moves `Σ moves ≥
+  0.9 · Σ locked moves` — a macOS generator that drops ticks moves the gesture as far in the same span, so a slow leg is
+  short of both (legs1 `path:sigma` late run, leg 4: 57 of 64 moves over 527 ms, 106.2 ticks/s). Every leg keeps ≥ 2
+  distinct ticks, a finite positive rate, max gap ≤ 2T and span ≥ 90 % of the lock's. The witness keeps each leg's ticks,
   span, rate and per-leg verdict beside each pool's. Lost guarantee: one leg of a direction may run under 90 % of nominal
   while its pool holds (`[87.5, 120 × 5]` → 113.0 passes); the per-leg stall guard stays. If M12's recorded legs show a
-  sustained shortfall rather than spread, MAIN rules again before the C2 of record. Pending before its code (advisor): the
-  under-rate legs never reached the kept moves + span bars (the rate bar refuses first), and the lock's pinch legs keep the
-  per-leg rate, where a refusal is terminal `refused`, final for its experiment. Eight development sessions on the scratch
-  harness log every window (`.scratch/g4c/c2m/legs.jsonl`): moves + span against the lock on each under-rate leg, each
-  direction's pool on the refused runs, the lock legs' own rate spread. M15 is ruled again on them.
+  sustained shortfall rather than spread, MAIN rules again before the C2 of record. Measured (advisor: the under-rate legs
+  never reached the kept bars): eight development sessions on the scratch harness log every window (Mac
+  `~/.cache/c2m/legs.jsonl`); the first 96 pinch legs (8 zoom runs) held every span within 2 % of the lock's and every max
+  gap ≤ 18.5 ms, and their slow legs fell short of moves in step with rate (106.2 ticks/s ↔ 57 of 64 moves, 108.2 ↔ 54 of
+  60), so the moves bar pools with the rate. The lock's pinch legs keep the per-leg rate, where a refusal is terminal
+  `refused`, final for its experiment: the lock-leg rate spread from the full log is ruled before the C2 of record.
 - M12 Validation on the Mac, in order, each step's record under `.scratch/g4c/c2m/` (scientist-14 S2 + S3, S7, C9):
   1. the landed code on the Mac clone (spike tree merged, bundle, `pnpm install --frozen-lockfile`, `pnpm kb:build`);
      the pinned launch's `SystemInfo` record kept;
@@ -160,19 +163,21 @@ consultant-24 (`## Rulings`).
 
 - `tools/layout-budget/profile.mjs` (pure): `profileOf(platform, arch)`; `parsePowerSource(text)`;
   `parseLowPowerMode(text)`; `parseThermal(text)`; `parseProcessTable(text, exclude)`; `idleBetween(a, b)` over
-  `os.cpus()`-shaped arrays; `gpuProblems(gpu, platform)` over `SystemInfo.getInfo`'s `gpu`; `gpuChange(a, b)` over two
-  records; `descendantsOf(table, root, before)`; `livesIn(table, process)`; `UNPLANTABLE`; `layerMisses(outcomes,
-  witnesses, platform, campaignArm)` (LAYER_FAULTS moves here); `generatorFault(w, period)` (moved, unchanged);
-  `poolFault(legs, period)`; `inputFault(windows, expected, period, { pool })` — the per-run input grading `intervalsOf`
-  throws on (legs sharing one locked record = one direction), `pool` set by the CLI for a darwin C2 `path:<arm>` zoom run
-  alone; `attemptOf(batch)` — the BatchRecord → Attempt projection `classify` and the journal row share (darwin `modes:
-  null` kept; Linux `[]` when no ticker ran).
-- `tools/layout-budget/host.mjs`: `linuxHost(sys)` + `darwinHost({ exec, cpus, now })` → `{ platform, shares(ms),
-  telemetry(), closure(telemetry), contention(), table(), premise?(base) }`; `admission({ host, … })`;
+  `os.cpus()`-shaped arrays; `gpuRecord(gpu)` + `gpuProblems(gpu, platform)` over `SystemInfo.getInfo`'s `gpu`;
+  `gpuChange(a, b)` over two records; `descendantsOf(table, root)`; `livesIn(table, process)`.
+- `tools/layout-budget/input.mjs` (pure): `generatorFault(w, period, { rate })` (moved; `rate: false` leaves its rate bar
+  to a pool); `legFault(w, want, period, i, { pooled })` — one leg in `intervalsOf`'s order and texts, `pooled` leaving
+  the rate and moves bars to `poolsFault(windows, expected, period)` (legs sharing one locked record = one direction), run
+  after the legs; `inputPolicy({ platform, c2, scenario })` → `pooled` for a darwin C2 zoom run alone.
+- `tools/layout-budget/layers.mjs` (pure): `LAYER_FAULTS` + `refusedAs` (moved); `UNPLANTABLE`; `layerMisses(outcomes,
+  witnesses, platform, campaignArm)` → `{ misses, unplantable }`.
+- `tools/layout-budget/host.mjs`: `linuxHost(sys)` + `darwinHost({ exec, cpus, load, host, wait, every })` → `{ platform,
+  shares(ms), telemetry(), closure(telemetry), pressure(telemetry), pressureText(telemetry), contention(), table(),
+  premise? }`; `procTable()` (Linux); `admission({ host, … })` (default `linuxHost(sys)`);
   `awaitAdmission(deadline, log, check, { hostOnly })` (`idleOnly` renamed: it waits on `idle` and `thermal`);
-  `hostDeps(dir, host)`.
-- `tools/layout-budget/runner.mjs`: `attemptClass(attempt, { …slot, platform })`; `sessionEnd` (RESTARTABLE gains
-  `before-thermal-deadline`); `recalibrate(deps)` with `deps.premise`; `referenceUsable`.
+  `hostDeps(dir, sys, host)`.
+- `tools/layout-budget/runner.mjs`: `attemptOf(batch)`; `attemptClass(attempt, { …slot, platform })`; `sessionEnd`
+  (RESTARTABLE gains `before-thermal-deadline`); `recalibrate(deps)` with `deps.premise`; `referenceUsable`.
 
 ## Accept
 
