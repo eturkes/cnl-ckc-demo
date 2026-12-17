@@ -1781,6 +1781,13 @@ c2r A3 (any open stage, `c2r.md` `## A3`), consultant-23 (`.scratch/agents/consu
 killed, 3 timeouts, 1 survived — W002 `Date.now() >= deadline` → `>` (`host.mjs:320`): specified (R5: a check ending exactly
 on the deadline is the last) → the fake-clock case "stops at the deadline itself"; final: 19 killed, 3 timeouts.
 
+c2r byte batch (`c2r.md` T1–T6): `STRYKER_SUITE='tests/layout-budget-runner*.test.ts'
+STRYKER_MUTATE=tools/layout-budget/runner.mjs:31-163,tools/layout-budget/runner.mjs:523-534` (`overheadStep`, `overheadSlots`,
+`overheadPooled`, `controlsLine`, `parsePlant`): 202 killed, 5 survived, 2 timeouts; the four survivors on the refusal
+messages of `overheadStep` and `overheadSlots` → message cases (T2, T3); final: 206 killed, 2 timeouts (`overheadSlots`'
+loop counters decremented, an endless loop), 1 survived — R061 at its new site `runner.mjs:529:31` (was `396:31`): capture
+2 stays mandatory in the widened regex, so consultant-21's equivalence reading holds.
+
 | id | site | mutator | replacement | status | reading |
 | --- | --- | --- | --- | --- | --- |
 | R009 | `runner.mjs:54:79` | StringLiteral | `""` | NoCoverage | equivalent: The `named` fallback is unreachable: null is barred before its calls and all typed non-null failures are in FAILURES. |

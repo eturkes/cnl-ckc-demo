@@ -28,6 +28,139 @@ export const overheadState = ({ traced, untraced }) => {
   return { state: median > 2 || median > 0.05 * base ? 'exceeded' : 'ok', median, untraced: base };
 };
 
+const SIDES = new Set(['T', 'U']);
+const MODES = new Set(['real', 'sham', 'plant']);
+
+/**
+ * c2r T1 + T2: one BM6 measurement on side `T` or `U`. Both sides run one bracket — `bracket(body)` = the clock marks
+ * around `body` — around the measure and a `hold`, then a `settle`; on the T side of a `real` run that bracket runs
+ * inside `trace`, its flush included, so the trace and its flush are the T side's only extra. `sham` traces neither side;
+ * `plant` = `sham` with a busy draw armed for the T side's measurement, its witness read once it is disarmed.
+ *
+ * @param {'T' | 'U'} side
+ * @param {'real' | 'sham' | 'plant'} mode
+ * @param {{ trace(body: () => Promise<void>): Promise<unknown>, bracket(body: () => Promise<void>): Promise<unknown>,
+ *   measure(): Promise<number>, sleep(ms: number): Promise<void>, busy(ms: number): Promise<void>,
+ *   landed(): Promise<boolean> }} deps
+ * @param {{ hold?: number, settle?: number, plant?: number }} [options]
+ * @returns {Promise<{ proxy: number, landed: boolean | null }>}
+ */
+export const overheadStep = async (
+  side,
+  mode,
+  deps,
+  { hold = 300, settle = 500, plant = 2.5 } = {},
+) => {
+  if (!SIDES.has(side)) throw new TypeError(`side ${String(side)} is neither T nor U`);
+  if (!MODES.has(mode))
+    throw new TypeError(`overhead mode ${String(mode)} is not real, sham or plant`);
+  const planted = mode === 'plant' && side === 'T';
+  let proxy = NaN;
+  const body = async () => {
+    proxy = await deps.measure();
+    await deps.sleep(hold);
+  };
+  if (planted) await deps.busy(plant);
+  try {
+    await (mode === 'real' && side === 'T' ? deps.trace(body) : deps.bracket(body));
+  } finally {
+    if (planted) await deps.busy(0);
+  }
+  const landed = planted ? await deps.landed() : null;
+  await deps.sleep(settle);
+  return { proxy, landed };
+};
+
+/**
+ * c2r T3: the overhead slots in schedule order — round b holds every arm once, rotated left by b − 1.
+ *
+ * @param {readonly string[]} arms
+ * @param {number} batches
+ * @returns {{ id: string, arm: string, batch: number }[]}
+ */
+export const overheadSlots = (arms, batches) => {
+  if (arms.length === 0 || new Set(arms).size !== arms.length)
+    throw new RangeError(`arms ${JSON.stringify(arms)}: none, or one twice`);
+  if (!Number.isInteger(batches) || batches < 1)
+    throw new RangeError(`batches ${String(batches)} is no count`);
+  /** @type {{ id: string, arm: string, batch: number }[]} */
+  const slots = [];
+  for (let b = 1; b <= batches; b++)
+    for (let i = 0; i < arms.length; i++) {
+      const arm = /** @type {string} */ (arms[(i + b - 1) % arms.length]);
+      slots.push({ id: `overhead:${arm}:${String(b)}`, arm, batch: b });
+    }
+  return slots;
+};
+
+/**
+ * @typedef {{ state: 'ok' | 'exceeded' | 'unread', median: number | null, untraced: number | null, pairs: number,
+ *   reason: string | null }} PooledRead
+ */
+
+/**
+ * c2r T3: each arm's BM6 over its bound batches, read once all bind: the payloads (journal order) must name the
+ * schedule exactly, each holding one unit whose selection carries `pairs` traced and untraced values; each arm's pairs
+ * concatenated in batch order go through `overheadState` once.
+ *
+ * @param {readonly { slot: string, values: unknown }[]} bound
+ * @param {readonly string[]} arms
+ * @param {{ batches: number, pairs: number }} plan
+ * @returns {Record<string, PooledRead>}
+ */
+export const overheadPooled = (bound, arms, { batches, pairs }) => {
+  const schedule = overheadSlots(arms, batches);
+  /** @param {string} reason @returns {PooledRead} */
+  const unread = (reason) => ({ state: 'unread', median: null, untraced: null, pairs: 0, reason });
+  /** @param {(arm: string) => PooledRead} read */
+  const each = (read) => {
+    /** @type {Record<string, PooledRead>} */
+    const out = {};
+    for (const arm of arms) out[arm] = read(arm);
+    return out;
+  };
+  const ids = bound.map((b) => b.slot);
+  const want = schedule.map((s) => s.id);
+  if (new Set(ids).size !== ids.length) return each(() => unread('a batch bound twice'));
+  if (ids.some((id) => !want.includes(id)))
+    return each(() => unread('a batch outside the schedule'));
+  if (want.some((id) => !ids.includes(id))) return each(() => unread('a batch missing'));
+  if (ids.some((id, i) => id !== want[i])) return each(() => unread('batches out of order'));
+  /** @param {unknown} v @returns {v is number[]} */
+  const list = (v) => Array.isArray(v) && v.length === pairs;
+  return each((arm) => {
+    /** @type {number[]} */
+    const traced = [];
+    /** @type {number[]} */
+    const untraced = [];
+    for (const b of bound) {
+      if (b.slot.split(':')[1] !== arm) continue;
+      const values = b.values;
+      const unit =
+        Array.isArray(values) && values.length === 1 ? /** @type {unknown} */ (values[0]) : null;
+      const selection = isObject(unit) && isObject(unit.selection) ? unit.selection : null;
+      if (selection === null || !list(selection.traced) || !list(selection.untraced))
+        return unread(`batch ${b.slot} holds no ${String(pairs)}-pair selection`);
+      traced.push(...selection.traced);
+      untraced.push(...selection.untraced);
+    }
+    return { ...overheadState({ traced, untraced }), pairs: traced.length, reason: null };
+  });
+};
+
+/**
+ * c2r T6: the run summary's controls clause — the controls that fired by name and, where a C2 session states which it
+ * owes, those it never ran.
+ *
+ * @param {{ failed: boolean, fired: readonly string[], expected?: readonly string[] | null }} controls
+ * @returns {string}
+ */
+export const controlsLine = ({ failed, fired, expected = null }) => {
+  if (failed) return 'controls DID NOT ALL FIRE';
+  const unrun = expected === null ? [] : expected.filter((e) => !fired.includes(e));
+  return `controls fired: ${fired.length === 0 ? 'none' : fired.join(', ')}${unrun.length === 0 ? '' : `; not run: ${unrun.join(', ')}`}`;
+};
+
 const CODES = new Set([
   'ok',
   'host-before',
@@ -390,7 +523,7 @@ export const calibrationLaunch = (attempts, cause) => {
 export const parsePlant = (text) => {
   if (text === undefined || text === '') return null;
   const m =
-    /^(lock|overhead:[a-z0-9-]+|control:[1-9]\d*|planned:[1-9]\d*):([1-9]\d*)(:refused)?$/u.exec(
+    /^(lock|overhead:[a-z0-9-]+:[1-9]\d*|overhead:[a-z0-9-]+|control:[1-9]\d*|planned:[1-9]\d*):([1-9]\d*)(:refused)?$/u.exec(
       text,
     );
   if (m?.[1] === undefined || m[2] === undefined)

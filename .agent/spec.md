@@ -288,6 +288,12 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   claim `inconclusive: overhead` in the campaign too, which kept its claims before.
 - **A host reference needs its passing Recalibration record** (c2r R3, a pin edit): a reference without one reads `no host
   reference` for B1–B4, `--pilot` and C2, so each host runs one `--calibrate` before its next admitted run.
+- **C2 reads BM6 over pooled batches, both sides of a pair bracketed alike** (c2r T1–T5, scientist-13 R1 + R3, a grader
+  change under the pin-edit ruling): each overhead pair runs one bracket on both sides — clock marks, the measure, a 300 ms
+  hold, a 500 ms settle — the traced side inside its trace; C2 reads each arm's BM6 once over B sealed 10-pair batches,
+  each its own admitted slot in rotated arm order, B fixed from a sham A/A before the C2 of record; the C2 of record runs
+  `--keep-traces`, which its manifest binds. The one-batch reading it replaces stopped A3's void leg on one sigma pair
+  (+5.40 ms on 25.3 ms untraced); B3's campaign keeps its one batch of 10.
 - **A frame reporter swapped with any one open pipeline stage repairs; any other enclosing slice refuses** (c2r A3, a
   grader change under the pin-edit ruling): Chrome's export swaps ends with whichever stage is open as the reporter
   begins — the second stage too, each repaired end a viz frame display. T016 (an unrelated enclosing slice read as no
@@ -687,17 +693,18 @@ variant alike.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md` (resume body: "Continue the
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
   `pnpm ci:gate <unit>` decides a unit. Spike tree = `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u`, `main` merged at
-  `378d5a4`, clean); C0 of record passed six of six for sigma r2, gl2 r6, gl2sheet r6 (`g4d.md` `## Spike state`), voided for
+  `30f7fba`, clean); C0 of record passed six of six for sigma r2, gl2 r6, gl2sheet r6 (`g4d.md` `## Spike state`), voided for
   C2 by the byte rule once the harness changes. NOW: unit c2r (row below, contract `.agent/contracts/c2r.md`): code, suites,
-  Stryker (A2) and the R9a repair landed (`d4a7e91`, `d9e73ce`); A3 ran and holds (`## A3`, records `f7120c1`, ci:gate green
-  run 49584405689); every working-tree change is committed, no snapshot branch, no teammate running (scientist-13 harvested;
-  its report + scripts in `.scratch/agents/scientist-13*`). Paused by the user at the quiet-host question. NEXT, in order:
-  (1) ask the user again, reformulated, which desktop browsers outside the run the wrapper may freeze during turbo-off
-  blocks (the probe's add-back estimate: 3 % of windows miss without both, 13 % / 22 % without one) and when those blocks may
-  run — their first answer paused the session; (2) the byte batch of `c2r.md` `## Rulings on scientist-13`: the symmetric
-  overhead bracket, the sham + plant knobs, `--keep-traces` in the manifest, the summary line, red-first; (3) under the
-  chosen setting: the ambient probe again, then the sham + plant legs → B and the cap; (4) the BM6 batches + contract +
-  `Decisions` entry, one commit, ci:gate, merge into the spike tree; (5) the requalification (canvas, glref, glsheet) + three
+  Stryker (A2) and the R9a repair landed (`d4a7e91`, `d9e73ce`); A3 ran and holds (`## A3`, records `f7120c1`); the byte
+  batch T1–T6 landed as commit c2r5 (`## Byte batch`: symmetric bracket, `--overhead sham|plant`, BM6 over B pooled batches,
+  `--overhead-only`, keep-traces of record, the named controls clause; red `wip/c2r5-red`), no teammate running. The
+  quiet-host question was asked again 12-17 (`.scratch/g4c/c2r/ask-quiet-r2.json`: pause Chrome's processes and/or the Neo
+  service; block hours); the wrapper's opt-in `QUIET_PAUSE=chrome,neo` is ready in `.scratch/g4c/quiet-run.sh`. NEXT, in
+  order: (1) the user's answer → the setting; (2) under it: the ambient probe again (`.scratch/g4c/c2r/ambient/ambient.mjs`,
+  30 min), then per arm the sham and plant legs (`--c2 gl2,sigma,gl2sheet --arm gl2 --overhead sham|plant
+  --overhead-batches 2 --overhead-only`, admitted, turbo off) → B from the sham's null spread (the plant must read
+  `exceeded`) and T7's cap; (3) B + the cap into `PLAN` + the contract, one commit, ci:gate, merge into the spike tree;
+  (4) the requalification (canvas, glref, glsheet) + three
   C0s on those bytes, `--calibrate` under `QUIET_NOTURBO=1`, the C2 of record (`QUIET_CAP=30000`, `--until` = the wrapper's
   hard stop − 10 min, `--keep-traces`). Scratch: the tripwire + retry loop (`.scratch/g4c/s7/run-c2*.sh`) retire; C2 attempts
   1–2 (`.scratch/g4c/c2rec/`), recalibrations 1–6 (`.scratch/g4c/s7/recal-*`), the A3 legs (`.scratch/g4c/c2r/a3/`) and the
