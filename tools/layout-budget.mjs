@@ -36,7 +36,11 @@ import {
   atomicWrite,
   attemptClass,
   calibrationLaunch,
+  controlsLine,
+  overheadPooled,
+  overheadSlots,
   overheadState,
+  overheadStep,
   parsePlant,
   recalibrate,
   sessionEnd,
@@ -134,6 +138,8 @@ const PLAN = {
   controls: 10,
   pilotPairs: 6,
   overheadPairs: 10,
+  /** C2's BM6 batches per arm (c2r T3), each one admitted slot of `overheadPairs` pairs. */
+  overheadBatches: 10,
   c2Blocks: BLOCKS,
   c2Controls: 4,
 };
@@ -237,6 +243,11 @@ const develop = value('--n') !== undefined;
 const n = (/** @type {number} */ planned) => (develop ? Number(value('--n')) : planned);
 const noAdmission = flag('--no-admission');
 const keepTraces = flag('--keep-traces');
+/** c2r T2: BM6's mode — `sham` traces neither side, `plant` adds 2.5 ms to the T side's draws; both development. */
+const overheadMode = /** @type {'real' | 'sham' | 'plant'} */ (value('--overhead') ?? 'real');
+/** c2r T3 + T4: development overrides of the BM6 batch count, and a session that stops after BM6. */
+const overheadBatchesArg = value('--overhead-batches');
+const overheadOnly = flag('--overhead-only');
 const out =
   value('--out') ??
   join(ROOT, '.scratch/g4c/budget', new Date().toISOString().replace(/[:.]/gu, '-'));
@@ -257,8 +268,21 @@ const plant = (() => {
   }
 })();
 if (plant !== null && !flag('--c2')) fatal('LAYOUT_BUDGET_PLANT plants into a --c2 slot alone');
-/** A development run (a smaller n, admission skipped, a plant): never a run of record. */
-const development = develop || noAdmission || plant !== null;
+if (!['real', 'sham', 'plant'].includes(overheadMode))
+  fatal(`--overhead ${overheadMode} is not real, sham or plant`);
+const overheadBatches =
+  overheadBatchesArg === undefined ? PLAN.overheadBatches : Number(overheadBatchesArg);
+if (!(Number.isInteger(overheadBatches) && overheadBatches >= 1))
+  fatal(`--overhead-batches ${String(overheadBatchesArg)} is no count`);
+if (overheadOnly && !flag('--c2')) fatal('--overhead-only stops a --c2 session alone');
+/** A development run (a smaller n, admission skipped, a plant, a BM6 diagnostic): never a run of record. */
+const development =
+  develop ||
+  noAdmission ||
+  plant !== null ||
+  overheadMode !== 'real' ||
+  overheadBatchesArg !== undefined ||
+  overheadOnly;
 for (const b of budgets) if (!['B1', 'B2', 'B3', 'B4'].includes(b)) fatal(`unknown budget ${b}`);
 for (const vp of viewports) {
   if (!(vp in VIEWPORTS)) fatal(`unknown viewport ${String(vp)}`);
@@ -500,6 +524,19 @@ const clockMark = (page, name, delay = 0) =>
   }, /** @type {[string, number]} */ ([name, delay]));
 
 /**
+ * The two clock-map anchors around `run`: a traced trial's, and BM6's untraced side's (c2r T1).
+ *
+ * @param {Page} page
+ * @param {() => Promise<void>} run
+ * @param {number} [delay] the clock control's pause inside the closing anchor (ms)
+ */
+const clockBracket = async (page, run, delay = 0) => {
+  await clockMark(page, CLOCK_MAP[0]);
+  await run();
+  await clockMark(page, CLOCK_MAP[1], delay);
+};
+
+/**
  * A traced trial (P3, P4): the two clock-map anchors open and close it, and a capture that lost
  * data refuses rather than reading as frames never presented.
  *
@@ -524,9 +561,7 @@ const traced = async (cdp, page, run, delay = 0) => {
     transferMode: 'ReportEvents',
   });
   try {
-    await clockMark(page, CLOCK_MAP[0]);
-    await run();
-    await clockMark(page, CLOCK_MAP[1], delay);
+    await clockBracket(page, run, delay);
   } finally {
     await cdp.send('Tracing.end');
     await complete;
@@ -1520,14 +1555,16 @@ const pilotSelection = async (browser, vp, arm, schedule, { control = {}, timeou
 /**
  * BM6: tracing's own cost. Alternating pairs of the opioid-therapy selection at the fit, traced and
  * untraced, timed in the page alone (`pointerup` → the focus generation's draw mark), then the same
- * for one pan leg's draw cadence.
+ * for one pan leg's draw cadence. Each side runs one bracket and one settle (c2r T1, `overheadStep`);
+ * `sham` and `plant` are T2's development diagnostics.
  *
  * @param {Browser} browser
  * @param {Viewport} vp
  * @param {number} pairs
  * @param {string} [arm]
+ * @param {'real' | 'sham' | 'plant'} [mode]
  */
-const overheadPairs = async (browser, vp, pairs, arm = campaignArm) => {
+const overheadPairs = async (browser, vp, pairs, arm = campaignArm, mode = overheadMode) => {
   const target = 'opioid-therapy';
   const { context, page, cdp } = await newPage(browser, vp, { arm });
   try {
@@ -1586,15 +1623,44 @@ const overheadPairs = async (browser, vp, pairs, arm = campaignArm) => {
       ['cadence', cadence, Math.ceil(pairs / 2)],
     ]))
       for (let i = 0; i < count; i++)
-        for (const withTrace of i % 2 === 0 ? [true, false] : [false, true]) {
-          let proxy = NaN;
-          if (withTrace)
-            await traced(cdp, page, async () => {
-              proxy = await measure();
-              await sleep(300);
-            });
-          else proxy = await measure();
-          result[kind][withTrace ? 'traced' : 'untraced'].push(proxy);
+        for (const side of i % 2 === 0
+          ? /** @type {const} */ (['T', 'U'])
+          : /** @type {const} */ (['U', 'T'])) {
+          /** The busy spans applied before this measurement: the plant's witness reads the ones after. */
+          let applied = 0;
+          const { proxy, landed } = await overheadStep(side, mode, {
+            trace: (body) => traced(cdp, page, body),
+            bracket: (body) => clockBracket(page, body),
+            measure,
+            sleep,
+            busy: async (ms) => {
+              if (ms > 0)
+                applied = await page.evaluate(
+                  () =>
+                    /** @type {Window & { __budgetBusyApplied: [number, number, boolean][] }} */ (
+                      /** @type {unknown} */ (window)
+                    ).__budgetBusyApplied.length,
+                );
+              await page.evaluate((v) => {
+                /** @type {Window & { __budgetDrawBusy: number }} */ (
+                  /** @type {unknown} */ (window)
+                ).__budgetDrawBusy = v;
+              }, ms);
+            },
+            landed: () =>
+              page.evaluate(
+                (from) =>
+                  /** @type {Window & { __budgetBusyApplied: [number, number, boolean][] }} */ (
+                    /** @type {unknown} */ (window)
+                  ).__budgetBusyApplied
+                    .slice(from)
+                    .some(([, spun]) => spun >= 2.5),
+                applied,
+              ),
+          });
+          if (landed === false)
+            throw new Refusal(`plant: never landed on the T side's ${kind} measurement`);
+          result[kind][side === 'T' ? 'traced' : 'untraced'].push(proxy);
           await reset();
         }
     return result;
@@ -3366,11 +3432,11 @@ let c2Record = null;
  *   after: Admission | null, afterReal: Admission | null, planted: boolean, modes: (string | null)[],
  *   contention: unknown, settle: unknown, gpu: unknown, period: number | null,
  *   units: { arm: unknown, refused?: unknown }[], sealed: string | null }} JournalRow
- * @typedef {{ version: 1, session: number, pid: number, state: 'running' | 'completed' | 'terminal',
+ * @typedef {{ version: 1, session: number, pid: number, state: 'running' | 'completed' | 'terminal' | 'diagnostic',
  *   manifest: Record<string, unknown>, entered: string, until: number | null, capMs: number,
  *   plant: typeof plant, preflights: JournalRow[], slots: JournalRow[],
  *   terminal: { reason: string, exit: number, restart: boolean, slot: string, detail: string } | null,
- *   diagnostics?: unknown, reading?: unknown }} C2Run
+ *   diagnostics?: unknown, reading?: unknown, overhead?: unknown }} C2Run
  */
 /** The open C2 session (c2r R5, R6). @type {{ k: number, dir: string, run: C2Run, checkpoint: () => void } | null} */
 let c2Session = null;
@@ -3427,9 +3493,10 @@ const c2 = async () => {
   const first = /** @type {string} */ (c2Arms[0]);
   const fsw = { writeFileSync, renameSync };
   const orders = blockOrders(c2Arms, SEED).slice(0, n(PLAN.c2Blocks));
+  const overheadSchedule = overheadSlots(c2Arms, overheadBatches);
   const ids = [
     'lock',
-    ...c2Arms.map((a) => `overhead:${a}`),
+    ...overheadSchedule.map((s) => s.id),
     ...Array.from({ length: PLAN.c2Controls }, (_, k) => `control:${String(k + 1)}`),
     ...orders.map((_, k) => `planned:${String(k + 1)}`),
   ];
@@ -3454,6 +3521,8 @@ const c2 = async () => {
     fatal(
       `an of-record C2 needs a turbo-off reference (mode 1); the reference reads mode ${String(mode)}`,
     );
+  // c2r T5: the C2 of record keeps its traces, and the manifest binds that, so no later session drops them.
+  if (!development && !keepTraces) fatal('an of-record C2 runs with --keep-traces');
   const probe = await launch();
   const renderer = (await gpuOf(probe)).record.glRenderer;
   await probe.close();
@@ -3467,6 +3536,9 @@ const c2 = async () => {
       blocks: orders.length,
       controls: PLAN.c2Controls,
       overheadPairs: n(PLAN.overheadPairs),
+      overheadBatches,
+      overheadMode,
+      overheadOnly,
       slotCap: C2_RULES.slotCap,
       cooldown: C2_RULES.cooldown,
       maxSessions: C2_RULES.maxSessions,
@@ -3487,6 +3559,7 @@ const c2 = async () => {
     browser: chrome.version,
     gpuRenderer: renderer,
     network: lock.digests.assets,
+    keepTraces,
     development,
   };
   mkdirSync(out, { recursive: true });
@@ -3783,30 +3856,51 @@ const c2 = async () => {
     if ((await structural(`path:${arm}`, 1, (o) => pathPreflight(vp, arm, schedule, o))) === null)
       return;
 
-  // BM6 per arm (R1): an overhead that is exceeded or unread ends the session, never a retry.
-  /** @type {Record<string, ReturnType<typeof overheadRead>>} */
-  const overheads = {};
-  for (const arm of c2Arms) {
-    const id = `overhead:${arm}`;
-    const b = await slot(id, `C2 overhead ${arm}`, {
+  // BM6 (R1, T3): B sealed batches per arm in rotated order, read once every one binds; an arm exceeded or unread ends
+  // the session, never a retry.
+  for (const s of overheadSchedule) {
+    const b = await slot(s.id, `C2 overhead ${s.arm} batch ${String(s.batch)}`, {
       count: 1,
-      unit: (browser) => overheadPairs(browser, vp, n(PLAN.overheadPairs), arm),
+      seal: true,
+      unit: (browser) => overheadPairs(browser, vp, n(PLAN.overheadPairs), s.arm),
     });
     if (b === null) return;
-    const unit = b.units[0];
-    if (unit === undefined || isRefused(unit)) return void stop('overhead', id, 'no overhead unit');
-    const read = overheadRead(unit);
-    overheads[arm] = read;
-    log(
-      `C2 overhead ${arm}: ${read.state}${read.median === null ? '' : ` — selection median paired difference ${read.median.toFixed(2)} ms against ${String(read.untraced?.toFixed(1))} ms untraced`}`,
-    );
-    if (read.state !== 'ok')
-      return void stop(
-        'overhead',
-        id,
-        `BM6 reads ${read.state} (median ${String(read.median)} ms)`,
-      );
   }
+  const overheadBound = overheadSchedule.map((s) => {
+    const r = run.slots.find((x) => x.slot === s.id && x.cls === 'bound');
+    const payload =
+      r?.sealed === null || r?.sealed === undefined
+        ? { values: null }
+        : /** @type {{ values: unknown }} */ (readJson(join(dir, r.sealed)));
+    return { slot: s.id, values: payload.values };
+  });
+  const overheads = overheadPooled(overheadBound, c2Arms, {
+    batches: overheadBatches,
+    pairs: n(PLAN.overheadPairs),
+  });
+  run.overhead = { mode: overheadMode, batches: overheadBatches, arms: overheads };
+  checkpoint();
+  for (const arm of c2Arms) {
+    const read = /** @type {(typeof overheads)[string]} */ (overheads[arm]);
+    log(
+      `C2 overhead ${arm} (${overheadMode}, ${String(read.pairs)} pairs): ${read.state}${read.median === null ? ` (${String(read.reason)})` : ` — selection median paired difference ${read.median.toFixed(2)} ms against ${String(read.untraced?.toFixed(1))} ms untraced`}`,
+    );
+  }
+  // c2r T4: a BM6 diagnostic ends here, whatever it read: its record holds the pairs, and no session follows it.
+  if (overheadOnly) {
+    run.state = 'diagnostic';
+    checkpoint();
+    c2Exit = 0;
+    log(`C2 diagnostic: session ${String(k)} stops after BM6 (--overhead-only)`);
+    return;
+  }
+  const bad = c2Arms.find((a) => overheads[a]?.state !== 'ok');
+  if (bad !== undefined)
+    return void stop(
+      'overhead',
+      `overhead:${bad}`,
+      `BM6 reads ${String(overheads[bad]?.state)} over ${String(overheadBatches)} batches (median ${String(overheads[bad]?.median)} ms${overheads[bad]?.reason === null ? '' : `; ${String(overheads[bad]?.reason)}`})`,
+    );
   overhead = { state: 'ok', arms: overheads };
 
   /** The common endpoints: the first arm's leg ends, set by the endpoint preflight. @type {Camera[] | null} */
@@ -4289,10 +4383,36 @@ const exit =
       : real.some((c) => c.verdict !== 'pass')
         ? 2
         : 0);
+/** c2r T6: the controls by name; a C2 session also names those it owes and never ran. */
+const controlsClause = (() => {
+  const s = openSession();
+  if (s === null)
+    return controlsLine({
+      failed: controlFailed,
+      fired: claims
+        .filter((c) => c.control === true && c.computed !== 'measured')
+        .map((c) => c.name),
+    });
+  const expected = [
+    'clock',
+    'layers',
+    ...c2Arms.map((a) => `path:${a}`),
+    'control C2',
+    ...c2Arms.map((a) => `endpoint:${a}`),
+  ];
+  const credited = new Set(s.run.preflights.filter((r) => r.cls !== 'terminal').map((r) => r.slot));
+  if (claims.some((c) => c.name.startsWith('control C2 ') && c.computed === 'fail'))
+    credited.add('control C2');
+  return controlsLine({
+    failed: controlFailed,
+    fired: expected.filter((e) => credited.has(e)),
+    expected,
+  });
+})();
 const tally = ['pass', 'fail', 'inconclusive']
   .map((v) => `${String(real.filter((c) => c.verdict === v).length)} ${v}`)
   .join(', ');
 log(
-  `${String(real.length)} claims: ${tally}${measured === 0 ? '' : `; ${String(measured)} measured`}; controls ${controlFailed ? 'DID NOT ALL FIRE' : 'fired'}${overheadBars() ? '; inconclusive: overhead (BM6)' : ''}; ${ASSUMPTION}; record ${relative(ROOT, recordPath())}${((s) => (s === null ? '' : `; session ${relative(ROOT, join(s.dir, 'run.json'))} ${s.run.state}`))(openSession())}`,
+  `${String(real.length)} claims: ${tally}${measured === 0 ? '' : `; ${String(measured)} measured`}; ${controlsClause}${overheadBars() ? '; inconclusive: overhead (BM6)' : ''}; ${ASSUMPTION}; record ${relative(ROOT, recordPath())}${((s) => (s === null ? '' : `; session ${relative(ROOT, join(s.dir, 'run.json'))} ${s.run.state}`))(openSession())}`,
 );
 process.exit(exit);
