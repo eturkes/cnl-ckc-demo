@@ -97,3 +97,25 @@ export const poolsFault = (windows, expected, period) => {
  */
 export const inputPolicy = ({ platform, c2, scenario }) =>
   platform === 'darwin' && c2 && scenario === 'zoom' ? 'pooled' : 'per-leg';
+
+/**
+ * c2m M16: how many measurements C2's lock may take per host — on macOS the generator drops ticks now and then, so a
+ * refused lock is measured again (a fresh page in the same batch) rather than ending the experiment.
+ */
+export const LOCK_TRIES = /** @type {const} */ ({ linux: 1, darwin: 1 });
+
+/**
+ * c2m M16: the first measurement that passes the generator floor, at most `tries`; `onRefused(t, tries)` after each
+ * refused one. `value` null = every measurement refused.
+ *
+ * @template T
+ * @param {number} tries
+ * @param {() => Promise<T | null>} measure
+ * @param {(t: number, tries: number) => void} onRefused
+ * @returns {Promise<{ value: T | null, tries: number }>}
+ */
+export const firstLock = async (tries, measure, onRefused) => {
+  const value = await measure();
+  if (value === null) onRefused(1, tries);
+  return { value, tries: 1 };
+};

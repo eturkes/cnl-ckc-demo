@@ -4,6 +4,8 @@ import {
   inputPolicy,
   legFault,
   poolsFault,
+  firstLock,
+  LOCK_TRIES,
   type Input,
 } from '../tools/layout-budget/input.mjs';
 
@@ -148,5 +150,53 @@ describe('c2m M15 survivor cases (consultant-25 rulings I006, I008, I009)', () =
   });
   it('I009: refuses a leg whose rate is negative rather than pooling it', () => {
     expect(poolsFault([two(100), two(-300)], [lock, lock], 20)).not.toBeNull();
+  });
+});
+
+describe('c2m M16 the C2 lock measured again on macOS', () => {
+  const run = async (tries: number, results: (string | null)[]) => {
+    let calls = 0;
+    const refused: [number, number][] = [];
+    const r = await firstLock(
+      tries,
+      () => Promise.resolve(results[calls++] ?? null),
+      (t, n) => refused.push([t, n]),
+    );
+    return { r, calls, refused };
+  };
+  it('takes up to four measurements on macOS and one on Linux', () => {
+    expect(LOCK_TRIES).toEqual({ linux: 1, darwin: 4 });
+  });
+  it('keeps the first clean measurement, each refused one reported', async () => {
+    expect(await run(4, [null, null, 'S', 'T'])).toEqual({
+      r: { value: 'S', tries: 3 },
+      calls: 3,
+      refused: [
+        [1, 4],
+        [2, 4],
+      ],
+    });
+    expect(await run(4, ['S'])).toEqual({ r: { value: 'S', tries: 1 }, calls: 1, refused: [] });
+  });
+  it('refuses after the last refused measurement, never measuring past it', async () => {
+    expect(await run(4, [null, null, null, null, 'S'])).toEqual({
+      r: { value: null, tries: 4 },
+      calls: 4,
+      refused: [
+        [1, 4],
+        [2, 4],
+        [3, 4],
+        [4, 4],
+      ],
+    });
+    expect(await run(1, [null, 'S'])).toEqual({
+      r: { value: null, tries: 1 },
+      calls: 1,
+      refused: [[1, 1]],
+    });
+  });
+  it('refuses a count of measurements that is not a positive integer', async () => {
+    for (const tries of [0, -1, 1.5, Number.NaN])
+      await expect(run(tries, ['S']), String(tries)).rejects.toThrow(TypeError);
   });
 });
