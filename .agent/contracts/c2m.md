@@ -122,7 +122,8 @@ consultant-24 (`## Rulings`).
   refusals and `1 unplantable (desynchronized)` by name — on macOS 7 refused + 1 unplantable, never 8 fired. W4's live
   premise check at both ends of every trial on every arm stays. Scope: this pinned WebGL2 fixture on the qualified Metal
   path; never a claim that no desynchronized context arises elsewhere.
-- M15 Generator on macOS (g4.md Input; scientist-2 r5 E3): scope = the zoom runs of C2's `path:<arm>` preflights on
+- M15 **Retired at c2i** (`.agent/contracts/c2i.md` G5: Chrome's skipped ticks were its whole cause; every leg on both
+  hosts reads the per-leg floor). Generator on macOS (g4.md Input; scientist-2 r5 E3): scope = the zoom runs of C2's `path:<arm>` preflights on
   darwin, nothing else — the lock, every pan, B1–B4 and `--pilot` keep the per-leg form. Per zoom run and direction (its
   pinch-out legs, its pinch-in legs), never across runs, attempts, arms or directions, the rate and move-count bars read
   the pool: rate `Σ (ticks − 1) / Σ ((ticks − 1) / rate)` over each leg's own tick span ≥ `0.9 · 2000 / T`, moves `Σ moves ≥
@@ -139,7 +140,8 @@ consultant-24 (`## Rulings`).
   (`.scratch/g4c/c2m/mac-logs/chain5/legs.jsonl`, `replay-legs.mjs`): 22 zoom runs, 264 legs, 10 under the per-leg bar
   (85.1–106.2 ticks/s), every pool passing (lowest 110.2), every span ≥ 97.6 % of the lock's, every max gap ≤ 18.8 ms —
   spread, not a sustained shortfall.
-- M16 The C2 lock on macOS (g4.md Input; MAIN's ruling on M15's open item): scope = C2's `lock` slot on darwin, nothing
+- M16 **Retired at c2i** (`.agent/contracts/c2i.md` G5: the lock is measured once, the first admitted lock standing).
+  The C2 lock on macOS (g4.md Input; MAIN's ruling on M15's open item): scope = C2's `lock` slot on darwin, nothing
   else — `--pilot`, B1–B4's schedule and Linux take one measurement. While the generator floor refuses the lock's pan,
   pinch-out or pinch-in leg, the lock's unit measures the schedule again in a fresh page of the same batch, at most
   `LOCK_TRIES.darwin = 4` measurements, each refused one logged; the first clean one is the lock, its unit recording
@@ -159,7 +161,8 @@ consultant-24 (`## Rulings`).
      mismatch refused, 7 faults refused by name, `desynchronized` unplantable with its witness;
   5. teardown read-back: a known-live process seen in a `ps` table, then gone after its kill;
   6. a development C2 (`--n 2 --keep-traces`), ≥ 30 min of the real arms under the wrapper between two `--calibrate` runs:
-     lock, clock, layers, every arm's path witness (M15's per-leg + pooled verdicts), BM6 batches, four control blocks
+     lock, clock, layers, every arm's path witness (M15's per-leg + pooled verdicts; from c2i per leg alone on
+     clean, late and binding runs, G12), BM6 batches, four control blocks
      with the clean arm dominant over its +40 ms self by K5's rule, both planned blocks; traces read for P2 linkage per arm
      (clean, partial or dropped, late updates) and per-arm windows against the ~120 s Spotlight bursts (S8);
   7. c2r T8: admitted sham + plant legs per arm (`--overhead sham|plant --overhead-batches 2 --overhead-only`, no

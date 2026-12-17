@@ -1914,3 +1914,26 @@ STRYKER_MUTATE=tools/layout-budget/input.mjs:<LOCK_TRIES + firstLock>`: 20 kille
 (`.scratch/agents/consultant-25-r2.md`): M001 the TypeError's message emptied (`input.mjs:119:25`) open — M16 fixes the
 TypeError, not its text; M002 the loop body emptied (a timeout on the unbounded loop) specified → the loop bounded by its
 count, so the first-clean case kills it by assertion. Final: 20 killed, 1 survived (M001).
+
+## c2i — the harness's own touch stream (`.agent/contracts/c2i.md` Accept)
+
+`STRYKER_SUITE='tests/layout-budget-gesture.test.ts' STRYKER_MUTATE=tools/layout-budget/gesture.mjs`: round 2 (G1–G4) 129
+killed, 2 timeouts, 3 survived; round 3 (+ G9 `ditherStream`, G10 `pointersOf` + `releaseFault`) 142 killed, 2 timeouts,
+3 survived; round 7 (+ consultant-27's C005 case, first among the player cases so it fails before a spinning case reaches
+the mutant) 143 killed, 1 timeout, 3 survived; round 8 on the landed bytes (the 20 s release bound) the same.
+`STRYKER_SUITE='tests/layout-budget-{input,input.blind}.test.ts' STRYKER_MUTATE=tools/layout-budget/input.mjs`: 60 killed,
+2 survived. `STRYKER_SUITE='tests/layout-budget.test.ts' STRYKER_MUTATE=tools/layout-budget/windows.mjs:43-47` (the
+`longGaps` lines): 13 killed, 1 timeout. consultant-27 (`.scratch/agents/consultant-27.md`, a non-author) ruled all 8 left
+alive after round 3: 4 equivalent, 1 open, 3 specified — C005 became the bounded case above; C004 and C008 are endless loops
+whose timeout is the detection, no input missing.
+
+| id | site | mutator | replacement | status | reading |
+| --- | --- | --- | --- | --- | --- |
+| C001 | `gesture.mjs:86:14` | EqualityOperator | `scale > 1` | Survived | equivalent — only scale 1 changes branch, and 128 / 1 is exactly 128. |
+| C002 | `gesture.mjs:87:14` | EqualityOperator | `scale > 1` | Survived | equivalent — only scale 1 changes branch, and 128 × 1 is exactly 128. |
+| C003 | `gesture.mjs:132:19` | ArrayDeclaration | `["Stryker was here"]` | Survived | open — G2 fixes ack and failure order, not the microtasks before a rejection; the extra value only moves the settle by one reaction. |
+| C004 | `gesture.mjs:157:21` | BlockStatement | `{}` | Timeout | specified, detected — the emptied wait loop never yields; every case reaching it hangs, so the timeout is the detection. |
+| C005 | `gesture.mjs:158:18` | UnaryOperator | `+lag` | Killed (round 7) | specified — a timer sleeping exactly what it is asked must land each step on its grid: [1000, 1008, 1016], the mutant [1000, 1009, 1018]. |
+| C006 | `input.mjs:21:22` | ConditionalExpression | `false` | Survived | equivalent — a trace window holds a null rate only under two ticks, which the tick check already refuses. |
+| C007 | `input.mjs:21:41` | ConditionalExpression | `false` | Survived | equivalent — a trace window holds a null largest gap only under two ticks, as C006. |
+| C008 | `windows.mjs:44:39` | UpdateOperator | `k--` | Timeout | specified, detected — the reversed loop never reaches its bound; W4's populated windows hang on it. |

@@ -305,6 +305,16 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   speaks for Mac cadence at this load alone (scientist-14 S2). g4.md E1, E2 and E5 are re-cut for macOS in unit c2m, a
   grader change appraised before any run; the requalification and the three C0s run again on the Mac's Metal path before
   C2 grades. g4c's B1–B4 host stays open until its pilot.
+- **The harness sends its own touch stream** (c2i, grader changes under the pin-edit ruling): Chrome 153's synthetic
+  gesture timer skips a tick whenever it wakes over 4.17 ms late, which refused C2's path preflights on the M3. Every pan
+  and pinch on both hosts is now `Input.dispatchTouchEvent` steps on an absolute 120 Hz grid, a late step sent late,
+  never dropped (12 min on the Mac: 0 of 124 own legs under the floor, Chrome's 12 of 124). c2m M15 (pooled zoom-path
+  bars) and M16 (the lock measured up to 4 times) retire with that cause; `generatorFault` refuses a period that is not a
+  positive finite number and a NaN rate or gap; the lock reads the batch's verified T and takes its inward gain from an
+  interior start; a leg ends once the page has seen its release; a seeded start delay in [0, T) precedes each measured
+  leg; `longGaps` and the sender's record ride each leg, never graded; a leg's after camera is read once the leg drained (the
+  late-final control's update raced the end-mark read under this stream); C2 arms compare under this input alone. Contract
+  `.agent/contracts/c2i.md`, appraised by scientist-16.
 - **Superseded statements surface in three places**: the answer whose recommendation family holds
   them (rec12-imp08 S1–S3 → "How should clinicians treat opioid use disorder?"), the chat as
   KB-tagged parts, and the corpus browser. Each names the statement, its superseding source and
@@ -702,25 +712,26 @@ variant alike.
   `pnpm ci:gate <unit>` decides a unit. Spike tree = `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u`, `main` merged at
   `9eff30f`, clean); C0 of record passed six of six for sigma r2, gl2 r6, gl2sheet r6 (`g4d.md` `## Spike state`), voided for
   C2 by the byte rule once the harness changes. C2 host = the MacBook Air M3 (user 12-17, `Decisions`): clone at `9eff30f` (git
-  bundle), M11 wrapper + probes in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/m12/`. NOW: M12 on `9eff30f`:
-  steps 1–5 passed (pinned SystemInfo = ANGLE Metal + Graphite, rAF 16.7 ms; ambient 32 min, f 0.0056, g 0 over 24 pairs,
-  longest miss run 2 → T7 cap 4 under the prospective rule `m12/t7-rule.md`; `--calibrate` 225.3 / 224.4 / 224.7 ms;
-  `--budget none` rc 0, 7 faults refused + desynchronized unplantable; teardown read-back ok). Step 6 (dev C2) and the T8 sham
-  both ended terminal `control` at a path preflight (pooled 107.7 / 106.3 < 108). Cause (`m12/generator-findings.md`):
-  Chromium 153's synthetic gesture timer (`synthetic_gesture_controller.cc` StartOrUpdateTimer: the next tick ≥ interval/2
-  after now, snapped to the grid) skips a tick when its wake runs > 4.17 ms late → vsync-locked 60 Hz episodes (~1 min, every
-  3–4 min; 7 % of legs, 13 % of 4 s pans in an 18-min soak); ruled out: task leeway, tracing, frontmost app, latency tier,
-  arm. Void-and-retry cannot finish 30 blocks at that rate. Own-generator probe (`Input.dispatchTouchEvent` on an absolute
-  8.333 ms schedule, `m12/own-gen-1.json`): 51 pans 0 under 108 vs Chrome's 9/51. NEXT: unit c2i (row below) → on c2i's bytes
-  steps 4 + 6, the T8 sham + plant (`--overhead sham|plant --overhead-batches 2 --overhead-only`), B (`.scratch/g4c/c2r/bm6/
-  b-from-sham.mjs`) + the cap into `PLAN` + c2r, one byte batch, ci:gate → step 8 (requalification + three C0s) → step 9 (the
-  C2 of record). BM6 on gl2sheet (chain-5 +1.30 ms over 14.8 ms) stays open until T8 reads (told to the user). Records that stay:
-  `.scratch/g4c/c2m/mac-logs/chain5/`, the ThinkPad pieces (`quiet-run.sh` `QUIET_PAUSE`, `.scratch/g4c/quiet-wait.mjs`,
-  `.scratch/g4c/c2r/block1.sh`), C2 attempts 1–2 (`.scratch/g4c/c2rec/`), recalibrations 1–6 (`.scratch/g4c/s7/recal-*`),
-  the A3 legs (`.scratch/g4c/c2r/a3/`), the ambient probes.
+  bundle), M11 wrapper + probes in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/m12/`. NOW: M12 on the Mac, from step 4. Steps 1–5 passed on `9eff30f`
+  (pinned SystemInfo = ANGLE Metal + Graphite, rAF 16.7 ms; ambient 32 min, f 0.0056, g 0 over 24 pairs, longest miss run 2 →
+  T7 cap 4 under the prospective rule `m12/t7-rule.md`; `--calibrate` 225.3 / 224.4 / 224.7 ms). Step 6 and the T8 sham ended
+  at a path preflight on Chrome's skipped gesture ticks; c2i (the harness's own touch stream, row below) landed for it, its
+  Linux run passed (`.agent/contracts/c2i.md` `## Linux run`). NEXT (c2i G8): merge `main` into the spike tree, re-bundle
+  to the Mac, then on c2i's bytes step 4 (`--budget none`) and step 6 (dev C2 ≥ 30 min between two `--calibrate` runs, with
+  scientist-16's step-6 checks: lock + legs against the plan — pan 480 moves, pinch n ticks / 2n slices —, drain, final + the
+  late update's own window per leg, the +40 ms control's applied spans, contacts in the viewport incl. the off-centre opioid
+  fit point, binding spans owned), the T8 sham + plant without `--n` (`--overhead sham|plant --overhead-batches 2
+  --overhead-only`), B (`.scratch/g4c/c2r/bm6/b-from-sham.mjs`) + the cap into `PLAN` + c2r, one byte batch, ci:gate → step 8
+  (requalification + three C0s) → step 9 (the C2 of record, read under c2i's declared sensitivity, `## Limits`). BM6 on
+  gl2sheet (chain-5 +1.30 ms over 14.8 ms) stays open until T8 reads (told to the user). Records that stay:
+  `.scratch/g4c/c2m/mac-logs/chain5/`, `.scratch/g4c/c2m/m12/` (own-generator probes), `.scratch/g4c/c2i/` (Linux runs,
+  Stryker), the ThinkPad pieces (`quiet-run.sh` `QUIET_PAUSE`, `.scratch/g4c/quiet-wait.mjs`, `.scratch/g4c/c2r/block1.sh`),
+  C2 attempts 1–2 (`.scratch/g4c/c2rec/`), recalibrations 1–6 (`.scratch/g4c/s7/recal-*`), the A3 legs (`.scratch/g4c/c2r/a3/`),
+  the ambient probes.
   THEN: the C2 readings into `## Spike state` → K5 → a `scientist` on C2 + U7 (MAIN reruns U7's zoom cost, turbo mode pinned)
   → MAIN's ruling (`.scratch/g4d/ruling-draft.md`) → ≥ 3 `consultant`s + the advisor → `Decisions` → the g4d unit → g4c's
-  pilot + campaign (turbo off: scientist-12 S1). Then g5 part 2, g6, g7, r1, d1. Spike + teammate branches land merged onto
+  pilot + campaign (turbo off: scientist-12 S1; first the queue row `The Cytoscape arm's path preflight outruns the unit
+  bound`). Then g5 part 2, g6, g7, r1, d1. Spike + teammate branches land merged onto
   the template refresh, never exact-tree; holding branches `wt/builder-45` + `wt/builder-46` (merged into the spike tree) stay
   until the g4d unit lands. Other worktrees, clean: `g4d-spikes` (`wip/g4d-spikes`), `n5` (`wip/g5-page`), `builder-44`
   (`wt/builder-44` `8aaa3dc`), `builder-45`, `builder-46`. Owed by the user: the evidence-branch push go at d1 (every `wt/*`,
@@ -735,11 +746,12 @@ variant alike.
   contract `.agent/contracts/c2m.md`, appraised by a `scientist` before any run. `pnpm ci:gate c2m`.
 - [ ] c2i `kernel` C2 gesture input on the Mac from the harness's own touch stream (cause `.scratch/g4c/c2m/m12/
   generator-findings.md`), a grader change in its own unit before C2 grades: pans + pinches as `Input.dispatchTouchEvent`
-  steps on an absolute schedule (late = sent late, never dropped), reusing `--fidelity`'s touch stepper where one exists; every
+  steps on an absolute schedule (late = sent late, never dropped; `--fidelity`'s stepper awaits each step untimed, so the stream
+  is new: `tools/layout-budget/gesture.mjs`); every
   witness reading Chrome's gesture re-checked (clock map `TOUCH_RELEASED`, the lock's moves / ticks / max gap, unobserved
   camera changes, zoom transitions, tap thresholds); no synchronous child read inside a leg; M15's pools + M16's lock
   re-measure re-ruled on the new generator's soak; a `scientist` on the design (input no longer vsync-aligned) before any
-  run, the Linux scope ruled there; lands in one byte batch with T8's B + T7's cap. `pnpm ci:gate c2i`.
+  run, the Linux scope ruled there; lands ahead of G8, whose byte batch carries T8's B + T7's cap. `pnpm ci:gate c2i`.
 - [x] e14c71c k3u `kernel` K3 grader repairs before the C0 of record (`.agent/contracts/k3u.md`, review GI-4…GI-7), a grader
   change in its own unit: part 1 = the band on each group's union (GI-6), P1's place cache following the DOM (GI-7),
   GI-5's missing cases F51–F55 + tester-15's blind suite; part 2 (ruled after scientist-8 r2) = P5–P12: delivery step

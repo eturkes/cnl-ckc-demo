@@ -1,16 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import {
-  generatorFault,
-  inputPolicy,
-  legFault,
-  poolsFault,
-  firstLock,
-  LOCK_TRIES,
-  type Input,
-} from '../tools/layout-budget/input.mjs';
+import { generatorFault, legFault, type Input } from '../tools/layout-budget/input.mjs';
 
-// g4.md Input (scientist-2 r5 E3) and c2m (.agent/contracts/c2m.md) M15: the generator checks per leg, and on a darwin
-// C2 path zoom run the rate and move-count bars pooled per run and direction, every other leg check kept.
+// g4.md Input (scientist-2 r5 E3): the generator checks per leg, on every run of both hosts. c2i (.agent/contracts/c2i.md)
+// G5 retired c2m M15's pooled zoom reading and M16's repeated lock with Chrome's skipped ticks; G11 refuses a period that
+// is not a positive finite number.
 
 const T = 16.66699981689453;
 const leg = (moves: number, span: number, rate: number, maxGap: number): Input => ({
@@ -39,11 +32,11 @@ const WITNESS = [
   leg(60, 486.289, 121.327, 12.403),
   leg(60, 487.013, 121.1467, 12.386),
 ];
-const perLeg = (windows: readonly Input[], expected: readonly Input[], pooled = false) =>
-  windows
-    .map((w, i) => legFault(w, expected[i] as Input, T, i, { pooled }))
-    .find((f) => f !== null) ?? null;
-const withLeg = (i: number, w: Input) => WITNESS.map((x, k) => (k === i ? w : x));
+const perLeg = (windows: readonly Input[], expected: readonly Input[]) =>
+  windows.map((w, i) => legFault(w, expected[i] as Input, T, i)).find((f) => f !== null) ?? null;
+/** The retired option bags, passed as a caller of the c2m interface would: no option may lift a bar now. */
+const looseGenerator = generatorFault as unknown as (...args: unknown[]) => string | null;
+const looseLeg = legFault as unknown as (...args: unknown[]) => string | null;
 
 describe('g4.md Input per leg (unchanged)', () => {
   it('reads the generator floor, the move count and the span in order, by the original texts', () => {
@@ -59,144 +52,52 @@ describe('g4.md Input per leg (unchanged)', () => {
     expect(legFault(leg(57, 527, 110, 12), OUT, T, 4)).toBe('57 generated moves for 64');
     expect(legFault(leg(64, 400, 120, 12), OUT, T, 2)).toBe('leg 2 generated over 400 ms for 523');
   });
-  it('the original per-leg reading refuses the Mac witness run at its leg 4 (the grader-change evidence)', () => {
+  it('the per-leg reading refuses the Mac witness run at its leg 4', () => {
     expect(perLeg(WITNESS, ZOOM)).toBe('leg 4 generated 106.2 ticks/s < 108.0');
   });
 });
 
-describe('c2m M15 pooled per run and direction', () => {
-  it('admits the Mac witness run: each leg pooled passes, each direction pools above both bars', () => {
-    expect(perLeg(WITNESS, ZOOM, true)).toBeNull();
-    expect(poolsFault(WITNESS, ZOOM, T)).toBeNull();
+describe('c2i G5 M15 + M16 retired', () => {
+  it('the module exports the per-leg checks alone: no pool, no policy, no repeated lock', async () => {
+    expect(Object.keys(await import('../tools/layout-budget/input.mjs')).sort()).toEqual([
+      'generatorFault',
+      'legFault',
+    ]);
   });
-  it('keeps every leg guard but the two pooled bars', () => {
-    expect(perLeg(withLeg(4, leg(57, 527, 106, 40)), ZOOM, true)).toBe(
-      'leg 4 a 40.0 ms generator gap > 33.3',
+  it("no option lifts the rate or move bar: M15's admitted Mac witness leg stays refused", () => {
+    const slow = WITNESS[4] as Input;
+    expect(looseGenerator(slow, T, { rate: false })).toBe('generated 106.2 ticks/s < 108.0');
+    expect(looseLeg(slow, OUT, T, 4, { pooled: true })).toBe(
+      'leg 4 generated 106.2 ticks/s < 108.0',
     );
-    expect(perLeg(withLeg(4, leg(57, 400, 106, 18)), ZOOM, true)).toBe(
-      'leg 4 generated over 400 ms for 523',
+    expect(looseLeg(leg(57, 527, 110, 12), OUT, T, 4, { pooled: true })).toBe(
+      '57 generated moves for 64',
     );
-    expect(
-      perLeg(withLeg(4, { ticks: 1, moves: 1, span: 0, rate: null, maxGap: null }), ZOOM, true),
-    ).toBe('leg 4 1 generated ticks');
-    expect(perLeg(withLeg(4, leg(57, 527, Number.NaN, 18)), ZOOM, true)).toBe(
-      'leg 4 generated NaN ticks/s',
-    );
-    expect(perLeg(withLeg(4, leg(57, 527, 0, 18)), ZOOM, true)).toBe('leg 4 generated 0 ticks/s');
-  });
-  it('refuses a direction whose pool runs short of the rate or of the moves', () => {
-    const slow = WITNESS.map((w, i) => (i < 6 ? leg(56, 523, 100, 18) : w));
-    expect(poolsFault(slow, ZOOM, T)).toBe(
-      'legs 0, 1, 2, 3, 4, 5 generated 100.0 ticks/s pooled < 108.0',
-    );
-    const sparse = WITNESS.map((w, i) => (i >= 6 ? leg(50, 486, 110, 18) : w));
-    expect(poolsFault(sparse, ZOOM, T)).toBe(
-      'legs 6, 7, 8, 9, 10, 11 generated 300 moves pooled for 360',
-    );
-  });
-  it('pools each direction apart: a fast direction never covers a slow one', () => {
-    const mixed = [
-      ...Array.from({ length: 6 }, () => leg(60, 523, 100, 18)),
-      ...Array.from({ length: 6 }, () => leg(70, 484, 140, 9)),
-    ];
-    expect(poolsFault(mixed, ZOOM, T)).toBe(
-      'legs 0, 1, 2, 3, 4, 5 generated 100.0 ticks/s pooled < 108.0',
-    );
-  });
-  it('pools distinct-tick intervals over the legs own spans, not leg means', () => {
-    // 11 intervals at 100 Hz + 99 at 125 Hz: 110 intervals over 0.902 s → 121.95 Hz; a mean of rates would read 112.5.
-    const out = leg(12, 523, 100, 12);
-    const wide = leg(100, 523, 125, 12);
-    const run = [out, wide, ...WITNESS.slice(2)];
-    expect(poolsFault(run, ZOOM, T)).toBeNull();
-    const short = [leg(12, 523, 100, 12), leg(12, 523, 125, 12), ...WITNESS.slice(2)];
-    expect(poolsFault(short, ZOOM, T)).toMatch(
-      /^legs 0, 1, 2, 3, 4, 5 generated \d+ moves pooled for 384$/u,
-    );
-  });
-  it('names the lost guarantee: one slow leg passes while its direction pools above both bars', () => {
-    const one = withLeg(0, leg(58, 523, 87.5, 18));
-    expect(perLeg(one, ZOOM)).toBe('leg 0 generated 87.5 ticks/s < 108.0');
-    expect(poolsFault(one, ZOOM, T)).toBeNull();
-  });
-  it('reads a run of the wrong shape or a leg with no rate as a fault, never a pass', () => {
-    expect(poolsFault(WITNESS.slice(1), ZOOM, T)).toBe('11 windows for 12');
-    expect(poolsFault([], [], T)).toBe('0 windows for 0');
-    expect(poolsFault(withLeg(3, leg(63, 517, Number.NaN, 12)), ZOOM, T)).toBe(
-      'leg 3 has no rate to pool',
+    expect(WITNESS.map((w, i) => looseLeg(w, ZOOM[i], T, i, { pooled: true }))).toEqual(
+      WITNESS.map((w, i) => legFault(w, ZOOM[i] as Input, T, i)),
     );
   });
 });
 
-describe('c2m M15 scope', () => {
-  it('pools on a darwin C2 path zoom run alone', () => {
-    expect(inputPolicy({ platform: 'darwin', c2: true, scenario: 'zoom' })).toBe('pooled');
-    expect(inputPolicy({ platform: 'darwin', c2: true, scenario: 'pan' })).toBe('per-leg');
-    expect(inputPolicy({ platform: 'darwin', c2: false, scenario: 'zoom' })).toBe('per-leg');
-    expect(inputPolicy({ platform: 'linux', c2: true, scenario: 'zoom' })).toBe('per-leg');
-    expect(inputPolicy({ platform: 'linux', c2: false, scenario: 'pan' })).toBe('per-leg');
-  });
-});
-
-describe('c2m M15 survivor cases (consultant-25 rulings I006, I008, I009)', () => {
-  // T = 20 ms: the pooled bar is 0.9 · 2000 / 20 = 90 ticks/s; both legs share one locked record (one direction).
-  const lock = { moves: 2, ticks: 2, span: 10, rate: 100, maxGap: 10 };
-  const two = (rate: number): Input => ({ moves: 2, ticks: 2, span: 10, rate, maxGap: 10 });
-  it('I006: pools legs of exactly two distinct ticks', () => {
-    expect(poolsFault([two(100), two(100)], [lock, lock], 20)).toBeNull();
-  });
-  it('I008: refuses a leg whose rate is not finite rather than pooling it', () => {
-    expect(poolsFault([two(50), two(Number.POSITIVE_INFINITY)], [lock, lock], 20)).not.toBeNull();
-  });
-  it('I009: refuses a leg whose rate is negative rather than pooling it', () => {
-    expect(poolsFault([two(100), two(-300)], [lock, lock], 20)).not.toBeNull();
-  });
-});
-
-describe('c2m M16 the C2 lock measured again on macOS', () => {
-  const run = async (tries: number, results: (string | null)[]) => {
-    let calls = 0;
-    const refused: [number, number][] = [];
-    const r = await firstLock(
-      tries,
-      () => Promise.resolve(results[calls++] ?? null),
-      (t, n) => refused.push([t, n]),
+describe('c2i G11 the period guard', () => {
+  it.each([Number.NaN, 0, -T, Number.POSITIVE_INFINITY])(
+    'refuses a period of %s ms by name, before any bar reads it',
+    (period) => {
+      const text = `period ${String(period)} ms: not a positive finite number`;
+      expect(generatorFault(leg(64, 520, 120, 12), period)).toBe(text);
+      expect(generatorFault({ ticks: 1, rate: null, maxGap: null }, period)).toBe(text);
+      expect(legFault(leg(64, 520, 120, 12), OUT, period, 3)).toBe(`leg 3 ${text}`);
+    },
+  );
+  it('reads a NaN rate or gap as a fault, never as a pass', () => {
+    expect(generatorFault({ ticks: 5, rate: Number.NaN, maxGap: 12 }, T)).toBe(
+      'generated NaN ticks/s < 108.0',
     );
-    return { r, calls, refused };
-  };
-  it('takes up to four measurements on macOS and one on Linux', () => {
-    expect(LOCK_TRIES).toEqual({ linux: 1, darwin: 4 });
+    expect(generatorFault({ ticks: 5, rate: 120, maxGap: Number.NaN }, T)).toBe(
+      'a NaN ms generator gap > 33.3',
+    );
   });
-  it('keeps the first clean measurement, each refused one reported', async () => {
-    expect(await run(4, [null, null, 'S', 'T'])).toEqual({
-      r: { value: 'S', tries: 3 },
-      calls: 3,
-      refused: [
-        [1, 4],
-        [2, 4],
-      ],
-    });
-    expect(await run(4, ['S'])).toEqual({ r: { value: 'S', tries: 1 }, calls: 1, refused: [] });
-  });
-  it('refuses after the last refused measurement, never measuring past it', async () => {
-    expect(await run(4, [null, null, null, null, 'S'])).toEqual({
-      r: { value: null, tries: 4 },
-      calls: 4,
-      refused: [
-        [1, 4],
-        [2, 4],
-        [3, 4],
-        [4, 4],
-      ],
-    });
-    expect(await run(1, [null, 'S'])).toEqual({
-      r: { value: null, tries: 1 },
-      calls: 1,
-      refused: [[1, 1]],
-    });
-  });
-  it('refuses a count of measurements that is not a positive integer', async () => {
-    for (const tries of [0, -1, 1.5, Number.NaN])
-      await expect(run(tries, ['S']), String(tries)).rejects.toThrow(TypeError);
+  it('reads the smallest positive period through the bars', () => {
+    expect(generatorFault(leg(64, 520, 120, 12), Number.MIN_VALUE)).toMatch(/^generated /u);
   });
 });

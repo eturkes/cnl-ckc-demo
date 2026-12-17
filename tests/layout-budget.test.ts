@@ -1573,9 +1573,27 @@ describe('g4c gesture windows', () => {
           expect(result?.span).toBe((last - 10000) / 1000);
           expect(result?.rate).toBeCloseTo((gaps.length * 1000000) / (last - 10000), 9);
           expect(result?.maxGap).toBe(Math.max(...gaps) / 1000);
+          // c2i G9: distinct-tick gaps of at least one period (10 ms = 10,000 µs here).
+          expect(result?.longGaps).toBe(gaps.filter((gap) => gap >= 10000).length);
         },
       ),
     );
+  });
+
+  it('W4 c2i G9 longGaps counts a gap of exactly T, never one 1 µs under, and none under two ticks', () => {
+    const at = (gaps: number[]) => {
+      const begins = [10000];
+      for (const gap of gaps) begins.push((begins.at(-1) ?? 0) + gap);
+      const last = begins.at(-1) ?? 0;
+      const events = [
+        ...legMarks(0, 10000, last),
+        ...drawEvents(makeDraw(1, 1, last + 1000, last + 5000)),
+        ...begins.flatMap((begin, i) => latency(`0xg${i}`, 'TOUCH_MOVED', begin, last + 5000)),
+      ];
+      return gestureWindows(events, 1, { owners: new Map([[1, 0]]), period: 10 })[0]?.longGaps;
+    };
+    expect(at([10000, 9999, 10001, 4000])).toBe(2);
+    expect(at([])).toBe(0);
   });
 
   it('W5 tail excludes exactly T but includes T plus 1us, using latest move END not begin', () => {
