@@ -706,14 +706,14 @@ variant alike.
   batch T1–T6 landed as commit c2r5 (`## Byte batch`: symmetric bracket, `--overhead sham|plant`, BM6 over B pooled batches,
   `--overhead-only`, keep-traces of record, the named controls clause; red `wip/c2r5-red`), no teammate running. The
   user ruled the C2 host = the MacBook Air M3 (12-17, `Decisions`; question r3 `.scratch/g4c/c2r/ask-quiet-r3.json`, scientist-14
-  `.scratch/agents/scientist-14.md`, Mac probes `.scratch/g4c/c2r/mac/`). NEXT, in order: (1) unit c2m (row below): feasibility done on a clone at the Mac's `~/Projects/cnl-ckc-demo` (spike
-  branch bundle, its scratch patch uncommitted there; contract `## Gap`: `--calibrate` pass 224.5 ms; `--budget none` needs
-  M14; every development C2 stops at `path:gl2` on M15); contract draft `.agent/contracts/c2m.md` under scientist-15 +
-  consultant-24 (`.scratch/agents/{scientist-15,consultant-24}.md`, markers `-DONE-1`) → rulings into the contract → code
-  red-first + Stryker → ci:gate → merge into the spike tree → re-clone on the Mac; (2) on the Mac: the
-  ambient probe (macOS form), `--calibrate`, per arm the sham and plant legs (`--c2 gl2,sigma,gl2sheet --arm gl2 --overhead
-  sham|plant --overhead-batches 2 --overhead-only`) → B (T8) + T7's cap; (3) B + the cap into `PLAN` + the contract, one
-  commit, ci:gate, merge into the spike tree; (4) on the Mac: the requalification (canvas, glref, glsheet) + three C0s on
+  `.scratch/agents/scientist-14.md`, Mac probes `.scratch/g4c/c2r/mac/`). NEXT, in order: (1) unit c2m (row below): contract `.agent/contracts/c2m.md` ruled on scientist-15 + consultant-24
+  (`## Rulings`) + the advisor; M15 waits on the leg measurement running on the Mac clone (scratch harness, eight
+  development sessions `~/.cache/c2m/chain-5.sh` → `~/.cache/c2m/legs.jsonl` + `chain-5.done`) → M15 ruled → a `tester`
+  blind suite on the Interface beside MAIN's red-first code + Stryker → ci:gate → a real Linux `--budget none` under
+  `quiet-run.sh` → merge into the spike tree → re-bundle to the Mac clone (its scratch patch dropped); (2) on the Mac, M12 in
+  order: ambient (T7's macOS form), `--calibrate`, `--budget none`, teardown read-back, a development C2 between two
+  `--calibrate` runs, per arm the sham and plant legs (`--overhead sham|plant --overhead-batches 2 --overhead-only`) → B (T8)
+  + T7's cap; (3) B + the cap into `PLAN` + the contract, one commit, ci:gate, merge into the spike tree; (4) on the Mac: the requalification (canvas, glref, glsheet) + three C0s on
   those bytes, `--calibrate`, the C2 of record (`--keep-traces`, `--until`). The ThinkPad pieces (`quiet-run.sh`
   `QUIET_PAUSE`, `.scratch/g4c/quiet-wait.mjs`, `.scratch/g4c/c2r/block1.sh`) stay as records. Scratch: the tripwire + retry loop (`.scratch/g4c/s7/run-c2*.sh`) retire; C2 attempts
   1–2 (`.scratch/g4c/c2rec/`), recalibrations 1–6 (`.scratch/g4c/s7/recal-*`), the A3 legs (`.scratch/g4c/c2r/a3/`) and the
