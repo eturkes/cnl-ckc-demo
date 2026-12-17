@@ -706,10 +706,11 @@ variant alike.
   batch T1–T6 landed as commit c2r5 (`## Byte batch`: symmetric bracket, `--overhead sham|plant`, BM6 over B pooled batches,
   `--overhead-only`, keep-traces of record, the named controls clause; red `wip/c2r5-red`), no teammate running. The
   user ruled the C2 host = the MacBook Air M3 (12-17, `Decisions`; question r3 `.scratch/g4c/c2r/ask-quiet-r3.json`, scientist-14
-  `.scratch/agents/scientist-14.md`, Mac probes `.scratch/g4c/c2r/mac/`). NEXT, in order: (1) unit c2m (row below):
-  feasibility on the Mac (repo at `~/Projects/cnl-ckc-demo` from a git bundle of the spike branch, install, `kb:build`,
-  playwright's pinned Chromium for mac-arm64, `--budget none`, a development C2) → contract `.agent/contracts/c2m.md` →
-  `consultant` + `scientist` before code → code red-first + Stryker → ci:gate → merge into the spike tree; (2) on the Mac: the
+  `.scratch/agents/scientist-14.md`, Mac probes `.scratch/g4c/c2r/mac/`). NEXT, in order: (1) unit c2m (row below): feasibility done on a clone at the Mac's `~/Projects/cnl-ckc-demo` (spike
+  branch bundle, its scratch patch uncommitted there; contract `## Gap`: `--calibrate` pass 224.5 ms; `--budget none` needs
+  M14; every development C2 stops at `path:gl2` on M15); contract draft `.agent/contracts/c2m.md` under scientist-15 +
+  consultant-24 (`.scratch/agents/{scientist-15,consultant-24}.md`, markers `-DONE-1`) → rulings into the contract → code
+  red-first + Stryker → ci:gate → merge into the spike tree → re-clone on the Mac; (2) on the Mac: the
   ambient probe (macOS form), `--calibrate`, per arm the sham and plant legs (`--c2 gl2,sigma,gl2sheet --arm gl2 --overhead
   sham|plant --overhead-batches 2 --overhead-only`) → B (T8) + T7's cap; (3) B + the cap into `PLAN` + the contract, one
   commit, ci:gate, merge into the spike tree; (4) on the Mac: the requalification (canvas, glref, glsheet) + three C0s on
