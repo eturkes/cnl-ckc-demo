@@ -417,3 +417,7 @@ export const hostDeps = (dir = STORE, sys = SYS) => ({
   closure: () => closure(sys),
   store: fileStore(dir),
 });
+
+// c2m red witness: the host profiles stubbed over the base host.
+export const linuxHost = (sys = SYS) => ({ platform: 'linux', shares: (ms = 5000) => cpuShares(ms), telemetry: () => telemetry(sys), closure: () => closure(sys), pressure: () => null, pressureText: () => '', contention: () => contention(sys), table: () => null });
+export const darwinHost = () => ({ platform: 'darwin', shares: () => Promise.resolve({ idle: Number.NaN, iowait: 0 }), telemetry: () => ({ load1: 0, mhz: null, governor: null, ac: null, noTurbo: null, throttle: [], throttleCount: 0, maxTempC: null }), closure: () => ({}), pressure: () => null, pressureText: () => '', contention: () => () => ({ samples: 0, minIdle: null, meanIdle: null, modes: [] }), table: () => null });

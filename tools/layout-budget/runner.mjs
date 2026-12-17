@@ -587,3 +587,6 @@ export const sessionOpen = (sessions, manifest, frozen, maxSessions = 3) => {
   }
   return { k: last.k + 1 };
 };
+
+// c2m red witness: the CLI's old projection.
+export const attemptOf = (b) => ({ code: b.code, units: b.units, before: b.before, after: b.after, modes: b.contention?.modes ?? [] });
