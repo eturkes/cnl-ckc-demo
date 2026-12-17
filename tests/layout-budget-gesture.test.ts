@@ -209,6 +209,23 @@ const plan4 = (): Plan => panPlan({ x: 100, y: 50 }, { x: 60, y: 50 }, 40, S8);
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('G4 play', () => {
+  it('waits the lag still to run: a timer sleeping what it is asked lands each step on its due time (consultant-27 C005)', async () => {
+    let t = 1000;
+    const now = () => t;
+    // A positive request sleeps exactly; a non-positive one, which a correct player never makes, still costs 3 ms.
+    const wait = async (ms: number) => {
+      t += ms > 0 ? ms : 3;
+      await Promise.resolve();
+    };
+    const plan = panPlan({ x: 100, y: 50 }, { x: 99.68, y: 50 }, 40, S8);
+    expect(plan.moves).toHaveLength(1);
+    const r = recorder(now);
+    const done = play(plan, { send: r.send, now, wait, step: S8 });
+    await flush();
+    expect(r.sent.map((s) => s.at)).toEqual([1000, 1008, 1016]);
+    for (const ack of r.acks) ack();
+    await expect(done).resolves.toEqual({ steps: 3, late: 0, worst: 0 });
+  });
   it('sends the start, every move and the release in order, each at its due time on the absolute grid', async () => {
     const plan = plan4();
     const c = clock();

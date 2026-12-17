@@ -5,6 +5,8 @@
 // a late step is sent late, never skipped or merged, and the browser stamps it on receipt, so the trace's floor still sees
 // the lateness.
 
+import { generator } from './stats.mjs';
+
 /** @typedef {{ x: number, y: number, id: number }} TouchPoint */
 /** @typedef {{ start: TouchPoint[], moves: TouchPoint[][] }} Plan  a touchStart, its moves, then a touchEnd lifting all */
 /** @typedef {{ x: number, y: number }} Point */
@@ -175,26 +177,40 @@ export const play = async (plan, { send, now, wait, step }) => {
   return { steps: k + 1, late, worst };
 };
 
-/** The pointers a leg lifts at its release. @param {Leg} leg @returns {number} */
-export const pointersOf = (leg) => (leg.kind === 'pinch' ? 0 : 0);
+/** The pointers a leg lifts at its release: a pan's one, a pinch's two. @param {Leg} leg @returns {number} */
+export const pointersOf = (leg) => (leg.kind === 'pinch' ? 2 : 1);
 
 /** The page must see a leg's release within this (c2i G10). */
 export const RELEASE_TIMEOUT = 2000;
 
 /**
+ * c2i G10: a leg ends once the page has seen its release — its pointerups grown by the leg's pointers since `before` —
+ * so its end mark never precedes the release; the stream's ack is no witness of it. `waitFor(count, timeout)` resolves
+ * once the page has seen `count` pointerups and rejects past `timeout` ms. Null = released, else the fault.
+ *
  * @param {(count: number, timeout: number) => Promise<unknown>} waitFor
  * @param {number} i
  * @param {Leg} leg
- * @param {number} before
+ * @param {number} before the pointerups the page had seen before the leg
  * @returns {Promise<string | null>}
  */
 export const releaseFault = async (waitFor, i, leg, before) => {
-  await Promise.resolve([waitFor, i, leg, before]);
-  return null;
+  try {
+    await waitFor(before + pointersOf(leg), RELEASE_TIMEOUT);
+    return null;
+  } catch {
+    return `leg ${String(i)} release never delivered`;
+  }
 };
 
 /**
+ * c2i G9: a run's start delays, seeded (mulberry32), each uniform in [0, period) — so every arm meets one start-phase
+ * distribution against the display by design, never a phase its own timing settles into.
+ *
  * @param {number} seed
  * @returns {(period: number) => number}
  */
-export const ditherStream = (seed) => () => seed * 0;
+export const ditherStream = (seed) => {
+  const random = generator(seed);
+  return (period) => random() * period;
+};

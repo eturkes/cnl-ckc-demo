@@ -40,9 +40,11 @@ export const gestureWindows = (events, legs, { owners, period, effective = [] })
     // generator's rate counts distinct times.
     const ticks = [...new Set(group.map((m) => m.begin))].sort((a, b) => a - b);
     let maxGap = null;
+    let longGaps = 0;
     for (let k = 1; k < ticks.length; k++) {
       const gap = /** @type {number} */ (ticks[k]) - /** @type {number} */ (ticks[k - 1]);
       maxGap = Math.max(maxGap ?? 0, gap);
+      if (gap >= period * 1000) longGaps++;
     }
     const tickSpan =
       ticks.length < 2
@@ -78,6 +80,8 @@ export const gestureWindows = (events, legs, { owners, period, effective = [] })
       rate: ticks.length < 2 ? null : (1e6 * (ticks.length - 1)) / tickSpan,
       /** Largest gap between consecutive distinct ticks (ms); null under two. */
       maxGap: maxGap === null ? null : maxGap / 1000,
+      /** Distinct-tick gaps of at least one period T (c2i G9): recorded for the declared sensitivity, never graded. */
+      longGaps,
       /** Generated span of the leg's moves (ms). */
       span:
         firstMove === undefined || lastMove === undefined

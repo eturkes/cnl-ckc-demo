@@ -40,14 +40,7 @@ import {
   livesIn,
   profileOf,
 } from './layout-budget/profile.mjs';
-import {
-  firstLock,
-  generatorFault,
-  inputPolicy,
-  legFault,
-  LOCK_TRIES,
-  poolsFault,
-} from './layout-budget/input.mjs';
+import { generatorFault, legFault } from './layout-budget/input.mjs';
 import { LAYER_FAULTS, layerMisses, UNPLANTABLE } from './layout-budget/layers.mjs';
 import {
   atomicWrite,
@@ -84,6 +77,7 @@ import {
   TraceError,
 } from './layout-budget/trace.mjs';
 import { P1 } from './layout-budget/p1.mjs';
+import { ditherStream, legPlan, play, releaseFault, stepOf } from './layout-budget/gesture.mjs';
 import { armChunks, c0Counts, recordedArms, RENDERERS, resolveArm } from './layout-budget/arms.mjs';
 import {
   DIRECTIONS,
@@ -168,7 +162,6 @@ const LATIN = [
   [2, 0, 1],
 ];
 const SEED = 20261117;
-const PAN_SPEED = 40;
 
 /**
  * @typedef {keyof typeof VIEWPORTS} Viewport
@@ -179,8 +172,7 @@ const PAN_SPEED = 40;
  * @typedef {import('./layout-budget/stats.mjs').Verdict} Verdict
  * @typedef {ReturnType<typeof gestureWindows>[number]} GestureWindow
  * @typedef {{ x: number, y: number }} Point
- * @typedef {{ kind: 'pan', params: { x: number, y: number, xDistance: number, yDistance: number } }
- *   | { kind: 'pinch', scale: number, centre: Point, speed: number }} Leg
+ * @typedef {import('./layout-budget/gesture.mjs').Leg} Leg
  * @typedef {{ moves: number, ticks: number, span: number, rate: number | null,
  *   maxGap: number | null }} Locked
  * @typedef {{ out: number, in: number, speed: number, cOut: number, cIn: number, fit: number,
@@ -191,9 +183,11 @@ const PAN_SPEED = 40;
  *   inWindow: boolean }} LateUpdate
  * @typedef {{ late: LateUpdate[], applied: [number, number, boolean][],
  *   owners: [number, number | null, number][] }} Witness
+ * @typedef {{ steps: number, late: number, worst: number }} Sent  the touch stream's own record of a leg (c2i G13)
  * @typedef {{ windows: GestureWindow[], drawMs: number[], levels: (number | null)[],
- *   ends: (Camera | null)[], workload: unknown, witness: Witness }} GestureRun  `ends` = the camera after
- *   each leg; `workload` = what the view drew before its legs (C2: the arms end alike, on like content)
+ *   ends: (Camera | null)[], workload: unknown, witness: Witness, sent: Sent[], dither: number[] }} GestureRun
+ *   `ends` = the camera after each leg; `workload` = what the view drew before its legs (C2: the arms end alike, on like
+ *   content); `sent` = each leg's stream record, never graded; `dither` = each leg's planned start delay (ms, c2i G9)
  * @typedef {{ key: string, ids: string[], lines: { id: string, source: string, target: string }[],
  *   digest?: string }} TraceSet
  * @typedef {Record<string, number | Refused>} FocusResults
@@ -875,24 +869,49 @@ const pinchLegs = (c, schedule) =>
     ...Array.from({ length: 6 }, () => schedule.in),
   ].map((scale) => ({ kind: 'pinch', scale, centre: c, speed: schedule.speed }));
 
-/** @param {CDPSession} cdp @param {Leg} leg */
-const runLeg = async (cdp, leg) => {
-  if (leg.kind === 'pan')
-    await cdp.send('Input.synthesizeScrollGesture', {
-      ...leg.params,
-      gestureSourceType: 'touch',
-      speed: PAN_SPEED,
-      preventFling: true,
-    });
-  else
-    await cdp.send('Input.synthesizePinchGesture', {
-      x: leg.centre.x,
-      y: leg.centre.y,
-      scaleFactor: leg.scale,
-      relativeSpeed: leg.speed,
-      gestureSourceType: 'touch',
-    });
+/**
+ * One leg through the harness's own touch stream (c2i G3): `Input.dispatchTouchEvent` steps at twice the nominal display
+ * rate on an absolute grid, every ack awaited after the release. Chrome's `synthesize*Gesture` skips ticks whenever its
+ * timer wakes over 4.17 ms late (c2i Gap). Returns the stream's own lag record, kept beside the cameras, never graded.
+ *
+ * @param {CDPSession} cdp
+ * @param {Leg} leg
+ */
+const runLeg = (cdp, leg) =>
+  play(legPlan(leg, PERIOD.nominal), {
+    send: (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints }),
+    now: () => performance.now(),
+    wait: sleep,
+    step: stepOf(PERIOD.nominal),
+  });
+
+/** The pointerups the page has seen so far. @param {Page} page */
+const pointerups = (page) => page.evaluate(() => window.budget.starts().pointerups.length);
+
+/**
+ * c2i G10 (`releaseFault`): the page has seen the leg's release before its end mark, else the leg is refused.
+ *
+ * @param {Page} page
+ * @param {number} i
+ * @param {Leg} leg
+ * @param {number} before the pointerups seen before the leg
+ */
+const released = async (page, i, leg, before) => {
+  const fault = await releaseFault(
+    (count, timeout) =>
+      page.waitForFunction((n) => window.budget.starts().pointerups.length >= n, count, {
+        timeout,
+        polling: 50,
+      }),
+    i,
+    leg,
+    before,
+  );
+  if (fault !== null) throw new Refusal(`input: ${fault}`);
 };
+
+/** c2i G9: the B2 runs this process made, each run's dither stream seeded `SEED` + its own index. */
+let b2Runs = 0;
 
 /** Zooms closer than this relative step are one zoom (float noise across camera reads). */
 const ZOOM_STEP = 1e-9;
@@ -977,15 +996,22 @@ const b2Run = async (
         ).__budgetDrawBusy = ms;
       }, busy);
     await page.evaluate((c) => window.budget.control(c), control);
-    /** @type {{ before: Camera | null, after: Camera | null }[]} */
+    /** @type {{ before: Camera | null, after: Camera | null, sent: Sent, dither: number }[]} */
     const cameras = [];
+    const dither = ditherStream(SEED + b2Runs++);
     const events = await traced(cdp, page, async () => {
       await sleep(100);
       for (const [i, leg] of legs.entries()) {
+        const ups = await pointerups(page);
+        // c2i G9: a seeded uniform start delay in [0, T), outside the leg's marks, so every arm meets one start-phase
+        // distribution against the display by design.
+        const startDelay = dither(period);
+        await sleep(startDelay);
         const before = await page.evaluate((k) => window.budget.beginLeg(k), i);
-        await runLeg(cdp, leg);
+        const sent = await runLeg(cdp, leg);
+        await released(page, i, leg, ups);
         const after = await page.evaluate((k) => window.budget.endLeg(k), i);
-        cameras.push({ before, after });
+        cameras.push({ before, after, sent, dither: startDelay });
         // Drain (scientist-2 r5 E4): the leg's last camera revision is drawn before the next leg
         // begins, so a slow frame never carries one leg's final update into the next.
         await page
@@ -1082,6 +1108,8 @@ const b2Run = async (
         ends: cameras.map(({ after }) => after),
         workload,
         witness: { late, applied, owners: ownership.owners },
+        sent: cameras.map(({ sent }) => sent),
+        dither: cameras.map(({ dither }) => dither),
       };
     } catch (cause) {
       if (cause instanceof Refusal) cause.detail ??= detail;
@@ -1181,10 +1209,9 @@ const witnessed = (name, units, faultsOf) => {
  * @param {GestureRun} run
  * @param {Locked[]} expected each window's locked generator record (calibration)
  * @param {number} period
- * @param {{ pool?: boolean }} [options] `pool` (c2m M15, `inputPolicy`): the rate bar reads each direction pooled
  * @returns {{ intervals: number[], stalls: number[], initial: number[] }}
  */
-const intervalsOf = (run, expected, period, { pool = false } = {}) => {
+const intervalsOf = (run, expected, period) => {
   if (run.windows.length !== expected.length)
     throw new Refusal(
       `input: ${String(run.windows.length)} gesture windows for ${String(expected.length)}`,
@@ -1196,7 +1223,7 @@ const intervalsOf = (run, expected, period, { pool = false } = {}) => {
   /** @type {number[]} */
   const initial = [];
   for (const [i, w] of run.windows.entries()) {
-    const fault = legFault(w, /** @type {Locked} */ (expected[i]), period, i, { pooled: pool });
+    const fault = legFault(w, /** @type {Locked} */ (expected[i]), period, i);
     if (fault !== null) throw new Refusal(`input: ${fault}`);
     if (w.freeze !== null) {
       intervals.push(w.freeze);
@@ -1212,8 +1239,6 @@ const intervalsOf = (run, expected, period, { pool = false } = {}) => {
         /** @type {number} */ (w.presented[k]) - /** @type {number} */ (w.presented[k - 1]),
       );
   }
-  const pooled = pool ? poolsFault(run.windows, expected, period) : null;
-  if (pooled !== null) throw new Refusal(`input: ${pooled}`);
   return { intervals, stalls, initial };
 };
 
@@ -2145,9 +2170,10 @@ const runsOf = (units, expected) =>
  *
  * @param {Viewport} vp
  * @param {Browser} browser the lock's batch's own
+ * @param {number} period the batch's verified T (c2i G11): the lock reads the period every later leg is graded against
  * @returns {Promise<Schedule | null>} null when the lock fails the generator floor
  */
-const lockSchedule = async (vp, browser) => {
+const lockSchedule = async (vp, browser, period) => {
   const { context, page, cdp } = await newPage(browser, vp);
   await opened(page, cdp, vp);
   const centre = await page.evaluate(() => window.budget.centre());
@@ -2165,6 +2191,9 @@ const lockSchedule = async (vp, browser) => {
     return (await camera()).zoom / a.zoom;
   };
   const cOut = Math.log(await ratio(2)) / Math.log(2);
+  // c2i G11: the inward gain from an interior start (fit → 2× → 4× → 0.5×): a pinch in from 2× fit lands on the fit
+  // clamp, which caps its ratio and reads the gain short.
+  await ratio(2);
   const cIn = Math.log(await ratio(0.5)) / Math.log(0.5);
   const { minZoom, maxZoom } = await camera();
   const range = Math.log(maxZoom / minZoom);
@@ -2180,14 +2209,15 @@ const lockSchedule = async (vp, browser) => {
   ];
   const events = await traced(cdp, page, async () => {
     for (const [i, leg] of probes.entries()) {
+      const ups = await pointerups(page);
       await page.evaluate((k) => window.budget.beginLeg(k), i);
       await runLeg(cdp, leg);
+      await released(page, i, leg, ups);
       await page.evaluate((k) => window.budget.endLeg(k), i);
       await sleep(100);
     }
   });
   await page.evaluate(() => window.budget.closeLegs());
-  const period = await periodOf(browser, vp);
   const windows = refusing(() =>
     gestureWindows(events, probes.length, { owners: new Map(), period }),
   );
@@ -2231,7 +2261,9 @@ const lockSchedule = async (vp, browser) => {
  * @returns {Promise<Schedule | null>}
  */
 const pinchSchedule = async (vp) => {
-  const b = await batch(`lock ${String(vp)}`, vp, 1, (browser) => lockSchedule(vp, browser));
+  const b = await batch(`lock ${String(vp)}`, vp, 1, (browser, period) =>
+    lockSchedule(vp, browser, period),
+  );
   const schedule = b.units[0];
   if (schedule === undefined || schedule === null || isRefused(schedule)) return null;
   if (b.code === 'ok' || b.code === 'skipped') return schedule;
@@ -3114,8 +3146,6 @@ const fidelityCell = async (vp, theme) => {
 const pathPreflight = async (vp, arm, schedule, options = {}) => {
   /** @type {string[]} */
   const faults = [];
-  // c2m M15: a darwin C2 path's zoom runs read the rate bar per direction pooled; each leg's own reading is kept.
-  const pool = inputPolicy({ platform, c2: options.c2 === true, scenario: 'zoom' }) === 'pooled';
   /** @type {string[]} */
   const witness = [];
   const check = await batch(
@@ -3124,21 +3154,28 @@ const pathPreflight = async (vp, arm, schedule, options = {}) => {
     1,
     async (browser, period) => {
       const expected = expectedInput('zoom', schedule);
-      /** @param {string} name @param {GestureRun} run */
-      const keep = (name, run) => {
-        if (!pool) return;
-        for (const [i, w] of run.windows.entries())
+      /**
+       * c2i G12: every zoom run's legs read the per-leg floor, each leg's line kept (the sender's lag beside it).
+       *
+       * @param {string} name
+       * @param {GestureRun} run
+       * @returns {string[]} the run's input faults
+       */
+      const keep = (name, run) =>
+        run.windows.flatMap((w, i) => {
+          const fault = legFault(w, /** @type {Locked} */ (expected[i]), period, i);
+          const sent = run.sent[i];
           witness.push(
-            `${name} leg ${String(i)}: ${String(w.moves)} moves, ${String(w.ticks)} ticks over ${w.span.toFixed(0)} ms, ${String(w.rate?.toFixed(1))} ticks/s, max gap ${String(w.maxGap?.toFixed(1))} ms; per leg ${legFault(w, /** @type {Locked} */ (expected[i]), period, i) ?? 'pass'}`,
+            `${name} leg ${String(i)}: ${String(w.moves)} moves, ${String(w.ticks)} ticks over ${w.span.toFixed(0)} ms, ${String(w.rate?.toFixed(1))} ticks/s, max gap ${String(w.maxGap?.toFixed(1))} ms, ${String(w.longGaps)} gaps ≥ T, sender lag ${String(sent?.worst.toFixed(1))} ms (${String(sent?.late)} late); per leg ${fault ?? 'pass'}`,
           );
-        witness.push(`${name} pooled: ${poolsFault(run.windows, expected, period) ?? 'pass'}`);
-      };
+          return fault === null ? [] : [fault];
+        });
       const zoom = (/** @type {Record<string, number>} */ control) =>
         b2Run(browser, vp, 'zoom', schedule, { arm, period, control });
       const clean = await zoom({});
       keep('clean', clean);
       try {
-        intervalsOf(clean, expected, period, { pool });
+        intervalsOf(clean, expected, period);
       } catch (cause) {
         if (!(cause instanceof Refusal)) throw cause;
         faults.push(`clean run refused: ${cause.message}`);
@@ -3147,7 +3184,7 @@ const pathPreflight = async (vp, arm, schedule, options = {}) => {
       keep('late', late);
       faults.push(...lateFaults(late).map((f) => `late final ${f}`));
       try {
-        const graded = intervalsOf(late, expected, period, { pool });
+        const graded = intervalsOf(late, expected, period);
         if (!(Math.max(-Infinity, ...graded.intervals, ...graded.stalls) > 50))
           faults.push('late final: no interval or stall over 50 ms');
       } catch (cause) {
@@ -3163,6 +3200,7 @@ const pathPreflight = async (vp, arm, schedule, options = {}) => {
         busy: 40,
         control: { firstLate: 200 },
       });
+      faults.push(...keep('binding', bound).map((f) => `binding input: ${f}`));
       faults.push(...bindingFaults(bound, { once: 200, every: 40 }).map((f) => `binding ${f}`));
       for (let k = 0; k < 3; k++) {
         try {
@@ -3186,7 +3224,7 @@ const pathPreflight = async (vp, arm, schedule, options = {}) => {
   recordClaim(`control pilot paths ${arm}`, {
     verdict: faults.length === 0 ? 'fail' : 'pass',
     control: true,
-    ...(pool ? { reasons: witness } : {}),
+    reasons: witness,
     summary:
       faults.length === 0
         ? 'clean run valid; late update once per leg, in its window; spans bound; 3/3 missing frames refused'
@@ -3862,21 +3900,13 @@ const c2 = async () => {
     return cls.cls === 'terminal' ? stop(String(cls.reason), id, b.status) : b;
   };
 
+  // c2i G5: one measurement; the first admitted lock stands.
   const locked = await slot('lock', 'C2 lock', {
     count: 1,
-    // c2m M16: on macOS a lock the generator floor refuses is measured again, a fresh page each time.
-    unit: async (browser) => {
-      const { value, tries } = await firstLock(
-        LOCK_TRIES[platform],
-        () => lockSchedule(vp, browser),
-        (t, n) => {
-          log(`C2 lock: measurement ${String(t)} of ${String(n)} refused by the generator floor`);
-        },
-      );
-      return value === null
-        ? { refused: `the lock failed the generator floor (${String(tries)} measurements)` }
-        : { ...value, tries };
-    },
+    unit: async (browser, period) =>
+      (await lockSchedule(vp, browser, period)) ?? {
+        refused: 'the lock failed the generator floor',
+      },
   });
   if (locked === null) return;
   const lockUnit = locked.units[0];
