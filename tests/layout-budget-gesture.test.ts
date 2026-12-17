@@ -130,9 +130,18 @@ describe('G2 pinchPlan', () => {
             );
           });
           expect(bad).toBe(-1);
+          const end = s >= 1 ? NEAR_SPAN * s : NEAR_SPAN;
+          expect(plan.moves.at(-1)).toEqual([
+            { x: C.x, y: C.y - end / 2, id: 1 },
+            { x: C.x, y: C.y + end / 2, id: 2 },
+          ]);
         },
       ),
     );
+  });
+  it('refuses a speed or step that is not a positive finite number, by name', () => {
+    expect(() => pinchPlan(C, 1.5, 0, STEP)).toThrow(/speed 0/u);
+    expect(() => pinchPlan(C, 1.5, 200, Number.NaN)).toThrow(/step NaN/u);
   });
   it('refuses a scale that is not a positive finite number, by name', () => {
     for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY])
@@ -161,7 +170,10 @@ describe('G3 legPlan', () => {
   });
 });
 
-/** A fake monotonic clock: `wait` advances it by what it is asked (`early` ms less where it asks more), never by nothing, plus any planted stall. */
+/**
+ * A fake monotonic clock on whole milliseconds (an 8 ms step from t = 1000: every due time exact in binary): `wait`
+ * advances it by what it is asked (`early` ms less where it asks more), never by nothing, plus any planted stall.
+ */
 const clock = (stalls: Map<number, number> = new Map(), early = 0) => {
   let t = 1000;
   let calls = 0;
@@ -175,26 +187,30 @@ const clock = (stalls: Map<number, number> = new Map(), early = 0) => {
   };
 };
 type Sent = { type: string; points: TouchPoint[]; at: number };
-const recorder = (now: () => number, fail?: (k: number) => Error | null) => {
+const recorder = (now: () => number, fail?: (k: number) => Error | null, sync = false) => {
   const sent: Sent[] = [];
   const acks: (() => void)[] = [];
   const send = (type: string, points: TouchPoint[]) => {
     sent.push({ type, points, at: now() });
     const err = fail?.(sent.length - 1) ?? null;
+    if (err !== null && sync) throw err;
     if (err !== null) return Promise.reject(err);
     return new Promise<void>((resolve) => acks.push(resolve));
   };
   return { sent, acks, send };
 };
+const S8 = 8;
+const plan4 = (): Plan => panPlan({ x: 100, y: 50 }, { x: 60, y: 50 }, 40, S8);
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('G4 play', () => {
-  const plan: Plan = panPlan({ x: 100, y: 50 }, { x: 60, y: 50 }, 40, STEP);
   it('sends the start, every move and the release in order, each at its due time on the absolute grid', async () => {
+    const plan = plan4();
     const c = clock();
     const r = recorder(c.now);
-    const done = play(plan, { send: r.send, now: c.now, wait: c.wait, step: STEP });
+    const done = play(plan, { send: r.send, now: c.now, wait: c.wait, step: S8 });
     // No ack yet: every step still goes out on time (no step waits on an earlier one's ack).
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await flush();
     expect(r.sent.map((s) => s.type)).toEqual([
       'touchStart',
       ...plan.moves.map(() => 'touchMove'),
@@ -202,52 +218,69 @@ describe('G4 play', () => {
     ]);
     expect(r.sent.map((s) => s.points)).toEqual([plan.start, ...plan.moves, []]);
     const t0 = (r.sent[0] as Sent).at;
-    r.sent.forEach((s, k) => expect(near(s.at, t0 + k * STEP, 1e-12)).toBe(true));
+    expect(r.sent.map((s) => s.at)).toEqual(r.sent.map((_, k) => t0 + k * S8));
     let settled = false;
     void done.then(() => (settled = true));
     await Promise.resolve();
     expect(settled).toBe(false);
     for (const ack of r.acks) ack();
-    const res = await done;
-    expect(res).toMatchObject({ steps: plan.moves.length + 2, late: 0 });
-    expect(res.worst).toBeLessThan(1e-6);
+    await expect(done).resolves.toEqual({ steps: plan.moves.length + 2, late: 0, worst: 0 });
   });
   it('sends a step due during a stall at once after it, in order, never dropped; late counts steps over one step late', async () => {
+    const plan = plan4();
     const c = clock(new Map([[3, 50]]));
     const r = recorder(c.now);
-    const done = play(plan, { send: r.send, now: c.now, wait: c.wait, step: STEP });
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    const done = play(plan, { send: r.send, now: c.now, wait: c.wait, step: S8 });
+    await flush();
     for (const ack of r.acks) ack();
     const res = await done;
-    expect(r.sent).toHaveLength(plan.moves.length + 2);
     expect(r.sent.map((s) => s.points)).toEqual([plan.start, ...plan.moves, []]);
     const t0 = (r.sent[0] as Sent).at;
-    const lags = r.sent.map((s, k) => s.at - (t0 + k * STEP));
-    expect(lags.every((l) => l >= -1e-9)).toBe(true);
-    expect(res.worst).toBeCloseTo(Math.max(...lags), 9);
-    expect(res.worst).toBeGreaterThan(40);
-    expect(res.late).toBe(lags.filter((l) => l > STEP).length);
-    expect(res.late).toBeGreaterThan(0);
+    const lags = r.sent.map((s, k) => s.at - (t0 + k * S8));
+    expect(lags.every((l) => l >= 0)).toBe(true);
+    expect(res.worst).toBe(Math.max(...lags));
+    expect(res.worst).toBe(50);
+    expect(res.late).toBe(lags.filter((l) => l > S8).length);
+    expect(res.late).toBe(6);
+  });
+  it('counts a step exactly one step late as on time (late = more than one step)', async () => {
+    const c = clock(new Map([[3, S8]]));
+    const r = recorder(c.now);
+    const done = play(plan4(), { send: r.send, now: c.now, wait: c.wait, step: S8 });
+    await flush();
+    for (const ack of r.acks) ack();
+    await expect(done).resolves.toMatchObject({ late: 0, worst: S8 });
   });
   it('never sends a step early: a wait that returns early is waited again', async () => {
     const c = clock(new Map(), 1.5);
     const r = recorder(c.now);
-    const done = play(plan, { send: r.send, now: c.now, wait: c.wait, step: STEP });
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    const done = play(plan4(), { send: r.send, now: c.now, wait: c.wait, step: S8 });
+    await flush();
     for (const ack of r.acks) ack();
     await done;
     const t0 = (r.sent[0] as Sent).at;
-    r.sent.forEach((s, k) => expect(s.at).toBeGreaterThanOrEqual(t0 + k * STEP - 1e-9));
+    r.sent.forEach((s, k) => expect(s.at).toBeGreaterThanOrEqual(t0 + k * S8));
   });
   it('rejects with the first failed send after lifting the pointers, sending no further move and leaving no unhandled rejection', async () => {
+    const plan = plan4();
+    for (const sync of [false, true]) {
+      const c = clock();
+      const boom = new Error(`target closed ${String(sync)}`);
+      const r = recorder(c.now, (k) => (k === 3 ? boom : null), sync);
+      const done = play(plan, { send: r.send, now: c.now, wait: c.wait, step: S8 });
+      await flush();
+      for (const ack of r.acks) ack();
+      await expect(done).rejects.toBe(boom);
+      expect(r.sent.at(-1)?.type).toBe('touchEnd');
+      expect(r.sent.filter((s) => s.type === 'touchMove')).toHaveLength(3);
+    }
+  });
+  it('refuses a step that is not a positive finite number, by name, sending nothing', async () => {
     const c = clock();
-    const boom = new Error('target closed');
-    const r = recorder(c.now, (k) => (k === 3 ? boom : null));
-    const done = play(plan, { send: r.send, now: c.now, wait: c.wait, step: STEP });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    for (const ack of r.acks) ack();
-    await expect(done).rejects.toBe(boom);
-    expect(r.sent.at(-1)?.type).toBe('touchEnd');
-    expect(r.sent.filter((s) => s.type === 'touchMove').length).toBeLessThan(plan.moves.length);
+    const r = recorder(c.now);
+    await expect(
+      play(plan4(), { send: r.send, now: c.now, wait: c.wait, step: 0 }),
+    ).rejects.toThrow(/step 0/u);
+    expect(r.sent).toHaveLength(0);
   });
 });
