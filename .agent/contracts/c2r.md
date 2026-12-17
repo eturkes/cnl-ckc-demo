@@ -525,10 +525,10 @@ development runs; logs `legs.log`):
 ## T8b — the Mac's B rule (MAIN + scientist-17, declared before `t8-sham-10` is read)
 
 - T8 fired on the Mac (spike tree `2a49c2f`, c2i's bytes; sham + plant of 2 ten-pair batches an arm, records
-  `.scratch/g4c/c2m/g8/t8-{sham,plant}/`): no B — three-arm false stop .784 at B 3, .757–.777 at B 5–20
+  `.scratch/g4c/c2m/g8/t8-{sham,plant}/`): no B — three-arm false stop .784–.785 at B 3–5, .757–.777 at B 10–20
   (`.scratch/g4c/c2r/bm6/b-from-sham.mjs`), plant power ≥ .982. Cause (scientist-17 S1): the plug-in bootstrap of 20 pairs
-  inherits their sample median; with 9 / 10 / 10 of 20 differences strictly above b (.815 / .950 / .790 ms), each arm's
-  stop tends to .5 as n grows, at every B. The sham's 95.86 % median intervals [−2.3, 4.2], [−1.7, 4.0], [−1.2, 1.9] ms
+  inherits their sample median; with 9 / 10 / 10 of 20 differences strictly above b (.815 / .950 / .790 ms), sigma's and
+  gl2sheet's stops tend to .5 as n grows and gl2's to 0 (r2: 9 of 20 leaves its lower median below b), at every B. The sham's 95.86 % median intervals [−2.3, 4.2], [−1.7, 4.0], [−1.2, 1.9] ms
   hold both 0 and b: no evidence of an A/A offset. T8 errs against its intent → T8b replaces it on the Mac, a grader
   change under the pin-edit ruling (`.agent/spec.md` `Decisions`).
 - Retired before T8b was drafted: MAIN's recentred figures (B 30 at 3.9 % on sham + real pairs, B 10 at 3.8 % on the sham
@@ -551,20 +551,23 @@ development runs; logs `legs.log`):
   .scratch/g4c/c2m/g8/t8-plant` → one JSON report, exit 0 = a B, 2 = none, run once; `t8-sham-10`'s log is never read
   before it.
 - Amendment before the reading (MAIN): the first invocation at `59ced19` stopped `invalid input: …/t8-plant: preflight clock
-  host` (`.scratch/g4c/c2m/g8/t8/t8b-attempt-1.json`: the stop alone, no sham value computed or shown). The plant's clock
+  host` (`.scratch/g4c/c2m/g8/t8/t8b-attempt-1.json`: the stop alone: that invocation parsed the sham and stopped before
+  any sham statistic; the sham session's own BM6 record stays unread). The plant's clock
   preflight read its control fired (`control clock 375: fail — a paused anchor held, a map 1 ms wrong refused`) and its
   host after-check void (idle 84.8 %); the runner gives a structural preflight one attempt and classes that void
   non-terminal, and scientist-17 read the plant as valid input (S5). The script's check — every preflight `bound` — was
   stricter than T8b's "valid diagnostic sessions, controls": it now refuses a preflight of any class but `bound` or `host`,
   each control's firing read from the claims as before. Red first: b-rule B9 red: 1 of 9 on `59ced19`'s script
-  (`wip/t8b-red` `c15d7e8`). T8b's text is unchanged; its one reading follows on the amended script. The loosening
-  admits the plant alone: attempt 1 read the sham first, and the sham passed the stricter check.
+  (`wip/t8b-red` `c15d7e8`). T8b's text is unchanged; its one reading follows on the amended script. On these files
+  the loosening changed one input alone, the plant's clock preflight: attempt 1 read the sham first, and the sham passed
+  the stricter check. As code it admits any structural preflight classed `host`, which R4 already credits, and trusts the
+  journal's class without re-reading the host predicates (r2 V3).
 - The reading (`8b7acf9`, ci:gate green; `.scratch/g4c/c2m/g8/t8/t8b.json`, exit 0): **B 10**. Raw, before any
   transformation: sham ok over 100 pairs an arm (gl2 −0.60 / 16.4, sigma −0.20 / 18.1, gl2sheet −0.10 / 16.5 ms), plant
   exceeded (2.50 / 2.20 / 2.40 ms); sign-flip p .094 / .461 / 1.0, each above .0167. Σ_a max(p_a0, p_a1): .2443 at B 3,
-  .1299 at B 5, .0344 at B 10, .0092 at B 15; at B 10 every q0, q1 and r reads 1.000. B 10 is `PLAN.overheadBatches`
-  already and T7's cap 4 stands, so the byte batch carries no harness byte. Result check before it steers step 8:
-  scientist-17 r2 (`.scratch/agents/scientist-17-r2.md`, V1–V3).
+  .1299 at B 5, .03445 at B 10, .0092 at B 15; at B 10 the least of every q0, q1 and r is .99985. B 10 is `PLAN.overheadBatches`
+  already and T7's cap 4 stands, so the byte batch carries no harness byte. Result check: scientist-17 r2
+  (rulings below).
 - Rulings on scientist-17 (MAIN; `.scratch/agents/scientist-17.md`, validator 0 problems):
   - S1 fail(low) accepted → the cause above; the frame-phase mechanism stays a lead, not identified (|D| to 19.4 ms, one
     T of 44.3 ms): a later probe records intended phase, release, rAF start and mark together.
@@ -583,3 +586,18 @@ development runs; logs `legs.log`):
     change. Every planned leg read input → presented 51.382–77.376 ms at recognition and 50.415–77.976 ms at the final
     update (`stall.mjs`, rerun): B2's criterion would fail there, so no B2 verdict on the Mac; carried to g4d's
     `## Spike state`, g4c's host stays open.
+- Rulings on scientist-17 r2 (MAIN; `.scratch/agents/scientist-17-r2.md`, validator 0 problems): the reading stands and
+  steers step 8.
+  - V2 pass → an independent recompute from the sealed records (its own mulberry32, no project import) matches all 135
+    rates: Σ .03445 at B 10, the least power .99985, sign counts 96 / 472 / 1024 of 1024.
+  - V3 pass → the amendment is measurement-independent (the preflight accept condition alone moved); its reach is stated
+    exactly above.
+  - V1 fail(low) accepted → the script is exact on these inputs, which r2 re-checked apart from it (the rotated roster, bound
+    slots, one sealed payload each, complete controls, no `--n`, E5, one spike tree `2a49c2f`, matching digests, browser,
+    GPU, power, reference). As a reusable validator it is not exact: profile fields are compared with each other alone, an
+    empty claim or preflight list is admitted, T3's rotation and uniqueness go unchecked, the three-arm sum is taken in
+    floating point (148 + 700 + 152 of 20,000 reads .05000000000000001), a resample reading `unread` counts as a
+    non-exceedance, and a comment still says every preflight must be `bound`. This reading reaches none of them. The script
+    stays as it is: T8b bars a self-amendment, and a byte under `tools/layout-budget/` after step 8 voids step 8 → queue
+    row `T8b's B script is exact on the Mac reading's inputs alone` (`.agent/deferred.md`), red-first before any second
+    reading.

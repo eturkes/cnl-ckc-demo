@@ -722,8 +722,8 @@ variant alike.
   `.scratch/g4c/c2m/g8/`, MAIN's step-6 reading `step6.md`): step 4 rc 0; step 6's dev C2 completed (every control fired,
   0 % missed every arm, BM6 ok, calibrations 224.5 → 225.5 ms); T8 read no B → T8b (`.agent/contracts/c2r.md` `## T8b`)
   read **B 10** at `8b7acf9` on the blind sham (= `PLAN.overheadBatches`, T7 cap 4 stands: no harness byte changes);
-  scientist-17 r2 checks that reading (`.scratch/agents/scientist-17-r2.md`, marker `scientist-17-DONE-2`). NEXT: r2
-  harvested → merge `main` into the spike tree, re-bundle to the Mac → step 8 (requalification `--fidelity` canvas, glref,
+  scientist-17 r2 confirmed it (an independent recompute; the script's validator gaps → a queue row, the script
+  untouched). NEXT: merge `main` into the spike tree, re-bundle to the Mac → step 8 (requalification `--fidelity` canvas, glref,
   glsheet + three C0s on Metal + Graphite, `.agent/contracts/c2m.md` M12) → step 9 (`--calibrate` after a cool-down, then
   the C2 of record `--keep-traces --until`, 65 slots at B 10; read under c2i's declared sensitivity, `## Limits`). Steps 1–3
   passed on `9eff30f` (ambient 32 min, f 0.0056 → T7 cap 4 under `m12/t7-rule.md`). Records that stay:
