@@ -298,6 +298,13 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   grader change under the pin-edit ruling): Chrome's export swaps ends with whichever stage is open as the reporter
   begins — the second stage too, each repaired end a viz frame display. T016 (an unrelated enclosing slice read as no
   inversion) now refuses; its original form fires on the repair (`.agent/contracts/c2r.md` `## A3`).
+- **The speed test (C2) runs on the MacBook Air M3** (user, 12-17, over MAIN's and scientist-14's recommendation of the
+  ThinkPad): the ThinkPad keeps failing host admission beside its other sessions, and the user accepts the port's cost. A
+  probe on the Mac's virtual 60 Hz display read the three arms tied at its floor (gl2 5.58, sigma 5.54, gl2sheet 5.66 %
+  missed; a 40 ms busy control 60.6 %), where two unadmitted ThinkPad blocks had read sigma 13.5 points worse, so a Mac C2
+  speaks for Mac cadence at this load alone (scientist-14 S2). g4.md E1, E2 and E5 are re-cut for macOS in unit c2m, a
+  grader change appraised before any run; the requalification and the three C0s run again on the Mac's Metal path before
+  C2 grades. g4c's B1–B4 host stays open until its pilot.
 - **Superseded statements surface in three places**: the answer whose recommendation family holds
   them (rec12-imp08 S1–S3 → "How should clinicians treat opioid use disorder?"), the chat as
   KB-tagged parts, and the corpus browser. Each names the statement, its superseding source and
@@ -693,20 +700,21 @@ variant alike.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md` (resume body: "Continue the
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
   `pnpm ci:gate <unit>` decides a unit. Spike tree = `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u`, `main` merged at
-  `30f7fba`, clean); C0 of record passed six of six for sigma r2, gl2 r6, gl2sheet r6 (`g4d.md` `## Spike state`), voided for
+  `cc1078f`, clean); C0 of record passed six of six for sigma r2, gl2 r6, gl2sheet r6 (`g4d.md` `## Spike state`), voided for
   C2 by the byte rule once the harness changes. NOW: unit c2r (row below, contract `.agent/contracts/c2r.md`): code, suites,
   Stryker (A2) and the R9a repair landed (`d4a7e91`, `d9e73ce`); A3 ran and holds (`## A3`, records `f7120c1`); the byte
   batch T1–T6 landed as commit c2r5 (`## Byte batch`: symmetric bracket, `--overhead sham|plant`, BM6 over B pooled batches,
   `--overhead-only`, keep-traces of record, the named controls clause; red `wip/c2r5-red`), no teammate running. The
-  quiet-host question was asked again 12-17 (`.scratch/g4c/c2r/ask-quiet-r2.json`: pause Chrome's processes and/or the Neo
-  service; block hours); the wrapper's opt-in `QUIET_PAUSE=chrome,neo` is ready in `.scratch/g4c/quiet-run.sh`. NEXT, in
-  order: (1) the user's answer → the setting; (2) under it: the ambient probe again (`.scratch/g4c/c2r/ambient/ambient.mjs`,
-  30 min), then per arm the sham and plant legs (`--c2 gl2,sigma,gl2sheet --arm gl2 --overhead sham|plant
-  --overhead-batches 2 --overhead-only`, admitted, turbo off) → B from the sham's null spread (the plant must read
-  `exceeded`) and T7's cap; (3) B + the cap into `PLAN` + the contract, one commit, ci:gate, merge into the spike tree;
-  (4) the requalification (canvas, glref, glsheet) + three
-  C0s on those bytes, `--calibrate` under `QUIET_NOTURBO=1`, the C2 of record (`QUIET_CAP=30000`, `--until` = the wrapper's
-  hard stop − 10 min, `--keep-traces`). Scratch: the tripwire + retry loop (`.scratch/g4c/s7/run-c2*.sh`) retire; C2 attempts
+  user ruled the C2 host = the MacBook Air M3 (12-17, `Decisions`; question r3 `.scratch/g4c/c2r/ask-quiet-r3.json`, scientist-14
+  `.scratch/agents/scientist-14.md`, Mac probes `.scratch/g4c/c2r/mac/`). NEXT, in order: (1) unit c2m (row below):
+  feasibility on the Mac (repo at `~/Projects/cnl-ckc-demo` from a git bundle of the spike branch, install, `kb:build`,
+  playwright's pinned Chromium for mac-arm64, `--budget none`, a development C2) → contract `.agent/contracts/c2m.md` →
+  `consultant` + `scientist` before code → code red-first + Stryker → ci:gate → merge into the spike tree; (2) on the Mac: the
+  ambient probe (macOS form), `--calibrate`, per arm the sham and plant legs (`--c2 gl2,sigma,gl2sheet --arm gl2 --overhead
+  sham|plant --overhead-batches 2 --overhead-only`) → B (T8) + T7's cap; (3) B + the cap into `PLAN` + the contract, one
+  commit, ci:gate, merge into the spike tree; (4) on the Mac: the requalification (canvas, glref, glsheet) + three C0s on
+  those bytes, `--calibrate`, the C2 of record (`--keep-traces`, `--until`). The ThinkPad pieces (`quiet-run.sh`
+  `QUIET_PAUSE`, `.scratch/g4c/quiet-wait.mjs`, `.scratch/g4c/c2r/block1.sh`) stay as records. Scratch: the tripwire + retry loop (`.scratch/g4c/s7/run-c2*.sh`) retire; C2 attempts
   1–2 (`.scratch/g4c/c2rec/`), recalibrations 1–6 (`.scratch/g4c/s7/recal-*`), the A3 legs (`.scratch/g4c/c2r/a3/`) and the
   ambient probe (`.scratch/g4c/c2r/ambient/amb-1.jsonl`) stay as records.
   THEN: the C2 readings into `## Spike state` → K5 → a `scientist` on C2 + U7 (MAIN reruns U7's zoom cost, turbo mode pinned)
@@ -720,6 +728,10 @@ variant alike.
   own unit before C2 grades: BM6 = the written OR; turbo-off mode lock; `--calibrate` = the Recalibration protocol with
   candidate + promotion; host-only slot replacement (≤ 4 per slot) with a post-close settle; per-attempt journal +
   checkpoint; typed terminal outcomes + sessions; R9 late main frames. `pnpm ci:gate c2r`.
+- [ ] c2m `kernel` C2 host port to the MacBook Air M3 (user ruling 12-17), a grader change in its own unit before C2 grades:
+  g4.md E1 (headed on the macOS window server), E2 (Apple GPU through ANGLE Metal, no software path) and E5 (idle, the
+  calibration closure, the throttle read and the process inventory on macOS) + the run wrapper, the Linux path kept;
+  contract `.agent/contracts/c2m.md`, appraised by a `scientist` before any run. `pnpm ci:gate c2m`.
 - [x] e14c71c k3u `kernel` K3 grader repairs before the C0 of record (`.agent/contracts/k3u.md`, review GI-4…GI-7), a grader
   change in its own unit: part 1 = the band on each group's union (GI-6), P1's place cache following the DOM (GI-7),
   GI-5's missing cases F51–F55 + tester-15's blind suite; part 2 (ruled after scientist-8 r2) = P5–P12: delivery step
