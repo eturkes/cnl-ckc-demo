@@ -744,7 +744,7 @@ variant alike.
   g4.md E1 (headed on the macOS window server), E2 (Apple GPU through ANGLE Metal, no software path) and E5 (idle, the
   calibration closure, the throttle read and the process inventory on macOS) + the run wrapper, the Linux path kept;
   contract `.agent/contracts/c2m.md`, appraised by a `scientist` before any run. `pnpm ci:gate c2m`.
-- [ ] c2i `kernel` C2 gesture input on the Mac from the harness's own touch stream (cause `.scratch/g4c/c2m/m12/
+- [x] c82a0b6 c2i `kernel` C2 gesture input on the Mac from the harness's own touch stream (cause `.scratch/g4c/c2m/m12/
   generator-findings.md`), a grader change in its own unit before C2 grades: pans + pinches as `Input.dispatchTouchEvent`
   steps on an absolute schedule (late = sent late, never dropped; `--fidelity`'s stepper awaits each step untimed, so the stream
   is new: `tools/layout-budget/gesture.mjs`); every
