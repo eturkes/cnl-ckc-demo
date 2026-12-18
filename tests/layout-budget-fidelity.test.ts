@@ -5392,6 +5392,7 @@ describe('k3u P11 a cut run is partial', () => {
     expect(fidelityPartial({ ...whole, theme: 'light' })).toBe(true);
     expect(fidelityPartial({ ...whole, views: ['fit'] })).toBe(true);
     expect(fidelityPartial({ ...whole, scenesOnly: true })).toBe(true);
+    expect(fidelityPartial({ ...whole, controlsOnly: true })).toBe(true);
   });
 });
 

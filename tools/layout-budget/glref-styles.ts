@@ -20,35 +20,6 @@ export const KINDS = [
 ] as const satisfies readonly Kind[];
 /** Y3's highlighted line width, CSS px. */
 export const HIGHLIGHT_WIDTH = 2.5;
-/**
- * k3st `## Controls` (tier I, planted on glref at part 4): each defect built from glref's own arc length — every pattern
- * 2 CSS px later, runs 7 on / 3 off, each run's rear end ±1 device px, dots drawn as round 1.5 / 3.5 dashes, the two
- * patterned kinds swapped, every pattern dropped, no strike, the strike 2 CSS px along P or at ±45°, a strike on every
- * line, the highlight 2 CSS px wide, the 14th disk left out, an extra disk half a step past it. The colour plants
- * (`hl-colour`, `head-colour`, `strike-colour`) act on the paint groups (`styled-scene.ts` `paintGroups`).
- */
-export const STYLE_PLANTS = [
-  'dash-phase',
-  'dash-length',
-  'dash-end+',
-  'dash-end-',
-  'dots-dashed',
-  'kind-swap',
-  'solid',
-  'strike-none',
-  'strike-shift',
-  'strike-angle',
-  'strike-all',
-  'hl-width',
-  'dot-missing',
-  'dot-extra',
-  'hl-colour',
-  'head-colour',
-  'strike-colour',
-] as const;
-export type StylePlant = (typeof STYLE_PLANTS)[number];
-/** The disk `dot-missing` leaves out and `dot-extra` adds half a step past (k3st T5: mid-train on |P| = 104). */
-const PLANTED_DOT = 13;
 
 /**
  * k3st Y3 + Y4 (`g4.md` `### Line styles`): the style state glref holds. Each call validates its whole
@@ -202,114 +173,60 @@ export type LineInput = {
 };
 
 /**
- * A centreline's styled shaft and strike apart (k3st Y1–Y2), device px: `h` = half the line's width, `axis` = the
- * source → target unit direction (the strike's axis at |P| = 0); `plant` = one of `STYLE_PLANTS`.
+ * A centreline's styled shaft and strike (k3st Y1–Y2), device px: `h` = half the line's width, `axis` = the source →
+ * target unit direction (the strike's axis at |P| = 0).
  */
-export const styledParts = (
+export const styledPath = (
   p: Path,
   {
-    kind: drawn,
-    superseded: struck,
+    kind,
+    superseded,
     dpr,
     h,
     axis,
-    plant = null,
-  }: {
-    kind: Kind;
-    superseded: boolean;
-    dpr: number;
-    h: number;
-    axis: P;
-    plant?: StylePlant | null;
-  },
-): { shaft: Prim[]; strike: Prim[] } => {
+  }: { kind: Kind; superseded: boolean; dpr: number; h: number; axis: P },
+): Prim[] => {
   const len = reader(p);
-  const kind: Kind =
-    plant === 'solid'
-      ? 'recommendation'
-      : plant === 'kind-swap' && drawn !== 'recommendation'
-        ? drawn === 'implementation'
-          ? 'supporting'
-          : 'implementation'
-        : drawn;
-  const shift = plant === 'dash-phase' ? 2 : 0;
-  const shaft: Prim[] = [];
-  /** A run over [s0, s1] device px of P, butt-ended. */
-  const run = (s0: number, s1: number) => {
-    const [t0, t1] = [len.param(s0), len.param(s1)];
-    shaft.push(
-      p.c === null
-        ? { kind: 'stroke', a: at(p, t0), b: at(p, t1), h }
-        : { kind: 'sweep', a: p.a, c: p.c, b: p.b, h, t0, t1 },
-    );
-  };
+  const out: Prim[] = [];
   if (kind === 'recommendation')
-    shaft.push(
+    out.push(
       p.c === null
         ? { kind: 'stroke', a: p.a, b: p.b, h }
         : { kind: 'curve', a: p.a, c: p.c, b: p.b, h },
     );
-  else if (kind === 'implementation') {
-    const on = plant === 'dash-length' ? 7 : 6;
-    const rear = plant === 'dash-end+' ? 2 : plant === 'dash-end-' ? -1 : 0;
-    for (let k = 0; len.holds((10 * k + shift) * dpr); k++) {
-      const s0 = (10 * k + shift) * dpr;
-      const s1 = Math.min(
-        (10 * k + shift + on) * dpr + rear,
-        len.end((10 * k + shift + on) * dpr + rear),
+  else if (kind === 'implementation')
+    for (let k = 0; len.holds(10 * k * dpr); k++) {
+      const s0 = 10 * k * dpr;
+      const s1 = Math.min((10 * k + 6) * dpr, len.end((10 * k + 6) * dpr));
+      if (!(s1 - s0 > TIE)) continue;
+      const [t0, t1] = [len.param(s0), len.param(s1)];
+      out.push(
+        p.c === null
+          ? { kind: 'stroke', a: at(p, t0), b: at(p, t1), h }
+          : { kind: 'sweep', a: p.a, c: p.c, b: p.b, h, t0, t1 },
       );
-      if (s1 - s0 > TIE) run(s0, s1);
     }
-  } else if (plant === 'dots-dashed')
-    // Round caps: each 1.5 CSS run with a disk of its half-width at both ends.
-    for (let k = 0; len.holds(5 * k * dpr); k++) {
-      const s0 = 5 * k * dpr;
-      const s1 = Math.min((5 * k + 1.5) * dpr, len.end((5 * k + 1.5) * dpr));
-      if (s1 - s0 > TIE) run(s0, s1);
-      shaft.push({ kind: 'disk', c: at(p, len.param(s0)), r: h });
-      shaft.push({ kind: 'disk', c: at(p, len.param(s1)), r: h });
-    }
-  else {
-    for (let k = 0; len.holds((4 * k + shift) * dpr); k++)
-      if (plant !== 'dot-missing' || k !== PLANTED_DOT)
-        shaft.push({ kind: 'disk', c: at(p, len.param((4 * k + shift) * dpr)), r: h });
-    if (plant === 'dot-extra' && len.holds((4 * PLANTED_DOT + 2) * dpr))
-      shaft.push({ kind: 'disk', c: at(p, len.param((4 * PLANTED_DOT + 2) * dpr)), r: h });
-  }
-  const strike: Prim[] = [];
-  if (plant === 'strike-all' || (struck && plant !== 'strike-none')) {
-    const t = len.param(len.length / 2 + (plant === 'strike-shift' ? 2 * dpr : 0));
+  else
+    for (let k = 0; len.holds(4 * k * dpr); k++)
+      out.push({ kind: 'disk', c: at(p, len.param(4 * k * dpr)), r: h });
+  if (superseded) {
+    const t = len.param(len.length / 2);
     const u = len.length === 0 ? axis : tangent(p, t, axis);
     const c = at(p, t);
-    const turn = plant === 'strike-angle' ? Math.PI / 4 : Math.PI / 3;
-    for (const a of [turn, -turn]) {
+    for (const turn of [Math.PI / 3, -Math.PI / 3]) {
       const v = {
-        x: u.x * Math.cos(a) - u.y * Math.sin(a),
-        y: u.x * Math.sin(a) + u.y * Math.cos(a),
+        x: u.x * Math.cos(turn) - u.y * Math.sin(turn),
+        y: u.x * Math.sin(turn) + u.y * Math.cos(turn),
       };
-      strike.push(...bar(c, v, 4 * dpr, h));
+      out.push(...bar(c, v, 4 * dpr, h));
     }
   }
-  return { shaft, strike };
+  return out;
 };
 
-/** A centreline's styled shaft, then its strike (k3st Y1–Y2): `styledParts` joined. */
-export const styledPath = (p: Path, o: Parameters<typeof styledParts>[1]): Prim[] => {
-  const { shaft, strike } = styledParts(p, o);
-  return [...shaft, ...strike];
-};
-
-/**
- * One line's styled parts (k3st Y1–Y3): `styledParts` over R6's centreline and its head; highlighted at 2.5 CSS (2 under
- * `hl-width`).
- */
-export const styledLineParts = (
-  line: LineInput,
-  dpr: number,
-  lineWidth: number,
-  plant: StylePlant | null = null,
-): { shaft: Prim[]; strike: Prim[]; head: Prim } => {
-  const w = line.highlighted ? (plant === 'hl-width' ? 2 : HIGHLIGHT_WIDTH) : lineWidth;
+/** One line's styled primitives (k3st Y1–Y3): `styledPath` over R6's centreline, then its head; highlighted at 2.5 CSS. */
+export const styledLine = (line: LineInput, dpr: number, lineWidth: number): Prim[] => {
+  const w = line.highlighted ? HIGHLIGHT_WIDTH : lineWidth;
   const r6 = expectLine({
     a: line.a,
     b: line.b,
@@ -323,15 +240,11 @@ export const styledLineParts = (
     throw new Error('glref: a shaft is a stroke or a curve');
   const axisLength = Math.hypot(line.b.x - line.a.x, line.b.y - line.a.y);
   const axis = { x: (line.b.x - line.a.x) / axisLength, y: (line.b.y - line.a.y) / axisLength };
-  const { shaft, strike } = styledParts(
-    { a: stroke.a, c: stroke.kind === 'curve' ? stroke.c : null, b: stroke.b },
-    { kind: line.kind, superseded: line.superseded, dpr, h: (w / 2) * dpr, axis, plant },
-  );
-  return { shaft, strike, head: r6.head };
-};
-
-/** One line's styled primitives (k3st Y1–Y3): its shaft, its strike, then its head. */
-export const styledLine = (line: LineInput, dpr: number, lineWidth: number): Prim[] => {
-  const { shaft, strike, head } = styledLineParts(line, dpr, lineWidth);
-  return [...shaft, ...strike, head];
+  return [
+    ...styledPath(
+      { a: stroke.a, c: stroke.kind === 'curve' ? stroke.c : null, b: stroke.b },
+      { kind: line.kind, superseded: line.superseded, dpr, h: (w / 2) * dpr, axis },
+    ),
+    r6.head,
+  ];
 };
