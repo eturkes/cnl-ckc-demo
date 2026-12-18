@@ -3800,7 +3800,25 @@ describe('g4d K3d gestures', () => {
       'resize',
       'refocus',
     ];
-    expect(list.slice(13).map((v) => v.key)).toEqual(GESTURES);
+    // k3st (2c): the styled whole scenes follow the gestures (`layout-budget-scene-cases.test.ts` SC2 reads them).
+    expect(list.slice(13).map((v) => v.key)).toEqual([
+      ...GESTURES,
+      'kinds-pan',
+      'strike-lit',
+      'strike-cleared',
+      'seq-pose',
+      'seq-lit',
+      'seq-kind-off',
+      'seq-kind-on',
+      'seq-kinds-empty',
+      'seq-focus',
+      'seq-full',
+      'seq-restored',
+      'drag-lit-held',
+      'drag-lit-settled',
+      'pinch-lit-held',
+      'pinch-lit-settled',
+    ]);
     expect(byKey.get('refocus')).toEqual({
       key: 'refocus',
       before: { focus: 'concept:acute-pain' },

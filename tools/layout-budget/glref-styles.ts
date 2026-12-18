@@ -21,6 +21,57 @@ export const KINDS = [
 /** Y3's highlighted line width, CSS px. */
 export const HIGHLIGHT_WIDTH = 2.5;
 
+/**
+ * k3st Y3 + Y4 (`g4.md` `### Line styles`): the style state glref holds. Each call validates its whole
+ * array before it writes, so a refused call leaves the state as it was; `show` clears the highlight and keeps
+ * the kinds; `destroy` drops both. A highlighted line that `kinds` hides keeps its place in the set.
+ *
+ * @param name the arm a refusal names
+ */
+export const lineStyles = (name: string) => {
+  let lit: ReadonlySet<string> | null = null;
+  let on: ReadonlySet<string> | null = null;
+  return {
+    show: () => {
+      lit = null;
+    },
+    /** `lines` = the ids the view can draw: the full view's whole set (`kinds` aside), a focus view's own. */
+    highlight: (ids: unknown, lines: Iterable<string>) => {
+      if (ids !== null) {
+        if (!Array.isArray(ids))
+          throw new TypeError(`${name}: highlight takes an array of line ids or null`);
+        const known = new Set<unknown>(lines);
+        const unknown: unknown = ids.find((id) => !known.has(id));
+        if (unknown !== undefined)
+          throw new Error(
+            `${name}: highlight names no line of the view: ${JSON.stringify(unknown)}`,
+          );
+      }
+      lit = ids === null ? null : new Set(ids as string[]);
+    },
+    kinds: (next: unknown) => {
+      if (!Array.isArray(next))
+        throw new TypeError(`${name}: kinds takes an array of document kinds`);
+      const unknown: unknown = next.find((k) => !(KINDS as readonly unknown[]).includes(k));
+      if (unknown !== undefined)
+        throw new Error(`${name}: unknown line kind ${JSON.stringify(unknown)}`);
+      on = new Set(next as string[]);
+    },
+    /** Whether a line draws highlighted. */
+    lit: (id: string) => lit?.has(id) === true,
+    /** Whether the full view draws a line of this kind. */
+    drawn: (kind: string) => on === null || on.has(kind),
+    state: () => ({
+      highlight: lit === null ? null : [...lit],
+      kinds: on === null ? null : [...on],
+    }),
+    destroy: () => {
+      lit = null;
+      on = null;
+    },
+  };
+};
+
 const N = 10_000;
 /** Y1's inclusive tie on the true |P|, device px. */
 const TIE = 1e-6;

@@ -48,6 +48,41 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     harmonic), `dash-length` (rear edge), `dots-dashed` + `dot-missing` (per-disk mass), `dot-extra` (the gap band or per-disk
     mass), `kind-swap` (per-disk mass; band), `solid` (band), `strike-none` (lobe mass), `strike-shift` +
     `strike-angle` (lobe centroid), `hl-width` (core width); planted on `glref` with the rest of the table at part (4).
+- **Whole scenes under styles = `k3-scene.mjs` `views` after the gestures** (part 2c), each pose a delivered drag or pinch.
+  Rulings:
+  - `kinds-pan`: Y4's fan (the pair holding a recommendation line beside the most other-kind lines) at max(6 × fit, one
+    end's reveal × 1.01), dragged, then `kinds(['recommendation'])`. `strike-lit` / `strike-cleared`: the superseded line
+    whose source's view holds every kind, the view with the fewest lines (`concept:opioid-use-disorder` `line:489`, the
+    Real strike), lit with that view's first recommendation and first supporting line, dragged; cleared after.
+    `drag-lit-*` / `pinch-lit-*`: the gestures with every recommendation line lit.
+  - **C5 = `seq-*`, one view per step**, each replaying the steps before it from a fresh `show` (the state lives in the
+    page), so every step grades whole against its own reference sheet. The fan = the pair with the most lines that runs
+    both ways, mixes kinds and holds two lines one way (`depression|depression-treatment`): coincident = one chord's
+    lines, parted by U3 alone; distinct = the other pairs in frame. Zoomed about its middle past one end's reveal
+    (labelled), dragged; its commonest kind switched off.
+  - Style steps run on `STYLED` arms alone; elsewhere a view runs its camera steps and names `styles` unmeasured, so
+    `legacy[i]` and `sheets[i]` stay aligned. `kinds` holds across `show`: `release` restores every kind, and a filter
+    standing at a view's start refuses (`input: a kinds filter an earlier view left`).
+  - **Fixed pose** (consultant-32 r2 C5): a view's last style step reads against its frame before — the reported camera,
+    the label sheet and text calls (one-surface: the uploaded ones) and every dot interior (r − 1.5 device px)
+    unchanged; a `show`, pan or zoom grades against its commanded pose alone. The first frame drawn after that step is
+    filmed and graded as the settled frame (`seq-focus` and `seq-full` end on a `show`: their response frames are
+    ungraded). An arm with no label sheet apart from its geometry reads the sheet `none`, unmeasured, never a change; a
+    styled arm's view ending on a style step with no frame read before it refuses (`input:`); each verdict line names
+    the dot pixels compared and the sheet and calls read.
+  - **Y3 clear + sticky `show` = `matchedViews` → `matchedFrame` → `clearVerdict`, each frame on a page of its own**,
+    so the generations match (one page numbers them apart): `a`, `again` (A/A), `noop` (`a` + `null`), `cleared` (=
+    `strike-cleared`), `sticky` (lit, then the same `show`), `fresh` (shown twice). Held equal: generation, styles, view,
+    arm, palette, size, predicted camera, delivered input (type, x, y: the browser numbers touches). A capped rest, A/A,
+    the round trip, a state gap or a highlight never seen → `instrument`, unresolved (`c0Verdict` sets it apart; the
+    cell reads inconclusive), never a tolerance. `cleared` ≠ `a` → `hl clear:`; `sticky` ≠ `fresh` → `show:`. Owed: at
+    (4) a matched control whose clean case reads `instrument` reads `VACUOUS`; when production joins `STYLED` (part 2) the
+    held state adds the geometry route (WebGL or the Canvas 2D fallback).
+  - API = `glref-styles.ts` `lineStyles`, the pure state glref holds (`tests/layout-budget-style-api.test.ts`).
+  - Vacuity (`tests/layout-budget-scene-cases.test.ts` SC3, each canvas): the lit lines and the strike hold clear points
+    (2 device px off every dot, shown label and subject block); a lit solid line crosses an unlit one in the clear on
+    `drag-lit-settled` (the strike view is a star from its subject: no crossing); C5's fan labelled and re-spread
+    ≥ 5 device px; Y4's recommendation line read before and after it moves.
 
 ## Appraisal rulings
 
@@ -252,6 +287,8 @@ lands red on the unstyled renderer, by name; `release:check` reads them red unti
 
 - `tests/m1u7-port.test.ts` T1's role-token pattern admits `--graph-highlight` (Y3's token): it fired `expected [
   '--graph-highlight' ] to deeply equal []` on `45cbc7b` (CI run 50335919765).
+- `tests/layout-budget-fidelity.test.ts` F25 pins the views after the first 13; the list gains part 2c's 15 styled
+  views after the gestures: it fired `expected [ Array(28) ] to deeply equal [ Array(13) ]` on part 2c's tree.
 
 ## Red witnesses
 
@@ -267,5 +304,10 @@ at `30451da` (U3's sign by each pair's first line, highlighted lines at the ordi
 pairs: 3/3 red). The isolated roster (`tests/layout-budget-roster.test.ts`) at `eef9221` (18/90 leaves red on a
 present-but-wrong `k3-roster.mjs`: T1–T3 on each canvas, T4 on the fans whose lines differ, T5) and `ede565b` (T4's read-count
 rule, 33/108: every dash-bearing case); its other clean cases and T6 (the controls' clean twins, an in-suite control) await
+Stryker at part (6). The whole-scene cases (`tests/layout-budget-scene-cases.test.ts`, `tests/layout-budget-style-api.test.ts`)
+at `2561dd7` (10/14 red on present-but-wrong `k3-scene.mjs`, `k3.mjs` and `glref-styles.ts`: the first qualifying strike
+view, unlabelled 2.5 × fit poses, style steps on every arm, no kinds restore, dot interiors unread, an unstable
+instrument read as a fault, two absent label sheets read as a change, no instrument bucket, state written before
+validation; one run); SC2, SC3 (1152), A3 and A4 await
 Stryker at part (6). Controls: each refused on the Mac's qualification of record (`canvas`,
 `glref`, `glsheet`, `styles2d`, `glmsaa`).

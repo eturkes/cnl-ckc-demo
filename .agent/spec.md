@@ -223,6 +223,9 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   approved edit (n5, user 12-07): the corpus browser's undated record read is the one member n5 declares.
 - **The root-token pin admits `--graph-highlight`** (`tests/m1u7-port.test.ts` T1), an approved edit (k3st Y3): the
   highlighted lines' colour is the one root token k3st declares; its original firing = CI run 50335919765 (`45cbc7b`).
+- **The fidelity view roster admits the styled whole scenes** (`tests/layout-budget-fidelity.test.ts` F25), an approved
+  edit (k3st 2c): part 2c's 15 styled views follow the gestures; its original firing = `expected [ Array(28) ] to deeply
+  equal [ Array(13) ]` on part 2c's tree.
 - **The controller API pin admits `scope`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an approved
   edit (n4, user 12-07): the chat's exclusion read under a turn's own date is the one member n4 declares.
 - **The read-only guard admits `clinical_record_text/3`**, its 32nd KB entry point, an approved edit (n4,
@@ -743,8 +746,8 @@ variant alike.
   `wip/k3st-red`) + glref's own styled geometry (`tools/layout-budget/glref-styles.ts`, differential against the gold);
   glref draws it (an exact sweep, one call per paint group, `highlight` + `kinds`, U3 slots) and the
   whole-scene gold reads styled on the `STYLED` arms (`k3-scene.mjs`); the isolated roster (tier I, `k3-roster.mjs`)
-  reads each piece on those arms; next in k3st: the new whole-scene cases (kinds, highlight, the state sequence, gestures), the other positives, the
-  controls. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
+  reads each piece on those arms; the whole scenes under styles (`kinds-pan`, `strike-*`, C5's `seq-*`, `*-lit-*`)
+  and the matched clear (`clearVerdict`, a page per frame) grade on those arms; next in k3st: the other positives, the controls. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
   re-review; its build follows part 2's R5 code. Lane (d) passed on the Mac at k3e's bytes (`g4d.md` `## Lane (d) on the Mac`,
   `.agent/contracts/g4d-closure.json`, records `.scratch/g4d/mac-p2/`); `main`'s closure moved with k3st (`app.css`, grader) →
   the lane reruns at k3st's qualification of record. Step 4's pilot of record ran: `stop: investigate — a 91.0 ms freeze`

@@ -8,7 +8,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { ANCHORS, METRICS, boxOf, frameFocus, frameFull } from '../../src/network/geometry.ts';
+import {
+  ANCHORS,
+  METRICS,
+  boxOf,
+  focusSets,
+  frameFocus,
+  frameFull,
+} from '../../src/network/geometry.ts';
 import {
   BOUNDS,
   R6,
@@ -141,6 +148,79 @@ export const subjects = (scene) => {
   );
   if (rule === '') throw new Error('the assets lack a rule focus view');
   const origin = { x: anchor.x, y: anchor.y };
+  // k3st (`## Cases`): the styled whole scenes' subjects.
+  const kinds = (/** @type {readonly { kind: string }[]} */ ls) => new Set(ls.map((l) => l.kind));
+  const every = [...kinds(scene.network.lines)].sort();
+  const lineOf = new Map(scene.network.lines.map((l) => [l.id, l]));
+  const sets = new Map(focusSets(scene.network).map((f) => [f.key, f]));
+  // A superseded line whose source concept's view holds lines of every kind, the view with the fewest lines
+  // (the least ink over each piece): it highlights the line, its first recommendation line and its first
+  // supporting line (Y3 over Y1's three patterns and Y2).
+  /** @type {{ focus: string, line: string, lit: string[], held: number } | undefined} */
+  let strike;
+  for (const l of scene.network.lines) {
+    const held = l.superseded ? sets.get(`concept:${l.source}`)?.lines : undefined;
+    if (held === undefined || (strike !== undefined && strike.held <= held.length)) continue;
+    const first = (/** @type {string} */ kind) =>
+      held.find((x) => x.id !== l.id && lineOf.get(x.id)?.kind === kind)?.id;
+    const [r, s] = [first('recommendation'), first('supporting')];
+    if (r === undefined || s === undefined) continue;
+    strike = { focus: `concept:${l.source}`, line: l.id, lit: [l.id, r, s], held: held.length };
+  }
+  // C5's fan: the pair with the most lines that runs both ways, mixes kinds and holds two lines one way (lines
+  // one chord would draw coincident, U3's slots alone part); its commonest kind is the one switched off.
+  const seqPair = [...list]
+    .filter(
+      (p) =>
+        reversed(p) > 0 &&
+        Math.max(reversed(p), p.lines.length - reversed(p)) >= 2 &&
+        kinds(p.lines).size > 1,
+    )
+    .sort((a, b) => b.lines.length - a.lines.length)[0];
+  const commonest = (/** @type {readonly { kind: string }[]} */ ls) =>
+    [...kinds(ls)].sort(
+      (a, b) =>
+        ls.filter((l) => l.kind === b).length - ls.filter((l) => l.kind === a).length ||
+        (a < b ? -1 : 1),
+    )[0];
+  const hide = seqPair === undefined ? undefined : commonest(seqPair.lines);
+  const hidden = seqPair?.lines.find((l) => l.kind === hide);
+  const stays = seqPair?.lines.find((l) => l.kind !== hide);
+  // The pair's end whose own view holds every line of the pair, the fewer lines first.
+  const seqFocus =
+    seqPair === undefined
+      ? undefined
+      : [seqPair.first, seqPair.lines.find((l) => l.source !== seqPair.first)?.source ?? '']
+          .map((id) => `concept:${id}`)
+          .map((key) => ({ key, held: sets.get(key)?.lines.map((l) => l.id) ?? [] }))
+          .filter(({ held }) => seqPair.lines.every((l) => held.includes(l.id)))
+          .sort((a, b) => a.held.length - b.held.length)[0]?.key;
+  // Y4's fan: the pair holding a recommendation line beside the most lines of other kinds, which
+  // `kinds(['recommendation'])` re-spreads.
+  const kindPair = [...list]
+    .filter((p) => p.lines.some((l) => l.kind === 'recommendation') && kinds(p.lines).size > 1)
+    .sort(
+      (a, b) =>
+        b.lines.filter((l) => l.kind !== 'recommendation').length -
+        a.lines.filter((l) => l.kind !== 'recommendation').length,
+    )[0];
+  if (strike === undefined)
+    throw new Error("the assets lack a superseded line whose concept's view holds every kind");
+  if (
+    seqPair === undefined ||
+    hide === undefined ||
+    hidden === undefined ||
+    stays === undefined ||
+    seqFocus === undefined
+  )
+    throw new Error('the assets lack a mixed-kind pair running both ways with two lines one way');
+  if (kindPair === undefined)
+    throw new Error('the assets lack a pair mixing a recommendation line with another kind');
+  /** The smaller reveal zoom of a pair's two ends: from it on, one end's label shows. @param {(typeof list)[number]} p */
+  const revealOf = (p) => {
+    const l = /** @type {(typeof list)[number]['lines'][number]} */ (p.lines[0]);
+    return Math.min(at.get(l.source)?.reveal ?? Infinity, at.get(l.target)?.reveal ?? Infinity);
+  };
   // Reveal subjects (K3d): concepts whose reveal zoom stands more than 0.5 % apart from every other
   // reveal zoom, smallest first — a pinch to just above and just below one flips its labels alone.
   const reveals = scene.layout.nodes
@@ -169,6 +249,24 @@ export const subjects = (scene) => {
     anchor: { lines: [], at: { ...origin, length: 0, source: origin, target: origin } },
     fan26: { lines: widest.lines.map((l) => l.id), at: middle(widest) },
     fan31: { lines: mixed.lines.map((l) => l.id), at: middle(mixed) },
+    strike: { focus: strike.focus, line: strike.line, lit: strike.lit },
+    seq: {
+      lines: seqPair.lines.map((l) => l.id),
+      at: middle(seqPair),
+      reveal: revealOf(seqPair),
+      lit: [stays.id, hidden.id],
+      off: every.filter((k) => k !== hide),
+      every,
+      focus: seqFocus,
+    },
+    kindFan: {
+      lines: kindPair.lines.map((l) => l.id),
+      at: middle(kindPair),
+      reveal: revealOf(kindPair),
+    },
+    recommendations: scene.network.lines
+      .filter((l) => l.kind === 'recommendation')
+      .map((l) => l.id),
     arrow: { lines: lone.p.lines.map((l) => l.id), at: lone.m },
     entering: { lines: long.lines.map((l) => l.id), at: middle(long) },
   };
@@ -181,11 +279,16 @@ export const subjects = (scene) => {
  * resizes the host (`resize`: the renderer refits), zooms at most once about a canvas point, then runs a
  * touch script (`touch`, K3d): CDP touch steps in canvas CSS px, every point of a step moved at once. A
  * key ending `-held` names a state captured with its pointers down, `-settled` one captured after they lift.
+ * k3st: `pre` = style steps after the zoom and before the touch script (a highlight a pan then carries); `then` =
+ * steps after it, each a style change at the pose reached or a `show` (a new pose). Style steps run only on an
+ * arm that draws the styles (`arms.mjs` `STYLED`); elsewhere the view's camera steps run alone.
  *
  * @typedef {{ width: number, height: number }} CanvasSize
  * @typedef {{ zoom: number, pan: { x: number, y: number } }} Camera
  * @typedef {{ id: number, x: number, y: number }} TouchPoint
  * @typedef {{ type: 'touchStart' | 'touchMove' | 'touchEnd', points: TouchPoint[] }} TouchStep  a touchEnd holds no point: it lifts every pointer
+ * @typedef {{ highlight: readonly string[] | null } | { kinds: readonly string[] }} StyleStep
+ * @typedef {StyleStep | { show: 'full' | { focus: string } }} ThenStep
  * @typedef {{
  *   key: string,
  *   show: 'full' | { focus: string },
@@ -194,6 +297,8 @@ export const subjects = (scene) => {
  *   zoom?: (fit: number) => number,
  *   at?: (canvas: CanvasSize, fit: Camera, zoom: number) => { x: number, y: number },
  *   touch?: (canvas: CanvasSize, camera: Camera) => TouchStep[],
+ *   pre?: readonly StyleStep[],
+ *   then?: readonly ThenStep[],
  *   subject?: SubjectName,
  *   tips?: number,
  *   slabs?: number,
@@ -381,6 +486,76 @@ export const views = (s) => {
     },
     { key: 'refocus', before: { focus: 'concept:acute-pain' }, show: 'full' },
   ];
+  // k3st (`## Cases`): whole scenes under Y1–Y4, each pose reached by a delivered drag.
+  /**
+   * A one-finger drag from `at` by (dx, dy) CSS px, lifted: the camera pans by the whole displacement.
+   *
+   * @param {(c: CanvasSize) => { x: number, y: number }} at @param {number} dx @param {number} dy
+   * @returns {NonNullable<View['touch']>}
+   */
+  const moved = (at, dx, dy) => (c) => {
+    const p = at(c);
+    return [down(finger(p.x, p.y)), ...glide(finger(p.x, p.y), finger(p.x + dx, p.y + dy), 4), END];
+  };
+  /** @param {CanvasSize} c */
+  const offCentre = (c) => ({ x: 0.55 * c.width, y: 0.5 * c.height });
+  const recommendations = { highlight: s.recommendations };
+  // A focus view holding a superseded line, three lines highlighted (one per kind), panned; then cleared.
+  const strike = /** @type {const} */ ({
+    show: { focus: s.strike.focus },
+    pre: [{ highlight: s.strike.lit }],
+    touch: moved(centre, -23.5, 17.25),
+  });
+  // C5: the mixed fan at an interior camera, labelled — zoomed about its middle past one end's reveal zoom,
+  // then dragged.
+  const pose = /** @type {const} */ ({
+    show: 'full',
+    zoom: (/** @type {number} */ z) => Math.max(z * 2.5, s.seq.reveal * 1.01),
+    at: landing(s.seq.at, centre),
+    touch: moved(offCentre, -17.25, 11.5),
+  });
+  /** @type {[string, ThenStep][]} */
+  const sequence = [
+    ['seq-lit', { highlight: s.seq.lit }],
+    ['seq-kind-off', { kinds: s.seq.off }],
+    ['seq-kind-on', { kinds: s.seq.every }],
+    ['seq-kinds-empty', { kinds: [] }],
+    ['seq-focus', { show: { focus: s.seq.focus } }],
+    ['seq-full', { show: 'full' }],
+    ['seq-restored', { kinds: s.seq.every }],
+  ];
+  /** @type {View[]} */
+  const seq = [{ key: 'seq-pose', ...pose }];
+  for (const [key, step] of sequence)
+    seq.push({ key, ...pose, then: [...(seq.at(-1)?.then ?? []), step] });
+  /** @type {View[]} */
+  const styled = [
+    {
+      key: 'kinds-pan',
+      show: 'full',
+      zoom: (z) => Math.max(z * 6, s.kindFan.reveal * 1.01),
+      at: landing(s.kindFan.at, centre),
+      touch: moved(offCentre, -17.25, 11.5),
+      then: [{ kinds: ['recommendation'] }],
+    },
+    { key: 'strike-lit', ...strike },
+    { key: 'strike-cleared', ...strike, then: [{ highlight: null }] },
+    ...seq,
+    { key: 'drag-lit-held', ...zoomed, pre: [recommendations], touch: (c) => drag(c).out },
+    {
+      key: 'drag-lit-settled',
+      ...zoomed,
+      pre: [recommendations],
+      touch: (c) => [...drag(c).out, END],
+    },
+    { key: 'pinch-lit-held', show: 'full', pre: [recommendations], touch: pinch([OUT, IN]) },
+    {
+      key: 'pinch-lit-settled',
+      show: 'full',
+      pre: [recommendations],
+      touch: (c) => [...pinch([OUT, IN])(c), END],
+    },
+  ];
   return [
     { key: 'fit', show: 'full' },
     { key: 'zoom1.25', show: 'full', zoom: (z) => z * 1.25, at: centre },
@@ -441,7 +616,43 @@ export const views = (s) => {
     { key: 'focus-opioid', show: { focus: 'concept:opioid-therapy' } },
     { key: 'focus-rule', show: { focus: s.rule } },
     ...gestures,
+    ...styled,
   ];
+};
+
+/**
+ * k3st Y3 clear + sticky `show` (S6, `## Grading`): the matched frames, each commanded on a page of its own so
+ * every frame holds the same generation. `a` = the superseded line's view panned, never highlighted; `again` = the
+ * same (A/A); `noop` = `a` + a `null` clear; `cleared` = `strike-cleared`; `sticky` = the view highlighted, then
+ * shown again; `fresh` = the view shown twice, never highlighted.
+ *
+ * @param {ReturnType<typeof subjects>} s
+ */
+export const matchedViews = (s) => {
+  const byKey = new Map(views(s).map((v) => [v.key, v]));
+  const lit = byKey.get('strike-lit');
+  const cleared = byKey.get('strike-cleared');
+  if (lit === undefined || cleared === undefined) throw new Error('k3st: no strike view');
+  if (lit.touch === undefined) throw new Error('k3st: the strike view holds no pan');
+  /** @type {View} */
+  const bare = { key: lit.key, show: lit.show, touch: lit.touch };
+  /** @type {ThenStep} */
+  const again = { show: { focus: s.strike.focus } };
+  /** @type {Record<'a' | 'again' | 'noop' | 'cleared' | 'sticky' | 'fresh', View>} */
+  const roles = {
+    a: { ...bare, key: 'clear-a' },
+    again: { ...bare, key: 'clear-a-again' },
+    noop: { ...bare, key: 'clear-noop', then: [{ highlight: null }] },
+    cleared: { ...cleared, key: 'clear-b' },
+    sticky: {
+      key: 'show-sticky',
+      show: lit.show,
+      pre: [{ highlight: s.strike.lit }],
+      then: [again],
+    },
+    fresh: { key: 'show-fresh', show: lit.show, then: [again] },
+  };
+  return roles;
 };
 
 /**
@@ -762,6 +973,133 @@ const settleLabels = async (page) => {
   await new Promise((resolve) => setTimeout(resolve, 150));
 };
 
+/** k3st: whether the arm draws Y1–Y4, so a view's style steps run (`arms.mjs` `STYLED`). @param {SceneHarness} h */
+const drawsStyles = (h) =>
+  h.arm !== undefined && /** @type {readonly string[]} */ (STYLED).includes(h.arm);
+
+/** k3st: whether a view commands a style step. @param {View} view */
+export const styledView = (view) =>
+  [...(view.pre ?? []), ...(view.then ?? [])].some(
+    (step) => 'highlight' in step || 'kinds' in step,
+  );
+
+/** k3st Y4: the kinds the scene's lines carry, sorted — `kinds` of them all draws every line. @param {NetworkScene} scene */
+export const sceneKinds = (scene) => [...new Set(scene.network.lines.map((l) => l.kind))].sort();
+
+/**
+ * k3st C5: what a style change at a fixed pose must leave as it was, read once the page rests — the camera the
+ * arm reports, the label sheet and text calls (a one-surface arm's uploaded ones) — with the composite.
+ *
+ * @param {import('playwright').Page} page @param {{ x: number, y: number, width: number, height: number }} box
+ */
+const poseRead = async (page, box) => {
+  const rested = await rest(page);
+  const png = await page.screenshot({
+    type: 'png',
+    scale: 'device',
+    clip: { x: box.x, y: box.y, width: box.width, height: box.height },
+  });
+  return { rest: rested, image: decodePng(png), ...(await poseState(page)) };
+};
+
+/** k3st C5: `poseRead`'s state, without its capture. @param {import('playwright').Page} page */
+const poseState = async (page) => {
+  const camera = await page.evaluate(() => window.budget.camera());
+  const one = isOneSurface(await page.evaluate(() => window.budget.transfer()));
+  const sheet = await page.evaluate(
+    (o) => (o ? window.budget.uploadedSheet() : window.budget.sheet()),
+    one,
+  );
+  const calls = await page.evaluate(
+    (o) => (o ? window.budget.uploadedCalls() : window.budget.labelCalls()),
+    one,
+  );
+  return {
+    camera: camera === null ? null : { zoom: camera.zoom, pan: { ...camera.pan } },
+    sheet:
+      sheet === null
+        ? null
+        : { width: sheet.width, height: sheet.height, rgba: Buffer.from(sheet.data, 'base64') },
+    calls,
+  };
+};
+
+/** Pixels whose RGBA differ between two images; Infinity when either is missing or their sizes differ. @param {{ width: number, height: number, rgba: ArrayLike<number> } | null} a @param {{ width: number, height: number, rgba: ArrayLike<number> } | null} b */
+const differing = (a, b) => {
+  if (a === null || b === null || a.width !== b.width || a.height !== b.height) return Infinity;
+  let n = 0;
+  for (let i = 0; i < a.width * a.height; i++)
+    for (let c = 0; c < 4; c++)
+      if (a.rgba[4 * i + c] !== b.rgba[4 * i + c]) {
+        n += 1;
+        break;
+      }
+  return n;
+};
+
+/**
+ * k3st C5 (consultant-32 r2): a style change at a fixed pose against the frame before it — the reported camera,
+ * the label sheet and text calls, and every dot's interior (pixel centres within r − 1.5 device px of its centre,
+ * where no line shows: dots draw over every line) — each unchanged. An arm with no label sheet apart from its
+ * geometry reads `sheet: 'none'` (unmeasured), never a change.
+ *
+ * @param {{ camera: Camera | null, sheet: { width: number, height: number, rgba: ArrayLike<number> } | null, calls: unknown, image: { width: number, height: number, rgba: ArrayLike<number> } }} before
+ * @param {{ camera: Camera | null, sheet: { width: number, height: number, rgba: ArrayLike<number> } | null, calls: unknown, image: { width: number, height: number, rgba: ArrayLike<number> } }} after
+ * @param {readonly { c: { x: number, y: number }, r: number }[]} dots  device px
+ * @returns {{ faults: string[], dots: number, sheet: 'equal' | 'none' | 'changed', calls: 'equal' | 'changed' }}
+ */
+export const fixedPose = (before, after, dots) => {
+  /** @type {string[]} */
+  const faults = [];
+  if (before.camera === null || after.camera === null)
+    faults.push('fixed pose: the arm reports no camera');
+  else if (cameraGap(before.camera, after.camera) > 1e-9)
+    faults.push(
+      `fixed pose: the camera moved by ${cameraGap(before.camera, after.camera).toExponential(2)} across a style change`,
+    );
+  const none = before.sheet === null && after.sheet === null;
+  const sheet = none ? 0 : differing(before.sheet, after.sheet);
+  if (sheet > 0)
+    faults.push(
+      sheet === Infinity
+        ? 'fixed pose: the label sheet appeared, vanished or changed size across a style change'
+        : `fixed pose: ${String(sheet)} label sheet px changed across a style change`,
+    );
+  const calls = JSON.stringify(before.calls) === JSON.stringify(after.calls);
+  if (!calls) faults.push('fixed pose: the label text calls changed across a style change');
+  const { width, height } = after.image;
+  const sized = before.image.width === width && before.image.height === height;
+  let read = 0;
+  let changed = sized ? 0 : Infinity;
+  for (const d of sized ? dots : []) {
+    const inner = d.r - 1.5;
+    if (inner <= 0) continue;
+    for (let y = Math.max(0, Math.floor(d.c.y - inner)); y < Math.min(height, d.c.y + inner); y++)
+      for (
+        let x = Math.max(0, Math.floor(d.c.x - inner));
+        x < Math.min(width, d.c.x + inner);
+        x++
+      ) {
+        if (Math.hypot(x + 0.5 - d.c.x, y + 0.5 - d.c.y) > inner) continue;
+        read += 1;
+        const i = 4 * (y * width + x);
+        for (let c = 0; c < 4; c++)
+          if (before.image.rgba[i + c] !== after.image.rgba[i + c]) {
+            changed += 1;
+            break;
+          }
+      }
+  }
+  if (changed > 0)
+    faults.push(`fixed pose: ${String(changed)} dot px changed across a style change`);
+  return {
+    faults,
+    dots: read,
+    sheet: none ? 'none' : sheet > 0 ? 'changed' : 'equal',
+    calls: calls ? 'equal' : 'changed',
+  };
+};
+
 /**
  * Command one view — show (after `before`), resize, at most one zoom about a point, then its touch
  * script — and predict its camera from what the page commanded and from the pointer events the page
@@ -775,6 +1113,27 @@ const settleLabels = async (page) => {
  */
 const command = async (h, scene, view, film = false) => {
   const { page } = h;
+  const styles = drawsStyles(h);
+  const every = sceneKinds(scene);
+  if (styles) {
+    // k3st Y4: `kinds` holds across `show`, so a filter an earlier view left would grade this one on its subset.
+    const was = await page.evaluate(() => window.budget.style());
+    if (was.kinds !== null && every.some((kind) => !was.kinds?.includes(kind)))
+      h.refuse(`input: a kinds filter an earlier view left (${was.kinds.join(', ') || 'none'})`);
+  }
+  /**
+   * One style step through the page, its draw awaited; `filmed` starts the response film in the same task, so the
+   * film's first frame is the first drawn after the step.
+   *
+   * @param {StyleStep} step @param {boolean} [filmed]
+   */
+  const styleStep = async (step, filmed = false) => {
+    const before = await page.evaluate(([s, f]) => {
+      if (f) window.budget.film(true);
+      return 'kinds' in s ? window.budget.kinds(s.kinds) : window.budget.highlight(s.highlight);
+    }, /** @type {[StyleStep, boolean]} */ ([step, filmed]));
+    await page.waitForFunction((n) => window.budget.drawMarks() > n, before);
+  };
   if (view.before !== undefined)
     await h.drawn(await page.evaluate((key) => window.budget.showFocus(key), view.before.focus));
   const gen =
@@ -795,9 +1154,9 @@ const command = async (h, scene, view, film = false) => {
   }
   const box = await page.evaluate(() => window.budget.hostBox());
   const canvas = { width: box.width, height: box.height };
-  const commanded = await page.evaluate(() => window.budget.view());
+  let commanded = await page.evaluate(() => window.budget.view());
   if (commanded === null) h.refuse('content: the page commanded no view');
-  const model = viewModel(scene, commanded, canvas);
+  let model = viewModel(scene, commanded, canvas);
   let camera = model.camera;
   const zoomed = zoomOf(view, commanded.kind, canvas, camera);
   if (zoomed !== null) {
@@ -808,9 +1167,20 @@ const command = async (h, scene, view, film = false) => {
     await page.waitForFunction((n) => window.budget.drawMarks() > n, before);
     camera = zoomed.camera;
   }
+  if (styles) for (const step of view.pre ?? []) await styleStep(step);
+  const then = view.then ?? [];
   let held = false;
   /** @type {{ width: number, height: number, data: string, premises: string[], transfer: { canvases: { kind: '2d' | 'webgl' | 'other', visible: boolean }[] } | null, geometry: { width: number, height: number, data: string } | null, sheet: { width: number, height: number, data: string } | null, calls: import('./k3-labels.mjs').TextCall[] | null } | null | undefined} */
   let response;
+  /** The film's first frame once the page's pointer log holds `moves` events (half a second at most). @param {number} moves */
+  const filmed = async (moves) => {
+    // How soon a frame follows its input is a budget's question (B2), not this one's: half a second.
+    await page
+      .waitForFunction((n) => window.budget.filmedAt(n), moves, { timeout: 500 })
+      .catch(() => undefined);
+    response = await page.evaluate((n) => window.budget.filmed(n), moves);
+    await page.evaluate((on) => window.budget.film(on), false);
+  };
   const touch = h.touch;
   if (view.touch !== undefined) {
     if (touch === undefined) h.refuse('input: the harness delivers no touch');
@@ -822,12 +1192,12 @@ const command = async (h, scene, view, film = false) => {
       h.refuse(`input: ${cause instanceof Error ? cause.message : String(cause)}`);
     }
     await page.evaluate((reset) => window.budget.pointerLog(reset), true);
-    // The film runs over the script's last move alone (a closing lift is no move).
+    // The film runs over the script's last move alone (a closing lift is no move), unless a step follows it.
     let last = -1;
     for (const [i, step] of steps.entries()) if (step.type !== 'touchEnd') last = i;
     for (const [i, step] of steps.entries()) {
-      const filmed = film && i === last;
-      if (filmed) await page.evaluate((on) => window.budget.film(on), true);
+      const filming = film && i === last && then.length === 0;
+      if (filming) await page.evaluate((on) => window.budget.film(on), true);
       await touch(
         step.type,
         step.points.map((p) => ({ id: p.id, x: box.x + p.x, y: box.y + p.y })),
@@ -839,14 +1209,7 @@ const command = async (h, scene, view, film = false) => {
       const sent = await page.evaluate((reset) => window.budget.pointerLog(reset), false);
       if (!downAt(sent, step.type === 'touchEnd' ? [] : step.points))
         h.refuse(`input: step ${String(i)} was not delivered as commanded`);
-      if (!filmed) continue;
-      const moves = sent.length;
-      // How soon a frame follows its move is a budget's question (B2), not this one's: half a second.
-      await page
-        .waitForFunction((n) => window.budget.filmedAt(n), moves, { timeout: 500 })
-        .catch(() => undefined);
-      response = await page.evaluate((n) => window.budget.filmed(n), moves);
-      await page.evaluate((on) => window.budget.film(on), false);
+      if (filming) await filmed(sent.length);
     }
     const log = await page.evaluate((reset) => window.budget.pointerLog(reset), false);
     const want = steps.at(-1)?.points ?? [];
@@ -859,6 +1222,32 @@ const command = async (h, scene, view, film = false) => {
     );
     held = want.length > 0;
   }
+  // k3st: the steps after the touch script. A `show` re-poses the view; the last style step is read against the
+  // frame before it (C5: the camera, dots and labels a style change at a fixed pose leaves as they were) and,
+  // filmed, against the first frame drawn after it.
+  /** @type {Awaited<ReturnType<typeof poseRead>> | null} */
+  let prior = null;
+  for (const [i, step] of then.entries()) {
+    if ('show' in step) {
+      const shown = step.show;
+      await h.drawn(
+        shown === 'full'
+          ? await page.evaluate(() => window.budget.showReal())
+          : await page.evaluate((key) => window.budget.showFocus(key), shown.focus),
+      );
+      commanded = await page.evaluate(() => window.budget.view());
+      if (commanded === null) h.refuse('content: the page commanded no view');
+      model = viewModel(scene, commanded, canvas);
+      camera = model.camera;
+      continue;
+    }
+    if (!styles) continue;
+    const last = i === then.length - 1;
+    if (last) prior = await poseRead(page, box);
+    await styleStep(step, film && last);
+    if (film && last)
+      await filmed((await page.evaluate(() => window.budget.pointerLog(false))).length);
+  }
   const rested = await rest(page);
   const release = async () => {
     if (held && touch !== undefined) {
@@ -866,6 +1255,9 @@ const command = async (h, scene, view, film = false) => {
       await page.evaluate(() => window.budget.settled());
     }
     if (view.resize !== undefined) await resize([null, null]);
+    // k3st Y4: every kind drawn again, so no filter carries into the next view.
+    if (styles && [...(view.pre ?? []), ...then].some((step) => 'kinds' in step))
+      await styleStep({ kinds: every });
   };
   return {
     box,
@@ -877,6 +1269,7 @@ const command = async (h, scene, view, film = false) => {
     order: model.order,
     release,
     response,
+    prior,
     rest: rested,
   };
 };
@@ -946,8 +1339,15 @@ export const sceneCase = async (
     commanded,
     release,
     response,
-    rest: rested,
+    prior,
+    rest: commandRest,
   } = await command(h, scene, view, true);
+  // k3st: a frame never at rest before its last style step leaves that step's comparison unresolved.
+  const rested = prior?.rest === 'capped' ? 'capped' : commandRest;
+  // k3st C5: a styled view ending on a style step is read against the frame before it, or not graded at all.
+  const ending = view.then?.at(-1);
+  if (drawsStyles(h) && ending !== undefined && !('show' in ending) && prior === null)
+    h.refuse('input: no frame was read before the last style step');
   // Each page predicts from its own delivered log: a sheet read elsewhere is no reference for this view.
   if (sheet?.camera !== undefined && cameraGap(sheet.camera, camera) > 1e-6)
     h.refuse('input: the reference sheet was read at another camera');
@@ -975,6 +1375,11 @@ export const sceneCase = async (
   const png = await capture();
   h.save(view.key, png);
   const composite = decodePng(png);
+  // k3st: the styles the page commanded and the fixed-pose state, read with the capture — before `release`
+  // restores every kind.
+  const styled = drawsStyles(h);
+  const commandedStyle = styled ? await page.evaluate(() => window.budget.style()) : null;
+  const poseNow = prior === null ? null : { ...(await poseState(page)), image: composite };
   // A/A: the settled frame captured again must read the same bytes.
   const again = decodePng(await capture());
   let repeat = 0;
@@ -1195,8 +1600,6 @@ export const sceneCase = async (
   };
   // k3st: an arm drawing Y1–Y4 is graded against the styled gold, under the styles the page commanded (Y3
   // highlight, Y4 kinds on the full view alone), its lines in commanded order (U3).
-  const styled = h.arm !== undefined && /** @type {readonly string[]} */ (STYLED).includes(h.arm);
-  const commandedStyle = styled ? await page.evaluate(() => window.budget.style()) : null;
   const sceneLines = new Map(scene.network.lines.map((l) => [l.id, l]));
   const shownKinds = commandedStyle?.kinds ?? null;
   const lines = styled
@@ -1229,6 +1632,9 @@ export const sceneCase = async (
       fill: fillOf(n.id),
     });
   }
+  // k3st C5: a style change at a fixed pose leaves the camera, the labels and every dot as they were.
+  const pose = prior === null || poseNow === null ? null : fixedPose(prior, poseNow, dots);
+  const poseFaults = pose?.faults ?? [];
   const disks = dots.map((d) => /** @type {Primitive} */ ({ kind: 'disk', c: d.c, r: d.r }));
   /** @type {Fan} */
   const NONE = { forward: [], reverse: [] };
@@ -1521,6 +1927,10 @@ export const sceneCase = async (
   const read = subjectRead();
   /** @type {string[]} */
   const unmeasured = [];
+  if (!styled && styledView(view))
+    unmeasured.push(
+      `styles: arm ${h.arm ?? 'unnamed'} draws none, so the view ran its camera steps alone (k3st)`,
+    );
   faults.push(...read.faults);
   if (view.subject !== undefined) {
     const subject = view.subject;
@@ -1580,6 +1990,7 @@ export const sceneCase = async (
     response: responseRead,
     plant,
     compatibility,
+    pose: pose === null ? null : { dots: pose.dots, sheet: pose.sheet, calls: pose.calls },
     exempted: exempt.reduce((n, v) => n + v, 0),
     unmeasured,
     faults: [
@@ -1592,9 +2003,169 @@ export const sceneCase = async (
       ...topologyOff,
       ...gestureFaults,
       ...labelFaults,
+      ...poseFaults,
       ...faults,
     ],
   };
+};
+
+/**
+ * k3st Y3 clear (S6): one frame of the matched compare, on a page of its own — the view commanded and at rest,
+ * its composite and G (a two-layer arm's geometry with its labels hidden, a one-surface arm's tap), its frame
+ * before the last style step (`lit`: the highlight seen shown), and the state the compare holds equal:
+ * generation, palette, styles, view, size, route, predicted camera and the delivered input.
+ *
+ * @param {SceneHarness} h @param {NetworkScene} scene @param {View} view
+ */
+export const matchedFrame = async (h, scene, view) => {
+  const { page } = h;
+  const c = await command(h, scene, view);
+  const clip = { x: c.box.x, y: c.box.y, width: c.box.width, height: c.box.height };
+  const capture = () => page.screenshot({ type: 'png', scale: 'device', clip });
+  const png = await capture();
+  h.save(view.key, png);
+  const composite = decodePng(png);
+  /** @type {{ width: number, height: number, rgba: ArrayLike<number> } | null} */
+  let geometry = null;
+  if (isOneSurface(await page.evaluate(() => window.budget.transfer()))) {
+    const tap = await page.evaluate(() => window.budget.geometryTap());
+    geometry =
+      tap === null
+        ? null
+        : { width: tap.width, height: tap.height, rgba: Buffer.from(tap.data, 'base64') };
+  } else if (await page.evaluate((on) => window.budget.hideLabels(on), true)) {
+    await settleLabels(page);
+    geometry = decodePng(await capture());
+    await page.evaluate((on) => window.budget.hideLabels(on), false);
+    await settleLabels(page);
+  }
+  const state = await page.evaluate(() => ({
+    gen: window.__budgetGen,
+    style: window.budget.style(),
+    view: window.budget.view(),
+    arm: window.budget.arm,
+    palette: ['--graph-edge', '--graph-highlight', '--surface-sunken'].map((name) =>
+      getComputedStyle(document.documentElement).getPropertyValue(name).trim(),
+    ),
+    // The browser numbers each touch; the compare holds what was delivered where.
+    log: window.budget.pointerLog(false).map((e) => [e.type, e.x, e.y]),
+  }));
+  await c.release();
+  return {
+    key: view.key,
+    rest: c.rest,
+    composite,
+    geometry,
+    lit: c.prior?.image ?? null,
+    state: { ...state, size: [c.box.width, c.box.height], camera: c.camera },
+  };
+};
+
+/**
+ * The image indices where two frames differ; null when their sizes differ or either is missing.
+ *
+ * @param {{ width: number, height: number, rgba: ArrayLike<number> } | null} a
+ * @param {{ width: number, height: number, rgba: ArrayLike<number> } | null} b
+ */
+const differAt = (a, b) => {
+  if (a === null || b === null || a.width !== b.width || a.height !== b.height) return null;
+  /** @type {number[]} */
+  const at = [];
+  for (let i = 0; i < a.width * a.height; i++)
+    for (let c = 0; c < 4; c++)
+      if (a.rgba[4 * i + c] !== b.rgba[4 * i + c]) {
+        at.push(i);
+        break;
+      }
+  return at;
+};
+
+/**
+ * k3st Y3 clear + sticky `show` (S6, `## Grading`): the matched frames compared (`matchedViews`). The instrument
+ * comes first: a capped rest, A/A (`a` vs `again`), the round trip that clears nothing (`noop` vs `a`), a
+ * state the compare holds equal, a highlight never seen (`cleared.lit` equal to `a`) — any of them leaves its case
+ * unresolved (`instrument`), never a tolerance. Then `cleared` must equal `a` and `sticky` equal `fresh`, composite
+ * and G alike.
+ *
+ * @typedef {Awaited<ReturnType<typeof matchedFrame>>} MatchedFrame
+ * @param {{ a: MatchedFrame, again: MatchedFrame, noop: MatchedFrame, cleared: MatchedFrame, sticky: MatchedFrame, fresh: MatchedFrame }} f
+ */
+export const clearVerdict = (f) => {
+  /** The fields two frames' states differ in. @param {MatchedFrame} x @param {MatchedFrame} y */
+  const stateGap = (x, y) => {
+    const { camera: cx, ...sx } = x.state;
+    const { camera: cy, ...sy } = y.state;
+    const keys = /** @type {(keyof typeof sx)[]} */ (Object.keys(sx));
+    return [
+      ...keys.filter((key) => JSON.stringify(sx[key]) !== JSON.stringify(sy[key])),
+      ...(cameraGap(cx, cy) > 1e-9 ? ['camera'] : []),
+    ];
+  };
+  /** @param {MatchedFrame} x @param {MatchedFrame} y */
+  const frameGap = (x, y) => ({
+    composite: differAt(x.composite, y.composite),
+    geometry: x.geometry === null && y.geometry === null ? [] : differAt(x.geometry, y.geometry),
+  });
+  /** @param {string} what @param {ReturnType<typeof frameGap>} gap */
+  const unstable = (what, gap) =>
+    gap.composite === null || gap.geometry === null
+      ? [`${what}: the frames differ in size or one holds no G`]
+      : gap.composite.length + gap.geometry.length > 0
+        ? [
+            `${what}: ${String(gap.composite.length)} composite px, ${String(gap.geometry.length)} G px differ`,
+          ]
+        : [];
+  /** @param {string} what @param {MatchedFrame} x @param {MatchedFrame} y */
+  const unequal = (what, x, y) => {
+    const fields = stateGap(x, y);
+    return fields.length === 0 ? [] : [`${what}: the states differ in ${fields.join(', ')}`];
+  };
+  /** @param {readonly MatchedFrame[]} frames */
+  const capped = (frames) =>
+    frames.filter((x) => x.rest === 'capped').map((x) => `rest: ${x.key} capped`);
+  /**
+   * @param {string} name @param {string[]} instrument @param {string} fault @param {ReturnType<typeof frameGap>} gap
+   */
+  const record = (name, instrument, fault, gap) => {
+    const keys = [...(gap.composite ?? []), ...(gap.geometry ?? [])];
+    const differs = keys.length > 0 || gap.composite === null || gap.geometry === null;
+    const text = `${fault}: ${String(gap.composite?.length ?? 'every')} composite px, ${String(gap.geometry?.length ?? 'every')} G px differ`;
+    return {
+      name,
+      phase: 0,
+      rest: /** @type {'observed' | 'capped'} */ (
+        instrument.some((t) => t.startsWith('rest: ')) ? 'capped' : 'observed'
+      ),
+      instrument,
+      faults: differs ? [text] : [],
+      off: new Set(keys),
+      marks: new Map(differs ? [[text, keys]] : []),
+    };
+  };
+  const base = [
+    ...capped([f.a, f.again, f.noop]),
+    ...unstable('A/A', frameGap(f.a, f.again)),
+    ...unequal('A/A', f.a, f.again),
+    ...unstable('round trip', frameGap(f.a, f.noop)),
+    ...unequal('round trip', f.a, f.noop),
+  ];
+  const shown = differAt(f.a.composite, f.cleared.lit);
+  const clear = [
+    ...base,
+    ...capped([f.cleared]),
+    ...unequal('clear', f.a, f.cleared),
+    ...(shown === null || shown.length === 0 ? ['clear: the highlight never showed'] : []),
+  ];
+  const show = [...base, ...capped([f.sticky, f.fresh]), ...unequal('show', f.sticky, f.fresh)];
+  return [
+    record(
+      'strike-clear',
+      clear,
+      'hl clear: the cleared frame differs from the frame never highlighted',
+      frameGap(f.a, f.cleared),
+    ),
+    record('strike-show', show, 'show: the highlight survived show', frameGap(f.fresh, f.sticky)),
+  ];
 };
 
 /**

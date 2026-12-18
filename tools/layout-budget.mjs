@@ -79,7 +79,14 @@ import {
 import { P1 } from './layout-budget/p1.mjs';
 import { closureParts, digest, files } from './layout-budget/closure.mjs';
 import { ditherStream, legPlan, play, releaseFault, stepOf } from './layout-budget/gesture.mjs';
-import { armChunks, c0Counts, recordedArms, RENDERERS, resolveArm } from './layout-budget/arms.mjs';
+import {
+  armChunks,
+  c0Counts,
+  recordedArms,
+  RENDERERS,
+  resolveArm,
+  STYLED,
+} from './layout-budget/arms.mjs';
 import {
   DIRECTIONS,
   FANS,
@@ -105,7 +112,10 @@ import {
   K3_LABEL_CONTROLS,
   K3_SHEET_CONTROLS,
   K3_SCENE_CONTROLS,
+  clearVerdict,
   loadAssets,
+  matchedFrame,
+  matchedViews,
   sceneCase,
   sheetOf,
   subjects,
@@ -2717,9 +2727,12 @@ const PARTIAL = fidelityPartial({
 const assets = loadAssets(ROOT);
 const named = subjects(assets);
 const sceneViews = views(named).filter((v) => viewCut === undefined || viewCut.includes(v.key));
-if (viewCut !== undefined && sceneViews.length !== viewCut.length)
+/** k3st Y3 clear (S6): the matched compare, named `matched` in a `--views` cut. */
+const MATCHED = 'matched';
+const matchedHere = viewCut === undefined || viewCut.includes(MATCHED);
+if (viewCut !== undefined && sceneViews.length + (matchedHere ? 1 : 0) !== viewCut.length)
   fatal(
-    `--views names no scene view: ${viewCut.filter((k) => !sceneViews.some((v) => v.key === k)).join(', ')}`,
+    `--views names no scene view: ${viewCut.filter((k) => k !== MATCHED && !sceneViews.some((v) => v.key === k)).join(', ')}`,
   );
 
 /** Both shipped themes (`app.css` `:root[data-theme]`). */
@@ -2872,6 +2885,31 @@ const fidelityCell = async (vp, theme) => {
       const scenePositives = await cases(campaignArm, undefined, (h) =>
         scenes(h, everyView, legacy, labelled),
       );
+      // k3st Y3 clear (S6): the matched frames on the arms that draw the styles, each on a page of its own so the
+      // frames hold one generation.
+      /** @type {ReturnType<typeof clearVerdict>} */
+      const matched = [];
+      if (matchedHere && /** @type {readonly string[]} */ (STYLED).includes(campaignArm)) {
+        const roles = matchedViews(named);
+        /** @param {import('./layout-budget/k3-scene.mjs').View} v */
+        const frame = async (v) => {
+          const [f] = await cases(campaignArm, undefined, async (h) => [
+            await matchedFrame(h, assets, v),
+          ]);
+          if (f === undefined) throw new Error(`k3st: no matched frame for ${v.key}`);
+          return f;
+        };
+        matched.push(
+          ...clearVerdict({
+            a: await frame(roles.a),
+            again: await frame(roles.again),
+            noop: await frame(roles.noop),
+            cleared: await frame(roles.cleared),
+            sticky: await frame(roles.sticky),
+            fresh: await frame(roles.fresh),
+          }),
+        );
+      }
       // k3s: the one-surface positive's detached sheet, on the views no gesture or resize reaches it in.
       const stillViews = sceneViews
         .filter((v) => v.touch === undefined && v.resize === undefined)
@@ -2996,6 +3034,7 @@ const fidelityCell = async (vp, theme) => {
           integrity: null,
         })),
         controls,
+        matched,
         ...tokens,
       };
     },
@@ -3054,11 +3093,19 @@ const fidelityCell = async (vp, theme) => {
     );
   for (const c of unit.scenePositives)
     log(
-      `fidelity ${campaignArm} ${cell} scene ${c.key}: ${c.rest === 'capped' ? 'rest: capped (unresolved)' : c.faults.length === 0 ? 'pass' : c.faults.slice(0, 6).join('; ')}${c.rest === 'capped' && c.faults.length > 0 ? ` [${c.faults.slice(0, 6).join('; ')}]` : ''} (camera off ${c.cameraOff.toExponential(1)}; repeat ${String(c.repeat)}${c.rest === 'capped' ? ', sampled agreement only' : ''}; band worst ${String(c.band.worst)} over ${String(c.band.solid)} solid px, ${String(c.exempted)} exempt, ${String(c.band.gaps)} misses on a gap, ${String(c.band.unresolved)} unresolved; ${String(c.measured)} subject slabs, ${String(c.tips)} tips${c.subjectFan === null ? '' : `, read under fan ${c.subjectFan}`}${c.unmeasured.length === 0 ? '' : `; unmeasured: ${c.unmeasured.join('; ')}`}${c.labels === null ? '' : `; labels: sheet ${c.labels.sheet.length === 0 ? 'equal' : 'OFF'}, calls ${c.labels.calls.length === 0 ? 'equal' : 'OFF'}, composite ${c.labels.composite === null ? 'unread' : `${String(c.labels.composite.differ)} px differ from the native overlay, ${String(c.labels.composite.over)} past 1 code (worst ${String(c.labels.composite.worst)})`}`}${c.response === null ? '' : `; response frame: ${String(c.response.differ)} px differ from the capture, ${String(c.response.over)} past 1 code (worst ${String(c.response.worst)})`}${c.compatibility === null ? '' : `; legacy: ${String(c.compatibility.differ)} px differ from the Canvas 2D capture by up to ${String(c.compatibility.worst)} codes`})`,
+      `fidelity ${campaignArm} ${cell} scene ${c.key}: ${c.rest === 'capped' ? 'rest: capped (unresolved)' : c.faults.length === 0 ? 'pass' : c.faults.slice(0, 6).join('; ')}${c.rest === 'capped' && c.faults.length > 0 ? ` [${c.faults.slice(0, 6).join('; ')}]` : ''} (camera off ${c.cameraOff.toExponential(1)}; repeat ${String(c.repeat)}${c.rest === 'capped' ? ', sampled agreement only' : ''}; band worst ${String(c.band.worst)} over ${String(c.band.solid)} solid px, ${String(c.exempted)} exempt, ${String(c.band.gaps)} misses on a gap, ${String(c.band.unresolved)} unresolved; ${String(c.measured)} subject slabs, ${String(c.tips)} tips${c.subjectFan === null ? '' : `, read under fan ${c.subjectFan}`}${c.unmeasured.length === 0 ? '' : `; unmeasured: ${c.unmeasured.join('; ')}`}${c.labels === null ? '' : `; labels: sheet ${c.labels.sheet.length === 0 ? 'equal' : 'OFF'}, calls ${c.labels.calls.length === 0 ? 'equal' : 'OFF'}, composite ${c.labels.composite === null ? 'unread' : `${String(c.labels.composite.differ)} px differ from the native overlay, ${String(c.labels.composite.over)} past 1 code (worst ${String(c.labels.composite.worst)})`}`}${c.response === null ? '' : `; response frame: ${String(c.response.differ)} px differ from the capture, ${String(c.response.over)} past 1 code (worst ${String(c.response.worst)})`}${c.pose === null ? '' : `; fixed pose: ${String(c.pose.dots)} dot px compared, label sheet ${c.pose.sheet}, calls ${c.pose.calls}`}${c.compatibility === null ? '' : `; legacy: ${String(c.compatibility.differ)} px differ from the Canvas 2D capture by up to ${String(c.compatibility.worst)} codes`})`,
     );
   for (const c of unit.inventory)
     log(
       `fidelity ${campaignArm} ${cell} ${c.name}: ${c.faults.length === 0 ? 'pass' : c.faults.join('; ')} (submitted vertices without, with, with its twin: ${c.counts.map(String).join(', ')})`,
+    );
+  for (const c of unit.matched)
+    log(
+      `fidelity ${campaignArm} ${cell} matched ${c.name}: ${c.instrument.length > 0 ? `instrument unresolved — ${c.instrument.join('; ')}` : c.faults.length === 0 ? 'pass' : c.faults.join('; ')}`,
+    );
+  if (unit.matched.length === 0 && matchedHere)
+    log(
+      `fidelity ${campaignArm} ${cell} matched: unmeasured — arm ${campaignArm} draws no styles (k3st)`,
     );
   /** @param {Record<string, number | null>} w */
   const worstOf = (w) =>
@@ -3086,7 +3133,7 @@ const fidelityCell = async (vp, theme) => {
     ...unit.scenePositives,
   ];
   /** Every graded case: the captures, then the inventory (no capture). @type {{ name: string, phase: number, faults: string[], off: ReadonlySet<number>, rest?: 'observed' | 'capped' }[]} */
-  const cases = [...pixelCases, ...unit.inventory];
+  const cases = [...pixelCases, ...unit.inventory, ...unit.matched];
   const failed = cases.filter((c) => c.faults.length > 0);
   // A control fires only beyond its clean case (same fixture, phase and cell; `beyondClean`, scientist-7
   // S4): a reference that already misses a predicate there cannot vouch for that predicate's firing.
