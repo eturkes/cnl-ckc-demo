@@ -14,7 +14,7 @@ export type Prim =
   | { kind: 'disk'; c: P; r: number };
 export type Kind = 'recommendation' | 'implementation' | 'supporting';
 
-const N = 64;
+const N = 10_000;
 /** Y1's inclusive tie on the true |P|, device px. */
 const TIE = 1e-6;
 

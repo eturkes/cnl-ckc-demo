@@ -12,6 +12,8 @@ import { CHORD, alphaOf } from './fidelity.mjs';
 
 /** A run end or dot centre within TIE device px of the true |P| is a tie, inclusive (k3st Y1, S5). */
 export const TIE = 1e-6;
+/** Y3's highlighted line width, CSS px. */
+export const HIGHLIGHT_WIDTH = 2.5;
 
 /** @param {Path} p @param {number} t @returns {Point} */
 export const pointAt = (p, t) =>

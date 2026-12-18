@@ -221,6 +221,8 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   approved edit (n3): the settled answer's scope and superseded reads are the one member n3 declares.
 - **The controller API pin admits `supersessions`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an
   approved edit (n5, user 12-07): the corpus browser's undated record read is the one member n5 declares.
+- **The root-token pin admits `--graph-highlight`** (`tests/m1u7-port.test.ts` T1), an approved edit (k3st Y3): the
+  highlighted lines' colour is the one root token k3st declares; its original firing = CI run 50335919765 (`45cbc7b`).
 - **The controller API pin admits `scope`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an approved
   edit (n4, user 12-07): the chat's exclusion read under a turn's own date is the one member n4 declares.
 - **The read-only guard admits `clinical_record_text/3`**, its 32nd KB entry point, an approved edit (n4,
@@ -738,7 +740,9 @@ variant alike.
   lane (d)'s `tools/layout-budget/closure.mjs` + its test. k3e (`.agent/contracts/k3e.md`) is committed (`ci:gate k3e` green at `1bedfaa`) — the seam waiver, red at `wip/k3e-red`; review
   GI-13 closed (`9c010c9`, G1–G18; `ci:gate gi13` green at `a58426d`, with k3st's r2 residuals adopted). k3st part 1 = the
   pure styled gold and its band-rule assembly (`tools/layout-budget/styles.mjs` `styledPrimitives` + `lineGroups`, reds
-  `wip/k3st-red`); next in k3st: the scene's and roster's golds onto it, the positives, the controls. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
+  `wip/k3st-red`) + glref's own styled geometry (`tools/layout-budget/glref-styles.ts`, differential against the gold);
+  next in k3st: glref drawing it (sweep shader kind, highlight + kinds API, U3 slots), the scene's and roster's golds onto
+  `styledPrimitives`, the other positives, the controls. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
   re-review; its build follows part 2's R5 code. Lane (d) reruns on the Mac on `wip/k3e`
   `02d3c8f` (grader bytes equal to the k3e commit's; `.scratch/c2m/g4d-p2.sh`, records `.scratch/c2m/g4d/p2/`, ≈ 3 h from
   14:10Z): the requalification, then the production C0, then `g4d-closure.json`. Step 4's pilot of record ran: `stop: investigate — a 91.0 ms freeze`

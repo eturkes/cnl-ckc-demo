@@ -218,6 +218,11 @@ lands red on the unstyled renderer, by name; `release:check` reads them red unti
   production is unstyled; the production C0 and forced-2D verification after part 2; the firing, gate, inventory and claims
   records.
 
+## Pin edits (no approval ask, user ruling)
+
+- `tests/m1u7-port.test.ts` T1's role-token pattern admits `--graph-highlight` (Y3's token): it fired `expected [
+  '--graph-highlight' ] to deeply equal []` on `45cbc7b` (CI run 50335919765).
+
 ## Red witnesses
 
 Pure gold suite (`tests/layout-budget-styles.test.ts`), each leaf red on a present-but-wrong implementation, never on a
@@ -225,5 +230,7 @@ missing export — S1–S8 at `wip/k3st-red` `53a5142` (8/8 red), S9–S12 at `7
 planes on every chord piece, disks of radius w, the highlight group painted first, the |P| = 0 strike axis ignored);
 S9's apex-start run at `8c0a726` (its 2h end-cut rule: 42 points of ink lost at a curvature radius under h): arc length against a 1e6-piece polyline and S5's tie (199.9999999868 against 200, the last dot); per-run
 membership on S10's fold; per-disk inventory; the harmonic's sign under a half-period shift; lobe centroids under ±45°;
-the matched-frame compare under a residue. Controls: each refused on the Mac's qualification of record (`canvas`,
+the matched-frame compare under a residue. glref's own styled positions (`tests/layout-budget-glref-styles.test.ts`,
+a differential against the gold: every count equal, every piece within 1e-4 device px) at `d5a3f04` (a 64-piece arc-length
+table: 2/2 red). Controls: each refused on the Mac's qualification of record (`canvas`,
 `glref`, `glsheet`, `styles2d`, `glmsaa`).
