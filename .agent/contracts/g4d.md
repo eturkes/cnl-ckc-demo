@@ -394,11 +394,13 @@ closure tree `204600ca…` at start and end, equal to `main`'s at `96a50e3` (the
 - Production C0 (`--fidelity --arm webgl --shots`) rc 1 in 1945 s: 375 and 1152 pass 60/60 in both themes; 320 (288 × 320
   @ 2) fails 57/60 in both themes — `focus-opioid`, `block-pan-held`, `block-pan-settled`, each `band edge: 1 solid
   pixels off` by 29 codes (light) / 23 (dark), at device (330, 301) and (303, 161).
-- Diagnosis (`.scratch/g4d/c0-fail/diag.mjs`: the view's lines through the shipped `lineShape` + `meshLine`, exact
-  arithmetic): pixel (330, 301) of `focus-opioid` sits 1.275 device px from `line:18`'s centreline and 1.651 from
-  `line:986`'s (half-width 1.5): the ideal strokes overlap there by about 0.07 px, so the gold's union holds no contour
-  within 1 px and grades the pixel solid. The shipped mesh (end-curve sag ≤ 0.05 device px, inside U2's 0.25) leaves a sliver:
-  2 of 256 points of the pixel uncovered; the GPU's 4× MSAA missed one sample (75 % ink = the 29 codes). The Canvas 2D route
-  shows the same seam (`q-canvas` 320 `focus-opioid`, measured). Ruling (MAIN): a grader defect — K3 demands a solid where
-  two strokes overlap by less than the geometric tolerance it admits elsewhere (slab centre 0.45, U2 0.25) — fixed in its own
-  unit `k3e` before the rerun; the product stays as it is.
+- Diagnosis (`.scratch/g4d/c0-fail/diag.mjs`: the view's lines through the shipped `lineShape` + `meshLine`, fans in
+  layout node order as `canvas.ts` `modelOf` sets them; scientist-21 `.scratch/agents/scientist-21-k3e.md` E3): one
+  geometry, translated by the block pan — (330, 301) of `focus-opioid` = (303, 161) of `block-pan-*`. The pixel sits 1.270
+  device px from `line:23`'s centreline and 1.644 from `line:370`'s (half-width 1.5): the ideal strokes overlap there by about
+  0.07 px, so the gold's union holds no contour within 1 px and grades the pixel solid. The shipped mesh (end-curve sag ≤ 0.05
+  device px, inside U2's 0.25) leaves 2 of 256 points of the pixel uncovered; the capture reads [149, 159, 168], the 3/4 blend
+  — compatible with one 4× MSAA sample missed, not proved (Metal's sample sites unmeasured). The Canvas 2D route shows a seam
+  near it (`q-canvas` 320 `focus-opioid`, measured), not the same graded pixel. Ruling (MAIN): a grader defect — K3 demands
+  full coverage where U2 admits geometry that leaves a point of the pixel bare — fixed in its own unit `k3e`
+  (`.agent/contracts/k3e.md`) before the rerun; the product stays as it is.

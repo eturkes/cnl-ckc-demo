@@ -44,14 +44,15 @@ loss, restore or the Canvas 2D fallback keep `kinds` and the highlight and draw 
 
 ## Appraisal rulings
 
-Every row's remedy is adopted; each lands where the right column says. Detail: `.scratch/agents/consultant-32.md`,
+Every row's remedy is adopted; each lands where the right column says. Re-review round (r2, `.scratch/agents/consultant-32-r2.md`): C1 C2 C4 C9 C10 resolved; C3 C5 C6 C7's residuals adopted in
+place. Detail: `.scratch/agents/consultant-32.md`,
 `.scratch/agents/scientist-21.md` (probes under `.scratch/agents/scientist-21/`).
 
 | row | verdict | ruling | lands in |
 |---|---|---|---|
 | C1 | fail(med) | zero length, retrace, short-line strike, terminal dot defined; raw G graded where the arm has it | Y1, Y2, `## Grading` |
 | C2 | fail(low) | choices kept; `kinds` an adapter operation on the full view; contrast figures recorded | Y4, MAIN's rulings |
-| C3 | fail(high) | no train aggregate: per-disk windows | `## Grading` tier I |
+| C3 | fail(high) | no train aggregate: per-disk windows; gap band for extra ink (r2) | `## Grading` tier I |
 | C4 | fail(high) | `styles2d` draws explicit disks + arc-cut dashes; native dashing a cross-check only | `## Positives` |
 | C5 | fail(high) | curved superseded, strike in a gap, exact terminal siblings, the state sequence | `## Cases` |
 | C6 | fail(med) | phase, zoom, tile, dot-inventory, head + strike colour, cached-pan plants; the 2D state plants | `## Controls` |
@@ -105,6 +106,9 @@ shader-side arc length would leave it void).
     displacement.
   - Dot: per disk, ink mass within max(1 device px², 10 %) of the gold's and its centroid ≤ .45; the signed first harmonic
     Σα cos(2πs / 4d) / Σα > 0 over a clean full-period region (a half-period shift flips its sign).
+  - Gaps: every isolated case also runs the band rule, so the pixels between runs and between disks that lie past the band
+    grade as background — the witness for extra ink, which neither the per-piece metrics nor the harmonic see (C3 r2); a case
+    with no graded gap pixel on a canvas reads `unmeasured` for extra-ink controls there.
   - Strike: four lobe windows in the local tangent frame (0 < |x| ≤ 5d, h + 1 < |y| ≤ 5d), mass + centroid against the
     gold, nonempty, at ordinary width (the highlighted DPR-1 angle stays unassigned).
   - Highlight width: Q2 on a straight, level, half-device-centred highlighted core with nothing else in its region.
@@ -149,7 +153,9 @@ shader-side arc length would leave it void).
   interior camera; highlight a visible id and an id about to hide; its kind off then on without `show` (no ghost in the gap,
   the highlight back); kinds to empty; a focus view with the filter kept (every focus line drawn); back to full (the filter
   kept, the highlight gone); a same-pose `show` reset apart from the `null` clear. At every step the camera, dots and labels
-  unchanged and no dimming; response and settled frames each graded on landed pixels.
+  unchanged across each kind or highlight change at a fixed pose (observed against the frame before it), and each
+  commanded pan, zoom or `show` against its commanded pose and membership; no dimming; response and settled frames each
+  graded on landed pixels.
 - **Gesture**: a drag and a pinch held and released with a highlight set.
 - **API** (node suite): an unknown id or kind throws by name, the state unchanged.
 
@@ -180,9 +186,15 @@ reads `VACUOUS` before any run. Band minima per cell = S3's (`.scratch/agents/sc
 | `kind-fan` | fans keep the hidden lines' slots | band | all |
 | `phase-restart` | the pattern restarts at each tessellated piece, tile and clip on a bent many-period path, across a two-zoom pan | edge witness; harmonic | all |
 | `phase-zoom` | the pattern in model px (scales with zoom) | harmonic; band | all |
-| `dot-count` | one dot doubled, one omitted, mid-train | per-disk mass | all |
+| `dot-missing` | one disk omitted mid-train | per-disk mass | all |
+| `dot-extra` | one extra disk displaced half a step mid-train | gap band; per-disk mass | all |
 | `head-colour`, `strike-colour` | +2 codes on the head, the strike alone | band | all |
 | `fold-cut` | a folded run cut across the whole shaft's end planes | band | d2 |
+
+Before any grading, the manifest binds each control to its case, phase, planted footprint, expected localized refusal and
+observed landed delta; tile, tessellation, clip and switch faults plant apart, so one cannot qualify another. Same-colour
+overdraw of already opaque coverage (a disk drawn twice in place) cannot be told from the resolved frame: declared, never
+planted (C6 r2).
 
 Forced 2D (`styles2d` + `layout:check`): an inherited nonzero `lineDashOffset`; dash or cap state leaking into the strike,
 the next recommendation and the label halo; a wrong clip; a wrong raster under the right reported dash state. The legal
@@ -191,7 +203,8 @@ positive stays R6's mirror alone.
 ## `layout:check` (lands here, red on today's renderer = part 2's witness)
 
 Y1–Y4 on the forced 2D route, graded on pixels and state, never on a call alone: per kind the stroked pattern against the
-gold; the strike's two bars; the highlight's colour, width and order; `kinds` → the drawn set with the transform kept. The
+gold; the strike's two bars; the highlight's colour, width and order; `kinds` → the drawn set, the camera kept — uniquely placed concept coordinates and the inferred camera read before and
+after at a known non-fit pose, the DPR transform a separate invariant (C7 r2). The
 oracle (`tools/layout-probe/oracle.ts`) matches one to one — shafts, heads, slots, X arms, and dot fills apart from node
 arcs — and reads the dash, offset and cap state at each strike, the next line and each halo `strokeText`. Each predicate
 lands red on the unstyled renderer, by name; `release:check` reads them red until part 2 (`Tasks` row names it).

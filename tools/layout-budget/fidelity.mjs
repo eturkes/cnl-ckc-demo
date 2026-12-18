@@ -642,12 +642,15 @@ const solidMatch = (image, colours, p, want) => {
   return true;
 };
 
+/** Pixel p's RGB. @param {Image} image @param {number} p */
+const rgbAt = (image, p) => [0, 1, 2].map((c) => image.rgba[4 * p + c] ?? NaN);
+
 /**
  * The solid pixels of one expectation the capture misses (the band check's count, on a `solidsOf` map
  * already made), split as `bandCheck` files them: what ranks the expectations left `standing`, where none
- * refutes another. With `rescue`, a missed group solid on a gap of R6 within 1 px is waived (k3u GI-10:
- * else a fan whose one-sample slit the lattice reads solid ties with the one the capture shows), and one
- * no gap decision settles is `unresolved`; every other miss is `kept`.
+ * refutes another. With `rescue`, a missed group solid on a gap of R6 within 1 px (k3u GI-10: else a fan whose
+ * one-sample slit the lattice reads solid ties with the one the capture shows) or on a seam (k3e S2–S4) is waived,
+ * as `bandCheck` reads it, and one no decision settles is `unresolved`; every other miss is `kept`.
  *
  * @param {Image} image
  * @param {readonly (readonly number[])[]} colours  by solid index: background, then each group
@@ -658,15 +661,14 @@ const solidMatch = (image, colours, p, want) => {
  */
 export const missSplit = (image, colours, solid, exempt, rescue) => {
   const at = rescue?.offset ?? { x: 0, y: 0 };
-  const gapAt =
+  const missAt =
     rescue === undefined
       ? null
-      : gapReader(rescue.groups, {
-          left: at.x,
-          top: at.y,
-          right: at.x + image.width,
-          bottom: at.y + image.height,
-        });
+      : missReader(
+          rescue.groups,
+          { left: at.x, top: at.y, right: at.x + image.width, bottom: at.y + image.height },
+          colours[0] ?? [],
+        );
   let kept = 0;
   let unresolved = 0;
   for (let p = 0; p < solid.length; p++) {
@@ -674,8 +676,8 @@ export const missSplit = (image, colours, solid, exempt, rescue) => {
     if (want < 0 || exempt?.[p] === 1 || solidMatch(image, colours, p, want)) continue;
     const x = (p % image.width) + at.x + 0.5;
     const y = Math.floor(p / image.width) + at.y + 0.5;
-    const read = gapAt !== null && want > 0 ? gapAt(want - 1, x, y) : 'none';
-    if (read === 'gap') continue;
+    const read = missAt !== null && want > 0 ? missAt(want - 1, x, y, rgbAt(image, p)) : 'none';
+    if (read === 'gap' || read === 'seam') continue;
     if (read === 'floor') unresolved += 1;
     else kept += 1;
   }
@@ -912,22 +914,143 @@ export const gapWithin = (grid, x, y) => {
 };
 
 /**
- * `gapWithin` over a group list on one region: `(k, x, y)` asks group k's grid, each grid built at its first
- * question.
- *
- * @param {readonly Group[]} groups @param {Region} region
+ * U2's admitted contour bound, device px (`.agent/contracts/g4d.md` U2): a shaft drawn within it covers its ideal
+ * eroded by `CORE` — its guaranteed core (k3e S1). A head's and a dot's core = the exact shape.
  */
-const gapReader = (groups, region) => {
+export const CORE = 0.25;
+
+/**
+ * k3e: a certified lower bound on (x, y)'s depth inside p's guaranteed core (S1). ≤ 0 = no depth shown.
+ *
+ * @param {Primitive} p @param {number} x @param {number} y
+ */
+const coreDepth = (p, x, y) =>
+  p.kind === 'stroke'
+    ? -boxSdf(p, x, y) - CORE
+    : p.kind === 'curve'
+      ? quadraticDepth(p, x, y) - CORE
+      : -sdf(p, x, y);
+
+/**
+ * k3e: p's core is convex (a straight shaft's, a head's, a dot's) and holds the four corners of the cell of
+ * half-size s about (x, y), so the whole cell.
+ *
+ * @param {Primitive} p @param {number} x @param {number} y @param {number} s
+ */
+const cornersInCore = (p, x, y, s) =>
+  p.kind !== 'curve' &&
+  [-s, s].every((dx) =>
+    [-s, s].every((dy) =>
+      p.kind === 'stroke' ? -boxSdf(p, x + dx, y + dy) >= CORE : sdf(p, x + dx, y + dy) <= 0,
+    ),
+  );
+
+/**
+ * k3e: (x, y) lies strictly outside p's guaranteed core, certified — a straight shaft by its exact depth, a head or a
+ * dot by its exact shape, a curve by `quadraticHolds` `out` at (x, y) or at a point outside its ideal closer than
+ * `CORE`: along the normal through a nearest centreline point, or across a butt end. `false` = inside or undecided.
+ *
+ * @param {Primitive} p @param {number} x @param {number} y
+ */
+const outsideCore = (p, x, y) => {
+  if (p.kind === 'stroke') return -boxSdf(p, x, y) < CORE - EDGE;
+  if (p.kind !== 'curve') return sdf(p, x, y) > EDGE;
+  if (quadraticHolds(p, x, y) === 'out') return true;
+  const STEP = 1e-6;
+  /** @param {number} wx @param {number} wy */
+  const witness = (wx, wy) =>
+    Math.hypot(wx - x, wy - y) < CORE - EDGE && quadraticHolds(p, wx, wy) === 'out';
+  const { roots, touch, off } = stationary(p, x, y);
+  const ts = [0, 1, ...roots, ...touch];
+  const nearest = Math.min(...ts.map(off));
+  for (const t of ts) {
+    const d = off(t);
+    if (d > nearest + EDGE || !(d > 0)) continue;
+    const o = bezier(p.a, p.c, p.b, t);
+    const k = (p.h + STEP) / d;
+    if (witness(o.x + (x - o.x) * k, o.y + (y - o.y) * k)) return true;
+  }
+  for (const cut of [cutAt(p.a, p.c, p.b), cutAt(p.b, p.c, p.a)]) {
+    if (cut === null) continue;
+    const depth = -((x - cut.x) * cut.ux + (y - cut.y) * cut.uy);
+    if (witness(x + cut.ux * (depth + STEP), y + cut.uy * (depth + STEP))) return true;
+  }
+  return false;
+};
+
+/**
+ * k3e S2 (scientist-21 E1, E5): whether the pixel square centred on (x, y) holds a point strictly outside every
+ * guaranteed core of `prims` — a point U2-admitted geometry may leave bare. A quadtree over the square, breadth
+ * first: a cell one core holds (a certified depth of `CORE` + its half-diagonal, or a convex core holding its four
+ * corners) is safe; a cell centre outside every core is the witness (`seam`); `GAP_FLOOR` or `GAP_BUDGET` leaves the
+ * rest `floor` (undecided); `none` = every cell safe. A solid centre of one lone shaft lies ≥ 1 px deep, so its whole
+ * square ≥ 1 − √0.5 > `CORE`: never a seam.
+ *
+ * @param {readonly Primitive[]} prims @param {number} x @param {number} y
+ * @returns {'seam' | 'none' | 'floor'}
+ */
+export const seamWithin = (prims, x, y) => {
+  let floor = false;
+  const queue = [x, y, 0.5];
+  for (let i = 0; i < queue.length; i += 3) {
+    if (i >= 3 * GAP_BUDGET) return 'floor';
+    const cx = /** @type {number} */ (queue[i]);
+    const cy = /** @type {number} */ (queue[i + 1]);
+    const s = /** @type {number} */ (queue[i + 2]);
+    const reach = s * Math.SQRT2;
+    if (prims.some((p) => coreDepth(p, cx, cy) >= reach || cornersInCore(p, cx, cy, s))) continue;
+    if (prims.every((p) => outsideCore(p, cx, cy))) return 'seam';
+    if (s <= GAP_FLOOR) {
+      floor = true;
+      continue;
+    }
+    const h = s / 2;
+    queue.push(cx - h, cy - h, h, cx + h, cy - h, h, cx - h, cy + h, h, cx + h, cy + h, h);
+  }
+  return floor ? 'floor' : 'none';
+};
+
+/**
+ * k3e S4: `rgb` reads `fg` over `under` one 4× sample short — each channel within 1 code of (3·fg + under) / 4.
+ *
+ * @param {ArrayLike<number>} rgb @param {readonly number[]} fg @param {readonly number[]} under
+ */
+export const oneSampleShort = (rgb, fg, under) =>
+  [0, 1, 2].every(
+    (c) => Math.abs((rgb[c] ?? NaN) - (3 * (fg[c] ?? NaN) + (under[c] ?? NaN)) / 4) <= 1,
+  );
+
+/**
+ * Why a missed solid of group k at pixel centre (x, y) reading `rgb` is waived or stands — one verdict for
+ * `bandCheck` and `missSplit` alike (k3e S5): `gap` (k3u GI-10: a gap of R6's own shapes within 1 px), `seam` (k3e
+ * S2–S4: a point of its pixel square outside every guaranteed core of a group of shafts and heads with no lower paint
+ * within 1 px, read one 4× sample short), `floor` (undecided: unresolved), `none` (kept). Each group's grid is built
+ * at its first question.
+ *
+ * @param {readonly Group[]} groups @param {Region} region @param {readonly number[]} bg
+ */
+const missReader = (groups, region, bg) => {
   /** @type {Map<number, ReturnType<typeof gridOf>>} */
   const grids = new Map();
-  /** @param {number} k @param {number} x @param {number} y */
-  return (k, x, y) => {
+  /** @param {number} k */
+  const gridAt = (k) => {
     let grid = grids.get(k);
     if (grid === undefined) {
       grid = gridOf(groups[k]?.prims ?? [], 1, region);
       grids.set(k, grid);
     }
-    return gapWithin(grid, x, y);
+    return grid;
+  };
+  /** @param {number} k @param {number} x @param {number} y @param {ArrayLike<number>} rgb @returns {'gap' | 'seam' | 'floor' | 'none'} */
+  return (k, x, y, rgb) => {
+    const grid = gridAt(k);
+    const gap = gapWithin(grid, x, y);
+    if (gap !== 'none') return gap;
+    const prims = grid.near(x, y);
+    if (prims.some((p) => p.kind === 'disk')) return 'none';
+    for (let j = 0; j < k; j++) if (gridAt(j).sdf(x, y) <= BOUNDS.band) return 'none';
+    if (!oneSampleShort(rgb, groups[k]?.colour ?? bg, bg)) return 'none';
+    return seamWithin(prims, x, y);
   };
 };
 
@@ -951,8 +1074,11 @@ export const bandCheck = (image, offset, groups, bg, exempt) => {
     right: offset.x + image.width,
     bottom: offset.y + image.height,
   };
-  const gapAt = gapReader(groups, region);
+  const missAt = missReader(groups, region, bg);
   let gaps = 0;
+  let seams = 0;
+  /** k3e S5: each seam waiver's pixel centre and RGB, device px (the first 4096), for the record. @type {{ x: number, y: number, rgb: number[] }[]} */
+  const seamAt = [];
   let worst = 0;
   /** @type {{ x: number, y: number, want: string } | null} */
   let worstAt = null;
@@ -978,11 +1104,19 @@ export const bandCheck = (image, offset, groups, bg, exempt) => {
       let error = 0;
       for (let c = 0; c < 3; c++)
         error = Math.max(error, Math.abs((image.rgba[i + c] ?? 0) - (want[c] ?? 0)));
-      // k3u GI-10: a group's missed solid stands only where no gap of R6's own shapes opens within 1 px;
-      // one it cannot decide is filed `unresolved`.
-      const read = error > BOUNDS.band && index > 0 ? gapAt(index - 1, x, y) : 'none';
+      // k3u GI-10 + k3e S5: a group's missed solid stands only where no gap of R6's own shapes opens within 1 px
+      // and no seam thinner than U2 admits shows (`missReader`); one it cannot decide is filed `unresolved`.
+      const read =
+        error > BOUNDS.band && index > 0
+          ? missAt(index - 1, x, y, rgbAt(image, py * image.width + px))
+          : 'none';
       if (read === 'gap') {
         gaps += 1;
+        continue;
+      }
+      if (read === 'seam') {
+        seams += 1;
+        if (seamAt.length < 4096) seamAt.push({ x, y, rgb: rgbAt(image, py * image.width + px) });
         continue;
       }
       const label = read === 'floor' ? 'unresolved' : (names[index - 1] ?? 'background');
@@ -1011,6 +1145,8 @@ export const bandCheck = (image, offset, groups, bg, exempt) => {
     over,
     solid,
     gaps,
+    seams,
+    seamAt,
     unresolved: by.unresolved?.n ?? 0,
     first,
     off,
