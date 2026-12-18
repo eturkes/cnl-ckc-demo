@@ -272,6 +272,8 @@ describe('k3st styled gold (pure)', () => {
     const straight: Path = { a: { x: 5.2, y: 7.9 }, c: null, b: { x: 120.4, y: 52.3 } };
     const cases = [
       { p: hairpin, runs: [{ t0: 0.4, t1: 0.75 }], h: 2.25 },
+      // a run starting at the apex, where the curvature radius (0.5) is under h: its first normals sweep past its own start plane
+      { p: hairpin, runs: [{ t0: 0.5, t1: 0.6 }], h: 2.25 },
       { p: gentle, runs: dashRuns(gentle, 3), h: 2.25 },
       { p: gentle, runs: dashRuns(gentle, 2), h: 2.5 },
       { p: straight, runs: dashRuns(straight, 2), h: 1.5 },

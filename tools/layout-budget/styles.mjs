@@ -1,5 +1,5 @@
 // k3st's styled gold (`.agent/contracts/k3st.md` `## Gold` + `## Grading`): pure, float64, device px throughout.
-import { alphaOf, curve, cutAt } from './fidelity.mjs';
+import { CHORD, alphaOf } from './fidelity.mjs';
 
 /**
  * @typedef {{ x: number, y: number }} Point
@@ -268,12 +268,28 @@ const blossom = (p, t0, t1) => {
   };
 };
 
+/** P's unit normal at t (the tangent turned +90°). @param {Path} p @param {number} t @returns {Point} */
+const normalAt = (p, t) => {
+  const u = tangentAt(p, t);
+  return { x: -u.y, y: u.x };
+};
+
+/** Distance from q to the segment a → b. @param {Point} q @param {Point} a @param {Point} b */
+const toSegment = (q, a, b) => {
+  const ex = b.x - a.x;
+  const ey = b.y - a.y;
+  const ll = ex * ex + ey * ey;
+  const t = ll === 0 ? 0 : Math.min(1, Math.max(0, ((q.x - a.x) * ex + (q.y - a.y) * ey) / ll));
+  return Math.hypot(q.x - a.x - ex * t, q.y - a.y - ey * t);
+};
+
 /**
  * k3st `## Gold`: a dash run as a band-rule primitive. Straight: its butt box. Curved: its own quadratic (P over
- * [t0, t1], so `quadraticHolds` reads its ink exactly, as `runContains` does) held as `curve`'s chord pieces, each end's
- * plane cutting only the pieces within 2h of arc of that end: a run that turns back past one of its own ends keeps that
- * ink (S10), which a cut on every piece (`curve` alone = `fold-cut`'s defect) clips. Limit: a piece within 2h of an end
- * whose own normals cross that end's plane (curvature radius under h there) loses that ink.
+ * [t0, t1], blossom control point, read exactly by `quadraticHolds`, as `runContains` reads it) held as normal quads:
+ * piece k = the four ends of P's normal segments ±h at t_k and t_k+1 (a bow-tie where those normals cross inside h),
+ * so the union is the run's restricted-normal ink with no plane cut anywhere — a run turning back past its own end
+ * keeps that ink (S10), and a curvature radius under h needs no exception. The pieces halve until each one's two
+ * offset edges lie within CHORD of the offset curves at its middle parameter.
  *
  * @param {Path} p @param {{ t0: number, t1: number }} run @param {number} h @returns {Primitive}
  */
@@ -282,27 +298,42 @@ export const runPrimitive = (p, { t0, t1 }, h) => {
   const b = pointAt(p, t1);
   if (p.c === null) return { kind: 'stroke', a, b, h };
   const c = blossom(/** @type {Path & { c: Point }} */ (p), t0, t1);
-  const whole = curve(a, c, b, h);
-  if (whole.kind !== 'curve') return whole;
-  const start = cutAt(a, c, b);
-  const end = cutAt(b, c, a);
-  const lengths = whole.pieces.map((q) => Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y));
-  const total = lengths.reduce((sum, l) => sum + l, 0);
-  let before = 0;
-  return {
-    ...whole,
-    pieces: whole.pieces.map((q, k) => {
-      const from = before;
-      before += lengths[k] ?? 0;
-      return {
-        ...q,
-        cuts: [
-          ...(start !== null && from < 2 * h ? [start] : []),
-          ...(end !== null && total - before < 2 * h ? [end] : []),
-        ],
-      };
-    }),
+  /** @param {number} t @param {number} side */
+  const end = (t, side) => {
+    const [q, n] = [pointAt(p, t), normalAt(p, t)];
+    return { x: q.x + side * h * n.x, y: q.y + side * h * n.y };
   };
+  const bend = Math.hypot(a.x - 2 * c.x + b.x, a.y - 2 * c.y + b.y);
+  for (let n = Math.max(1, Math.ceil(Math.sqrt(bend / (4 * CHORD)))); ; n *= 2) {
+    const ts = Array.from({ length: n + 1 }, (_, k) => t0 + ((t1 - t0) * k) / n);
+    const fine =
+      n >= 1 << 16 ||
+      ts.slice(1).every((tb, k) => {
+        const ta = /** @type {number} */ (ts[k]);
+        const tm = (ta + tb) / 2;
+        return [1, -1].every(
+          (side) => toSegment(end(tm, side), end(ta, side), end(tb, side)) <= CHORD,
+        );
+      });
+    if (!fine) continue;
+    return {
+      kind: 'curve',
+      a,
+      c,
+      b,
+      h,
+      pieces: ts.slice(1).map((tb, k) => {
+        const ta = /** @type {number} */ (ts[k]);
+        return {
+          a: pointAt(p, ta),
+          b: pointAt(p, tb),
+          h,
+          cuts: [],
+          quad: [end(ta, 1), end(tb, 1), end(tb, -1), end(ta, -1)],
+        };
+      }),
+    };
+  }
 };
 
 /**

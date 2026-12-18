@@ -71,9 +71,10 @@ shader-side arc length would leave it void).
 - A run's ink = the union of `P`'s normal segments ±h over the run's own `s` interval (per-run restricted-normal
   membership), cap planes cut at the run's own ends alone — a run that turns back past one of its own ends keeps its ink
   (S10: `line:298`'s run [60, 72] device px at pixel [129, 159] on 288 × 320); exact retraces and zero speed handled apart.
-  The band rule holds a curved run as its own quadratic (P over [t0, t1], read exactly by `quadraticHolds`) in chord pieces,
-  each end's plane cutting only the pieces within 2h of arc of that end (`runPrimitive`); a piece there whose own normals
-  cross the plane (curvature radius under h) is the declared limit.
+  The band rule holds a curved run as its own quadratic (P over [t0, t1], read exactly by `quadraticHolds`) in normal
+  quads (`runPrimitive`): each piece = the four ends of P's normal segments ±h at its two parameters (a bow-tie where
+  they cross inside h), halved until both offset edges lie within `CHORD` at the piece's middle — no plane cuts the union,
+  so folds and curvature radii under h need no exception.
 - Fan slots: each line takes its slot by ordered commanded membership after the kind filter, computed as production's U3
   does (layout node order); `glref` aligns to it; R6's mirror stays the legal positive, mirroring a whole fan, never
   moving a style into another line's slot.
@@ -221,7 +222,8 @@ lands red on the unstyled renderer, by name; `release:check` reads them red unti
 
 Pure gold suite (`tests/layout-budget-styles.test.ts`), each leaf red on a present-but-wrong implementation, never on a
 missing export — S1–S8 at `wip/k3st-red` `53a5142` (8/8 red), S9–S12 at `7071826` (4 red, S1–S8 green: runs cut by both end
-planes on every chord piece, disks of radius w, the highlight group painted first, the |P| = 0 strike axis ignored): arc length against a 1e6-piece polyline and S5's tie (199.9999999868 against 200, the last dot); per-run
+planes on every chord piece, disks of radius w, the highlight group painted first, the |P| = 0 strike axis ignored);
+S9's apex-start run at `8c0a726` (its 2h end-cut rule: 42 points of ink lost at a curvature radius under h): arc length against a 1e6-piece polyline and S5's tie (199.9999999868 against 200, the last dot); per-run
 membership on S10's fold; per-disk inventory; the harmonic's sign under a half-period shift; lobe centroids under ±45°;
 the matched-frame compare under a residue. Controls: each refused on the Mac's qualification of record (`canvas`,
 `glref`, `glsheet`, `styles2d`, `glmsaa`).
