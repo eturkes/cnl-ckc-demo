@@ -76,9 +76,18 @@
     if (host === null) return;
     let mounted: NetworkCanvas;
     try {
-      mounted = mountNetworkCanvas(host, (id) => {
-        controller.select(id);
-      });
+      // W10: a frame no layer can draw hides the canvases and reaches the drawing notice.
+      mounted = mountNetworkCanvas(
+        host,
+        (id) => {
+          controller.select(id);
+        },
+        {
+          onFailure: (error) => {
+            controller.drawn(messageOf(error));
+          },
+        },
+      );
     } catch (error) {
       controller.drawn(messageOf(error));
       return;
