@@ -77,7 +77,7 @@ import {
   TraceError,
 } from './layout-budget/trace.mjs';
 import { P1 } from './layout-budget/p1.mjs';
-import { digest, files } from './layout-budget/closure.mjs';
+import { closureParts, digest, files } from './layout-budget/closure.mjs';
 import { ditherStream, legPlan, play, releaseFault, stepOf } from './layout-budget/gesture.mjs';
 import { armChunks, c0Counts, recordedArms, RENDERERS, resolveArm } from './layout-budget/arms.mjs';
 import {
@@ -2431,6 +2431,8 @@ const { server, origin } = await serve();
 mkdirSync(out, { recursive: true });
 const lock = {
   chromium: chrome,
+  // g4.md lane (d): this run's rendering closure on its own host, so `closure.mjs --write` holds it to a tree part by part.
+  closure: closureParts({ root: ROOT, dist: DIST, manifest, browser: chrome }),
   node: process.version,
   playwright: /** @type {{ version: string }} */ (
     readJson(require.resolve('playwright/package.json'))
@@ -2439,8 +2441,7 @@ const lock = {
   dirty:
     execFileSync('git', ['status', '--porcelain'], { cwd: ROOT, encoding: 'utf8' }).trim() !== '',
   digests: {
-    // `closure.mjs` hashes its own build the same way, so a record proves the run served its bytes (g4.md lane (d)).
-    build: digest(DIST, files(DIST)),
+    build: digest(ROOT, files(DIST)),
     assets: digest(
       ROOT,
       ['clinical-network.json', 'clinical-network-layout.json'].map((f) =>

@@ -126,30 +126,77 @@ export const movedParts = (recorded, current) =>
     )
     .sort();
 
-/** A run record's `lock.digests` → the closure part each must equal. */
-const RUN_DIGESTS = /** @type {const} */ ([
-  ['build', 'build'],
-  ['assets', 'graph'],
-  ['harness', 'grader'],
-  ['renderer', 'renderer'],
-]);
+/** The production arm: the shipped adapter's default WebGL route. */
+const ARM = 'webgl';
+const FONT = ['latin', 'latin-ext'].map(
+  (s) =>
+    `node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-${s}-wght-normal.woff2`,
+);
+
+/** @param {string} path @returns {unknown} */
+const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 
 /**
- * @typedef {{ lock: { dirty?: boolean, head?: string, argv?: string[],
- *   chromium?: { revision?: string, version?: string }, digests?: Record<string, string> },
+ * The network assets as the page draws them: the network's bytes, then the layout with its envelope cut to
+ * `envelope.network`, the one envelope field the page reads (`src/network/model.ts` `readLayout`, `sceneOf`). The
+ * envelope's digest and parts key the layout cache on the build host's runtime, so two hosts building identical
+ * drawings would otherwise read the closure moved.
+ *
+ * @param {string} root
+ */
+export const graphPart = (root) => {
+  const at = join(root, 'kb/generated/graph');
+  const layout = /** @type {Record<string, unknown> & { envelope?: { network?: unknown } }} */ (
+    readJson(join(at, 'clinical-network-layout.json'))
+  );
+  return createHash('sha256')
+    .update('clinical-network.json\0')
+    .update(readFileSync(join(at, 'clinical-network.json')))
+    .update('clinical-network-layout.json\0')
+    .update(JSON.stringify({ ...layout, envelope: { network: layout.envelope?.network } }))
+    .digest('hex');
+};
+
+/**
+ * Every part a host computes from its tree and its budget build — all but the GPU, which only a run reads back. A run
+ * records them (`layout-budget.mjs` `lock.closure`), so `--write` holds each run to this tree part by part.
+ *
+ * @param {{ root: string, dist: string, manifest: Manifest, browser: { revision: string, version: string } }} at
+ * @returns {Record<string, string>}
+ */
+export const closureParts = ({ root, dist, manifest, browser }) => ({
+  arm: digest(
+    dist,
+    armClosure(manifest, ARM).map((f) => join(dist, f)),
+  ),
+  'app.css': digest(root, [join(root, 'src/app.css')]),
+  font: digest(
+    root,
+    FONT.map((p) => join(root, p)),
+  ),
+  graph: graphPart(root),
+  grader: digest(root, [
+    join(root, 'tools/layout-budget.mjs'),
+    ...files(join(root, 'tools/layout-budget')),
+  ]),
+  renderer: digest(root, files(join(root, 'src/network'))),
+  browser: identityHex({ revision: browser.revision, version: browser.version }),
+});
+
+/**
+ * @typedef {{ lock: { dirty?: boolean, head?: string, argv?: string[], closure?: Record<string, string> },
  *   batches?: { gpu?: unknown }[] }} RunRecord
  */
 
 /**
- * The identity a record carries from its runs: each run on a committed tree whose digests equal this tree's parts and
- * whose browser is the pinned one, every batch of every run reading one GPU.
+ * The identity a record carries from its runs: each run on a committed tree whose own closure equals this tree's parts,
+ * every batch of every run reading one GPU.
  *
  * @param {{ name: string, run: RunRecord }[]} runs
  * @param {Record<string, string>} parts the tree's
- * @param {{ revision: string, version: string }} browser the pinned
  * @returns {{ gpu: unknown, runs: { name: string, arm: string | null, head: string | null }[] }}
  */
-export const runIdentity = (runs, parts, browser) => {
+export const runIdentity = (runs, parts) => {
   /** @type {string[]} */
   const problems = runs.length === 0 ? ['no run'] : [];
   /** @type {Map<string, unknown>} */
@@ -157,14 +204,10 @@ export const runIdentity = (runs, parts, browser) => {
   for (const { name, run } of runs) {
     const { lock } = run;
     if (lock.dirty !== false) problems.push(`${name}: ran on a dirty tree`);
-    for (const [key, part] of RUN_DIGESTS)
-      if (lock.digests?.[key] !== parts[part])
-        problems.push(
-          `${name}: ${part} differs from this tree (run ${key} ${String(lock.digests?.[key])})`,
-        );
-    const ran = `chromium ${String(lock.chromium?.revision)} ${String(lock.chromium?.version)}`;
-    const pinned = `chromium ${browser.revision} ${browser.version}`;
-    if (ran !== pinned) problems.push(`${name}: browser ${ran} is not the pinned ${pinned}`);
+    if (lock.closure === undefined) problems.push(`${name}: no closure recorded`);
+    else
+      for (const part of movedParts(lock.closure, parts))
+        problems.push(`${name}: ${part} differs from this tree`);
     const reads = (run.batches ?? []).flatMap((b) => (b.gpu == null ? [] : [b.gpu]));
     if (reads.length === 0) problems.push(`${name}: no GPU read`);
     for (const g of reads) gpus.set(identityHex(g), g);
@@ -206,17 +249,6 @@ export const recordProblems = (record) => {
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DIST = join(ROOT, 'node_modules/.cache/cnl-ckc-demo/closure/dist');
-/** @param {string} path @returns {unknown} */
-const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
-/** The production arm: the shipped adapter's default WebGL route. */
-const ARM = 'webgl';
-const FONT = ['latin', 'latin-ext'].map(
-  (s) =>
-    `node_modules/@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-${s}-wght-normal.woff2`,
-);
-const GRAPH = ['clinical-network.json', 'clinical-network-layout.json'].map(
-  (f) => `kb/generated/graph/${f}`,
-);
 
 /** @returns {{ revision: string, version: string }} the Chromium `playwright` pins (`layout-budget.mjs` `chromiumPath`) */
 const pinnedBrowser = () => {
@@ -241,26 +273,8 @@ const treeParts = async () => {
     logLevel: 'warn',
   });
   const manifest = /** @type {Manifest} */ (readJson(join(DIST, '.vite/manifest.json')));
-  /** @param {string} p */
-  const at = (p) => join(ROOT, p);
   const browser = pinnedBrowser();
-  return {
-    browser,
-    /** @type {Record<string, string>} */
-    parts: {
-      build: digest(DIST, files(DIST)),
-      arm: digest(
-        DIST,
-        armClosure(manifest, ARM).map((f) => join(DIST, f)),
-      ),
-      'app.css': digest(ROOT, [at('src/app.css')]),
-      font: digest(ROOT, FONT.map(at)),
-      graph: digest(ROOT, GRAPH.map(at)),
-      grader: digest(ROOT, [at('tools/layout-budget.mjs'), ...files(at('tools/layout-budget'))]),
-      renderer: digest(ROOT, files(at('src/network'))),
-      browser: identityHex(browser),
-    },
-  };
+  return { browser, parts: closureParts({ root: ROOT, dist: DIST, manifest, browser }) };
 };
 
 const main = async () => {
@@ -310,7 +324,6 @@ const main = async () => {
       run: /** @type {RunRecord} */ (readJson(join(dir, 'run.json'))),
     })),
     tree.parts,
-    tree.browser,
   );
   const parts = { ...tree.parts, gpu: identityHex(identity.gpu) };
   /** @type {ClosureRecord} */
