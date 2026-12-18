@@ -177,4 +177,17 @@ describe('webgl:check blind oracle', () => {
       ),
     );
   });
+  it('O9 every text box is below the common radius, not the individual dot radius', () => {
+    const v = fixture('straight');
+    holds(
+      fc.property(fc.integer({ min: -100, max: 100 }), (cy) => {
+        const f = { zoom: 1, pan: { x: 0, y: cy } };
+        const result = picture(v.scene, v.nodes, v.lines, f);
+        const positions = new Map(v.nodes.map(([id, , y]) => [id, y]));
+        expect(result.labels).toHaveLength(positions.size);
+        for (const label of result.labels)
+          expect(label.bounds[0][1]).toBe((positions.get(label.id) ?? NaN) + cy + 9 + 4);
+      }),
+    );
+  });
 });

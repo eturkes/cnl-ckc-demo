@@ -325,8 +325,36 @@ export async function campaign(browser: Browser, url: string, check: Recorder): 
     const before = (await call(p, 'dpr')).calls.length;
     const cdp = await p.context().newCDPSession(p);
     try {
+      const l = p.locator('html');
+      await p.evaluate(() => {
+        const root = document.documentElement;
+        root.dataset['probeResolutionChanges'] = '0';
+        matchMedia('(resolution: 3dppx)').addEventListener(
+          'change',
+          () => {
+            root.dataset['probeResolutionChanges'] = '1';
+          },
+          { once: true },
+        );
+      });
+      // Headless CDP updates devicePixelRatio but doesn't dispatch the resolution query's
+      // change on a bare scale override. Nudge the viewport by one pixel, not the fixed host.
+      // The same nudge alone must not produce an adapter frame.
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        ...viewport,
+        width: VIEW.width + 1,
+        deviceScaleFactor: 3,
+      });
+      await p.waitForFunction((w) => innerWidth === w, VIEW.width + 1, { timeout: 1200 });
+      await call(p, 'tick');
+      const nudge = await call(p, 'dpr');
+      const resizeOnly = nudge.calls.length === before && nudge.dpr === 3;
       await cdp.send('Emulation.setDeviceMetricsOverride', { ...viewport, deviceScaleFactor: 2 });
-      await p.waitForFunction('devicePixelRatio === 2', undefined, { timeout: 1200 });
+      await p.waitForFunction(
+        'devicePixelRatio === 2 && document.documentElement.dataset.probeResolutionChanges === "1"',
+        undefined,
+        { timeout: 1200 },
+      );
       await call(p, 'tick');
       const after = await call(p, 'dpr');
       const b = await call(p, 'shift', 12, 9);
@@ -337,17 +365,34 @@ export async function campaign(browser: Browser, url: string, check: Recorder): 
       const backings =
         after.row.length === 2 &&
         after.row.every((r) => r.width === CANVAS.width * 2 && r.height === CANVAS.height * 2);
+      const fixedBox =
+        nudge.row.length === 2 &&
+        after.row.length === 2 &&
+        after.row.every((r, i) => r.rect.every((v, j) => v === nudge.row[i]?.rect[j]));
       const writes = after.calls.slice(before).filter((r) => r.type === 'canvas');
       check(
         'L10 dpr-only',
         a &&
           b &&
           c &&
+          resizeOnly &&
+          fixedBox &&
           backings &&
           writes.length >= 4 &&
           writes.every((r) => r.frame !== 0) &&
           (await call(p, 'selections')).length === 0,
-        JSON.stringify({ a, b, c, backings, writes: writes.length }),
+        JSON.stringify({
+          a,
+          b,
+          c,
+          backings,
+          writes: writes.length,
+          resizeOnly,
+          fixedBox,
+          dprSignal: await l.getAttribute('data-probe-resolution-changes'),
+          dpr: after.dpr,
+          dimensions: after.row.map((r) => [r.width, r.height, r.rect]),
+        }),
       );
     } finally {
       await cdp.detach();

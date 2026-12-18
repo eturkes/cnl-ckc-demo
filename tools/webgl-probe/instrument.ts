@@ -36,6 +36,7 @@ export function install() {
     type: string;
     listener: EventListenerOrEventListenerObject;
     capture: boolean;
+    signal: AbortSignal | undefined;
   }[] = [];
   const captureOf = (o: boolean | EventListenerOptions | undefined): boolean =>
     typeof o === 'boolean' ? o : (o?.capture ?? false);
@@ -58,7 +59,13 @@ export function install() {
           l.capture === captureOf(options),
       )
     )
-      listeners.push({ target: this, type, listener, capture: captureOf(options) });
+      listeners.push({
+        target: this,
+        type,
+        listener,
+        capture: captureOf(options),
+        signal: typeof options === 'object' ? options.signal : undefined,
+      });
     nativeAdd.call(this, type, listener, options);
   };
   EventTarget.prototype.removeEventListener = function (
@@ -563,8 +570,19 @@ export function install() {
         timers: timers.size,
         frames: pending.size,
         canvasListeners: listeners.filter(
-          (l) => l.target instanceof HTMLCanvasElement && (gls.has(l.target) || twos.has(l.target)),
+          (l) =>
+            !l.signal?.aborted &&
+            l.target instanceof HTMLCanvasElement &&
+            (gls.has(l.target) || twos.has(l.target)),
         ).length,
+        activeCanvasListeners: listeners
+          .filter(
+            (l) =>
+              !l.signal?.aborted &&
+              l.target instanceof HTMLCanvasElement &&
+              (gls.has(l.target) || twos.has(l.target)),
+          )
+          .map((l) => l.type),
         globalListeners: listeners.filter(
           (l) => l.target instanceof MediaQueryList || l.target === window,
         ).length,

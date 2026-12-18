@@ -215,7 +215,7 @@ export function picture(
     if (!point) continue;
     const radius = radiusOf(node.id);
     group.push(circle(node.id, token, point, radius));
-    const labelTop = point[1] + radius + METRICS.labelGap;
+    const labelTop = point[1] + METRICS.radius + METRICS.labelGap;
     labels.push({
       id: node.id,
       bounds: [
