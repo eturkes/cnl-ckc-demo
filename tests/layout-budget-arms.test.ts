@@ -11,7 +11,10 @@ import {
   FIDELITY_TOPOLOGY,
   recordedArms,
   RENDERERS,
+  OWN_FIT,
   resolveArm,
+  ROSTER_ONLY,
+  STYLED,
 } from '../tools/layout-budget/arms.mjs';
 import config from '../tools/layout-budget/vite.config.mjs';
 import { holds } from './support/property';
@@ -55,6 +58,8 @@ describe('g4d K1 arm chunks', () => {
       faults: 'single-2d',
       glref: 'two-layer',
       glsheet: 'one-surface',
+      glmsaa: 'two-layer',
+      styles2d: 'single-2d',
       webgl: 'two-layer',
     });
   });
@@ -144,6 +149,40 @@ describe('g4d K1 arm registry', () => {
       /const counts = c0Counts\(campaignArm, verdict\);\n {2}if \(counts\.instrument\) controlFailed = true;/u,
     );
     expect(harness).toMatch(/verdict,\n {6}control: counts\.control,/u);
+  });
+
+  it('K1.10 (k3st) the roster-alone positives are styled fixtures that grade their roster and nothing else', () => {
+    expect(ROSTER_ONLY).toEqual(['glmsaa', 'styles2d']);
+    expect(OWN_FIT).toEqual(['styles2d']);
+    for (const arm of ROSTER_ONLY) {
+      expect((STYLED as readonly string[]).includes(arm)).toBe(true);
+      expect((RENDERERS as readonly string[]).includes(arm)).toBe(false);
+      expect(arm in FIDELITY_TOPOLOGY).toBe(true);
+    }
+    // The harness admits one under --fidelity alone, refuses a scene cut of it, and runs its roster alone.
+    expect(harness).toMatch(
+      /\(campaignArm === 'glref' \|\| campaignArm === 'glsheet' \|\| rosterOnly\)/u,
+    );
+    expect(harness).toMatch(
+      /draws the isolated roster alone: --scenes-only and --views name no case of it/u,
+    );
+    for (const part of [
+      /const positives =\n {8}scenesOnly \|\| rosterOnly/u,
+      /const fanPositives =\n {8}scenesOnly \|\| rosterOnly/u,
+      /const sheets = rosterOnly\n {8}\? \[\]/u,
+      /const scenePositives = rosterOnly\n {8}\? \[\]/u,
+      /campaignArm === 'canvas' \|\| rosterOnly\n {10}\? \[\]\n {10}: await cases\(campaignArm, undefined, inventories\)/u,
+      /!rosterOnly &&\n {8}matchedHere &&/u,
+    ])
+      expect(harness).toMatch(part);
+    // Its verdict names what the roster never reads: the layer set, and an own-fit arm's camera.
+    expect(harness).toMatch(
+      /unmeasured on a roster-alone arm: its layer set \(read on whole scenes alone\)/u,
+    );
+    expect(harness).toMatch(/\(OWN_FIT\)\.includes\(campaignArm\)/u);
+    expect(harness).toMatch(
+      /const roster = scenesOnly\n {8}\? \[\]\n {8}: await cases\(campaignArm, undefined, \(h\) => rosterCases\(h, ROSTER_PHASES\)\)/u,
+    );
   });
 
   it('K1.4 the harness names its timed arm through the registry, never a hard-coded Canvas default', () => {

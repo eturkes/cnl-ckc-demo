@@ -21,10 +21,10 @@
 // (gestures and pointer log real), or with `?sheet=detached` in a container of the host's size off the host
 // (still views alone). `?fault=` plants one of `SHEET_FAULTS`.
 import type { NetworkCanvasView } from '../../src/network/canvas.ts';
-import { ANCHORS, METRICS } from '../../src/network/geometry.ts';
 import { mountFault } from './arm-faults.ts';
-import { expectLine } from './fidelity.mjs';
-import { HIGHLIGHT_WIDTH, lineStyles, type P, type Prim, styledLine } from './glref-styles.ts';
+import { lineStyles, type P, type Prim } from './glref-styles.ts';
+import { bezier, blossom, meshOf } from './raster-prims.ts';
+import { paintGroups, styledCache, styledScene } from './styled-scene.ts';
 
 /**
  * K3c's label controls: a moved sheet, two labels painted in the other order, a label canvas composited
@@ -260,6 +260,23 @@ void main() {
   outColour = vec4(colour, n / float(${GRID * GRID}));
 }`;
 
+// glmsaa's passes: a flat opaque colour, then the resolved texture's texel under each device pixel (the target was
+// drawn through VERTEX as the canvas is, so its rows are the canvas's).
+const FLAT = `#version 300 es
+precision highp float;
+uniform vec3 colour;
+out vec4 outColour;
+void main() {
+  outColour = vec4(colour, 1.0);
+}`;
+const COPY = `#version 300 es
+precision highp float;
+uniform highp sampler2D source;
+out vec4 outColour;
+void main() {
+  outColour = texelFetch(source, ivec2(gl_FragCoord.xy), 0);
+}`;
+
 // The label composite: the sheet's texel under each device pixel (rows uploaded top-down, so the texel row
 // is the pixel's top-down row), its premultiplied colour composited once. `shift`, `flip`, `resample` and
 // `lift` are the sheet controls' plants, all zero in a clean draw.
@@ -303,36 +320,6 @@ const STRIDE = PRIM_ATTRIBUTES.reduce((n, [, size]) => n + size, 0);
 /** The quads a sweep shades: its run in quarters, each boxed with its own blossom control. */
 const SWEEP_PIECES = 4;
 
-type Quadratic = { a: P; c: P; b: P };
-const bezier = (q: Quadratic, t: number): P => ({
-  x: (1 - t) * (1 - t) * q.a.x + 2 * (1 - t) * t * q.c.x + t * t * q.b.x,
-  y: (1 - t) * (1 - t) * q.a.y + 2 * (1 - t) * t * q.c.y + t * t * q.b.y,
-});
-/** The control point of q's stretch over [u, v]. */
-const blossom = (q: Quadratic, u: number, v: number): P => {
-  const m = (1 - u) * v + u * (1 - v);
-  return {
-    x: (1 - u) * (1 - v) * q.a.x + m * q.c.x + u * v * q.b.x,
-    y: (1 - u) * (1 - v) * q.a.y + m * q.c.y + u * v * q.b.y,
-  };
-};
-const shifted = (p: Prim, dx: number, dy: number): Prim => {
-  const m = (q: P): P => ({ x: q.x + dx, y: q.y + dy });
-  switch (p.kind) {
-    case 'stroke':
-      return { ...p, a: m(p.a), b: m(p.b) };
-    case 'curve':
-    case 'sweep':
-      return { ...p, a: m(p.a), c: m(p.c), b: m(p.b) };
-    case 'polygon':
-      return { kind: 'polygon', p: p.p.map(m) };
-    case 'disk':
-      return { ...p, c: m(p.c) };
-  }
-};
-/** A copy of prims moved by (dx, dy) device px. */
-const movedBy = (prims: readonly Prim[], dx: number, dy: number) =>
-  dx === 0 && dy === 0 ? [...prims] : prims.map((p) => shifted(p, dx, dy));
 const quadsOf = (p: Prim) => (p.kind === 'curve' ? 64 : p.kind === 'sweep' ? SWEEP_PIECES : 1);
 /**
  * A group's mask-pass vertices: the quads each primitive shades (one box, or one per curve piece as the
@@ -385,9 +372,17 @@ const packed = (prims: readonly Prim[]) => {
   return out;
 };
 
+/**
+ * `raster`: `mask` = the 7 × 7 sample-mask pass (glref, glsheet); `msaa` = arm `glmsaa` (k3st `## Positives`), each group's
+ * triangles (`meshOf`) drawn opaque into a 4× MSAA RGBA8 target in k3st's order, resolved once into an RGBA8 texture
+ * and copied 1:1 onto the canvas — the hardware's own sample pattern, independent of the mask's grid. It takes no fault.
+ */
 const mountWith =
-  (sheet: 'host' | 'detached' | null) => (host: HTMLElement, onSelect: (id: string) => void) => {
+  (sheet: 'host' | 'detached' | null, raster: 'mask' | 'msaa' = 'mask') =>
+  (host: HTMLElement, onSelect: (id: string) => void) => {
     const named = new URLSearchParams(location.search).get('fault');
+    if (raster === 'msaa' && named !== null)
+      throw new Error(`arm glmsaa: takes no fault (${JSON.stringify(named)})`);
     const plant =
       (sheet === null ? GL_FAULTS : SHEET_FAULTS).find((f: string) => f === named) ?? null;
     if (named !== null && plant === null)
@@ -511,9 +506,8 @@ const mountWith =
     let pending = false;
     /** Y3 + Y4: the highlighted lines (`show` clears them) and the kinds the full view draws, held across its `show`s. */
     const lineStyle = lineStyles('glref');
-    /** Each line's styled primitives for one shape (ends, zoom, DPR, slot, kind, highlight), and their scene. */
-    const styled = new Map<string, { key: string; at: P; prims: Prim[] }>();
-    let styledScene: unknown = null;
+    /** Each line's styled primitives for one shape, and their scene. */
+    const styled = styledCache();
     /** offscreen: the framebuffer the geometry is lost in. */
     let stray: { framebuffer: WebGLFramebuffer; width: number; height: number } | null = null;
     const width = () => host.clientWidth;
@@ -679,144 +673,20 @@ const mountWith =
       gl.clearColor(background[0], background[1], background[2], 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (view === null) return;
-      const { scene } = view;
-      const classOf = new Map(scene.network.concepts.map((n) => [n.id, n.class]));
-      const filled = new Map(scene.network.classes.map((c) => [c.id, c.filled]));
-      const nodes = new Map(
-        view.kind === 'full'
-          ? scene.layout.nodes.map((n) => [n.id, { x: n.x, y: n.y }])
-          : view.nodes.map(([id, x, y]) => [id, { x, y }]),
-      );
-      const place = (id: string): P => {
-        const n = nodes.get(id);
-        if (n === undefined) throw new Error(`glref: unknown concept ${id}`);
-        return n;
-      };
-      const point = (id: string): P => {
-        const n = place(id);
-        return { x: n.x * camera.zoom + camera.pan.x, y: n.y * camera.zoom + camera.pan.y };
-      };
-      const radius = (id: string) =>
-        ((ANCHORS as readonly string[]).includes(id) ? METRICS.anchorDot : METRICS.dot) / 2;
-      // U3 (`src/network/strokes.ts` `fanOffsets`): the drawn lines in commanded order — the full view's after
-      // the kind filter (Y4), a focus view's as its `show` names them — the k-th of a pair's n at k − (n − 1)/2,
-      // signed by the pair's layout order.
-      const order = new Map(scene.layout.nodes.map((n, i) => [n.id, i]));
-      const rank = (id: string) => {
-        const i = order.get(id);
-        if (i === undefined) throw new Error(`glref: unknown concept ${id}`);
-        return i;
-      };
-      const byId = new Map(scene.network.lines.map((l) => [l.id, l]));
-      const lines =
-        view.kind === 'full'
-          ? scene.network.lines.filter((l) => lineStyle.drawn(l.kind))
-          : view.lines.map((id) => {
-              const l = byId.get(id);
-              if (l === undefined) throw new Error(`glref: unknown line ${id}`);
-              return l;
-            });
-      const fans = new Map<string, number[]>();
-      for (const [i, l] of lines.entries()) {
-        const [s, t] = [rank(l.source), rank(l.target)];
-        const key = s < t ? `${String(s)} ${String(t)}` : `${String(t)} ${String(s)}`;
-        const members = fans.get(key);
-        if (members === undefined) fans.set(key, [i]);
-        else members.push(i);
-      }
-      const bends = new Float64Array(lines.length);
-      for (const members of fans.values())
-        for (const [k, i] of members.entries()) {
-          const l = lines[i];
-          if (l === undefined) continue;
-          bends[i] =
-            (k - (members.length - 1) / 2) *
-            (rank(l.source) < rank(l.target) ? 1 : -1) *
-            (fault === 'reflect' ? -1 : 1);
-        }
-      if (styledScene !== scene) {
-        styledScene = scene;
-        styled.clear();
-      }
+      const scene = styledScene({
+        view,
+        camera,
+        ratio,
+        W: geometryCanvas.width,
+        H: geometryCanvas.height,
+        style: lineStyle,
+        cache: styled,
+        reflect: fault === 'reflect',
+        dedup: fault === 'dedup',
+      });
       const W = geometryCanvas.width;
       const H = geometryCanvas.height;
-      // dedup: the places and paths already drawn.
-      const taken = new Set<string>();
-      const coincident = (key: string) => {
-        if (fault !== 'dedup') return false;
-        if (taken.has(key)) return true;
-        taken.add(key);
-        return false;
-      };
-      const drawn: { lit: boolean; prims: Prim[]; head: Prim | null; tip: P }[] = [];
-      for (const [i, l] of lines.entries()) {
-        const bend = bends[i] ?? 0;
-        const [a, b] = [point(l.source), point(l.target)];
-        if (coincident(JSON.stringify([a, b, bend]))) continue;
-        const lit = lineStyle.lit(l.id);
-        const r6 = expectLine({
-          a,
-          b,
-          radius: radius(l.target),
-          bend,
-          dpr: ratio,
-          lineWidth: lit ? HIGHLIGHT_WIDTH : METRICS.lineWidth,
-        });
-        // A line whose hull, strike reach and head miss the canvas adds nothing to it.
-        const [stroke, cap] = [r6.stroke as Prim, r6.head as Prim];
-        const hull = [
-          ...(stroke.kind === 'curve'
-            ? [stroke.a, stroke.c, stroke.b]
-            : stroke.kind === 'stroke'
-              ? [stroke.a, stroke.b]
-              : []),
-          ...(cap.kind === 'polygon' ? cap.p : []),
-        ];
-        const reach = (4 + (lit ? HIGHLIGHT_WIDTH : METRICS.lineWidth)) * ratio + 2;
-        if (
-          Math.max(...hull.map((q) => q.x)) < -reach ||
-          Math.min(...hull.map((q) => q.x)) > W + reach ||
-          Math.max(...hull.map((q) => q.y)) < -reach ||
-          Math.min(...hull.map((q) => q.y)) > H + reach
-        )
-          continue;
-        const [na, nb] = [place(l.source), place(l.target)];
-        const key = JSON.stringify([
-          na,
-          nb,
-          camera.zoom,
-          ratio,
-          bend,
-          radius(l.target),
-          l.kind,
-          l.superseded,
-          lit,
-        ]);
-        let entry = styled.get(l.id);
-        if (entry?.key !== key) {
-          entry = {
-            key,
-            at: a,
-            prims: styledLine(
-              {
-                a,
-                b,
-                radius: radius(l.target),
-                bend,
-                kind: l.kind,
-                superseded: l.superseded,
-                highlighted: lit,
-              },
-              ratio,
-              METRICS.lineWidth,
-            ),
-          };
-          styled.set(l.id, entry);
-        }
-        const prims = movedBy(entry.prims, (a.x - entry.at.x) * ratio, (a.y - entry.at.y) * ratio);
-        const head = prims.pop() ?? null;
-        drawn.push({ lit, prims, head, tip: r6.tip });
-      }
+      const drawn = scene.lines;
       if (fault === 'gpu-no-head' && drawn.length > 0) {
         const centre = { x: W / 2, y: H / 2 };
         const far = (q: P) => Math.hypot(q.x - centre.x, q.y - centre.y);
@@ -827,10 +697,6 @@ const mountWith =
         nearest.head = null;
       }
       const headless = fault === 'preview' && cheap;
-      const lineGroup = (lit: boolean): Prim[] =>
-        drawn
-          .filter((d) => d.lit === lit)
-          .flatMap((d) => (headless || d.head === null ? d.prims : [...d.prims, d.head]));
       if (fault === 'offscreen') {
         // A texture of the canvas's size that nothing ever samples: the page still sees every draw call.
         if (stray === null || stray.width !== W || stray.height !== H) {
@@ -844,33 +710,15 @@ const mountWith =
         }
       }
       const target = fault === 'offscreen' && stray !== null ? stray.framebuffer : null;
-      // Every fill the scene's classes name composites whether a dot carries it or not, and so does the
-      // highlight group, so a frame's submission follows its instances alone (K3e's inventory).
-      const fills = [
-        ...new Set([
-          ...scene.network.classes.filter((c) => c.filled).map((c) => `--concept-${c.id}`),
-          '--concept-other',
-        ]),
-      ];
-      const dots = new Map(fills.map((f): [string, Prim[]] => [f, []]));
-      for (const id of nodes.keys()) {
-        const at = point(id);
-        if (coincident(`${String(at.x)},${String(at.y)}`)) continue;
-        const cls = classOf.get(id) ?? null;
-        const fill =
-          cls !== null && filled.get(cls) === true ? `--concept-${cls}` : '--concept-other';
-        dots.get(fill)?.push({
-          kind: 'disk',
-          c: { x: at.x * ratio, y: at.y * ratio },
-          r: radius(id) * ratio,
-        });
-      }
       // k3st order (`g4.md` `### Line styles`): the unhighlighted lines, then the highlighted ones, then the dots.
-      const groups = [
-        { colour: token('--graph-edge'), prims: lineGroup(false) },
-        { colour: token('--graph-highlight'), prims: lineGroup(true) },
-        ...fills.map((f) => ({ colour: token(f), prims: dots.get(f) ?? [] })),
-      ];
+      const groups = paintGroups(scene, headless).map((g) => ({
+        colour: token(g.token),
+        prims: g.prims,
+      }));
+      if (raster === 'msaa') {
+        multisampled(groups, W, H, background);
+        return;
+      }
       const sheet = maskOf(W, H);
       const whole = new Float32Array([0, 0, W, 0, 0, H, 0, H, W, 0, W, H]);
       for (const group of groups) {
@@ -906,6 +754,97 @@ const mountWith =
         gl.bindTexture(gl.TEXTURE_2D, null);
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    };
+    // glmsaa: the flat-colour and copy programs, the multisampled target and its resolve texture.
+    const flat = raster === 'msaa' ? link(FLAT) : null;
+    const copier = raster === 'msaa' ? link(COPY) : null;
+    let msaa: {
+      framebuffer: WebGLFramebuffer;
+      renderbuffer: WebGLRenderbuffer;
+      resolved: WebGLFramebuffer;
+      texture: WebGLTexture;
+      width: number;
+      height: number;
+    } | null = null;
+    const msaaOf = (w: number, h: number) => {
+      if (msaa !== null && msaa.width === w && msaa.height === h) return msaa;
+      if (msaa !== null) {
+        gl.deleteFramebuffer(msaa.framebuffer);
+        gl.deleteRenderbuffer(msaa.renderbuffer);
+        gl.deleteFramebuffer(msaa.resolved);
+        gl.deleteTexture(msaa.texture);
+      }
+      if (Number(gl.getParameter(gl.MAX_SAMPLES)) < 4)
+        throw new Error('glmsaa: the GPU offers no 4× multisampled target');
+      const renderbuffer = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, renderbuffer);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, 4, gl.RGBA8, w, h);
+      const framebuffer = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+      gl.framebufferRenderbuffer(
+        gl.FRAMEBUFFER,
+        gl.COLOR_ATTACHMENT0,
+        gl.RENDERBUFFER,
+        renderbuffer,
+      );
+      const texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      const resolved = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, resolved);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      msaa = { framebuffer, renderbuffer, resolved, texture, width: w, height: h };
+      return msaa;
+    };
+    const multisampled = (
+      groups: readonly { colour: [number, number, number]; prims: Prim[] }[],
+      w: number,
+      h: number,
+      background: [number, number, number],
+    ) => {
+      if (flat === null || copier === null) return;
+      const m = msaaOf(w, h);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, m.framebuffer);
+      gl.viewport(0, 0, w, h);
+      gl.disable(gl.BLEND);
+      gl.clearColor(background[0], background[1], background[2], 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.useProgram(flat);
+      gl.uniform2f(gl.getUniformLocation(flat, 'size'), w, h);
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      for (const group of groups) {
+        const data = meshOf(group.prims);
+        if (data.length === 0) continue;
+        gl.uniform3f(
+          gl.getUniformLocation(flat, 'colour'),
+          group.colour[0],
+          group.colour[1],
+          group.colour[2],
+        );
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
+        gl.drawArrays(gl.TRIANGLES, 0, data.length / 2);
+      }
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, m.framebuffer);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, m.resolved);
+      gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, w, h);
+      gl.useProgram(copier);
+      gl.uniform2f(gl.getUniformLocation(copier, 'size'), w, h);
+      gl.uniform1i(gl.getUniformLocation(copier, 'source'), 0);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, m.texture);
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        new Float32Array([0, 0, w, 0, 0, h, 0, h, w, 0, w, h]),
+        gl.STREAM_DRAW,
+      );
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      gl.bindTexture(gl.TEXTURE_2D, null);
     };
     // glsheet: the sheet's texture and its composite program.
     const compositor =
@@ -1186,7 +1125,7 @@ const mountWith =
       },
       destroy: () => {
         lineStyle.destroy();
-        styled.clear();
+        styled.lines.clear();
         window.requestAnimationFrame = frame;
         geometryCanvas.remove();
         painter.destroy();
@@ -1196,6 +1135,9 @@ const mountWith =
   };
 
 export const mount = mountWith(null);
+
+/** Arm `glmsaa` (k3st `## Positives`): glref's scene through a neutral 4× MSAA rasterizer, the isolated roster alone. */
+export const mountMsaa = mountWith(null, 'msaa');
 
 /** Fixture `glsheet` (k3s): `?sheet=detached` paints the labels off the host, else in it at opacity 0. */
 export const mountSheet = (host: HTMLElement, onSelect: (id: string) => void) => {
