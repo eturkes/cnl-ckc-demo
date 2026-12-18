@@ -61,6 +61,7 @@ record is `.claude/rules/firing.md`.
 | `visual-qa` | a box planted wider than the viewport | text | `.claude/rules/gate.md Control: a box planted wider than the viewport must read as overflow at each width` |
 | `graph:check` | one edge drawn dashed; `SEPARATION_PX` set to 0 | text | `.claude/rules/firing.md one edge's `line-style` set to `dashed` in the mounted graph` |
 | `layout:check` | a strict reveal comparison, and ten more renderer or page defects | mutate | `inv layout:check: a label shows only past its reveal zoom` |
+| `webgl:check` | the pre-part-1 adapter (`5d2bc41`, no WebGL route); the part-1 adapter whose failure kept G's loss listeners (`9d0a5c2`) | commit | `d653ca3 Sole red L13 total-failure-auto: 2 active GL context listeners survive W4/W10` |
 | `layout:budget` | each budget's control: a delayed asset, a busy draw, a busy or early-painting selection, a held layout | text | `.claude/rules/firing.md each budget's control before its real runs` |
 | `mutate` | a mutant its check did not bind | commit | `0273a6a E03 came back GREEN` |
 | `stryker` | — | none | `reports every mutant left alive; the credit it grants is recorded per unit, never graded` |
@@ -205,10 +206,12 @@ record is `.claude/rules/firing.md`.
 | `tests/layout-budget-host-darwin.blind.test.ts` | off | the c2m stubs of `5b846a1` (tester-18, blind from `## Interface`) | text | `.agent/contracts/c2m.md blind host-darwin red: 18 of 25` |
 | `tests/layout-budget-runner-darwin.blind.test.ts` | off | the c2m stubs of `5b846a1` (tester-18, blind from `## Interface`) | text | `.agent/contracts/c2m.md blind runner-darwin red: 17 of 40` |
 | `tests/network-layout.test.ts` | off | a cache hit with its anchors off one row; a child holding a timer after its layout; a focus edge pointing up; a separation zoom without the pair gap | mutate | `inv network-layout: a cache hit with its anchors off one row passes` |
+| `tests/network-mesh.test.ts` | off | `meshLine` stubs that rewrite the used prefix and append two remote triangles (tester-19, blind from `g4.md` `### Geometry backends` U1–U2) | commit | `1b9cb8e 14/14 collected assertion-red (R1=1 R2=1 R3=2 R4=1 R5=2 R6=1 R7=1 R8=2 R9=3)` |
 | `tests/network-model.blind.test.ts` | off | a page model that admits a sentence's unknown occurrence and an occurrence's unknown source, and ranks a mixed-case label tie by code unit (g5 M2, M13) | commit | `1baa30f tests/network-model.blind.test.ts -> 5 failed, 86 passed of 91` |
 | `tests/network-model.test.ts` | off | a page model that admits any asset, indexes nothing and returns empty views | commit | `89ae332 tests/network-model.test.ts -> 55 failed, 5 passed of 60` |
 | `tests/network-page.dom.test.ts` | off | a page that renders a bare network element and none of its views, lists, notices or canvas calls | commit | `a979a19 network-page 67 of 67` |
 | `tests/network-projection.test.ts` | off | a negated or negation-as-failure condition starting a line | mutate | `inv network-projection: a negated or negation-as-failure condition starts a line` |
+| `tests/network-strokes.test.ts` | off | `fanOffsets` + `lineShape` stubs returning zeros and `false` (tester-19, blind from `g4.md` `### Geometry backends` U3) | commit | `1b9cb8e 14/14 collected assertion-red (R1=1 R2=1 R3=2 R4=1 R5=2 R6=1 R7=1 R8=2 R9=3)` |
 | `tests/page-viewer.dom.test.ts` | off | failed page draw leaves retry button disabled | mutate | `C3 a failed page draw keeps Load page viewer disabled` |
 | `tests/palette-check.test.ts` | off | protan simulated with the identity matrix | mutate | `inv palette-check: protan simulated with the identity matrix` |
 | `tests/scope-span.test.ts` | off | a condition spliced outside its template antecedent | commit | `984a7bb MAIN's wip/n3-red 42095fe 29 failed / 3 passed of 32` |
@@ -239,6 +242,7 @@ record is `.claude/rules/firing.md`.
 | `tests/toolchain-pins.test.ts` | off | the TypeScript pin reading another package's manifest | mutate | `inv toolchain-pins: the TypeScript pin reads another package's manifest` |
 | `tests/trace-failure.dom.test.ts` | off | failed proof renders unavailable copy instead of failure copy | mutate | `inv trace-failure.dom: failed proof shown as unavailable` |
 | `tests/validate-report.test.ts` | off | report grader counts unknown placeholders as filled findings | mutate | `inv validate-report: unknown no longer marks a placeholder` |
+| `tests/webgl-check.test.ts` | off | the lane's pixel oracle with its channel tolerance at 0, and its label oracle at the dot radius (tester-20) | commit | `d653ca3 O9, pnpm exec vitest run tests/webgl-check.test.ts -t O9 --reporter=verbose, fired before repair expected 9 to be 13` |
 
 ## Accepted-open re-ruling
 

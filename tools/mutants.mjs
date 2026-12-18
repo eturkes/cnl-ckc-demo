@@ -2299,8 +2299,8 @@ export const MUTANTS = [
     edits: [
       {
         path: 'src/network/canvas.ts',
-        old: '    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);',
-        new: '    ctx.setTransform(1, 0, 0, 1, 0, 0);',
+        old: "    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);\n    ctx.fillStyle = base['--surface-sunken'];",
+        new: "    ctx.setTransform(1, 0, 0, 1, 0, 0);\n    ctx.fillStyle = base['--surface-sunken'];",
       },
     ],
     check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
@@ -2310,8 +2310,8 @@ export const MUTANTS = [
     edits: [
       {
         path: 'src/network/canvas.ts',
-        old: '      if (bent === 0) ctx.lineTo(ex, ey);\n      else ctx.quadraticCurveTo(cx, cy, ex, ey);',
-        new: '      ctx.lineTo(ex, ey);',
+        old: '      if (bent === 0) ctx.lineTo(shape[2] as number, shape[3] as number);\n      else\n        ctx.quadraticCurveTo(\n          shape[4] as number,\n          shape[5] as number,\n          shape[2] as number,\n          shape[3] as number,\n        );',
+        new: '      ctx.lineTo(shape[2] as number, shape[3] as number);',
       },
     ],
     check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
@@ -2342,14 +2342,14 @@ export const MUTANTS = [
     label: "g4b a curve bends off the points' centres and ends along its tangent",
     edits: [
       {
-        path: 'src/network/canvas.ts',
-        old: '      const ex = bx - ((bx - ax) / length) * rim;\n      const ey = by - ((by - ay) / length) * rim;\n',
+        path: 'src/network/strokes.ts',
+        old: '  const ex = bx - ((bx - ax) / length) * rim;\n  const ey = by - ((by - ay) / length) * rim;\n',
         new: '',
       },
       {
-        path: 'src/network/canvas.ts',
-        old: '      const cx = (ax + ex) / 2 - ((by - ay) / length) * offset;\n      const cy = (ay + ey) / 2 + ((bx - ax) / length) * offset;',
-        new: '      const cx = (ax + bx) / 2 - ((by - ay) / length) * offset;\n      const cy = (ay + by) / 2 + ((bx - ax) / length) * offset;\n      const pl = Math.hypot(bx - cx, by - cy) || 1;\n      const ex = bx - ((bx - cx) / pl) * rim;\n      const ey = by - ((by - cy) / pl) * rim;',
+        path: 'src/network/strokes.ts',
+        old: '  const cx = (ax + ex) / 2 - ((by - ay) / length) * offset;\n  const cy = (ay + ey) / 2 + ((bx - ax) / length) * offset;',
+        new: '  const cx = (ax + bx) / 2 - ((by - ay) / length) * offset;\n  const cy = (ay + by) / 2 + ((bx - ax) / length) * offset;\n  const pl = Math.hypot(bx - cx, by - cy) || 1;\n  const ex = bx - ((bx - cx) / pl) * rim;\n  const ey = by - ((by - cy) / pl) * rim;',
       },
     ],
     check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
@@ -2360,7 +2360,7 @@ export const MUTANTS = [
       {
         path: 'src/network/canvas.ts',
         old: '  const bend = bendsOf(model, lines);\n  return { view, model, x, y, nodes, drawn, lines, bend, forced: true, subject };',
-        new: '  const bend = bendsOf(model, model.lines.map((_, i) => i));\n  return { view, model, x, y, nodes, drawn, lines, bend, forced: true, subject };',
+        new: '  const all = bendsOf(model, model.lines.map((_, i) => i));\n  const bend = Float64Array.from(lines, (i) => all[i] as number);\n  return { view, model, x, y, nodes, drawn, lines, bend, forced: true, subject };',
       },
     ],
     check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
@@ -2380,9 +2380,9 @@ export const MUTANTS = [
     label: "g4b a zero-length line's arrowhead follows its collapsed curve",
     edits: [
       {
-        path: 'src/network/canvas.ts',
-        old: '      const tl = bent === 0 ? 0 : Math.hypot(ex - cx, ey - cy);\n      const ux = tl > 0 ? (ex - cx) / tl : (bx - ax) / length;\n      const uy = tl > 0 ? (ey - cy) / tl : (by - ay) / length;',
-        new: '      const tl = Math.hypot(ex - cx, ey - cy);\n      const ux = (ex - cx) / tl;\n      const uy = (ey - cy) / tl;',
+        path: 'src/network/strokes.ts',
+        old: '  const tl = bent === 0 ? 0 : Math.hypot(ex - cx, ey - cy);\n  const ux = tl > 0 ? (ex - cx) / tl : (bx - ax) / length;\n  const uy = tl > 0 ? (ey - cy) / tl : (by - ay) / length;',
+        new: '  const tl = Math.hypot(ex - cx, ey - cy);\n  const ux = (ex - cx) / tl;\n  const uy = (ey - cy) / tl;',
       },
     ],
     check: ['node', 'tools/layout-check.mjs', '--fail-fast'],

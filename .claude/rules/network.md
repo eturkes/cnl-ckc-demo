@@ -54,12 +54,15 @@ paths:
   runs in a bounded child, cached under
   `node_modules/.cache/cnl-ckc-demo/layout/` by its input closure; a layout, geometry, focus or font
   edit moves that closure, which the build cache also keys on.
-- **The network draws with its own Canvas 2D renderer** (`src/network/canvas.ts`, `Decisions`,
-  contract `g4.md` `## Canvas adapter`): every frame is drawn from the model in screen px, so sizes
-  stay fixed at any zoom with no per-zoom restyle. Cytoscape stays the layout engine alone
-  (`focus.ts`, headless fcose); the page loads it for a trace's view. Rendered output is graded by
-  `pnpm layout:check` alone, which observes the Canvas 2D calls and the bitmap, never the
-  renderer's own records.
+- **The network draws with its own renderer** (`src/network/canvas.ts`, `Decisions`, contract
+  `g4.md` `## Canvas adapter` + `### Geometry backends`): every frame is drawn from the model in screen
+  px, so sizes stay fixed at any zoom with no per-zoom restyle. One adapter, two geometry backends:
+  WebGL2 (`src/network/gl/`) under the Canvas 2D label layer, else the whole frame on the label
+  canvas — forced (`geometry: '2d'`), refused at admission, or latched after a loss. Both draw one
+  ideal from `src/network/strokes.ts`; the WebGL mesh holds U1–U2 (`tests/network-mesh.test.ts`).
+  Cytoscape stays the layout engine alone (`focus.ts`, headless fcose); the page loads it for a
+  trace's view. The 2D route is graded by `pnpm layout:check`, the WebGL route by
+  `pnpm webgl:check`; each observes the platform's calls and pixels, never the renderer's records.
 - **The page** = `src/network/ClinicalNetwork.svelte` over `NetworkController.svelte.ts` and the pure
   model `src/network/model.ts` (contract `.agent/contracts/g5.md`, the model `kernel`): text first —
   every relationship the canvas draws is also a list item and a table row, so a failed drawing costs

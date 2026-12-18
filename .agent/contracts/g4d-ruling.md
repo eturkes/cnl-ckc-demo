@@ -90,14 +90,18 @@ Leads rematched by MAIN before ruling; the detail sections stay in the gitignore
 1. S6 step 1 — a diagnosis, never graded: the recorded stalls split at the draw mark, across hosts (`## Step 1` below; the
    minimal-scene run replaced by the cross-host split). Its outcome — every recorded Mac pan leg on its virtual display breached
    B2's 50 ms maximum, a high risk of another breach there (scientist-19 D4) — makes B1–B4's host a user question, asked beside
-   R5's duration; it blocks step 4, not steps 2–3.
+   R5's duration. The user ruled (12-18): probe the Mac's own screen first — gl2 on its physical display against a fresh
+   virtual-display baseline at identical bytes (scientist-19 D6), in one lid-open session of a few hours at a time the user
+   chooses, its design appraised by a `scientist` before it runs — and pick step 4's host from its result. It blocks step 4, not
+   steps 2–3.
 2. Grader unit: the production arm into the registry (`arms.mjs`), its fidelity topology and K3 roster for the unstyled route.
 3. g4d part 1: unstyled production geometry — the GL backend + the 2D backend + the lifecycle (R-P2, R-P6 1, 2, 4); `g4.md`
    `## Canvas adapter` amended; U1–U6; a `tester` blind lane; the SwiftShader smoke; `layout:check` on the forced 2D backend; the
    requalification + the production C0 on the existing graders.
 4. g4c's pilot, feature-matched as its row states (unstyled production vs the frozen Cytoscape adapter).
 5. Grader units: styled K3 gold (dash and dot runs, the strike, the highlight) + its planted controls + `layout:check`'s 2D R1–R3 +
-   a requalification; B3/B4's split if R5's move exceeds B3.
+   a requalification; B3/B4's split (user 12-18): B3 times the first visible response against its 100 ms bound, a separate bound
+   times the finished move, the design appraised by a `scientist` before any B3 or B4 run.
 6. g4d part 2: R1–R5 on both backends; styled U7 (the g4c host, 1× CPU, the full zoom range); the capacity sentinel.
 7. g4c's B1–B4 on the shipped styled path, both profiles.
 

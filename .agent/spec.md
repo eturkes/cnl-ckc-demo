@@ -481,6 +481,13 @@ consultants' tables → `.agent/contracts/gi-orientation.md`.
   the tree holding every arm. Chosen over timing the two built arms first (no two-arm screen bounds a
   fresh run: scientist-10 Z1–Z2) and over leaving C unmeasured.
 
+- **B1–B4's host comes from a probe of the Mac's own screen; B3 splits** (user, 12-18). On the Mac's virtual display every
+  recorded pan leg breached B2's 50 ms stall bound in all three arms, and the records cannot say whether that display causes it
+  (scientist-19 D4–D6). gl2 runs on the Mac's physical screen against a fresh virtual-display baseline at identical bytes, in one
+  lid-open session the user schedules, its design appraised by a `scientist` first; the host for g4c's pilot and B1–B4 follows
+  from the result. B3 times the first visible response to a selection against its 100 ms bound, and a separate bound times the
+  finished move into the focus view (the user's move ruling stands); a grader unit, appraised before any B3 or B4 run.
+
 **MAIN (IMPLEMENT orientation)**, the readings three independent navigators share, and the
 consultant-amended method:
 
@@ -728,10 +735,11 @@ variant alike.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md` (resume body: "Continue the
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
   `pnpm ci:gate <unit>` decides a unit. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: part 1's
-  contract is committed (`g4.md` `### Geometry backends`, consultant-31 ruled + the advisor); `tester-19` (U1–U3 property
-  suites) + `tester-20` (`pnpm webgl:check`) write blind on `wt/tester-19` + `wt/tester-20`; MAIN writes part 1's code; beside
-  it one user question — B1–B4's host (every recorded Mac pan leg on its virtual display breached B2's stall bound;
-  scientist-19 D6: a Mac own-screen probe first, `g4d-ruling.md` `## Step 1`) + R5's duration.
+  code is committed (lanes (a)–(c) green: `layout:check` forced 2D, `webgl:check`, U1–U3 suites); next its lane (d):
+  `tools/layout-budget/closure.mjs` + its test, then on the Mac (git bundle of `main`) the requalification (`--fidelity --arm
+  canvas`, `glref`, `glsheet`) + the production C0 (`--fidelity --arm webgl`), the closure digest into `g4d.md`. Beside it the
+  user's 12-18 rulings: B1–B4's host from a Mac own-screen probe (design → a `scientist` before it runs; owed: the user's
+  lid-open session) and B3's split (step 5).
   THEN: the g4d row's steps 4–7 (before step 4's pilot, the queue row `The Cytoscape
   arm's path preflight outruns the unit bound`; turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
   `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` `8bd6097`, clean), its C0s + the C2 of record consumed by the ruling at
@@ -792,9 +800,8 @@ variant alike.
   gold + its controls + `layout:check`'s 2D R1–R3, B3/B4's split if R5's move exceeds B3; (6) part 2: R1–R5
   (`g4d-ruling.md` `## Part 2 rows`) on both backends, styled U7, the capacity sentinel; (7) g4c's B1–B4 on the shipped
   styled path.
-  - Open, blocks (4): B1–B4's host — every recorded Mac pan leg on its virtual display breached B2's stall bound, the ThinkPad
-    panel fails admission beside its other work (`g4d-ruling.md` `## Step 1`, scientist-19); a user question, batched with R5's
-    duration.
+  - Step 4's host (user 12-18): the Mac's own screen, probed first against a fresh virtual-display baseline
+    (`g4d-ruling.md` `## Unit order` 1); owed by the user: one lid-open session of a few hours, at a time they choose.
 - [x] 984a7bb n3 answer panel: page-wide date control; the exclusion line on every answer; the
   superseded group struck, or unstruck under its own heading when the date precedes it; the
   `Superseded <date> · <citation>` facts line; every new string in `en.ts` + `ja.ts`.
