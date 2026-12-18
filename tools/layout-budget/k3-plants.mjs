@@ -72,13 +72,13 @@ export const groupsOf = (gold, paint, { shaft = () => undefined, colour } = {}) 
   const line = (lit) => {
     const lines = gold.lines.filter((l) => l.lit === lit);
     const prims = lines.flatMap((l) => {
-      const all = l.prims;
+      const all = shaft(l) ?? l.prims;
       const off = apart(l);
       return all.filter((p) => !off.includes(p));
     });
     const base = lit ? paint.highlight : paint.edge;
     return [
-      { colour: base, prims },
+      { colour: colour === 'hl-colour' && lit ? twoCodes(base) : base, prims },
       ...(colour === 'head-colour' || colour === 'strike-colour'
         ? [{ colour: twoCodes(base), prims: lines.flatMap(apart) }]
         : []),
@@ -205,49 +205,49 @@ export const GOLD_PLANTS = Object.freeze({
   'dash-phase': {
     shaft: (l, dpr) =>
       l.spec.kind === 'implementation'
-        ? [...runs(l, dpr, 6, 10, 2), ...headOf(l)]
+        ? [...runs(l, dpr, 6, 10, 2), ...strikeOf(l), ...headOf(l)]
         : l.spec.kind === 'supporting'
-          ? [...disks(l, every(4, dpr, l, 2)), ...headOf(l)]
+          ? [...disks(l, every(4, dpr, l, 2)), ...strikeOf(l), ...headOf(l)]
           : undefined,
   },
   'dash-length': {
     shaft: (l, dpr) =>
       l.spec.kind === 'implementation'
-        ? [...runs(l, dpr, 7, 10), ...headOf(l)]
+        ? [...runs(l, dpr, 7, 10), ...strikeOf(l), ...headOf(l)]
         : undefined,
   },
   'dash-end+': {
     shaft: (l, dpr) =>
       l.spec.kind === 'implementation'
-        ? [...runs(l, dpr, 6, 10, 0, 1), ...headOf(l)]
+        ? [...runs(l, dpr, 6, 10, 0, 2), ...strikeOf(l), ...headOf(l)]
         : undefined,
   },
   'dash-end-': {
     shaft: (l, dpr) =>
       l.spec.kind === 'implementation'
-        ? [...runs(l, dpr, 6, 10, 0, -1), ...headOf(l)]
+        ? [...runs(l, dpr, 6, 10, 0, -1), ...strikeOf(l), ...headOf(l)]
         : undefined,
   },
   'dots-dashed': {
     shaft: (l, dpr) => {
       if (l.spec.kind !== 'supporting') return undefined;
       const caps = every(5, dpr, l).flatMap((s) => [s, Math.min(s + 1.5 * dpr, l.total)]);
-      return [...runs(l, dpr, 1.5, 5), ...disks(l, caps), ...headOf(l)];
+      return [...runs(l, dpr, 1.5, 5), ...disks(l, caps), ...strikeOf(l), ...headOf(l)];
     },
   },
   'kind-swap': {
     shaft: (l, dpr) =>
       l.spec.kind === 'supporting'
-        ? [...runs(l, dpr, 6, 10), ...headOf(l)]
+        ? [...runs(l, dpr, 6, 10), ...strikeOf(l), ...headOf(l)]
         : l.spec.kind === 'implementation'
-          ? [...disks(l, every(4, dpr, l)), ...headOf(l)]
+          ? [...disks(l, every(4, dpr, l)), ...strikeOf(l), ...headOf(l)]
           : undefined,
   },
   solid: {
     shaft: (l) =>
       l.spec.kind === 'recommendation'
         ? undefined
-        : [runPrimitive(l.path, { t0: 0, t1: 1 }, l.h), ...headOf(l)],
+        : [runPrimitive(l.path, { t0: 0, t1: 1 }, l.h), ...strikeOf(l), ...headOf(l)],
   },
   'strike-none': { shaft: (l) => l.prims.filter((p) => !strikeOf(l).includes(p)) },
   'strike-shift': {
@@ -274,7 +274,7 @@ export const GOLD_PLANTS = Object.freeze({
   'hl-width': {
     shaft: (l, dpr) =>
       l.lit && l.path.c === null
-        ? [{ kind: 'stroke', a: l.path.a, b: l.path.b, h: dpr }, ...headOf(l)]
+        ? [{ kind: 'stroke', a: l.path.a, b: l.path.b, h: dpr }, ...strikeOf(l), ...headOf(l)]
         : undefined,
   },
   'dot-missing': {
@@ -285,6 +285,7 @@ export const GOLD_PLANTS = Object.freeze({
               l,
               every(4, dpr, l).filter((_, k) => k !== PLANTED_DOT),
             ),
+            ...strikeOf(l),
             ...headOf(l),
           ]
         : undefined,
@@ -353,6 +354,21 @@ export const K3_STYLE_CONTROLS = Object.freeze({
   'hl-colour': [{ cases: ['hl-core'], expect: /^band highlight: /u }],
   'hl-width': [{ cases: ['hl-core'], expect: /^core l\d+#core slab \d+ width off/u }],
   'dot-missing': [{ cases: ['straight-sup'], expect: /^dot l\d+#dot13: mass off/u }],
+  'dot-extra': [
+    {
+      label: 'gap band',
+      cases: ['straight-sup'],
+      expect: /^band background: /u,
+      blind: [{ dpr: 1, phase: 0 }],
+    },
+    // Per-disk mass reads h + 1.5 device px round each disk: a disk half a step off lies past it at DPR 2 and 3.
+    {
+      label: 'per-disk mass',
+      cases: ['straight-sup'],
+      expect: /^dot l\d+#dot1[34]: (mass|centroid) off/u,
+      dprs: [1],
+    },
+  ],
   'head-colour': [{ cases: ['straight-rec'], expect: /^band edge: /u }],
   'strike-colour': [
     { label: 'ordinary', cases: ['struck-rec'], expect: /^band edge: /u, dprs: [2, 3] },

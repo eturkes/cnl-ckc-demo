@@ -232,7 +232,7 @@ export const styledParts = (
           ? 'supporting'
           : 'implementation'
         : drawn;
-  const shift = plant === 'dash-phase' ? 1 : 0;
+  const shift = plant === 'dash-phase' ? 2 : 0;
   const shaft: Prim[] = [];
   /** A run over [s0, s1] device px of P, butt-ended. */
   const run = (s0: number, s1: number) => {
