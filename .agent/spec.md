@@ -728,9 +728,10 @@ variant alike.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md` (resume body: "Continue the
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
   `pnpm ci:gate <unit>` decides a unit. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: part 1's
-  contract (`g4.md` `### Geometry backends`, consultant-31 ruled + the advisor) → a `tester` blind lane → MAIN's code; beside it one
-  user question — B1–B4's host (every recorded Mac pan leg on its virtual display breached B2's stall bound; scientist-19 D6: a
-  Mac own-screen probe first, `g4d-ruling.md` `## Step 1`) + R5's duration.
+  contract is committed (`g4.md` `### Geometry backends`, consultant-31 ruled + the advisor); `tester-19` (U1–U3 property
+  suites) + `tester-20` (`pnpm webgl:check`) write blind on `wt/tester-19` + `wt/tester-20`; MAIN writes part 1's code; beside
+  it one user question — B1–B4's host (every recorded Mac pan leg on its virtual display breached B2's stall bound;
+  scientist-19 D6: a Mac own-screen probe first, `g4d-ruling.md` `## Step 1`) + R5's duration.
   THEN: the g4d row's steps 4–7 (before step 4's pilot, the queue row `The Cytoscape
   arm's path preflight outruns the unit bound`; turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
   `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` `8bd6097`, clean), its C0s + the C2 of record consumed by the ruling at

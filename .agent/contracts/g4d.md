@@ -346,7 +346,7 @@ leads, each a contract row of the g4d production unit, graded where its one arm 
 
 | id | row | why C0 cannot grade it |
 |---|---|---|
-| U1 | caps ≤ 0.45 px (Q17) | the cap sits under the head's tip; a full 1 CSS px overrun to the target's rim is refused at DPR 3 alone (k3u `## Cap firing`) |
+| U1 | caps ≤ 0.45 px (Q17); part 1 tightens it to 0.25 px (`g4.md` `### Geometry backends` U1) | the cap sits under the head's tip; a full 1 CSS px overrun to the target's rim is refused at DPR 3 alone (k3u `## Cap firing`) |
 | U2 | the continuous centreline/contour maximum ≤ 0.25 px (Q17) | the slab centre bound is a per-slab mean over 8 CSS px |
 | U3 | one fan assignment per pair across a cell's cameras (Q4) | per-pair pins and marginal intersections prove no joint assignment; spike witness = a source read (both adapters compute bends from the model and line membership at view preparation) |
 | U4 | no comment or commit claims a MIN/MAX blend joins coverages as a union (R33-1) | gl2 r3's MIN/MAX = max(a, b); r2 vs r3 is decided by C0 of record |

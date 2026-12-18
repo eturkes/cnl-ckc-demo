@@ -86,7 +86,8 @@ these land with g2.
 - `src/network/canvas.ts` is the network's renderer, its own Canvas 2D drawing (g4b; Cytoscape
   enters the page only through `src/network/focus.ts`'s headless fcose, for a trace's view); it
   exports `mountNetworkCanvas(container: HTMLElement, onSelect: (conceptId: string) => void, options?: {
-  geometry?: 'auto' | '2d' })` (`'2d'` forces the Canvas 2D route; g4d part 1)
+  geometry?: 'auto' | '2d'; onFailure?: (error: Error) => void })` (`'2d'` forces the Canvas 2D route; `onFailure` is called
+  once when no layer can draw — g4d part 1, `g4.md` `### Geometry backends` W1, W10)
   returning `{ show(view: unknown): void; zoomTo(zoom: number, at?: { x: number; y: number }):
   void; camera(): { zoom; pan; minZoom; maxZoom }; destroy(): void }` — DOM tests mock the module
   whole (a mock adds `zoomTo` and `camera` where the page calls them), may call the captured

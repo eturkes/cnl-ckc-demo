@@ -183,6 +183,12 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   predicates), on the Intel display alone. Accept: R6 states the head's axis, the line's tangent
   at its end, and `pnpm layout:check` refuses a head turned about its tip by a named predicate,
   seen red first on an `inv layout:check:` mutant; g4d's rendered lane may carry it. `pri` med.
+- **`layout:check`'s label + interaction predicates never grade the GL route** — g4d part 1 (`.agent/contracts/g4.md` `### Geometry backends`) draws labels on the
+  label canvas over WebGL geometry by default, while `pnpm layout:check` grades R1–R6 on the forced `geometry: '2d'`
+  route alone; the label painter and input handlers are shared code, so the GL route's labels and taps rest on that
+  sharing plus `pnpm webgl:check`'s label smoke. Accept: a grader unit maps each `layout:check` label + interaction
+  predicate and its firing onto the GL route's observation (the label canvas's text calls + bitmap, taps through it),
+  each seen red first on a planted GL-route label or tap fault (`g4d-ruling.md` R-P3). `pri` med.
 - **`layout:check`'s bitmap sample reads the live canvas through `getImageData`** —
   `tools/layout-probe/probe.ts` `pixelRead` calls it on the renderer's own canvas. On the Intel
   display headed Chromium moves a default 2D canvas from GPU raster to CPU raster at its second
@@ -335,6 +341,7 @@ first sentence; `claims:check` refuses a stale index. The `low` rows are prose o
 | The live-engine suites time out inside the load envelope | one cause found by a discriminating experiment — the envelope re-measured on the current bag by consecutive full runs at recorded load, or the cases made to pass at equal strength inside it — and the envelope paragraph's figures re-derived from that record |
 | `ci:gate` reads a job's verdict before GitHub records it | a run record with a completed run and a job lacking its conclusion re-reads the record (bounded) before grading, a case in `tests/ci-gate.test.ts` holding that a job conclusion arriving on the re-read grades green and one that never arrives still grades red, seen red on the current wrapper first |
 | `layout:check` reads no arrowhead direction | R6 states the head's axis, the line's tangent at its end, and `pnpm layout:check` refuses a head turned about its tip by a named predicate, seen red first on an `inv layout:check:` mutant; g4d's rendered lane may carry it |
+| `layout:check`'s label + interaction predicates never grade the GL route | a grader unit maps each `layout:check` label + interaction predicate and its firing onto the GL route's observation (the label canvas's text calls + bitmap, taps through it), each seen red first on a planted GL-route label or tap fault (`g4d-ruling.md` R-P3) |
 | `graph:check` C6 goes red on the i7-6820HQ machine | `pnpm graph:check` rc 0 on three consecutive runs on that machine, the victim one the renderer's own hit test resolves to — or the lane's component campaign retired with the linguistic graph (`.agent/spec.md` `Tasks` g7) |
 | The gate grades each mutant's code anchor but never the test name its check selects | a `tests/mutant-anchors.test.ts` case refuses, by label, a vitest check whose name matches no title its suite can produce (`it`/`test`/`describe` titles with `.each` placeholders `%s`, `$name` read as wildcards, describe + case joined), seen red on a planted renamed title, green over the real table |
 | `presentedDraws` never proves that the presented reporter carries its draw's main frame | `presentedDraws` refuses a draw whose selected reporter does not hold, inside its `Commit` stage (both ends), the flow-linked commit of the draw's own main frame — planted wrong-commit, reused-sequence and missing-commit traces each seen red — while the g4c suite's synthetic reporters and `trace-200-trimmed.json` gain the stage and flow events real traces hold, every assertion unchanged; a census over the kept traces names each newly refused draw |
