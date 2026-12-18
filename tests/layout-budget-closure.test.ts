@@ -13,6 +13,7 @@ import {
   armClosure,
   closureDigest,
   digest,
+  graphPart,
   identityHex,
   movedParts,
   recordProblems,
@@ -106,57 +107,44 @@ describe('closure parts', () => {
 });
 
 describe('run identity', () => {
-  const parts = { build: 'B', graph: 'G', grader: 'H', renderer: 'N', 'app.css': 'C' };
-  const browser = { revision: '1243', version: '153.0.8010.12' };
+  const parts = { arm: 'A', 'app.css': 'C', graph: 'G', grader: 'H', renderer: 'N', browser: 'W' };
   const gpu = {
     glRenderer: 'ANGLE (Apple, ANGLE Metal Renderer: Apple M3)',
     skia: 'GraphiteDawnMetal',
   };
   const run = (
-    over: {
-      dirty?: boolean;
-      digests?: Record<string, string>;
-      version?: string;
-      gpus?: unknown[];
-    } = {},
+    over: { dirty?: boolean; closure?: Record<string, string> | null; gpus?: unknown[] } = {},
   ) => ({
     lock: {
       dirty: over.dirty ?? false,
       head: 'abc',
       argv: ['--fidelity', '--arm', 'webgl', '--out', 'x'],
-      chromium: {
-        path: '/x',
-        revision: browser.revision,
-        version: over.version ?? browser.version,
-      },
-      digests: { build: 'B', assets: 'G', harness: 'H', renderer: 'N', ...over.digests },
+      ...(over.closure === null ? {} : { closure: { ...parts, ...over.closure } }),
     },
     batches: (over.gpus ?? [gpu, gpu]).map((g) => ({ gpu: g })),
   });
 
-  it("C7 runs on this tree with one GPU identity yield that identity and each run's arm", () => {
-    expect(runIdentity([{ name: 'q', run: run() }], parts, browser)).toEqual({
+  it("C7 runs whose closure is this tree's, reading one GPU, yield that GPU and each run's arm", () => {
+    expect(runIdentity([{ name: 'q', run: run() }], parts)).toEqual({
       gpu,
       runs: [{ name: 'q', arm: 'webgl', head: 'abc' }],
     });
   });
 
-  it("C8 a dirty run, a run off this tree's bytes, another browser and a varying or absent GPU read each refuse by name", () => {
-    expect(() => runIdentity([{ name: 'q', run: run({ dirty: true }) }], parts, browser)).toThrow(
+  it('C8 a dirty run, a run whose closure misses or moves any part, and a varying or absent GPU read each refuse by name', () => {
+    expect(() => runIdentity([{ name: 'q', run: run({ dirty: true }) }], parts)).toThrow(
       /q: .*dirty/u,
     );
-    for (const [key, part] of [
-      ['build', 'build'],
-      ['assets', 'graph'],
-      ['harness', 'grader'],
-      ['renderer', 'renderer'],
-    ] as const)
+    for (const part of Object.keys(parts))
       expect(() =>
-        runIdentity([{ name: 'q', run: run({ digests: { [key]: 'Z' } }) }], parts, browser),
-      ).toThrow(new RegExp(`q: ${part} `, 'u'));
+        runIdentity([{ name: 'q', run: run({ closure: { [part]: 'Z' } }) }], parts),
+      ).toThrow(new RegExp(`q: ${part.replace('.', '\\.')} differs`, 'u'));
     expect(() =>
-      runIdentity([{ name: 'q', run: run({ version: '152.0' }) }], parts, browser),
-    ).toThrow(/q: browser/u);
+      runIdentity([{ name: 'q', run: run({ closure: { build: 'B' } }) }], parts),
+    ).toThrow(/q: build differs/u);
+    expect(() => runIdentity([{ name: 'q', run: run({ closure: null }) }], parts)).toThrow(
+      /q: no closure/u,
+    );
     expect(() =>
       runIdentity(
         [
@@ -164,16 +152,16 @@ describe('run identity', () => {
           { name: 'r', run: run({ gpus: [{ ...gpu, skia: 'Ganesh' }] }) },
         ],
         parts,
-        browser,
       ),
     ).toThrow(/2 GPU identities/u);
-    expect(() => runIdentity([{ name: 'q', run: run({ gpus: [] }) }], parts, browser)).toThrow(
+    expect(() => runIdentity([{ name: 'q', run: run({ gpus: [] }) }], parts)).toThrow(
       /q: no GPU read/u,
     );
-    expect(() => runIdentity([], parts, browser)).toThrow(/no run/u);
+    expect(() => runIdentity([], parts)).toThrow(/no run/u);
   });
 
   it('C9 a record whose digest, GPU or browser text disagrees with its parts refuses by name', () => {
+    const browser = { revision: '1243', version: '153.0.8010.12' };
     const recordParts = { a: '1', gpu: identityHex(gpu), browser: identityHex(browser) };
     const record = {
       digest: closureDigest(recordParts),
@@ -191,6 +179,35 @@ describe('run identity', () => {
       /browser/u,
     );
   });
+
+  it("C11 the graph part reads the network's bytes and the layout as the page reads it: envelope.network, never the build host's digest and parts", () => {
+    const root = join(TMP, 'c11');
+    const dir = join(root, 'kb/generated/graph');
+    mkdirSync(dir, { recursive: true });
+    const layout = {
+      schemaVersion: 1,
+      envelope: { digest: 'd1', parts: { runtime: 'linux' }, network: { digest: 'n' } },
+      nodes: [{ id: 'a', x: 1 }],
+    };
+    const part = (network: string, l: unknown) => {
+      writeFileSync(join(dir, 'clinical-network.json'), network);
+      writeFileSync(join(dir, 'clinical-network-layout.json'), JSON.stringify(l));
+      return graphPart(root);
+    };
+    const base = part('{"n":1}', layout);
+    expect(base).toMatch(/^[0-9a-f]{64}$/u);
+    expect(
+      part('{"n":1}', {
+        ...layout,
+        envelope: { ...layout.envelope, digest: 'd2', parts: { runtime: 'darwin' } },
+      }),
+    ).toBe(base);
+    expect(part('{"n":2}', layout)).not.toBe(base);
+    expect(
+      part('{"n":1}', { ...layout, envelope: { ...layout.envelope, network: { digest: 'm' } } }),
+    ).not.toBe(base);
+    expect(part('{"n":1}', { ...layout, nodes: [{ id: 'a', x: 2 }] })).not.toBe(base);
+  });
 });
 
 describe('the CLI over this tree', () => {
@@ -207,16 +224,7 @@ describe('the CLI over this tree', () => {
         parts: Record<string, string>;
         browser: { revision: string; version: string };
       };
-      for (const name of [
-        'build',
-        'arm',
-        'app.css',
-        'font',
-        'graph',
-        'grader',
-        'renderer',
-        'browser',
-      ])
+      for (const name of ['arm', 'app.css', 'font', 'graph', 'grader', 'renderer', 'browser'])
         expect(parts[name], name).toMatch(/^[0-9a-f]{64}$/u);
       const gpu = { glRenderer: 'test', skia: 'test' };
       const record = (p: Record<string, string>) => {
