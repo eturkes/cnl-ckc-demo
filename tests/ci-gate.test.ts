@@ -23,6 +23,7 @@ interface Scenario {
   pushFails?: boolean;
   /** The commit `ls-remote` reports `ci/probe` at before the run; absent = no such branch. */
   remote?: string;
+  lsRemoteFails?: boolean;
   viewRaw?: string;
   view?: {
     status: string;
@@ -40,6 +41,7 @@ appendFileSync(process.env.FAKE_LOG, [require('node:path').basename(process.argv
 const out = (text) => process.stdout.write(text);
 if (args[0] === 'status') out(scenario.dirty ? ' M src/x.ts\\n' : '');
 else if (args[0] === 'push' && scenario.pushFails) process.exit(1);
+else if (args[0] === 'ls-remote' && scenario.lsRemoteFails) process.exit(128);
 else if (args[0] === 'push' && args[2] === '--delete') appendFileSync(process.env.FAKE_LOG + '.deleted', '');
 else if (args[0] === 'push' && args[1] === '-f') {
   // GitHub starts no run for a push that leaves the branch where it stands.
@@ -267,6 +269,21 @@ describe('ci:gate', () => {
     expect(harness({ pushFails: true })).toMatchObject([
       { ...pending, verdict: 'red push failed' },
     ]);
+  });
+
+  it('a failed branch lookup and a failed delete of the kept branch land pending, before any push', () => {
+    const lookup = gate({ lsRemoteFails: true });
+    expect(lookup.status).not.toBe(0);
+    expect(lookup.rows).toMatchObject([
+      { step: 'ci:gate', class: 'unclassified', verdict: 'red ls-remote failed' },
+    ]);
+    expect(lookup.calls.some((call) => call.startsWith('git push'))).toBe(false);
+    const drop = gate({ remote: 'a'.repeat(40), pushFails: true });
+    expect(drop.status).not.toBe(0);
+    expect(drop.rows).toMatchObject([
+      { step: 'ci:gate', class: 'unclassified', verdict: 'red kept branch delete failed' },
+    ]);
+    expect(drop.calls.some((call) => call.startsWith('git push -f'))).toBe(false);
   });
 
   it('a red still unclassified in the ledger is refused before any push', () => {
