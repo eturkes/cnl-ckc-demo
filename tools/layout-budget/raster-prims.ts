@@ -20,7 +20,7 @@ export const blossom = (q: Quadratic, u: number, v: number): P => {
 /** q over [t0, t1] as a quadratic of its own over [0, 1]: the arc cut styles2d strokes. */
 export const subQuadratic = (q: Quadratic, t0: number, t1: number): Quadratic => ({
   a: bezier(q, t0),
-  c: bezier(q, (t0 + t1) / 2),
+  c: blossom(q, t0, t1),
   b: bezier(q, t1),
 });
 
@@ -46,7 +46,7 @@ const normal = (q: Quadratic, t: number): P => {
  */
 export const ringOf = (c: P, r: number): P[] => {
   if (!(r > 0)) return [];
-  const n = 8;
+  const n = Math.max(8, Math.ceil(Math.PI / Math.acos(Math.max(-1, 1 - MESH_TOLERANCE / r))));
   return Array.from({ length: n }, (_, i) => ({
     x: c.x + r * Math.cos((2 * Math.PI * i) / n),
     y: c.y + r * Math.sin((2 * Math.PI * i) / n),
@@ -73,7 +73,7 @@ const stationary = (q: Quadratic, t0: number, t1: number): P | null => {
   if (!(BB > 0)) return null;
   const star = -(A.x * B.x + A.y * B.y) / BB;
   const speed = Math.hypot(A.x + star * B.x, A.y + star * B.y);
-  return star > 2 && speed < 0 ? bezier(q, star) : null;
+  return star >= t0 && star <= t1 && speed <= 1e-14 * Math.sqrt(BB) ? bezier(q, star) : null;
 };
 
 /** Where segments pq and rs cross inside both (their ends excluded), else null. */
@@ -106,7 +106,7 @@ const sweepMesh = (q: Quadratic, t0: number, t1: number, h: number, out: number[
       return Math.hypot(c.x - (a.x + b.x) / 2, c.y - (a.y + b.y) / 2) > MESH_TOLERANCE;
     });
     // A normal turning fast about a nearly still P (speed near 0) needs depth past 20: its sector's arc is ink.
-    if (depth < 2) {
+    if (depth < 64 && v - u > 1e-15 && (bent || depth < 2)) {
       split(u, m, depth + 1);
       split(m, v, depth + 1);
     } else ts.push(v);
@@ -118,13 +118,14 @@ const sweepMesh = (q: Quadratic, t0: number, t1: number, h: number, out: number[
   for (const t of ts) {
     const p = bezier(q, t);
     let n = normal(q, t);
+    if (prev !== null && n.x * prev.n.x + n.y * prev.n.y < 0) n = { x: -n.x, y: -n.y };
     const cur = {
       l: { x: p.x - h * n.x, y: p.y - h * n.y },
       r: { x: p.x + h * n.x, y: p.y + h * n.y },
       n,
     };
     if (prev !== null) {
-      const x = null as P | null;
+      const x = crossing(prev.l, prev.r, cur.l, cur.r);
       const tris =
         x === null
           ? [prev.l, prev.r, cur.r, prev.l, cur.r, cur.l]
@@ -190,7 +191,7 @@ export const pathsOf = (prims: readonly Prim[]) => {
   const fill: Op[] = [];
   const strokes = new Map<number, Op[]>();
   const stroke = (width: number) => {
-    let ops = strokes.values().next().value;
+    let ops = strokes.get(width);
     if (ops === undefined) strokes.set(width, (ops = []));
     return ops;
   };
@@ -202,7 +203,7 @@ export const pathsOf = (prims: readonly Prim[]) => {
       const v = points[(i + 1) % points.length] ?? u;
       area += u.x * v.y - v.x * u.y;
     }
-    const [first, ...rest] = points;
+    const [first, ...rest] = area < 0 ? [...points].reverse() : points;
     if (first === undefined) return;
     fill.push({ op: 'moveTo', args: [first.x, first.y] });
     for (const v of rest) fill.push({ op: 'lineTo', args: [v.x, v.y] });
@@ -211,7 +212,7 @@ export const pathsOf = (prims: readonly Prim[]) => {
   for (const p of prims)
     switch (p.kind) {
       case 'stroke':
-        if (true)
+        if (p.a.x !== p.b.x || p.a.y !== p.b.y)
           stroke(2 * p.h).push(
             { op: 'moveTo', args: [p.a.x, p.a.y] },
             { op: 'lineTo', args: [p.b.x, p.b.y] },

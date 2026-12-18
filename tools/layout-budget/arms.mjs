@@ -55,10 +55,10 @@ export const STYLED = /** @type {const} */ (['glref', 'glsheet', 'glmsaa', 'styl
  * primitive, fan, whole scene, matched frame or inventory (k3st `## Controls` plants its forced-2D row on `styles2d` at
  * part 4).
  */
-export const ROSTER_ONLY = /** @type {const} */ (['glmsaa']);
+export const ROSTER_ONLY = /** @type {const} */ (['glmsaa', 'styles2d']);
 
 /** Arms whose camera is `frameFull`'s fit computed by the arm itself, so the roster's camera check cannot fail there. */
-export const OWN_FIT = /** @type {const} */ ([]);
+export const OWN_FIT = /** @type {const} */ (['styles2d']);
 
 /**
  * Every chunk file an arm's module loads, from Vite's build manifest (g4d K1: a run names and hashes

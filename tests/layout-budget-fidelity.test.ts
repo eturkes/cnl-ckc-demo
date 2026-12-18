@@ -5270,6 +5270,25 @@ describe('k3u part 5 legal positives vouch only beside a settled ideal and under
     expect(seen).toEqual([positive([], []), clean]);
   });
 
+  it('k3st M1 a control its manifest reads vacuous, or one graded beside a clean case whose instrument read unstable, vouches for nothing; a planted fault there is still refused', () => {
+    const planted = { expect: '^tip [pq]: ', cases: [positive([tipP], [9])] };
+    expect([
+      gradeControl({ ...planted, manifest: ['straight-imp: the plant moves no pixel'] }, [clean])
+        .vacuous,
+      gradeControl(planted, [{ ...clean, instrument: ['A/A: 3 px differ'] }]).vacuous,
+      gradeControl(planted, [{ ...clean, instrument: [] }]).vacuous,
+      gradeControl({ ...planted, manifest: [] }, [clean]).vacuous,
+    ]).toEqual([
+      ['manifest: straight-imp: the plant moves no pixel'],
+      ['opposite2@0 has a clean case whose instrument read unstable'],
+      [],
+      [],
+    ]);
+    expect(
+      gradeControl(planted, [{ ...clean, instrument: ['A/A: 3 px differ'] }]).missed.length,
+    ).toBe(0);
+  });
+
   it('P5.3 mirroredFan: the capture reads under its clean fan mirrored across the chord, forward and reverse offsets negated as sets; a clean fan that is its own mirror witnesses nothing', () => {
     const fan = (forward: number[], reverse: number[]) => ({ fan: { forward, reverse } });
     const clean31 = fan([-1.5, -0.5, 0.5], [1.5]);

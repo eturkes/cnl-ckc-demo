@@ -85,6 +85,8 @@ import {
   recordedArms,
   RENDERERS,
   resolveArm,
+  OWN_FIT,
+  ROSTER_ONLY,
   STYLED,
 } from './layout-budget/arms.mjs';
 import {
@@ -321,11 +323,17 @@ const campaignArm = (() => {
     return fatal(cause instanceof Error ? cause.message : String(cause));
   }
 })();
+/** k3st (3): a roster-alone positive (`arms.mjs` `ROSTER_ONLY`) grades its isolated roster and nothing else. */
+const rosterOnly = /** @type {readonly string[]} */ (ROSTER_ONLY).includes(campaignArm);
 if (
   !(/** @type {readonly string[]} */ (RENDERERS).includes(campaignArm)) &&
-  !(flag('--fidelity') && (campaignArm === 'glref' || campaignArm === 'glsheet'))
+  !(flag('--fidelity') && (campaignArm === 'glref' || campaignArm === 'glsheet' || rosterOnly))
 )
   fatal(`arm ${campaignArm} is an untimed fixture`);
+if (rosterOnly && (flag('--scenes-only') || value('--views') !== undefined))
+  fatal(
+    `arm ${campaignArm} draws the isolated roster alone: --scenes-only and --views name no case of it`,
+  );
 if (flag('--pilot') && campaignArm === 'cytoscape')
   fatal('--pilot times a renderer against the frozen Cytoscape adapter; --arm names that renderer');
 /** The pilot's pair (g4c, kept by g4d K4): the timed renderer, then the frozen Cytoscape adapter. */
@@ -2836,22 +2844,26 @@ const fidelityCell = async (vp, theme) => {
       const tokens = { edge: gold('--graph-edge'), surface: gold('--surface-sunken') };
       // `--scenes-only`: a development run of the whole-scene part alone (never a qualification).
       const scenesOnly = flag('--scenes-only');
-      const positives = scenesOnly
-        ? []
-        : await cases(campaignArm, undefined, (h) => primitives(h, PHASES));
-      const fanPositives = scenesOnly
-        ? []
-        : await cases(campaignArm, undefined, (h) => fans(h, allFans, [0, 0.5]));
+      const positives =
+        scenesOnly || rosterOnly
+          ? []
+          : await cases(campaignArm, undefined, (h) => primitives(h, PHASES));
+      const fanPositives =
+        scenesOnly || rosterOnly
+          ? []
+          : await cases(campaignArm, undefined, (h) => fans(h, allFans, [0, 0.5]));
       // k3st tier I: the isolated roster, graded on the arms that draw the styles (`arms.mjs` `STYLED`).
       const roster = scenesOnly
         ? []
         : await cases(campaignArm, undefined, (h) => rosterCases(h, ROSTER_PHASES));
       // Whole scenes: the reference label sheet per view first, then the arm at the same views.
-      const sheets = await cases('faults', 'labels-only', async (h) => {
-        const out = [];
-        for (const v of sceneViews) out.push(await sheetOf(h, assets, v));
-        return out;
-      });
+      const sheets = rosterOnly
+        ? []
+        : await cases('faults', 'labels-only', async (h) => {
+            const out = [];
+            for (const v of sceneViews) out.push(await sheetOf(h, assets, v));
+            return out;
+          });
       /**
        * @param {import('./layout-budget/k3.mjs').Harness} h @param {readonly string[]} keys
        * @param {readonly ({ width: number, height: number, rgba: ArrayLike<number> } | undefined)[]} [legacy] per view
@@ -2879,17 +2891,21 @@ const fidelityCell = async (vp, theme) => {
       // Legacy compatibility (scientist-7 S2): a candidate's raw bytes against the Canvas 2D reference's
       // capture of each view, measured apart from the grade.
       const legacy =
-        campaignArm === 'canvas'
+        campaignArm === 'canvas' || rosterOnly
           ? []
           : (await cases('canvas', undefined, (h) => scenes(h, everyView))).map((c) => c.image);
-      const scenePositives = await cases(campaignArm, undefined, (h) =>
-        scenes(h, everyView, legacy, labelled),
-      );
+      const scenePositives = rosterOnly
+        ? []
+        : await cases(campaignArm, undefined, (h) => scenes(h, everyView, legacy, labelled));
       // k3st Y3 clear (S6): the matched frames on the arms that draw the styles, each on a page of its own so the
       // frames hold one generation.
       /** @type {ReturnType<typeof clearVerdict>} */
       const matched = [];
-      if (matchedHere && /** @type {readonly string[]} */ (STYLED).includes(campaignArm)) {
+      if (
+        !rosterOnly &&
+        matchedHere &&
+        /** @type {readonly string[]} */ (STYLED).includes(campaignArm)
+      ) {
         const roles = matchedViews(named);
         /** @param {import('./layout-budget/k3-scene.mjs').View} v */
         const frame = async (v) => {
@@ -2928,7 +2944,9 @@ const fidelityCell = async (vp, theme) => {
         return results;
       };
       const inventory =
-        campaignArm === 'canvas' ? [] : await cases(campaignArm, undefined, inventories);
+        campaignArm === 'canvas' || rosterOnly
+          ? []
+          : await cases(campaignArm, undefined, inventories);
       /** @type {{ fault: string, expect: string | null, roster: string[], landed?: (c: object, clean: object) => boolean, cases: { name: string, phase: number, faults: string[], marks: Map<string, number[]> }[] }[]} */
       const controls = [];
       // k3u part 5 (scientist-9 r3 R5): each control's roster — every case its table declares at this cell.
@@ -3057,7 +3075,13 @@ const fidelityCell = async (vp, theme) => {
   const surfaceToken = unit.surface;
   /** @type {string[]} */
   const unmixed = [];
-  for (const orient of /** @type {const} */ (['h', 'v'])) {
+  // A roster-alone positive draws no half-covered line pair: its mixing reads unread (an arm blending off the codes'
+  // scale is expected, untested, to read off on the roster's own masses).
+  if (rosterOnly)
+    log(
+      `fidelity ${campaignArm} ${cell} mixing: unread — the roster alone draws no half-covered line pair`,
+    );
+  for (const orient of rosterOnly ? [] : /** @type {const} */ (['h', 'v'])) {
     const all = unit.positives.flatMap((c) => c.halves.filter((h) => h.orient === orient));
     /** @param {0 | 1} side */
     const meanOf = (side) => {
@@ -3103,7 +3127,7 @@ const fidelityCell = async (vp, theme) => {
     log(
       `fidelity ${campaignArm} ${cell} matched ${c.name}: ${c.instrument.length > 0 ? `instrument unresolved — ${c.instrument.join('; ')}` : c.faults.length === 0 ? 'pass' : c.faults.join('; ')}`,
     );
-  if (unit.matched.length === 0 && matchedHere)
+  if (unit.matched.length === 0 && matchedHere && !rosterOnly)
     log(
       `fidelity ${campaignArm} ${cell} matched: unmeasured — arm ${campaignArm} draws no styles (k3st)`,
     );
@@ -3222,14 +3246,15 @@ const fidelityCell = async (vp, theme) => {
   const counts = c0Counts(campaignArm, verdict);
   if (counts.instrument) controlFailed = true;
   recordClaim(
-    `C0 ${campaignArm} primitives, fans + scenes ${cell}`,
+    `C0 ${campaignArm} ${rosterOnly ? 'roster' : 'primitives, fans + scenes'} ${cell}`,
     {
       verdict,
       control: counts.control,
-      summary: `${c0Summary(cases, read)}${rosterNote}`,
+      summary: `${c0Summary(cases, read)}${rosterNote}${rosterOnly ? `; unmeasured on a roster-alone arm: its layer set (read on whole scenes alone)${/** @type {readonly string[]} */ (OWN_FIT).includes(campaignArm) ? ", its camera (the arm's own frameFull fit)" : ''}` : ''}`,
     },
     true,
   );
+  if (rosterOnly) return;
   const compat = unit.scenePositives.filter((c) => c.compatibility !== null);
   recordClaim(
     `C0 ${campaignArm} legacy compatibility ${cell}`,

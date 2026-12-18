@@ -226,6 +226,9 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
 - **The fidelity view roster admits the styled whole scenes** (`tests/layout-budget-fidelity.test.ts` F25), an approved
   edit (k3st 2c): part 2c's 15 styled views follow the gestures; its original firing = `expected [ Array(28) ] to deeply
   equal [ Array(13) ]` on part 2c's tree.
+- **The fidelity topology pin admits `glmsaa` and `styles2d`** (`tests/layout-budget-arms.test.ts` K1.8), an approved edit
+  (k3st 3): k3st's two roster-alone positives declare their layer sets; its original firing = `expected { canvas:
+  'single-2d', …(6) } to deeply equal { canvas: 'single-2d', …(4) }` on part 3's tree.
 - **The controller API pin admits `scope`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an approved
   edit (n4, user 12-07): the chat's exclusion read under a turn's own date is the one member n4 declares.
 - **The read-only guard admits `clinical_record_text/3`**, its 32nd KB entry point, an approved edit (n4,
@@ -747,7 +750,9 @@ variant alike.
   glref draws it (an exact sweep, one call per paint group, `highlight` + `kinds`, U3 slots) and the
   whole-scene gold reads styled on the `STYLED` arms (`k3-scene.mjs`); the isolated roster (tier I, `k3-roster.mjs`)
   reads each piece on those arms; the whole scenes under styles (`kinds-pan`, `strike-*`, C5's `seq-*`, `*-lit-*`)
-  and the matched clear (`clearVerdict`, a page per frame) grade on those arms; next in k3st: the other positives, the controls. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
+  and the matched clear (`clearVerdict`, a page per frame) grade on those arms; the other positives `glmsaa` (4× MSAA) and
+  `styles2d` (Canvas 2D's CPU raster) grade the isolated roster alone (`raster-prims.ts`, one shared `styled-scene.ts`);
+  next in k3st: the controls (part 4). b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
   re-review; its build follows part 2's R5 code. Lane (d) passed on the Mac at k3e's bytes (`g4d.md` `## Lane (d) on the Mac`,
   `.agent/contracts/g4d-closure.json`, records `.scratch/g4d/mac-p2/`); `main`'s closure moved with k3st (`app.css`, grader) →
   the lane reruns at k3st's qualification of record. Step 4's pilot of record ran: `stop: investigate — a 91.0 ms freeze`
@@ -809,6 +814,11 @@ variant alike.
   `scientist` appraises first (e.g. the gap rescue over the strokes eroded by U2's 0.25 px), every K3 control still refused;
   red: today's grader refusing a synthetic 0.07 px seam under a 0.05 px-sag mesh; then the requalification + production C0
   rerun on the Mac and `.agent/contracts/g4d-closure.json` written from those runs.
+- [ ] cig2 gate defect: `pnpm ci:gate` rerun on a commit its kept `ci/<unit>` branch already holds pushes nothing, so
+  GitHub starts no run (k3st2c's rerun after a runner outage printed `Everything up-to-date`; stopped after 30 s, so its end —
+  by the code, `no run listed` once the find window passes — was not observed).
+  Fix: a push that would leave the branch where it stands deletes it first. Accept: a `tests/ci-gate.test.ts` case, seen
+  red, holding that a rerun of an unchanged commit starts a fresh run.
 - [ ] k3st `kernel` K3's styled gold (g4d step 5, contract `.agent/contracts/k3st.md`, every consultant-32 + scientist-21 row
   ruled there): Y1–Y4 into `g4.md` `### Line styles`; the pure gold suite red first; the gold (float64, per-run fold
   membership, U3 slots); whole-scene views unmasked + the isolated roster's per-piece witnesses; positives `glref`/`glsheet`

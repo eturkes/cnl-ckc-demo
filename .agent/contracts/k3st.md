@@ -83,6 +83,39 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     (2 device px off every dot, shown label and subject block); a lit solid line crosses an unlit one in the clear on
     `drag-lit-settled` (the strike view is a star from its subject: no crossing); C5's fan labelled and re-spread
     ≥ 5 device px; Y4's recommendation line read before and after it moves.
+- **The other positives = `glmsaa` + `styles2d`, the isolated roster alone** (part 3; `arms.mjs` `ROSTER_ONLY`, both
+  `STYLED`): a fidelity run on one grades its roster — no primitive, fan, scene, matched frame or inventory; `## Controls`'
+  forced-2D row plants on `styles2d` at part 4 (its `?fault` refuses until then); `--scenes-only`/`--views` refuse it;
+  its mixing reads unread (no half-covered pair; an arm blending off the codes' scale is expected, untested, to read off on
+  the roster's masses); its claim = `C0 <arm> roster`, which names unmeasured its layer set (the roster reads no census,
+  so `FIDELITY_TOPOLOGY`'s two entries are declared, never graded, until a whole-scene run on the arm) and `styles2d`'s
+  camera (`OWN_FIT`: `frameFull`'s fit computed by the arm itself, a check that cannot fail). Both draw glref's own
+  styled positions (`glref-styles.ts`) through one shared scene (`styled-scene.ts`, lifted out of `arm-glref.ts`), so what
+  differs is the rasterizer alone (`raster-prims.ts`, `tests/layout-budget-raster-prims.test.ts` R1–R6). The lift kept
+  glref's pixels: its roster captures at 288 and 1152 and its four real-scene captures byte-identical before the lift and
+  on the final tree (SwiftShader probe), and glsheet's roster captures likewise against 7bdd6ec's.
+  - `glmsaa` = glref's adapter with `raster: 'msaa'`: each group's triangles (`meshOf`: every primitive within 0.01 device
+    px of its exact ink, read against the gold's own `runContains`; a step whose normal segments cross meshes as the
+    bow-tie meeting there; an exact retrace's stationary point adds its disk, as the gold's feet and glref's roots read
+    it) drawn opaque into a 4× MSAA RGBA8 target in k3st's order, resolved by one blit into an RGBA8 texture, copied 1:1.
+    It takes no fault.
+  - `styles2d` = one 2D canvas, no labels, full views alone at `frameFull`'s fit, each group one fill (heads, strike
+    bars, dots, an exact retrace's stationary disk) and one butt-capped stroke a width (each dash its own arc cut,
+    `subQuadratic`). Measured on the SwiftShader headless shell, a 1.5 px dot: `arc` in one GPU path 81–99 % of its area,
+    one fill each 102–118 %, `arc` on the CPU raster 95 %, a 128-gon on the CPU raster 98.4–101.1 % ⇒ dots are rings within
+    the mesh tolerance (`ringOf`) on the CPU raster (`willReadFrequently`). Every filled subpath winds one way: two
+    overlapping subpaths of opposite winding cancel under the nonzero rule, which left the roster's `retrace` head empty
+    where its strike crossed it (16 → 4 → 0 failing cells at 288: the rings, then the winding; a straight-line stroke
+    split tried between them changed no pixel and was withdrawn).
+  - Native `setLineDash` (`## Positives + qualification`: a diagnostic cross-check, never a positive) is not built yet:
+    owed at part 4 beside the forced-2D controls, which plant dash state on the same arm.
+  - Development reads (never of record): SwiftShader probe 124/124 roster cells on both arms at 288 × 320 DPR 2 and
+    1152 × 660 DPR 1; the panel (Intel HD 530, `:7`) `C0 glmsaa roster 320 light` and `C0 styles2d roster 320 light`
+    124/124 each (1,574 pieces measured, 353 predeclared hidden, 5 unresolved); `styles2d` again 124/124 on the final code.
+- **A positive's tests draw from an even spread**: fast-check's `fc.double` over a range holding 0 put 92.5 % of
+  draws under 1e-3 in magnitude (a 0…1 range: 0.1 % in its middle half), so R1 passed on a wrong sub-quadratic; R1 and R4
+  draw integers scaled. The suites already on `fc.double` → `.agent/deferred.md` row `Property tests draw fast-check
+  doubles that cluster at zero`.
 
 ## Appraisal rulings
 
@@ -282,6 +315,9 @@ lands red on the unstyled renderer, by name; `release:check` reads them red unti
 - Rosters: the styled arm topologies and the old unstyled rosters pinned; `measured` against failing cells named while
   production is unstyled; the production C0 and forced-2D verification after part 2; the firing, gate, inventory and claims
   records.
+- Lead from part 3 (SwiftShader alone, unconfirmed on a hardware raster): Chrome's Canvas 2D drew a 1.5 px `arc` dot at
+  81–99 % of its area on the GPU path and 95 % on the CPU one, outside the dot-mass bound of max(1 device px², 10 %) at
+  DPR ≥ 2 — production's 2D backend and `layout:check`'s Y1 row meet the same dots; confirm on the panel and the Mac first.
 
 ## Pin edits (no approval ask, user ruling)
 
@@ -289,6 +325,8 @@ lands red on the unstyled renderer, by name; `release:check` reads them red unti
   '--graph-highlight' ] to deeply equal []` on `45cbc7b` (CI run 50335919765).
 - `tests/layout-budget-fidelity.test.ts` F25 pins the views after the first 13; the list gains part 2c's 15 styled
   views after the gestures: it fired `expected [ Array(28) ] to deeply equal [ Array(13) ]` on part 2c's tree.
+- `tests/layout-budget-arms.test.ts` K1.8 pins `FIDELITY_TOPOLOGY`; it gains `glmsaa: 'two-layer'` and `styles2d: 'single-2d'`:
+  it fired `expected { canvas: 'single-2d', …(6) } to deeply equal { canvas: 'single-2d', …(4) }` on part 3's tree.
 
 ## Red witnesses
 
@@ -309,5 +347,9 @@ at `2561dd7` (10/14 red on present-but-wrong `k3-scene.mjs`, `k3.mjs` and `glref
 view, unlabelled 2.5 × fit poses, style steps on every arm, no kinds restore, dot interiors unread, an unstable
 instrument read as a fault, two absent label sheets read as a change, no instrument bucket, state written before
 validation; one run); SC2, SC3 (1152), A3 and A4 await
-Stryker at part (6). Controls: each refused on the Mac's qualification of record (`canvas`,
+Stryker at part (6). The other positives' primitives and registry (`tests/layout-budget-raster-prims.test.ts`,
+`tests/layout-budget-arms.test.ts` K1.10) at `1e88892` (14/25 red on present-but-wrong `raster-prims.ts`, `arms.mjs` and
+7bdd6ec's page and harness: a sub-quadratic's control at P's midpoint, 8-gon disks, naive quads, one stroke for every
+width, zero-length strokes kept, mixed winding, `ROSTER_ONLY` short of `styles2d`, `OWN_FIT` empty, no loaders, no roster
+gate; it supersedes `8ed4318`, cut while the withdrawn straight-line split stood); R3 and K1.1, K1.2, K1.4–K1.9 await Stryker at part (6). Controls: each refused on the Mac's qualification of record (`canvas`,
 `glref`, `glsheet`, `styles2d`, `glmsaa`).
