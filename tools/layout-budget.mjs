@@ -78,6 +78,7 @@ import {
 } from './layout-budget/trace.mjs';
 import { P1 } from './layout-budget/p1.mjs';
 import { closureParts, digest, files } from './layout-budget/closure.mjs';
+import { displayFault, readScreens, readViewers, windowScreen } from './layout-budget/display.mjs';
 import { ditherStream, legPlan, play, releaseFault, stepOf } from './layout-budget/gesture.mjs';
 import { armChunks, c0Counts, recordedArms, RENDERERS, resolveArm } from './layout-budget/arms.mjs';
 import {
@@ -132,7 +133,8 @@ const UNIT_TIMEOUT = TRIAL_TIMEOUT * 10;
 const UNTIMED_TIMEOUT = 3_600_000;
 /** A leg's last camera revision must draw within this (ms): arm B frames last 0.3–2.2 s. */
 const DRAIN_TIMEOUT = 20_000;
-const CPU_RATE = 4;
+/** The budget profile's renderer-main throttle; `--cpu-rate` overrides it in a development run alone (scr). */
+const CPU_RATE_PLAN = 4;
 const CATEGORIES = ['benchmark', 'blink.user_timing'];
 const PERIOD = { nominal: 1000 / 60, tolerance: 0.5 };
 const VIEWPORTS = /** @type {const} */ ({
@@ -261,6 +263,17 @@ const overheadMode = /** @type {'real' | 'sham' | 'plant'} */ (value('--overhead
 /** c2r T3 + T4: development overrides of the BM6 batch count, and a session that stops after BM6. */
 const overheadBatchesArg = value('--overhead-batches');
 const overheadOnly = flag('--overhead-only');
+/** scr (`.agent/contracts/scr.md`): the own-screen probe's switches — B2 alone, every one a development run. */
+const cpuRateArg = value('--cpu-rate');
+const CPU_RATE = cpuRateArg === undefined ? CPU_RATE_PLAN : Number(cpuRateArg);
+const sceneArg = value('--scene') ?? 'full';
+const scenarios = list('--scenario').length > 0 ? list('--scenario') : ['pan', 'zoom', 'focus'];
+const displayArg = value('--display');
+const probe =
+  cpuRateArg !== undefined ||
+  sceneArg !== 'full' ||
+  list('--scenario').length > 0 ||
+  displayArg !== undefined;
 const out =
   value('--out') ??
   join(ROOT, '.scratch/g4c/budget', new Date().toISOString().replace(/[:.]/gu, '-'));
@@ -295,7 +308,29 @@ const development =
   plant !== null ||
   overheadMode !== 'real' ||
   overheadBatchesArg !== undefined ||
-  overheadOnly;
+  overheadOnly ||
+  probe;
+if (!(Number.isFinite(CPU_RATE) && CPU_RATE >= 1))
+  fatal(`--cpu-rate ${String(cpuRateArg)} is no rate of at least 1`);
+if (sceneArg !== 'full' && sceneArg !== 'minimal')
+  fatal(`--scene ${sceneArg} is not full or minimal`);
+for (const s of scenarios)
+  if (!['pan', 'zoom', 'focus'].includes(s)) fatal(`unknown scenario ${s}`);
+if (displayArg !== undefined && displayArg !== 'builtin' && displayArg !== 'virtual')
+  fatal(`--display ${displayArg} is not builtin or virtual`);
+if (displayArg !== undefined && process.platform !== 'darwin')
+  fatal('--display reads macOS screens alone');
+if (
+  probe &&
+  (flag('--c2') ||
+    flag('--fidelity') ||
+    flag('--pilot') ||
+    flag('--calibrate') ||
+    budgets.some((b) => b !== 'B2'))
+)
+  fatal('--cpu-rate, --scene, --scenario and --display run B2 alone (scr)');
+if (sceneArg === 'minimal' && scenarios.includes('focus'))
+  fatal('--scene minimal has no focus view: name --scenario pan or pan,zoom');
 for (const b of budgets) if (!['B1', 'B2', 'B3', 'B4'].includes(b)) fatal(`unknown budget ${b}`);
 for (const vp of viewports) {
   if (!(vp in VIEWPORTS)) fatal(`unknown viewport ${String(vp)}`);
@@ -399,6 +434,29 @@ const displayEnv = () => {
   if (display === undefined || xauthority === undefined)
     return fatal('no X11 display in the user session');
   return { ...process.env, DISPLAY: display, XAUTHORITY: xauthority };
+};
+
+/**
+ * scr: the page window's screen, read without the page's emulation (macOS), its fault against `--display`, and the
+ * screen-sharing viewer count.
+ *
+ * @param {CDPSession} cdp
+ */
+const displayRead = async (cdp) => {
+  const { bounds } =
+    /** @type {{ bounds: { left: number, top: number, width: number, height: number } }} */ (
+      await cdp.send('Browser.getWindowForTarget')
+    );
+  const screens = readScreens();
+  const screen = windowScreen(screens, bounds);
+  const expected = displayArg === 'builtin' ? 'builtin' : 'virtual';
+  return {
+    bounds,
+    screens,
+    screen,
+    viewers: readViewers(),
+    fault: displayFault(expected, screens, screen),
+  };
 };
 
 /** E2 over `SystemInfo.getInfo`: hardware compositing, raster and 2D canvas on this host's GPU (c2m M3). */
@@ -982,7 +1040,8 @@ const level = (c) => Math.log(c.zoom / c.minZoom) / Math.log(c.maxZoom / c.minZo
  * @param {Viewport} vp
  * @param {string} scenario
  * @param {Schedule} schedule
- * @param {{ arm?: string, busy?: number, control?: Record<string, number>, period?: number }} [options]
+ * @param {{ arm?: string, busy?: number, control?: Record<string, number>, period?: number, scene?: string }} [options]
+ *   `scene` `minimal` (scr): two concepts at the shipped layout's corners and one line, shown as the full view
  * @returns {Promise<GestureRun>}
  */
 const b2Run = async (
@@ -990,11 +1049,15 @@ const b2Run = async (
   vp,
   scenario,
   schedule,
-  { arm = campaignArm, busy = 0, control = {}, period = PERIOD.nominal } = {},
+  { arm = campaignArm, busy = 0, control = {}, period = PERIOD.nominal, scene = 'full' } = {},
 ) => {
   const { context, page, cdp } = await newPage(browser, vp, { arm });
   try {
     await opened(page, cdp, vp);
+    if (scene === 'minimal')
+      await drawn(page, await page.evaluate(() => window.budget.showMinimal()));
+    const shown = displayArg === undefined ? null : await displayRead(cdp);
+    if (shown?.fault != null) throw new Refusal(`display: ${shown.fault}`);
     const reshow = () =>
       page.evaluate(
         (s) =>
@@ -1061,12 +1124,18 @@ const b2Run = async (
     const records = await page.evaluate(() => window.budget.closeLegs());
     const ownership = await page.evaluate(() => window.budget.ownership());
     await visibleThroughout(page);
+    const shownAfter = displayArg === undefined ? null : await displayRead(cdp);
     if (keepTraces) {
       const stamp = String(Date.now());
       writeFileSync(join(out, `trace-${scenario}-${arm}-${stamp}.json`), JSON.stringify(events));
       writeFileSync(
         join(out, `ownership-${scenario}-${arm}-${stamp}.json`),
-        JSON.stringify({ ...ownership, records, cameras }),
+        JSON.stringify({
+          ...ownership,
+          records,
+          cameras,
+          display: { before: shown, after: shownAfter },
+        }),
       );
     }
     const drawMs = await page.evaluate(() =>
@@ -1080,8 +1149,9 @@ const b2Run = async (
       ).__budgetBusyApplied.splice(0),
     );
     // Every refusal from here keeps the run's page record (scientist-2 r5 E4).
-    const detail = { cameras, records, ownership };
+    const detail = { cameras, records, ownership, display: { before: shown, after: shownAfter } };
     try {
+      if (shownAfter?.fault != null) throw new Refusal(`display: ${shownAfter.fault}`);
       for (const { leg, seq } of ownership.unobserved)
         throw new Refusal(
           `input: leg ${String(leg)} camera changed with no observed input (draw ${String(seq)})`,
@@ -2455,6 +2525,7 @@ const lock = {
     renderer: digest(ROOT, files(join(ROOT, 'src/network'))),
   },
   cpuRate: CPU_RATE,
+  probe: probe ? { scene: sceneArg, scenarios, display: displayArg ?? null } : null,
   categories: CATEGORIES,
   develop,
   development,
@@ -4247,7 +4318,7 @@ const campaign = async (vp) => {
   if (runB2) {
     const s = await pinchSchedule(vp);
     if (s === null) {
-      for (const scenario of ['pan', 'zoom', 'focus'])
+      for (const scenario of scenarios)
         recordClaim(`B2 ${scenario} ${label}`, {
           verdict: 'inconclusive',
           summary:
@@ -4377,9 +4448,9 @@ const campaign = async (vp) => {
     );
   }
   if (runB2)
-    for (const scenario of ['pan', 'zoom', 'focus']) {
+    for (const scenario of scenarios) {
       const units = await batched(`B2 ${scenario} ${label}`, vp, n(PLAN.B2), (browser, period) =>
-        b2Run(browser, vp, scenario, scheduleOf(), { period }),
+        b2Run(browser, vp, scenario, scheduleOf(), { period, scene: sceneArg }),
       );
       cadenceClaim(
         `B2 ${scenario} ${label}`,

@@ -736,7 +736,8 @@ variant alike.
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
   `pnpm ci:gate <unit>` decides a unit. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: part 1's
   code is committed (lanes (a)–(c) green: `layout:check` forced 2D, `webgl:check`, U1–U3 suites; `ci:gate g4d-p1` green), and
-  lane (d)'s `tools/layout-budget/closure.mjs` + its test; next on the Mac (git bundle of `main`) the requalification (`--fidelity --arm
+  lane (d)'s `tools/layout-budget/closure.mjs` + its test; the Mac chain (`.scratch/c2m/g4d-p1.sh` there, records
+  `.scratch/c2m/g4d/p1/`) runs at `e0292d3`: the requalification (`--fidelity --arm
   canvas`, `glref`, `glsheet`) + the production C0 (`--fidelity --arm webgl`), the closure digest into `g4d.md`. Beside it the
   user's 12-18 rulings: B1–B4's host from a Mac own-screen probe (design → a `scientist` before it runs; owed: the user's
   lid-open session) and B3's split (step 5).
@@ -802,6 +803,9 @@ variant alike.
   styled path.
   - Step 4's host (user 12-18): the Mac's own screen, probed first against a fresh virtual-display baseline
     (`g4d-ruling.md` `## Unit order` 1); owed by the user: one lid-open session of a few hours, at a time they choose.
+    Design `.agent/contracts/scr.md` (scientist-20 appraising, `.scratch/agents/scientist-20.md`); the harness switches
+    (`--cpu-rate`, `--scene minimal`, `--scenario`, `--display`) landed; owed before the session: the appraisal ruled,
+    `tools/layout-budget/screen-probe.mjs` (the analysis + decision rule), the user's time.
 - [x] 984a7bb n3 answer panel: page-wide date control; the exclusion line on every answer; the
   superseded group struck, or unstruck under its own heading when the date precedes it; the
   `Superseded <date> · <citation>` facts line; every new string in `en.ts` + `ja.ts`.
