@@ -324,6 +324,11 @@ refused iff it has an own property `refused` (any value); otherwise its payload 
   every committed attempt; a second session refused.
 - A4 `pnpm ci:gate c2r` green; merged into the spike tree; requalification (canvas, glref, glsheet) + three C0s on its bytes;
   `--calibrate` under turbo off; the C2 of record (`QUIET_CAP=30000`, `--until` = the wrapper's hard stop − 10 min).
+  Met on the MacBook Air M3 (user ruling 12-17; unit c2m re-cut its host rows: AC power and low-power mode off in the
+  closure where the panel locked turbo off, `mac-run.sh` where `quiet-run.sh` set `QUIET_CAP`): `ci:gate c2r` run 49550525414
+  and `c2r2` run 49556930300 green; the spike tree `8bd6097` holds every c2r commit; c2m M12 step 8 = the requalification
+  and the three C0s of record on its bytes; step 9 = `--calibrate` (225.2 ms) and the C2 of record, completed 30/30 with
+  `--until` = its start + 6 h 50 min (`.agent/contracts/g4d.md` `## Spike state`).
 
 ## Split (after-check cause, `.scratch/g4c/split/plan.md`, rules declared before the run)
 

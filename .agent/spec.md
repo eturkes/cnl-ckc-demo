@@ -718,23 +718,18 @@ variant alike.
   `pnpm ci:gate <unit>` decides a unit. Spike tree = `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u`, `main` merged at
   `9eff30f`, clean); C0 of record passed six of six for sigma r2, gl2 r6, gl2sheet r6 (`g4d.md` `## Spike state`), voided for
   C2 by the byte rule once the harness changes. C2 host = the MacBook Air M3 (user 12-17, `Decisions`): clone at `9eff30f` (git
-  bundle), M11 wrapper + probes in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/m12/`. NOW: c2m M12 steps 8 → 9 on the Mac at `8bd6097` (spike tree = `main` `2a3b804` merged;
-  suites 1098/1098, check 0 errors), chained by `.scratch/c2m/g8-step{8,9}.sh` there (copies `.scratch/g4c/c2m/m12/`;
-  records `.scratch/c2m/m12/g8/s8/` + `s9/`): step 8 = the requalification (canvas, glref, glsheet), then the three C0s of
-  record, each gated on the mechanical check; step 9 waits for it, checks ANGLE Metal + Skia Graphite in every record and
-  unchanged harness bytes, cools 15 min, `--calibrate`, then the C2 of record (65 slots at B 10; `--until` = its start +
-  6 h 50 min), read under c2i's declared sensitivity (`## Limits`). Before, on c2i's bytes (`2a49c2f`, records
-  `.scratch/g4c/c2m/g8/`, MAIN's step-6 reading `step6.md`): steps 4–7 passed (dev C2: every control fired, 0 % missed every
-  arm); T8 read no B → T8b (`.agent/contracts/c2r.md` `## T8b`) read **B 10** at `8b7acf9`, scientist-17 r2 confirmed it.
-  U7's rerun here at `8bd6097` read inconclusive (load 6–7, `.scratch/g4d/u7-8bd6097/`) → rerun on the Mac after the C2 of
-  record (`.scratch/g4d/u7.mjs`). Steps 1–3
-  passed on `9eff30f` (ambient 32 min, f 0.0056 → T7 cap 4 under `m12/t7-rule.md`). Records that stay:
-  `.scratch/g4c/c2m/mac-logs/chain5/`, `.scratch/g4c/c2m/m12/` (own-generator probes), `.scratch/g4c/c2i/` (Linux runs,
-  Stryker), the ThinkPad pieces (`quiet-run.sh` `QUIET_PAUSE`, `.scratch/g4c/quiet-wait.mjs`, `.scratch/g4c/c2r/block1.sh`),
-  C2 attempts 1–2 (`.scratch/g4c/c2rec/`), recalibrations 1–6 (`.scratch/g4c/s7/recal-*`), the A3 legs (`.scratch/g4c/c2r/a3/`),
-  the ambient probes.
-  THEN: the C2 readings into `## Spike state` → K5 → a `scientist` on C2 + U7 (MAIN reruns U7's zoom cost, turbo mode pinned)
-  → MAIN's ruling (`.scratch/g4d/ruling-draft.md`) → ≥ 3 `consultant`s + the advisor → `Decisions` → the g4d unit → g4c's
+  bundle), M11 wrapper + probes in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/m12/`. NOW: scientist-18 (astra, read-only) appraises the C2 of record + U7 + the trace recovery
+  (`.scratch/agents/scientist-18.md`, marker `scientist-18-DONE-1`); MAIN keeps drafting the ruling meanwhile. The Mac
+  runs of record at `8bd6097` (spike tree = `main` `2a3b804` merged; records `.scratch/g4c/c2m/g8/s8/` + `s9/` + `u7/`,
+  the Mac's own under `.scratch/c2m/m12/g8/`): step 8 passed (requalification + the three C0s of record), step 9 passed
+  (`--calibrate` 225.2 ms, the C2 of record 30/30: gl2 0, sigma 0, gl2sheet 1 missed slot, no dominance → K5 "no
+  demonstrated speed winner"), U7 on the Mac gl2 1.96 / sigma 1.76 ms; readings in `.agent/contracts/g4d.md` `## Spike
+  state`. Records that stay: `.scratch/g4c/c2m/g8/` (dev C2, T8 + T8b, step6.md), `.scratch/g4c/c2m/mac-logs/chain5/`,
+  `.scratch/g4c/c2m/m12/` (own-generator probes), `.scratch/g4c/c2i/` (Linux runs, Stryker), the ThinkPad pieces
+  (`quiet-run.sh` `QUIET_PAUSE`, `.scratch/g4c/quiet-wait.mjs`, `.scratch/g4c/c2r/block1.sh`), C2 attempts 1–2
+  (`.scratch/g4c/c2rec/`), recalibrations 1–6 (`.scratch/g4c/s7/recal-*`), the A3 legs (`.scratch/g4c/c2r/a3/`), the
+  ambient probes, `.scratch/g4d/u7-8bd6097/`.
+  THEN: MAIN's ruling (`.scratch/g4d/ruling-draft.md`) → ≥ 3 `consultant`s + the advisor → `Decisions` → the g4d unit → g4c's
   pilot + campaign (turbo off: scientist-12 S1; first the queue row `The Cytoscape arm's path preflight outruns the unit
   bound`). Then g5 part 2, g6, g7, r1, d1. Spike + teammate branches land merged onto
   the template refresh, never exact-tree; holding branches `wt/builder-45` + `wt/builder-46` (merged into the spike tree) stay

@@ -263,6 +263,32 @@ s), glsheet 74/74 in all six cells (rc 0, 3710 s), every control n of n (146, 66
 1905 and 1885 s). The harness bytes read equal before the first run and after the last. Under the byte rule these replace
 the panel's C0s of record for C2: every arm is C0-eligible on the Mac.
 
+**C2 of record (c2m M12 step 9, the same tree and bytes; records `.scratch/g4c/c2m/g8/s9/`):** `--calibrate` passed at
+225.2 ms (blocks 225.3, 224.4, 227.2, 225.2 and 224.4 ms; spread 1.0122; held-out −0.37 %). The session completed in 1 h 49
+min (rc 0), the harness bytes equal after it: the lock (pan 480/480 ticks at 120.0/s), the clock and layer controls, three
+path preflights (every leg pass, late 0, sender lag ≤ 2.6 ms), three endpoint preflights, BM6 over 10 pooled batches an arm
+(100 pairs; traced − untraced median gl2 +0.20 ms on 16.3, sigma −1.20 on 18.0, gl2sheet −0.30 on 16.7: `ok` each), the
++40 ms control (clean − busy −66.16 pp [−66.38, −65.95] over 4 blocks), then 30 of 30 whole blocks. Missed display slots:
+gl2 0 of 13,835, sigma 0 of 13,834, gl2sheet 1 of 13,846 (block 7, first place). K5's contrasts: gl2 − sigma 0.00 pp
+[0.00, 0.00], gl2 − gl2sheet −0.01 [−0.02, 0.00], sigma − gl2sheet −0.01 [−0.02, 0.00] — no interval below −1.00 pp, so no
+arm dominates: **no demonstrated speed winner**, every arm at the display's floor. Two host voids (overhead batch 1 of gl2
+and of sigma: idle 89.7 and 88.4 % < 90 %) bound at their second attempt; 63 slots bound first try. By place and by half every
+cell reads 0.00 % but gl2sheet's one slot. Each leg's worst input → presented latency (the end-of-leg stall) is alike on every
+arm: medians gl2 69.0, sigma 68.5, gl2sheet 67.7 ms, range 55–92 ms. The declared sensitivity (`.agent/contracts/c2i.md`
+`## Limits`), read from the kept traces by `.scratch/g4c/c2m/g8/c2-sens.mjs` (output `s9/sens.json`): its recovery
+reproduces this run's 108 path-preflight legs exactly (ticks, max gap, longGaps, late; lag proxy 1.53–3.67 ms beside the
+recorded 1.6–2.6 ms); over the 180 planned legs, all mapped, longGaps gl2 0, sigma 1, gl2sheet 0 and late ticks 0, 1, 0 —
+sigma's both in one leg (block half 1, third place, the return leg: max gap 19.7 ms, lag proxy 13.0 ms), every other group's
+max gap ≤ 14.6 ms; the mean start phase per arm × direction, place or half 6.3–10.3 ms of the 16.7 ms period, the spread
+chance gives 10–20 legs around 8.3 ms. No arm-linked imbalance; one gap in 60 legs cannot move a contrast by 1 pp.
+
+**U7 on the Mac (after the C2 of record, a 10 min cool-down, load 1.07, no thermal warning; `.scratch/g4d/u7.mjs`, 10
+rounds; records `.scratch/g4c/c2m/g8/u7/`):** the CPU mesh rebuild per +3 % zoom step on the full view (1,483 lines, 375 × 812
+@ 3, fit zoom 0.0242): gl2 r6 1.96 ms, median of the round medians (rounds 1.30–2.01 ms, p90 ≤ 2.09; 198,057 vertices), sigma
+r2 1.76 ms (1.10–1.80, p90 ≤ 1.84; 212,517) — both under U7's 4 ms on the M3. Upload, submit and the frame-callback half stay
+unmeasured, the g4d unit's row. The same probe on the ThinkPad at `8bd6097` read inconclusive at load 6–7 (round medians
+3.8–13.5 ms, thread CPU ≈ wall; `.scratch/g4d/u7-8bd6097/`).
+
 ## Arm C (one surface) — built and measured (user ruling 12-08)
 
 C = `gl2sheet` (`wt/builder-44` `8aaa3dc`; its revisions take gl2's geometry): A's geometry + today's Canvas 2D label
