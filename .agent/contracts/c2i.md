@@ -202,7 +202,8 @@ Branch `wip/c2i-red` (off `f50ebd1`):
   source added after the unseal, on scientist-18's lead): `runArm` returns `{ arm, missed, slots, worst, ends, workload }`
   alone, so the session record keeps neither its legs' windows, the sender's `{ steps, late, worst }` nor its dither — G9
   and G13 hold for `b2Run`'s own records, not for C2's units (queue row `C2's planned units drop each leg's window, sender
-  record and dither`). A `--keep-traces` run keeps them beside each attempt's trace: `ownership-<scenario>-<arm>-<stamp>.json`
+  record and dither`). A `--keep-traces` run keeps them beside every pan and zoom run's trace — each planned unit's three runs, the controls
+  and the preflights alike (`b2Run`, `tools/layout-budget.mjs` ~1076): `ownership-<scenario>-<arm>-<stamp>.json`
   (`tools/layout-budget.mjs` ~1062–1082) carries each leg's `cameras[].sent`, `dither` and `release` and the page's leg
   `records`. The reading takes the sender record, dither and release from those sidecars, and ticks, `maxGap` and
   `longGaps` per leg from the kept traces (`.scratch/g4c/c2m/g8/c2-sens.mjs`, which imports the harness's own

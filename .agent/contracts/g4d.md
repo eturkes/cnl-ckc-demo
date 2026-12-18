@@ -250,7 +250,7 @@ neither sigma arm. A dev-loop miss is never ruled the software's alone: the pane
 gl2 r5's panel misses traced to the mesh itself (below), so the panel's C0 of record decides every case.
 
 **Mac development C2 (c2i G8, `2a49c2f`, never of record):** 2 blocks, every arm 0 missed of 460–462 slots, each planned
-pan 464–465 draws at p50 16.7 ms — every arm presented every 60 Hz frame; the +40 ms control −66.07 pp. Every planned leg read
+pan 464–465 draws at p50 16.7 ms — no arm missed a display slot between a leg's presented frames; the +40 ms control −66.07 pp. Every planned leg read
 input → presented 51.382–77.376 ms at recognition and 50.415–77.976 ms at its final update (mark → presented ≈ 39 ms), on
 all three arms alike: over B2's 50 ms criterion, so no B2 verdict on the Mac and g4c's B1–B4 host stays open; a platform or
 display latency until shown otherwise, never subtracted (`.agent/contracts/c2r.md` `## T8b` S6).
@@ -271,10 +271,16 @@ path preflights (every leg pass, late 0, sender lag ≤ 2.6 ms), three endpoint 
 +40 ms control (clean − busy −66.16 pp [−66.38, −65.95] over 4 blocks), then 30 of 30 whole blocks. Missed display slots:
 gl2 0 of 13,835, sigma 0 of 13,834, gl2sheet 1 of 13,846 (block 7, first place). K5's contrasts: gl2 − sigma 0.00 pp
 [0.00, 0.00], gl2 − gl2sheet −0.01 [−0.02, 0.00], sigma − gl2sheet −0.01 [−0.02, 0.00] — no interval below −1.00 pp, so no
-arm dominates: **no demonstrated speed winner**, every arm at the display's floor. Two host voids (overhead batch 1 of gl2
+arm dominates: **no demonstrated speed winner**, every arm at the metric's floor. Two host voids (overhead batch 1 of gl2
 and of sigma: idle 89.7 and 88.4 % < 90 %) bound at their second attempt; 63 slots bound first try. By place and by half every
-cell reads 0.00 % but gl2sheet's one slot. Each leg's worst input → presented latency (the end-of-leg stall) is alike on every
-arm: medians gl2 69.0, sigma 68.5, gl2sheet 67.7 ms, range 55–92 ms. The declared sensitivity (`.agent/contracts/c2i.md`
+cell reads 0.00 % but gl2sheet's one slot. Missed slots count the gaps between a leg's presented frames alone (`intervalsOf`); its recognition stall (first
+input → first presented frame) and its final stall (last input → its presented frame) sit outside them. Replayed per leg
+with the harness's own windows, clock map and the sidecars' owners (`.scratch/g4c/c2m/g8/c2-stalls.mjs`; scientist-18's
+figures, matched), the recognition stall reads 49.96–84.37 ms (median 63.44) and the final stall 47.33–91.56 ms (median
+59.11): over 50 ms on 178 and 172 of 180 legs and at one end at least of every leg, alike on every arm (medians 63.8, 63.8
+and 62.3 ms; 58.4, 57.0 and 61.4 ms). Inside the legs every gap between presented frames is 16.667 ms, but gl2sheet's one
+33.3 ms. Each planned run's `worst` = the maximum over its two legs' gaps and four stalls: medians gl2 69.0, sigma 68.5,
+gl2sheet 67.7 ms, range 55–92 ms. The declared sensitivity (`.agent/contracts/c2i.md`
 `## Limits`), read from the kept traces by `.scratch/g4c/c2m/g8/c2-sens.mjs` (output `s9/sens.json`): its recovery
 reproduces this run's 108 path-preflight legs exactly (ticks, max gap, longGaps, late; lag proxy 1.53–3.67 ms beside the
 recorded 1.6–2.6 ms); over the 180 planned legs, all mapped, longGaps gl2 0, sigma 1, gl2sheet 0 and late ticks 0, 1, 0 —
