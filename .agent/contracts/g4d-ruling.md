@@ -88,8 +88,9 @@ Leads rematched by MAIN before ruling; the detail sections stay in the gitignore
 ## Unit order
 
 1. S6 step 1 — a diagnosis, never graded: the recorded stalls split at the draw mark, across hosts (`## Step 1` below; the
-   minimal-scene run replaced by the cross-host split). Its outcome — the C2 display path cannot meet B2's stall bound — makes
-   B1–B4's host a user question, asked beside R5's duration; it blocks step 4, not steps 2–3.
+   minimal-scene run replaced by the cross-host split). Its outcome — every recorded Mac pan leg on its virtual display breached
+   B2's 50 ms maximum, a high risk of another breach there (scientist-19 D4) — makes B1–B4's host a user question, asked beside
+   R5's duration; it blocks step 4, not steps 2–3.
 2. Grader unit: the production arm into the registry (`arms.mjs`), its fidelity topology and K3 roster for the unstyled route.
 3. g4d part 1: unstyled production geometry — the GL backend + the 2D backend + the lifecycle (R-P2, R-P6 1, 2, 4); `g4.md`
    `## Canvas adapter` amended; U1–U6; a `tester` blind lane; the SwiftShader smoke; `layout:check` on the forced 2D backend; the
@@ -105,8 +106,11 @@ Leads rematched by MAIN before ruling; the detail sections stay in the gitignore
 Each B2 stall split at the draw mark of the frame it presents (`.scratch/g4d/stall-split2.mjs` over the kept traces + sidecars,
 planned bound blocks alone through each session's `run.json`, the spike tree's own `windows.mjs` + `trace.mjs`): input → mark
 = the first (or last) camera-changing input to the draw mark of the leg's first (or last) owned presented frame; mark →
-presented = that mark to its `Display::FrameDisplayed`. Same C2 runner (4× renderer-main CPU), same three arms, Chromium 153
-(`playwright`'s pinned build) on both hosts.
+presented = that mark to its `Display::FrameDisplayed`. Same Chromium 153.0.8010.12 (`playwright`'s pinned build), the same
+nominal 4× renderer-main CPU profile and the same three arm names on both hosts, in different experiments (scientist-19 D3): the
+Mac rows are the C2 of record (30 admitted blocks, the harness's own touch stream); the panel rows are a development session that
+skipped admission, ran with turbo on, on Chrome's synthetic gestures (before c2i) and earlier arm bytes, its pan the other way
+(+175 px against the Mac's −160 px). The two hosts' rows estimate no host or display effect.
 
 | host, display | arm | legs | recognition | input → mark | mark → presented | final | input → mark | mark → presented | in-leg frames: mark → presented |
 |---|---|---|---|---|---|---|---|---|---|
@@ -117,14 +121,21 @@ presented = that mark to its `Display::FrameDisplayed`. Same C2 runner (4× rend
 | same | sigma | 4 | 25.0 (16.5–33.6) | 11.5 | 13.5 | 52.4 (22.9–56.7) | 15.4 | 30.3 (13.6–43.0) | 14.2 (10.8–47.9) |
 | same | gl2sheet | 4 | 16.4 (16.1–17.1) | 2.2 | 14.2 | 31.4 (23.4–32.0) | 16.6 | 14.5 | 14.5 (12.9–27.9) |
 
-Medians in ms (range). Over 50 ms at either end: Mac 60 of 60 legs on every arm; panel gl2 0 of 4, gl2sheet 0 of 4, sigma 2
-of 4 (at the final update). Reading, scoped: at recognition and inside the legs the arms read alike on each host; the
-Mac's virtual-display path adds about 40 ms (≈ 2.4 frames) from a draw mark to its presentation on every frame, and its input
-waits over one frame for its draw, where the panel presents within one frame — so the stall sits in that host + display path,
-not in a renderer, and on that path B2's 50 ms stall bound cannot pass for any arm. The panel's four legs an arm, from a
-development session, give no B2 verdict. sigma's final update reads apart on both hosts (Mac 24.5 vs ≈ 39 ms mark → presented;
-panel 30.3 vs ≈ 14.6), unexplained. Not run: the Mac on a physical display (lid open), the minimal-scene run and the 1× vs 4×
-split — the display split decides whether the finding covers the Mac or only its virtual display.
+Medians in ms (range); a leg's two parts sum to its stall, their medians need not (scientist-19 D1: 384 of 384 endpoint splits
+equal the harness's stalls). Over 50 ms at either end: Mac 60 of 60 legs on every arm (one end over 50.5 ms on 179 of 180);
+panel gl2 0 of 4, gl2sheet 0 of 4, sigma 2 of 4 (at the final update). Reading, scoped (scientist-19 D2–D5): a large delay is
+shared across the tested arms on this Mac configuration — the first presented response usually waits for a main frame, then
+spends about 39 ms after the draw mark in Chrome's presentation path; the records isolate no renderer, display or input path as
+its cause, and 79 of 180 Mac finals take under 25 ms after the mark. Every recorded Mac pan leg breached B2's 50 ms maximum, so
+another breach on that setup is likely; this was a C2 cadence comparison, never B2 qualification, and it bounds nothing for
+another display, the production bytes or the other profile. The Mac's admitted path preflights warn the pilot too: in one
+12-leg zoom sequence per arm, all 36 recognition stalls exceeded 50 ms. sigma's lower final median is a mixture: in 79 of 180
+Mac legs (sigma 31, gl2 28, gl2sheet 20) the last two owned draws share one presentation time and the later draw is kept, a
+short mark → presented band (21.9–24.8 ms); no stable sigma advantage follows, and why an arm enters it more often stays open.
+The panel's four legs an arm give no B2 verdict. Next (D6): gl2 on the Mac's own screen against a fresh virtual-display
+baseline — identical bytes, admitted, the current input stream, the active screen verified — with a minimal-scene and a 1× vs
+4× contrast on each, before any bound changes; failing a viable Mac profile, an admitted panel probe on the current harness.
+B2's bound changes only on a changed objective (the user's) or a demonstrated grading error, in an appraised grader unit.
 
 ## Part 2 rows (MAIN's draft of 12-14, amended by the ruling above; they become `g4.md` rows at step 6)
 

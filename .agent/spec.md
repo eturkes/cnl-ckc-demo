@@ -727,10 +727,10 @@ variant alike.
   `8cf98d1`, 5 of 5), green on the tree.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md` (resume body: "Continue the
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
-  `pnpm ci:gate <unit>` decides a unit. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: the ruling's
-  step 1 split the stall across hosts (`g4d-ruling.md` `## Step 1`): the Mac's virtual-display path cannot meet B2's 50 ms
-  stall bound; scientist-19 appraises it, then one user question — B1–B4's host + R5's duration. Beside it: g4dg (step 2),
-  then part 1's contract (`g4.md` `### Geometry backends`, consultant-31 + the advisor) → a `tester` blind lane → MAIN's code.
+  `pnpm ci:gate <unit>` decides a unit. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: part 1's
+  contract (`g4.md` `### Geometry backends`, consultant-31 ruled + the advisor) → a `tester` blind lane → MAIN's code; beside it one
+  user question — B1–B4's host (every recorded Mac pan leg on its virtual display breached B2's stall bound; scientist-19 D6: a
+  Mac own-screen probe first, `g4d-ruling.md` `## Step 1`) + R5's duration.
   THEN: the g4d row's steps 4–7 (before step 4's pilot, the queue row `The Cytoscape
   arm's path preflight outruns the unit bound`; turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
   `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` `8bd6097`, clean), its C0s + the C2 of record consumed by the ruling at
@@ -780,7 +780,7 @@ variant alike.
   `wip/k3s-red`, the old checker `wip/k3s-old-checker`; Stryker + consultant-19's survivor rulings
   (`.agent/contracts/mnt5-stryker.md` `## k3s`). Closes at S7: the requalification of record on the spike tree holding
   all three arms (canvas, glref, glsheet 74/74 a cell; every control n of n), then A, B and C K2 + C0.
-- [ ] g4dg grader unit (`.agent/contracts/g4dg.md` G1–G4; g4d step 2): `mountNetworkCanvas`'s `options.geometry` seam, the Canvas 2D
+- [x] 77e2ed1 g4dg grader unit (`.agent/contracts/g4dg.md` G1–G4; g4d step 2): `mountNetworkCanvas`'s `options.geometry` seam, the Canvas 2D
   references (`canvas` + `faults` arms, `layout:check`'s probe) forced to `'2d'`, arm `webgl` = the shipped adapter's default
   route (two-layer), P1 refusing a run whose network fell back to Canvas 2D.
 - [ ] g4d `kernel` WebGL geometry layer (user ruling; ruled 12-18, `.agent/contracts/g4d-ruling.md`: gl2 provisional, one
@@ -791,8 +791,9 @@ variant alike.
   gold + its controls + `layout:check`'s 2D R1–R3, B3/B4's split if R5's move exceeds B3; (6) part 2: R1–R5
   (`g4d-ruling.md` `## Part 2 rows`) on both backends, styled U7, the capacity sentinel; (7) g4c's B1–B4 on the shipped
   styled path.
-  - Open, blocks (4): B1–B4's host — the Mac's virtual-display path cannot meet B2's stall bound, the ThinkPad panel fails
-    admission beside its other work (`g4d-ruling.md` `## Step 1`); a user question, batched with R5's duration.
+  - Open, blocks (4): B1–B4's host — every recorded Mac pan leg on its virtual display breached B2's stall bound, the ThinkPad
+    panel fails admission beside its other work (`g4d-ruling.md` `## Step 1`, scientist-19); a user question, batched with R5's
+    duration.
 - [x] 984a7bb n3 answer panel: page-wide date control; the exclusion line on every answer; the
   superseded group struck, or unstruck under its own heading when the date precedes it; the
   `Superseded <date> · <citation>` facts line; every new string in `en.ts` + `ja.ts`.
