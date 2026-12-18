@@ -735,14 +735,16 @@ variant alike.
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
   `pnpm ci:gate <unit>` decides a unit. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: part 1's
   code is committed (lanes (a)–(c) green: `layout:check` forced 2D, `webgl:check`, U1–U3 suites; `ci:gate g4d-p1` green), and
-  lane (d)'s `tools/layout-budget/closure.mjs` + its test. Lane (d) on the Mac (`.agent/contracts/g4d.md` `## Lane (d) on the
-  Mac`): the requalification qualified, the production C0 failed one seam pixel in three 320 views → unit `k3e` (a grader
-  change, `scientist` first), then the requalification + C0 rerun and `g4d-closure.json`. Beside it: a development pilot on the
-  Mac (`.scratch/c2m/g4d/s4/`: are both arms' preflights inside the unit bound there?), then `--calibrate` + the pilot of
-  record (step 4); `k3st`'s contract under appraisal (consultant-32 done, its rows to rule; scientist-21 running), the user's
-  12-18 rulings: the closed-lid Mac hosts the pilot and B1–B4 (the lid-open probe dropped, `scr` reverted) and B3's split.
-  THEN: the g4d row's steps 4–7 (before step 4's pilot, the queue row `The Cytoscape
-  arm's path preflight outruns the unit bound`; turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
+  lane (d)'s `tools/layout-budget/closure.mjs` + its test. Lane (d) on the Mac (`.agent/contracts/g4d.md` `## Lane (d) on the Mac`): the
+  requalification qualified; the production C0 refused one seam pixel (`line:23` × `line:370`, one geometry in three 320
+  views) → unit `k3e` (scientist-21's appraisal `.scratch/agents/scientist-21-k3e.md` first), then the requalification + C0
+  rerun and `g4d-closure.json`. Step 4: the development pilot (`.scratch/g4d/mac-pilot-dev/`) read `stop: investigate — a
+  89.5 ms freeze` — every WebGL zoom window's recognition 56–82 ms and final 51–89 ms at 0 % missed, the renderer's own stage
+  ≈ 5 ms of it, the rest Chrome's synthetic-touch stamping, frame alignment and the Mac's display path (scientist-22
+  appraising, `.scratch/agents/scientist-22.md`); `path:cytoscape` finished inside the unit bound. The pilot of record runs
+  on the Mac (`.scratch/c2m/g4d-pilot-rec.sh`: `--calibrate`, then `--pilot --arm webgl --keep-traces`; records
+  `.scratch/c2m/g4d/s4r/`); then the user rules the B2 freeze bound (no sigma or grader work before). `k3st`'s contract is
+  rewritten with every appraisal row ruled. THEN: the g4d row's steps 5–7 under that ruling (turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
   `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` `8bd6097`, clean), its C0s + the C2 of record consumed by the ruling at
   those bytes. C2 host = the MacBook Air M3 (user 12-17, `Decisions`): clone at `8bd6097` (git bundle), M11 wrapper + probes
   in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/`. Records that stay: `.scratch/g4c/c2m/g8/` (dev C2, T8 + T8b, step6.md), `.scratch/g4c/c2m/mac-logs/chain5/`,
@@ -798,10 +800,13 @@ variant alike.
   `scientist` appraises first (e.g. the gap rescue over the strokes eroded by U2's 0.25 px), every K3 control still refused;
   red: today's grader refusing a synthetic 0.07 px seam under a 0.05 px-sag mesh; then the requalification + production C0
   rerun on the Mac and `.agent/contracts/g4d-closure.json` written from those runs.
-- [ ] k3st `kernel` K3's styled gold (g4d step 5, contract `.agent/contracts/k3st.md`): Y1–Y4 into `g4.md` `### Line styles`,
-  the gold + `glref`/`glsheet` styled from their own arc length + the `styles2d` fixture + 17 planted controls, `layout:check`'s
-  2D Y1–Y4 (red until part 2), the styled requalification on the Mac; `consultant` on the contract + `scientist` on the bounds
-  and controls before code. Then `b3s` (B3's split, appraised before any B3 or B4 run).
+- [ ] k3st `kernel` K3's styled gold (g4d step 5, contract `.agent/contracts/k3st.md`, every consultant-32 + scientist-21 row
+  ruled there): Y1–Y4 into `g4.md` `### Line styles`; the pure gold suite red first; the gold (float64, per-run fold
+  membership, U3 slots); whole-scene views unmasked + the isolated roster's per-piece witnesses; positives `glref`/`glsheet`
+  (own arc length), `styles2d` (explicit disks), `glmsaa`; the controls on their named cells; `layout:check`'s 2D Y1–Y4 on
+  pixels + state (red until part 2); the qualification of record on the Mac before production sees it. One re-review round
+  of the rewritten contract (consultant-32, scientist-21, each against its own rows) before code. Then `b3s` (B3's split,
+  appraised before any B3 or B4 run).
 - [ ] g4d `kernel` WebGL geometry layer (user ruling; ruled 12-18, `.agent/contracts/g4d-ruling.md`: gl2 provisional, one
   adapter over a WebGL2 and a Canvas 2D geometry backend), in the ruling's order: (1) S6 step 1 on the Mac, a diagnosis; (2)
   grader unit: the production arm into `arms.mjs` + its unstyled fidelity roster; (3) part 1, unstyled: both backends + the

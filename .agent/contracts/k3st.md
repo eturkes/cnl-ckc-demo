@@ -3,110 +3,214 @@
 Ruling: `.agent/contracts/g4d-ruling.md` `## Unit order` 5 + `## Part 2 rows` (its R1–R5 = Y1–Y5 here; R1–R6 in `g4.md`
 stay g4b's predicates). Y1–Y4 enter `g4.md` `### Line styles` now, because this unit's gold and `layout:check`'s new
 predicates encode their geometry; part 2 (step 6) draws them on both backends. Y5 (the move into a focus view) stays held
-until B3's split is ruled (step 5's second grader unit, `b3s`). Assurance tier: `kernel` (no downstream check re-grades a
-grader).
+until B3's split is ruled (`b3s`). Tier `kernel` (no downstream check re-grades a grader). Appraised before code:
+consultant-32 C1–C10, scientist-21 S1–S10 (`## Appraisal rulings`); shape by the advisor. Code order: the pure gold suite
+red first, then the gold, the positives, the roster and the controls; the qualification of record before any production
+exposure.
 
 ## Y rows (CSS px; device px = CSS px × DPR; every length screen-fixed)
 
-The path `P` of a line = its R6 centreline (`g4.md` `## Canvas adapter`): from the source's point to the tip, the point
-`R_target + 1` short of the target's, straight or the quadratic. `s` = arc length along `P` from the source's point,
-`|P|` its whole length. `w` = the line's width: 1.5, or 2.5 when highlighted (Y3).
+`P` = a line's R6 centreline (`g4.md` `## Canvas adapter`): from the source's point to the tip, the point `R_target + 1`
+short of the target's, straight or the quadratic. `s` = arc length along `P` from the source's point, `|P|` its whole
+length, both float64. `w` = the line's width: 1.5, or 2.5 when highlighted (Y3); `h` = w/2.
 
 | id | row |
 |---|---|
-| Y1 | Style per document kind (`line.kind`): `recommendation` solid (today's stroke); `implementation` dashed — butt-ended runs of `P` over `s ∈ [10k, 10k + 6]` for each whole `k ≥ 0`, cut to `[0, \|P\|]`; `supporting` dotted — a disk of diameter `w` centred on `P(4k)` for each whole `k ≥ 0` with `4k ≤ \|P\|` (a dot within `w/2` of the tip reaches past it by that much). The pattern restarts on every line at the source's point; the 7 × 6 arrowhead stays solid for every kind; every kind draws in `--graph-edge` (kind = pattern, never hue: the codebook owns hue). |
-| Y2 | A superseded line (`line.superseded`) carries a strike: two butt-capped bars of length 8 and width `w`, each centred on `P(\|P\|/2)`, turned +60° and −60° from `P`'s tangent there, in the line's colour; the line keeps its kind's pattern. |
-| Y3 | `highlight(ids \| null)`: the named lines that the view draws draw after every other line and before the dots, in `--graph-highlight`, at `w` = 2.5 with their pattern, strike and 7 × 6 head; every other line keeps its look (no dimming). A named line that `kinds` hides stays hidden; an id outside the view's lines throws by name. `null` clears; a highlight survives pan, zoom and `kinds`, and `show` clears it. A cleared highlight leaves the frame byte-equal to the frame never highlighted. |
-| Y4 | `kinds(on)` (full view): the lines whose kind is outside `on` are not drawn; the set holds across `show`s until the next `kinds`; a focus view draws all its lines. The camera, every dot and every label stay (no refit). An unknown kind throws by name. |
+| Y1 | Style per document kind (`line.kind`): `recommendation` solid (today's stroke); `implementation` dashed — butt-ended runs of `P` over `s ∈ [10k, 10k + 6] ∩ [0, \|P\|]` for each integer `k ≥ 0`, an empty or zero-length intersection drawing nothing; `supporting` dotted — a disk of diameter `w` centred on `P(4k)` for each integer `k ≥ 0` with `4k ≤ \|P\|`, equality included (a dot sits on the tip when `\|P\|` is a multiple of 4; no dot is clipped). The pattern is source-fixed: it restarts on every line at the source's point, whatever the zoom, clip, tile or tessellation. The 7 × 6 arrowhead stays solid for every kind; every kind draws in `--graph-edge` (kind = pattern, never hue: the codebook owns hue). |
+| Y2 | A superseded line (`line.superseded`) carries a strike: two butt-capped bars of length 8 and width `w`, each centred on `P(\|P\|/2)`, turned +60° and −60° from the strike axis = `P`'s tangent there; both bars draw in full even past a short shaft (culling counts them). Axis at `\|P\| = 0`: the source → target direction; at a retrace's stationary midpoint: the one-sided tangent axis (reversal exchanges the bars, one picture). The line keeps its kind's pattern and the line's colour. |
+| Y3 | `highlight(ids \| null)`: the named lines that the view draws draw after every other line and before the dots, in `--graph-highlight`, at `w` = 2.5 with their pattern, strike and 7 × 6 head; every other line keeps its look (no dimming). Ids are scene-local and validated as one array: an id outside the view's lines throws by name and leaves the state unchanged. A named line that `kinds` hides stays hidden and shows highlighted again when `kinds` restores it. `null` clears; a highlight survives pan, zoom and `kinds`; `show` clears it. A cleared highlight leaves the frame equal to the frame never highlighted (graded as the matched-frame compare below). |
+| Y4 | `kinds(on)` (full view alone): the lines whose kind is outside `on` are not drawn, and each pair's fan re-spreads over the drawn lines in ordered visible membership (U3); the set holds across `show`s of the full view until the next `kinds`; a focus view draws every line its `show` names — g5 M4/P4's upstream filter stays the page's. The camera, every dot and every label stay (no refit). An unknown kind throws by name and leaves the state unchanged. |
 | Y5 | held (the move into a focus view, `g4d-ruling.md` R5) |
+
+**Order + lifecycle (frozen).** One frame: the unhighlighted lines in line order, each as shaft → strike → head; then the
+highlighted lines the same way; then the concept dots; the labels on their own layer. A theme flip, a DPR change, a context
+loss, restore or the Canvas 2D fallback keep `kinds` and the highlight and draw the same styles; `destroy` drops both.
 
 `--graph-highlight` = a new token, light `#171b21`, dark `#f2f4f7`, declared in `contrast:check` as a LARGE pair on
 `--surface-sunken` in both themes.
 
-## MAIN's rulings on the ruled text (each a reading or a change, with its reason)
+## MAIN's rulings on the ruled text
 
-- **Y1 supporting = dots at a 4 px step, not R1's 1.5 on / 3.5 off.** Rendered at DPR 3 (`.scratch/k3st/shots/`), 1.5/3.5
-  with round caps draws 3 px runs that read as short dashes beside implementation's 6/4, while round dots separate from
-  dashes at a glance and let the 944 supporting lines recede behind the 66 recommendations (advisor concurs). Owed before
-  the gold lands: the same comparison on the full view at DPR 1 and 2 through `glref` (`.scratch/k3st/`); the user's
-  live review at g5 rules the look.
-- **Y4 fans re-spread over the drawn lines.** R6 defines a fan over "the `n` lines the view draws for the pair", so a
-  hidden kind leaves its slots: keeping them would draw a lone remaining line curved round an absent sibling. R4 is silent.
-- **Y4 binds the full view alone, as R4 states.** A focus view is one rule's, concept's or trace's set: hiding a kind there
-  could leave it lineless.
-- **Y3 colour = the text colours** (a darker, thicker line; no hue beside the codebook's seven).
+- **Y1 supporting = dots at a 4 px step, not R1's 1.5 on / 3.5 off.** At DPR 3 (`.scratch/k3st/shots/`) 1.5/3.5 with
+  round caps draws 3 px runs that read as short dashes beside implementation's 6/4; round dots separate from dashes at a
+  glance and let the 944 supporting lines recede behind the 66 recommendations (advisor concurs). Owed before the gold
+  lands: the same comparison on the full view at DPR 1 and 2 through `glref`; the user's live review at g5 rules the look.
+- **Y4 fans re-spread over the drawn lines.** R6 defines a fan over "the `n` lines the view draws for the pair"; keeping
+  hidden slots would draw a lone remaining line curved round an absent sibling. R4 is silent.
+- **Y4 binds the full view alone, as R4 states** (C2, C10): a focus view is one rule's, concept's or trace's set, filtered
+  upstream by g5 M4/P4; a change there is a g5 unit, never a side effect of this grader.
+- **Y3 colour = the text colours** (a darker, thicker line; no hue beside the codebook's seven): 15.24 / 17.19 against the
+  sunken ground, 4.48 / 5.30 against the base line (C2).
 
-## Gold (`tools/layout-budget/fidelity.mjs`, pure)
+## Appraisal rulings
 
-- `arcLength`: a quadratic's arc length in closed form; `atLength(P, s)` inverts it by bisection to 1e-9 device px. A
-  straight line's is exact.
-- `dashes(P, on, off, w)` → butt pieces (a straight sub-stroke, or a sub-curve held as R6's chord pieces cut by both end
-  planes across the true tangent); `dots(P, step, w)` → disks; `strike(P, w)` → two butt strokes. Each line's styled
-  primitives replace its one stroke in its paint group; the highlighted lines form their own group after the unhighlighted
-  lines and before the dot fills, in `--graph-highlight`.
-- Graded as K3 grades today (`g4d.md` K3, k3u): outside the 1-px band ≤ 1/255 a channel at every pixel against the groups'
-  composite. Per piece, where the piece and 1 device px around it lie outside the head and the source's dot (an occluded
-  piece is graded by the composite alone): a dash run — Q2's slab width + centre over its whole slabs (slab 2 device px),
-  both run ends ≤ 0.45 device px (as caps); a line's dots — in aggregate: the train's ink mass within max(1 px², 10 %) of the
-  gold's and its mass-weighted centroid ≤ 0.45 along and across `P` (a 1.5 CSS px dot at DPR 1 lies wholly inside the band,
-  so per-dot mass and centroid cannot grade it there); each strike bar — a stroke under the slab bounds, both caps ≤ 0.45; a
-  highlighted piece — at `h` = 1.25 × DPR. Y3's clear = a byte compare of two captures; Y4's camera = the gold of the
-  commanded camera (a refit misses every solid).
+Every row's remedy is adopted; each lands where the right column says. Detail: `.scratch/agents/consultant-32.md`,
+`.scratch/agents/scientist-21.md` (probes under `.scratch/agents/scientist-21/`).
 
-## Positives (each must pass every styled case)
+| row | verdict | ruling | lands in |
+|---|---|---|---|
+| C1 | fail(med) | zero length, retrace, short-line strike, terminal dot defined; raw G graded where the arm has it | Y1, Y2, `## Grading` |
+| C2 | fail(low) | choices kept; `kinds` an adapter operation on the full view; contrast figures recorded | Y4, MAIN's rulings |
+| C3 | fail(high) | no train aggregate: per-disk windows | `## Grading` tier I |
+| C4 | fail(high) | `styles2d` draws explicit disks + arc-cut dashes; native dashing a cross-check only | `## Positives` |
+| C5 | fail(high) | curved superseded, strike in a gap, exact terminal siblings, the state sequence | `## Cases` |
+| C6 | fail(med) | phase, zoom, tile, dot-inventory, head + strike colour, cached-pan plants; the 2D state plants | `## Controls` |
+| C7 | fail(high) | `layout:check` Y rows on pixels + state, one-to-one matching, red on the unstyled product by name | `## layout:check` |
+| C8 | pass | — | — |
+| C9 | fail(high) | visible-range phase-preserving generation; U7 + capacity sentinel extend to styles | `## Part 2 obligations` |
+| C10 | fail(high) | g5 M4/P4 kept; order + lifecycle frozen; W3/W6/W7/W9 + R3/R6 amended in part 2; rosters + records | Y rows, `## Part 2 obligations` |
+| S1 | fail(high) | dash core slab `[1, L−1)` device px, width ≤ .35, normal ≤ .45, nonempty; edge witness apart; caps structural or `unmeasured` | `## Grading` |
+| S2 | fail(high) | per-disk mass + centroid in exclusive cells; signed first-harmonic phase witness | `## Grading` |
+| S3 | fail(high) | each control bound to case × phase × named witness, the roster frozen before code | `## Controls` |
+| S4 | fail(high) | = C4 | `## Positives` |
+| S5 | fail(med) | float64; exact straight tie fixtures; curved ties refined independently; integer `k` | `## Gold` |
+| S6 | fail(high) | Y3 clear = matched-frame compare after an identical delivered pan; A/A first; instability = instrument | `## Grading` |
+| S7 | fail(high) | footprint masks counted by cause; terminal pieces by sibling fixtures + end-only plants, else `unmeasured` | `## Grading` |
+| S8 | fail(high) | hl-width on an isolated straight core; strike by four lobe windows at ordinary width | `## Grading` |
+| S9 | fail(high) | frozen manifest, A/A, independent positives incl. a 4× MSAA one, held-out origins, worst + runner-up logged | `## Positives + qualification` |
+| S10 | fail(high) | folded runs by per-run membership; fan slots by ordered commanded membership; style state reset + read | `## Gold`, `## layout:check` |
 
-- `glref` + `glsheet` (one geometry module): their styled positions come from their OWN numeric arc length (the path as
-  1e4 straight pieces, accumulated), never the gold's `arcLength`/`dashes`/`dots`/`strike`; R6's base path stays
-  `expectLine`, as today.
-- `styles2d` (new fixture, isolated cases alone): each case drawn by Canvas 2D natively — `setLineDash([6, 4])`,
-  `setLineDash([0, 4])` with round caps, two `lineTo` bars — on the R6 path, so Skia's dashing is a third implementation.
-- `--arm canvas` (the shipped forced-2D route) keeps A/A repeatability as today; its styled cells read `measured` until
-  part 2 draws them.
+**Shape (advisor):** whole-scene views stay pixel-graded against the styled gold with no masks — the real scene alone
+carries C9's visible-range generation, the zoom caches and S10's slot identity; the per-piece metrics run on the frozen
+isolated roster; no buffer or call intercept on the GL route (a grader keyed to a buffer layout is an adapter record, and
+shader-side arc length would leave it void).
+
+## Gold (`tools/layout-budget/fidelity.mjs`, pure, float64)
+
+- `arcLength`: a quadratic's arc length in closed form; `atLength(P, s)` inverts it by bisection to 1e-9 device px; a
+  straight line's is exact. `k` is enumerated by integer. A run end or dot centre within 1e-6 device px of `|P|` is a
+  tie: exact straight fixtures pin inclusive equality; on a curve the tie is refined by an independent quadrature and the
+  record names it `tie`.
+- A run's ink = the union of `P`'s normal segments ±h over the run's own `s` interval (per-run restricted-normal
+  membership), cap planes cut at the run's own ends alone — a run that turns back past one of its own ends keeps its ink
+  (S10: `line:298`'s run [60, 72] device px at pixel [129, 159] on 288 × 320); exact retraces and zero speed handled apart.
+- Fan slots: each line takes its slot by ordered commanded membership after the kind filter, computed as production's U3
+  does (layout node order); `glref` aligns to it; R6's mirror stays the legal positive, mirroring a whole fan, never
+  moving a style into another line's slot.
+- Each line's styled primitives replace its one stroke in its paint group; the highlighted lines form their own group after
+  the others and before the dot fills.
+
+## Grading
+
+- **Tier W — whole-scene views** (full view, `kinds`, focus, gesture frames): the union band rule against the styled gold,
+  unmasked — ink where solid, background where clear, the 1-px band ungraded, an undecidable pixel `band unresolved`. A GL
+  arm's geometry grades on raw G where it has it; the composite elsewhere, label ink exempt as today. No foreground verdict
+  is read from pixels an opaque label or dot hides.
+- **Tier I — the isolated roster** (`## Cases`): per-piece metrics in exclusive, unclipped cells; each mask = a footprint
+  intersection with another expected piece, a node, the other X arm, the own shaft, a crossing line, label ink, the canvas
+  edge or an ambiguous fold, counted by cause; a piece with no measurable witness reads `unresolved`, never pass.
+  - Dash: one central slab `[1, L − 1)` device px per complete run, width ≤ .35, normal ≤ .45, nonempty, no averaging
+    across runs. Run-end edge witness for the phase and length plants: Σ(α_obs − α_gold)·clamp(1.5 − |t|, 0, 1) / nominal
+    device width over the h + 1 normal tube, its bound fixed on the A/A — a tapered-ink witness, never read as a
+    displacement.
+  - Dot: per disk, ink mass within max(1 device px², 10 %) of the gold's and its centroid ≤ .45; the signed first harmonic
+    Σα cos(2πs / 4d) / Σα > 0 over a clean full-period region (a half-period shift flips its sign).
+  - Strike: four lobe windows in the local tangent frame (0 < |x| ≤ 5d, h + 1 < |y| ≤ 5d), mass + centroid against the
+    gold, nonempty, at ordinary width (the highlighted DPR-1 angle stays unassigned).
+  - Highlight width: Q2 on a straight, level, half-device-centred highlighted core with nothing else in its region.
+- **Y3 clear = matched frames.** A = `show` + a delivered pan, no highlight; B = `show` + `highlight` + the same pan +
+  `null`; each frame awaited, the highlight seen shown, motion settled, generations, palette, kinds, size, route, predicted
+  camera and input log equal; decoded RGBA compared (the composite, and G where the arm has it). A/A of redraws and a no-op
+  round trip run first; any instability reads instrument `unresolved`, never a tolerance. Sticky `show`: `show(same
+  ids)` while highlighted against a fresh, never-highlighted `show`.
+- **Terminal pieces** (S7): no geometry read on the GL route. Shifted-length sibling fixtures expose the last run or dot
+  (`|P|` = 104, 104 + 0.5, 106, 108 CSS px and the 1-device-px end plants); a terminal piece no sibling exposes reads
+  `unmeasured`, named on every verdict.
+
+## Positives + qualification
+
+- `glref` + `glsheet` (one geometry module): styled positions from their OWN float64 numeric arc length (1e4 pieces, ties
+  refined apart), never the gold's `arcLength`/`dashes`/`dots`/`strike`; R6's base path stays `expectLine`.
+- `styles2d` (new fixture, the isolated roster alone): Canvas 2D drawing explicit disks at every admitted centre, exact
+  tips included, and each dash as an arc-cut sub-quadratic. Native `setLineDash([6, 4])` / `([0, 4])` round is end-exclusive
+  at an exact multiple (no dot at 16 on a 16 px path) and off by up to 11.7 % in dot mass at DPR 1: a diagnostic cross-check
+  on the same fixtures, never a positive.
+- `glmsaa` (new): the roster's primitives through a neutral 4× MSAA rasterizer, an anti-aliasing model independent of
+  `glref`'s 7 × 7 mask.
+- `--arm canvas` keeps A/A repeatability; its styled cells read `measured` until part 2 draws them.
+- **Qualification before any production exposure:** the manifest frozen (cases, phases, masks, minima, file hashes); A/A —
+  paired same-epoch repeats and redraws; every positive, held-out origins and angles included; every control in every
+  declared cell. The record logs the worst and runner-up per family, eligible and excluded counts by mask cause, and the
+  clean and control frame hashes. A failed grader is revised before production sees it, and a revision earns fresh held-out
+  checks.
 
 ## Cases (`--fidelity`, every canvas and theme)
 
-- Isolated: per kind a straight and a curved line (6); a superseded straight line of each kind (3); a highlighted curved line
-  of each kind crossing an unhighlighted one (3); a dashed curve whose last run ends exactly at `|P|`; a dotted line whose
-  last dot sits within `w/2` of the tip.
-- Whole scene: the full view with every kind; `kinds(['recommendation'])` after a pan (camera kept, fans re-spread); a
-  focus view holding a superseded line with three of its lines highlighted, panned, then cleared (byte compare against a
-  fresh show of that view).
-- Gesture: a drag and a pinch held and released with a highlight set (the response frame keeps it).
+- **Isolated roster** (S3's geometry: source (10, 16) → target (120, 16), radii 5, shaft 104, both axes +0.5 device px, the
+  crop integer): per kind a straight and a curved line; a superseded straight line per kind; a curved superseded line (the
+  arc midpoint and its tangent, not t = .5); a strike centred in a dash gap; a highlighted superseded line whose head and
+  strike cross rival ink and pass under a dot; a highlighted line crossing an ordinary vertical stroke at s = 52; the
+  terminal siblings; a straight highlighted core; a zero-length and a retrace line; a short line (`|P|` < 6).
+- **Real strike**: `concept:opioid-use-disorder` `line:489`, its visible midpoint, label clearance and pan checked on each
+  canvas before the roster freezes.
+- **Whole scene**: the full view with every kind; `kinds(['recommendation'])` after a pan; a focus view holding a
+  superseded line with three lines highlighted, panned, then cleared.
+- **State sequence** (C5): a labelled mixed-kind bidirectional fan with coincident and distinct lines — pan + zoom to an
+  interior camera; highlight a visible id and an id about to hide; its kind off then on without `show` (no ghost in the gap,
+  the highlight back); kinds to empty; a focus view with the filter kept (every focus line drawn); back to full (the filter
+  kept, the highlight gone); a same-pose `show` reset apart from the `null` clear. At every step the camera, dots and labels
+  unchanged and no dimming; response and settled frames each graded on landed pixels.
+- **Gesture**: a drag and a pinch held and released with a highlight set.
+- **API** (node suite): an unknown id or kind throws by name, the state unchanged.
 
-## Controls (planted on `glref`, each refused by its named predicate beyond its clean case, on its table's cases alone)
+## Controls (planted on `glref` unless named; each refused by its named witness beyond its clean case, on its cells alone)
 
-| control | defect | canvases |
-|---|---|---|
-| `dash-phase` | every pattern 2 CSS px later | all |
-| `dash-length` | runs 7 on / 3 off | all |
-| `dots-dashed` | supporting drawn 1.5 on / 3.5 off, round | all |
-| `kind-swap` | implementation ↔ supporting | all |
-| `solid` | every pattern dropped | all |
-| `strike-none` | no strike | all |
-| `strike-shift` | the strike 2 CSS px along `P` | all |
-| `strike-angle` | bars at ±45° | 288 @ 2, 343 @ 3 |
-| `strike-all` | a strike on every line | all |
-| `hl-colour` | the highlight +2 codes | all |
-| `hl-width` | the highlight at 2 CSS px | all |
-| `hl-under` | highlighted lines drawn first | all |
-| `hl-residue` | a clear leaves one line at 2.5 | all |
-| `hl-show` | `show` keeps the highlight | all |
-| `kind-drawn` | a switched-off kind drawn | all |
-| `kind-refit` | `kinds` refits the camera | all |
-| `kind-fan` | fans keep the hidden lines' slots | all |
+Canvases: d1 = 1152 @ 1, d2 = 288 @ 2, d3 = 343 @ 3, both themes. A cell whose witness is blind there is reassigned or
+reads `VACUOUS` before any run. Band minima per cell = S3's (`.scratch/agents/scientist-21.md` `## S3`).
 
-The legal positive stays R6's mirror alone. A control the table assigns a canvas where it is not refused reads `VACUOUS`,
-as today; the scientist's appraisal settles the canvas lists before the first run.
+| control | defect | witness | canvases |
+|---|---|---|---|
+| `dash-phase` | every pattern 2 CSS px later | dash edge witness; dots: harmonic | all |
+| `dash-length` | runs 7 on / 3 off | dash core + edge witness; a rear-cap plant apart | all |
+| `dots-dashed` | supporting as 1.5 on / 3.5 off, round | per-disk mass | all |
+| `kind-swap` | implementation ↔ supporting | per-disk mass; band | all |
+| `solid` | every pattern dropped | band | all |
+| `strike-none` | no strike | lobe mass | all |
+| `strike-shift` | the strike 2 CSS px along `P` | lobe centroid | all |
+| `strike-angle` | bars at ±45° | lobe centroid, ordinary width | all |
+| `strike-all` | a strike on every line | band | all |
+| `hl-colour` | the highlight +2 codes | band on the solid highlighted group | all |
+| `hl-width` | the highlight at 2 CSS px | core width | all |
+| `hl-under` | highlighted lines drawn first | band at the highlighted crossing | all |
+| `hl-residue` | a clear leaves one line at 2.5 | matched frames | all |
+| `hl-show` | `show` keeps the highlight | matched frames; band | all |
+| `hl-drop` | the highlight lost on a cached pan, then on `kinds` | band | all |
+| `kind-drawn` | a switched-off kind drawn | band | all |
+| `kind-refit` | `kinds` refits the camera | band + the commanded camera | all |
+| `kind-fan` | fans keep the hidden lines' slots | band | all |
+| `phase-restart` | the pattern restarts at each tessellated piece, tile and clip on a bent many-period path, across a two-zoom pan | edge witness; harmonic | all |
+| `phase-zoom` | the pattern in model px (scales with zoom) | harmonic; band | all |
+| `dot-count` | one dot doubled, one omitted, mid-train | per-disk mass | all |
+| `head-colour`, `strike-colour` | +2 codes on the head, the strike alone | band | all |
+| `fold-cut` | a folded run cut across the whole shaft's end planes | band | d2 |
+
+Forced 2D (`styles2d` + `layout:check`): an inherited nonzero `lineDashOffset`; dash or cap state leaking into the strike,
+the next recommendation and the label halo; a wrong clip; a wrong raster under the right reported dash state. The legal
+positive stays R6's mirror alone.
 
 ## `layout:check` (lands here, red on today's renderer = part 2's witness)
 
-Y1–Y4 on the forced 2D route, read off the Canvas 2D calls: `setLineDash` + `lineCap` + `lineDashOffset` per kind; the
-strike's two subpaths (centre, angles, length, width); the highlight's colour, width and order; `kinds` → the stroked set
-and the transform kept. `release:check` reads these predicates red until part 2 (`Tasks` row names it).
+Y1–Y4 on the forced 2D route, graded on pixels and state, never on a call alone: per kind the stroked pattern against the
+gold; the strike's two bars; the highlight's colour, width and order; `kinds` → the drawn set with the transform kept. The
+oracle (`tools/layout-probe/oracle.ts`) matches one to one — shafts, heads, slots, X arms, and dot fills apart from node
+arcs — and reads the dash, offset and cap state at each strike, the next line and each halo `strokeText`. Each predicate
+lands red on the unstyled renderer, by name; `release:check` reads them red until part 2 (`Tasks` row names it).
+
+## Part 2 obligations (stated here, graded in part 2)
+
+- Generation: visible-range and phase-preserving — a per-zoom path-length cache, off-screen ranges skipped without
+  restarting phase, guarded pooled buffers. Census at zoom 1, unclipped: 44,972 dash runs, 192,865 dot centres. U7 (≤ 4 ms
+  median rebuild, 375 × 812 @ 3) extends to the styled full view; a capacity sentinel with admission and fallback.
+- `g4.md` W3, W6, W7, W9, R3 and R6 amended so theme flips, loss, restore and the fallback keep the styles and
+  `layout:check` grades the same geometry contract.
+- Rosters: the styled arm topologies and the old unstyled rosters pinned; `measured` against failing cells named while
+  production is unstyled; the production C0 and forced-2D verification after part 2; the firing, gate, inventory and claims
+  records.
 
 ## Red witnesses
 
-Pure gold suite (`tests/layout-budget-styles.test.ts`): arc length against a 1e6-piece polyline; dash runs + dot centres on
-a straight and a curved path at known lengths; strike bars' ends; paint-group order with a highlight; aggregate dot grading
-— each red on a stub `fidelity.mjs` export. Controls: each planted fault refused on the Mac's requalification of record
-(`canvas`, `glref`, `glsheet`, + `styles2d`).
+Pure gold suite (`tests/layout-budget-styles.test.ts`), each leaf red on a present-but-wrong implementation, never on a
+missing export: arc length against a 1e6-piece polyline and S5's tie (199.9999999868 against 200, the last dot); per-run
+membership on S10's fold; per-disk inventory; the harmonic's sign under a half-period shift; lobe centroids under ±45°;
+the matched-frame compare under a residue. Controls: each refused on the Mac's qualification of record (`canvas`,
+`glref`, `glsheet`, `styles2d`, `glmsaa`).
