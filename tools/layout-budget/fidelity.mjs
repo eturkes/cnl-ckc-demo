@@ -162,7 +162,8 @@ export const R6 = Object.freeze({ rimGap: 1, step: 10, arrowLength: 7, arrowHalf
  *   | { kind: 'polygon', p: Point[] }
  *   | { kind: 'disk', c: Point, r: number }} Primitive
  * @typedef {{ x: number, y: number, ux: number, uy: number }} Cut  a curve's butt end: its point and the unit tangent out of the stroke there
- * @typedef {{ a: Point, b: Point, h: number, cuts: Cut[] }} Piece  a curve piece under its curve's butt ends
+ * @typedef {{ a: Point, b: Point, h: number, cuts: Cut[], quad?: Point[] }} Piece  a curve piece under its curve's butt ends;
+ *   with `quad`, the region P's normal segments sweep over the piece instead (k3st `runPrimitive`)
  * @typedef {{ colour: readonly number[], prims: Primitive[], name?: string }} Group  one paint colour, union of its primitives; `name` = what a band miss there is filed under (default `group <k>`)
  */
 
@@ -207,7 +208,7 @@ export const curve = (a, c, b, h) => {
  *
  * @param {Point} tip @param {Point} control @param {Point} far @returns {Cut | null}
  */
-export const cutAt = (tip, control, far) => {
+const cutAt = (tip, control, far) => {
   const from = control.x === tip.x && control.y === tip.y ? far : control;
   const length = Math.hypot(tip.x - from.x, tip.y - from.y);
   return length === 0
@@ -314,10 +315,12 @@ const boxSdf = (s, x, y) => {
 /**
  * A curve piece: a capsule (round at the joints), intersected with the half-plane behind each of its curve's
  * butt ends. The intersection's max reads at most the true distance outside a corner, so the band only widens.
+ * A normal quad (`quad`) reads its own polygon's distance.
  *
  * @param {Piece} s @param {number} x @param {number} y
  */
 const pieceSdf = (s, x, y) => {
+  if (s.quad !== undefined) return polygonSdf(s.quad, x, y);
   const ex = s.b.x - s.a.x;
   const ey = s.b.y - s.a.y;
   const length = Math.hypot(ex, ey);

@@ -8,26 +8,10 @@ consultant-32 C1–C10, scientist-21 S1–S10 (`## Appraisal rulings`); shape by
 red first, then the gold, the positives, the roster and the controls; the qualification of record before any production
 exposure.
 
-## Y rows (CSS px; device px = CSS px × DPR; every length screen-fixed)
+## Y rows
 
-`P` = a line's R6 centreline (`g4.md` `## Canvas adapter`): from the source's point to the tip, the point `R_target + 1`
-short of the target's, straight or the quadratic. `s` = arc length along `P` from the source's point, `|P|` its whole
-length, both float64. `w` = the line's width: 1.5, or 2.5 when highlighted (Y3); `h` = w/2.
-
-| id | row |
-|---|---|
-| Y1 | Style per document kind (`line.kind`): `recommendation` solid (today's stroke); `implementation` dashed — butt-ended runs of `P` over `s ∈ [10k, 10k + 6] ∩ [0, \|P\|]` for each integer `k ≥ 0`, an empty or zero-length intersection drawing nothing; `supporting` dotted — a disk of diameter `w` centred on `P(4k)` for each integer `k ≥ 0` with `4k ≤ \|P\|`, equality included (a dot sits on the tip when `\|P\|` is a multiple of 4; no dot is clipped). The pattern is source-fixed: it restarts on every line at the source's point, whatever the zoom, clip, tile or tessellation. The 7 × 6 arrowhead stays solid for every kind; every kind draws in `--graph-edge` (kind = pattern, never hue: the codebook owns hue). |
-| Y2 | A superseded line (`line.superseded`) carries a strike: two butt-capped bars of length 8 and width `w`, each centred on `P(\|P\|/2)`, turned +60° and −60° from the strike axis = `P`'s tangent there; both bars draw in full even past a short shaft (culling counts them). Axis at `\|P\| = 0`: the source → target direction; at a retrace's stationary midpoint: the one-sided tangent axis (reversal exchanges the bars, one picture). The line keeps its kind's pattern and the line's colour. |
-| Y3 | `highlight(ids \| null)`: the named lines that the view draws draw after every other line and before the dots, in `--graph-highlight`, at `w` = 2.5 with their pattern, strike and 7 × 6 head; every other line keeps its look (no dimming). Ids are scene-local and validated as one array: an id outside the view's lines throws by name and leaves the state unchanged. A named line that `kinds` hides stays hidden and shows highlighted again when `kinds` restores it. `null` clears; a highlight survives pan, zoom and `kinds`; `show` clears it. A cleared highlight leaves the frame equal to the frame never highlighted (graded as the matched-frame compare below). |
-| Y4 | `kinds(on)` (full view alone): the lines whose kind is outside `on` are not drawn, and each pair's fan re-spreads over the drawn lines in ordered visible membership (U3); the set holds across `show`s of the full view until the next `kinds`; a focus view draws every line its `show` names — g5 M4/P4's upstream filter stays the page's. The camera, every dot and every label stay (no refit). An unknown kind throws by name and leaves the state unchanged. |
-| Y5 | held (the move into a focus view, `g4d-ruling.md` R5) |
-
-**Order + lifecycle (frozen).** One frame: the unhighlighted lines in line order, each as shaft → strike → head; then the
-highlighted lines the same way; then the concept dots; the labels on their own layer. A theme flip, a DPR change, a context
-loss, restore or the Canvas 2D fallback keep `kinds` and the highlight and draw the same styles; `destroy` drops both.
-
-`--graph-highlight` = a new token, light `#171b21`, dark `#f2f4f7`, declared in `contrast:check` as a LARGE pair on
-`--surface-sunken` in both themes.
+Y1–Y4, the frozen order + lifecycle and `--graph-highlight` live in `g4.md` `### Line styles` (moved there verbatim; Y5 held
+until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check`'s new predicates encode that geometry.
 
 ## MAIN's rulings on the ruled text
 
@@ -77,7 +61,7 @@ carries C9's visible-range generation, the zoom caches and S10's slot identity; 
 isolated roster; no buffer or call intercept on the GL route (a grader keyed to a buffer layout is an adapter record, and
 shader-side arc length would leave it void).
 
-## Gold (`tools/layout-budget/fidelity.mjs`, pure, float64)
+## Gold (`tools/layout-budget/styles.mjs` over `fidelity.mjs`'s R6 primitives, pure, float64)
 
 - `arcLength`: a quadratic's arc length in closed form; `atLength(P, s)` inverts it by bisection to 1e-9 device px; a
   straight line's is exact. `k` is enumerated by integer. A run end or dot centre within 1e-6 device px of the TRUE `|P|`
@@ -87,6 +71,10 @@ shader-side arc length would leave it void).
 - A run's ink = the union of `P`'s normal segments ±h over the run's own `s` interval (per-run restricted-normal
   membership), cap planes cut at the run's own ends alone — a run that turns back past one of its own ends keeps its ink
   (S10: `line:298`'s run [60, 72] device px at pixel [129, 159] on 288 × 320); exact retraces and zero speed handled apart.
+  The band rule holds a curved run as its own quadratic (P over [t0, t1], read exactly by `quadraticHolds`) in normal
+  quads (`runPrimitive`): each piece = the four ends of P's normal segments ±h at its two parameters (a bow-tie where
+  they cross inside h), halved until both offset edges lie within `CHORD` at the piece's middle — no plane cuts the union,
+  so folds and curvature radii under h need no exception.
 - Fan slots: each line takes its slot by ordered commanded membership after the kind filter, computed as production's U3
   does (layout node order); `glref` aligns to it; R6's mirror stays the legal positive, mirroring a whole fan, never
   moving a style into another line's slot.
@@ -233,7 +221,9 @@ lands red on the unstyled renderer, by name; `release:check` reads them red unti
 ## Red witnesses
 
 Pure gold suite (`tests/layout-budget-styles.test.ts`), each leaf red on a present-but-wrong implementation, never on a
-missing export: arc length against a 1e6-piece polyline and S5's tie (199.9999999868 against 200, the last dot); per-run
+missing export — S1–S8 at `wip/k3st-red` `53a5142` (8/8 red), S9–S12 at `7071826` (4 red, S1–S8 green: runs cut by both end
+planes on every chord piece, disks of radius w, the highlight group painted first, the |P| = 0 strike axis ignored);
+S9's apex-start run at `8c0a726` (its 2h end-cut rule: 42 points of ink lost at a curvature radius under h): arc length against a 1e6-piece polyline and S5's tie (199.9999999868 against 200, the last dot); per-run
 membership on S10's fold; per-disk inventory; the harmonic's sign under a half-period shift; lobe centroids under ±45°;
 the matched-frame compare under a residue. Controls: each refused on the Mac's qualification of record (`canvas`,
 `glref`, `glsheet`, `styles2d`, `glmsaa`).

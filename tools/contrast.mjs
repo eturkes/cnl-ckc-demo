@@ -88,6 +88,12 @@ const PAIRS = [
   { fg: '--graph-value', bg: '--surface-sunken', min: LARGE, where: 'attribute node on canvas' },
   { fg: '--graph-path', bg: '--surface-sunken', min: LARGE, where: 'the proof path on canvas' },
   { fg: '--graph-edge', bg: '--surface-sunken', min: LARGE, where: 'relation strokes on canvas' },
+  {
+    fg: '--graph-highlight',
+    bg: '--surface-sunken',
+    min: LARGE,
+    where: 'highlighted relation strokes on canvas',
+  },
   { fg: '--action', bg: '--surface-sunken', min: LARGE, where: 'the selected node on canvas' },
   {
     fg: '--graph-path',

@@ -149,6 +149,9 @@
   --graph-operator: #792d74;
   --graph-value: #342a36;
   --graph-edge: #78838f;
+  /* The clinical network's highlighted lines (k3st Y3): the text colour, so a highlight reads as a
+   * darker, thicker line and adds no hue beside the codebook's. */
+  --graph-highlight: #171b21;
   --graph-path: #b34a21;
 
   /* The clinical network's concept fills, one per codebook class that carries its own fill
@@ -200,6 +203,7 @@
   --graph-operator: #eb8ed0;
   --graph-value: #d4d1d7;
   --graph-edge: #5c6672;
+  --graph-highlight: #f2f4f7;
   --graph-path: #cf7552;
 
   --concept-condition: #d546ce;
