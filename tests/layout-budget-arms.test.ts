@@ -185,6 +185,23 @@ describe('g4d K1 arm registry', () => {
     );
   });
 
+  it("K1.11 (k3st 4a) glref's style controls run as a batch unit of their own per cell; --controls-only runs it alone", () => {
+    expect(harness).toMatch(
+      /if \(!flag\('--controls-only'\)\) await coreCell\(vp, theme\);\n {2}if \(campaignArm === 'glref' && !flag\('--scenes-only'\)\) await styleCell\(vp, theme\);/u,
+    );
+    expect(harness).toMatch(
+      /`fidelity style controls \$\{campaignArm\} \$\{cell\}`,\n {4}vp,\n {4}1,/u,
+    );
+    expect(harness).toMatch(
+      /\{ untimed: true \},\n {2}\);\n {2}const unit = b\.units\[0\];\n[^]*?part: 'style controls'/u,
+    );
+    expect(harness).toMatch(
+      /if \(unit\.controls\.length !== families\.length\) controlFailed = true;/u,
+    );
+    expect(harness).toMatch(/--controls-only runs glref's style controls alone/u);
+    expect(harness).toMatch(/controlsOnly: flag\('--controls-only'\),/u);
+  });
+
   it('K1.4 the harness names its timed arm through the registry, never a hard-coded Canvas default', () => {
     expect(harness).toMatch(/resolveArm\(value\('--arm'\) \?\? 'canvas'\)/u);
     expect(harness).not.toMatch(/arm = 'canvas'/u);

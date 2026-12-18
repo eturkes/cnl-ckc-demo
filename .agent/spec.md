@@ -752,7 +752,7 @@ variant alike.
   reads each piece on those arms; the whole scenes under styles (`kinds-pan`, `strike-*`, C5's `seq-*`, `*-lit-*`)
   and the matched clear (`clearVerdict`, a page per frame) grade on those arms; the other positives `glmsaa` (4× MSAA) and
   `styles2d` (Canvas 2D's CPU raster) grade the isolated roster alone (`raster-prims.ts`, one shared `styled-scene.ts`);
-  next in k3st: the controls (part 4). b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
+  k3st part 4a = the tier I controls planted on glref (`k3-plants.mjs`: the gold's plants, the families, the manifest read before any run; `glref-styles.ts` `STYLE_PLANTS`); next in k3st: part 4b, the whole-scene and state controls (`fold-cut`, `hl-*`, `kind-*`, `phase-*`), then 4c, the forced-2D row on `styles2d` + the native `setLineDash` diagnostic. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
   re-review; its build follows part 2's R5 code. Lane (d) passed on the Mac at k3e's bytes (`g4d.md` `## Lane (d) on the Mac`,
   `.agent/contracts/g4d-closure.json`, records `.scratch/g4d/mac-p2/`); `main`'s closure moved with k3st (`app.css`, grader) →
   the lane reruns at k3st's qualification of record. Step 4's pilot of record ran: `stop: investigate — a 91.0 ms freeze`
@@ -814,7 +814,7 @@ variant alike.
   `scientist` appraises first (e.g. the gap rescue over the strokes eroded by U2's 0.25 px), every K3 control still refused;
   red: today's grader refusing a synthetic 0.07 px seam under a 0.05 px-sag mesh; then the requalification + production C0
   rerun on the Mac and `.agent/contracts/g4d-closure.json` written from those runs.
-- [ ] cig2 gate defect: `pnpm ci:gate` rerun on a commit its kept `ci/<unit>` branch already holds pushes nothing, so
+- [x] c40dfc3 cig2 gate defect: `pnpm ci:gate` rerun on a commit its kept `ci/<unit>` branch already holds pushes nothing, so
   GitHub starts no run (k3st2c's rerun after a runner outage printed `Everything up-to-date`; stopped after 30 s, so its end —
   by the code, `no run listed` once the find window passes — was not observed).
   Fix: a push that would leave the branch where it stands deletes it first. Accept: a `tests/ci-gate.test.ts` case, seen

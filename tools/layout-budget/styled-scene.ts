@@ -4,14 +4,24 @@
 import type { NetworkCanvasView } from '../../src/network/canvas.ts';
 import { ANCHORS, METRICS } from '../../src/network/geometry.ts';
 import { expectLine } from './fidelity.mjs';
-import { HIGHLIGHT_WIDTH, type lineStyles, type P, type Prim, styledLine } from './glref-styles.ts';
+import {
+  HIGHLIGHT_WIDTH,
+  type lineStyles,
+  type P,
+  type Prim,
+  type StylePlant,
+  styledLineParts,
+} from './glref-styles.ts';
 
-/** One drawn line: its styled primitives, its head apart (glref's controls drop or withhold it), its tip. */
-export type StyledLine = { lit: boolean; prims: Prim[]; head: Prim | null; tip: P };
-/** Each line's primitives for one shape (ends, zoom, DPR, slot, kind, highlight), and the scene they belong to. */
+/**
+ * One drawn line: its styled primitives (shaft, then strike), its strike's primitives among them (a colour plant paints
+ * them apart), its head apart (glref's controls drop or withhold it), its tip.
+ */
+export type StyledLine = { lit: boolean; prims: Prim[]; strike: Prim[]; head: Prim | null; tip: P };
+/** Each line's parts for one shape (ends, zoom, DPR, slot, kind, highlight), and the scene they belong to. */
 export type StyledCache = {
   scene: unknown;
-  lines: Map<string, { key: string; at: P; prims: Prim[] }>;
+  lines: Map<string, { key: string; at: P; prims: Prim[]; strike: number }>;
 };
 export const styledCache = (): StyledCache => ({ scene: null, lines: new Map() });
 
@@ -36,7 +46,7 @@ const movedBy = (prims: readonly Prim[], dx: number, dy: number) =>
 /**
  * The view's lines and dots at the camera, device px (`ratio` = device px per CSS px; W × H the canvas): a line whose
  * hull, strike reach and head miss the canvas is left out. `reflect` and `dedup` are glref's planted faults (every bend
- * negated; an instance coinciding with an earlier one dropped).
+ * negated; an instance coinciding with an earlier one dropped); `plant` = one of glref-styles' `STYLE_PLANTS`.
  */
 export const styledScene = ({
   view,
@@ -48,6 +58,7 @@ export const styledScene = ({
   cache,
   reflect = false,
   dedup = false,
+  plant = null,
 }: {
   view: NetworkCanvasView;
   camera: { readonly zoom: number; readonly pan: P };
@@ -58,6 +69,7 @@ export const styledScene = ({
   cache: StyledCache;
   reflect?: boolean;
   dedup?: boolean;
+  plant?: StylePlant | null;
 }) => {
   const { scene } = view;
   const classOf = new Map(scene.network.concepts.map((n) => [n.id, n.class]));
@@ -172,28 +184,37 @@ export const styledScene = ({
     ]);
     let entry = cache.lines.get(l.id);
     if (entry?.key !== key) {
+      const parts = styledLineParts(
+        {
+          a,
+          b,
+          radius: radius(l.target),
+          bend,
+          kind: l.kind,
+          superseded: l.superseded,
+          highlighted: lit,
+        },
+        ratio,
+        METRICS.lineWidth,
+        plant,
+      );
       entry = {
         key,
         at: a,
-        prims: styledLine(
-          {
-            a,
-            b,
-            radius: radius(l.target),
-            bend,
-            kind: l.kind,
-            superseded: l.superseded,
-            highlighted: lit,
-          },
-          ratio,
-          METRICS.lineWidth,
-        ),
+        prims: [...parts.shaft, ...parts.strike, parts.head],
+        strike: parts.strike.length,
       };
       cache.lines.set(l.id, entry);
     }
     const prims = movedBy(entry.prims, (a.x - entry.at.x) * ratio, (a.y - entry.at.y) * ratio);
     const head = prims.pop() ?? null;
-    drawn.push({ lit, prims, head, tip: r6.tip });
+    drawn.push({
+      lit,
+      prims,
+      strike: prims.slice(prims.length - entry.strike),
+      head,
+      tip: r6.tip,
+    });
   }
   // Every fill the scene's classes name composites whether a dot carries it or not, and so does the
   // highlight group, so a frame's submission follows its instances alone (K3e's inventory).
@@ -218,15 +239,42 @@ export const styledScene = ({
   return { lines: drawn, dots, fills };
 };
 
-/** k3st order (`g4.md` `### Line styles`): the unhighlighted lines with their heads, the highlighted ones, then one group per dot fill. */
-export const paintGroups = (scene: ReturnType<typeof styledScene>, headless = false) => {
+/**
+ * k3st order (`g4.md` `### Line styles`): the unhighlighted lines with their heads, the highlighted ones, then one group per
+ * dot fill. A colour plant (`## Controls`) paints its pieces `nudge`d, 2 codes off the group's token: `hl-colour` the
+ * highlighted group; `head-colour` and `strike-colour` the heads or the strikes, each line group's own drawn after it.
+ */
+export const paintGroups = (
+  scene: ReturnType<typeof styledScene>,
+  headless = false,
+  plant: StylePlant | null = null,
+): { token: string; prims: Prim[]; nudge?: true }[] => {
+  const apart = plant === 'head-colour' || plant === 'strike-colour';
   const lineGroup = (lit: boolean): Prim[] =>
     scene.lines
       .filter((d) => d.lit === lit)
-      .flatMap((d) => (headless || d.head === null ? d.prims : [...d.prims, d.head]));
+      .flatMap((d) => {
+        const shaft =
+          plant === 'strike-colour' ? d.prims.filter((p) => !d.strike.includes(p)) : d.prims;
+        return headless || d.head === null || plant === 'head-colour' ? shaft : [...shaft, d.head];
+      });
+  const pieces = (lit: boolean): Prim[] =>
+    scene.lines
+      .filter((d) => d.lit === lit)
+      .flatMap((d) =>
+        plant === 'strike-colour' ? d.strike : headless || d.head === null ? [] : [d.head],
+      );
+  const line = (token: string, lit: boolean) => [
+    {
+      token,
+      prims: lineGroup(lit),
+      ...(plant === 'hl-colour' && lit ? { nudge: true as const } : {}),
+    },
+    ...(apart ? [{ token, prims: pieces(lit), nudge: true as const }] : []),
+  ];
   return [
-    { token: '--graph-edge', prims: lineGroup(false) },
-    { token: '--graph-highlight', prims: lineGroup(true) },
+    ...line('--graph-edge', false),
+    ...line('--graph-highlight', true),
     ...scene.fills.map((f) => ({ token: f, prims: scene.dots.get(f) ?? [] })),
   ];
 };

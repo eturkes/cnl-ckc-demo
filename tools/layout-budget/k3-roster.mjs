@@ -1,6 +1,8 @@
 // k3st tier I (`.agent/contracts/k3st.md` `## Grading` tier I + `## Cases`): the isolated roster — S3's cells packed
 // into synthetic scenes under a zoom-1 fit, each cell's styled gold, each piece's windows masked by cause, and the
 // per-piece metrics. Pure but `rosterCases`, which stages the scenes through the arm's own `show`.
+import { createHash } from 'node:crypto';
+
 import { METRICS, frameFull } from '../../src/network/geometry.ts';
 import { STYLED } from './arms.mjs';
 import {
@@ -815,14 +817,40 @@ export const readCell = (image, layout, cell, { dpr, camera, paint }) => {
 };
 
 /**
+ * The sha256 of a cell's crop (readCell's region), RGB alone.
+ *
+ * @param {Image} image @param {{ origin: Point }} cell @param {number} dpr
+ */
+const cellDigest = (image, cell, dpr) => {
+  const hash = createHash('sha256');
+  const x0 = Math.max(0, Math.floor(cell.origin.x * dpr - 2));
+  const y0 = Math.max(0, Math.floor(cell.origin.y * dpr - 2));
+  const x1 = Math.min(image.width, Math.ceil((cell.origin.x + CELL.width) * dpr + 3));
+  const y1 = Math.min(image.height, Math.ceil((cell.origin.y + CELL.height) * dpr + 3));
+  const row = new Uint8Array((x1 - x0) * 3);
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++)
+      for (let k = 0; k < 3; k++)
+        row[3 * (x - x0) + k] = image.rgba[4 * (y * image.width + x) + k] ?? 0;
+    hash.update(row);
+  }
+  return hash.digest('hex');
+};
+
+/**
  * Stage the roster through the arm's own \`show\` (and its \`highlight\` where the arm draws styles): per origin, each scene
  * shown, its lit lines highlighted, captured in device px, shown again for K3b's A/A, its camera read apart; then each
  * cell read. An arm outside \`STYLED\` is graded on nothing but repeatability: its cells read \`measured\`.
  *
+ * k3st `## Controls`: `only` (a control's cases) stages the scenes holding them alone, packed as the whole roster packs
+ * them, and reads those cells; each result carries its cell's crop digest, the landed delta a control compares with its
+ * clean case's.
+ *
  * @param {import('./k3.mjs').Harness} h
  * @param {readonly number[]} phases
+ * @param {ReadonlySet<string> | null} [only]
  */
-export const rosterCases = async (h, phases) => {
+export const rosterCases = async (h, phases, only = null) => {
   const { page, dpr } = h;
   const box = await page.evaluate(() => window.budget.hostBox());
   if (!Number.isInteger(box.x * dpr) || !Number.isInteger(box.y * dpr))
@@ -839,6 +867,7 @@ export const rosterCases = async (h, phases) => {
   const results = [];
   for (const phase of phases)
     for (const [k, s] of rosterScenes(canvas, dpr, phase).entries()) {
+      if (only !== null && !s.cells.some((c) => only.has(c.case.name))) continue;
       const fit = frameFull(s.scene.layout, canvas);
       if (
         fit.zoom !== 1 ||
@@ -890,6 +919,7 @@ export const rosterCases = async (h, phases) => {
         if (bytes.length !== image.rgba.length) integrity = Infinity;
       }
       for (const cell of s.cells) {
+        if (only !== null && !only.has(cell.case.name)) continue;
         const r = readCell(image, s.scene.layout, cell, {
           dpr,
           camera: s.camera,
@@ -917,6 +947,8 @@ export const rosterCases = async (h, phases) => {
           faults: styled ? [...path, ...r.faults] : path,
           measured: styled ? [] : r.faults,
           off: new Set(r.band.keys.keys()),
+          digest: cellDigest(image, cell, dpr),
+          canvas,
         });
       }
     }

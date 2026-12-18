@@ -123,6 +123,7 @@ import {
   subjects,
   views,
 } from './layout-budget/k3-scene.mjs';
+import { CONTROL_PHASES, controlManifest, styleControlsAt } from './layout-budget/k3-plants.mjs';
 import { ROSTER_PHASES, rosterCases } from './layout-budget/k3-roster.mjs';
 import { gestureWindows } from './layout-budget/windows.mjs';
 
@@ -333,6 +334,11 @@ if (
 if (rosterOnly && (flag('--scenes-only') || value('--views') !== undefined))
   fatal(
     `arm ${campaignArm} draws the isolated roster alone: --scenes-only and --views name no case of it`,
+  );
+// k3st (4a): the style controls are glref's alone, and the scenes cut runs none.
+if (flag('--controls-only') && (campaignArm !== 'glref' || flag('--scenes-only')))
+  fatal(
+    `--controls-only runs glref's style controls alone: ${campaignArm !== 'glref' ? `arm ${campaignArm} plants none` : '--scenes-only runs none'}`,
   );
 if (flag('--pilot') && campaignArm === 'cytoscape')
   fatal('--pilot times a renderer against the frozen Cytoscape adapter; --arm names that renderer');
@@ -2706,6 +2712,100 @@ const writeRecord = () => {
 };
 
 /**
+ * k3st `## Controls` tier I, a unit of its own per cell under the untimed guard: the clean roster cases the families name at
+ * both graded origins, the manifest read on the gold's CPU raster, then each style plant on its families' cases — every
+ * control graded beside the clean capture taken in this unit.
+ *
+ * @param {Viewport} vp @param {(typeof THEMES)[number]} theme
+ */
+const styleCell = async (vp, theme) => {
+  const cell = `${String(vp)} ${theme}${PARTIAL ? ' [development run]' : ''}`;
+  const gold = themeGold(theme);
+  const { dpr } = VIEWPORTS[vp];
+  const families = styleControlsAt(dpr);
+  const b = await batch(
+    `fidelity style controls ${campaignArm} ${cell}`,
+    vp,
+    1,
+    async (browser) => {
+      const cases = pageCases(browser, vp, theme, gold);
+      const all = new Set(families.flatMap((f) => f.cases));
+      const clean = await cases('glref', undefined, (h) => rosterCases(h, CONTROL_PHASES, all));
+      const at = clean.find((c) => c.canvas !== undefined)?.canvas;
+      if (at === undefined) throw new Error('k3st: the clean control cases read no canvas');
+      const manifest = controlManifest(
+        { ...at, dpr },
+        {
+          edge: gold('--graph-edge'),
+          highlight: gold('--graph-highlight'),
+          dot: gold('--concept-other'),
+          surface: gold('--surface-sunken'),
+        },
+      );
+      /** @type {{ fault: string, expect: string, roster: string[], landed: (c: object, clean: object) => boolean, manifest: string[], cases: Awaited<ReturnType<typeof rosterCases>> }[]} */
+      const controls = [];
+      for (const plant of new Set(manifest.map((m) => m.plant))) {
+        const families = manifest.filter((m) => m.plant === plant);
+        const names = new Set(families.flatMap((m) => m.cases.map((c) => c.name)));
+        const results = await cases('glref', plant, (h) => rosterCases(h, CONTROL_PHASES, names));
+        for (const m of families) {
+          const keys = [...new Set(m.cases.map((c) => `roster:${c.name}`))];
+          const graded = CONTROL_PHASES.filter((p) => !m.blind.includes(p));
+          controls.push({
+            fault: m.name,
+            expect: m.expect.source,
+            roster: keys.flatMap((n) => graded.map((p) => `${n}@${String(p)}`)),
+            landed: (c, clean) =>
+              /** @type {{ digest?: string }} */ (c).digest !==
+              /** @type {{ digest?: string }} */ (clean).digest,
+            manifest: m.vacuous,
+            cases: results.filter((r) => keys.includes(r.name) && graded.includes(r.phase)),
+          });
+        }
+      }
+
+      return {
+        clean: clean.map(({ band: _band, ...c }) => c),
+        manifest: manifest.map((m) => ({
+          name: m.name,
+          cases: m.cases,
+          vacuous: m.vacuous,
+          blind: m.blind,
+        })),
+        controls,
+      };
+    },
+    { untimed: true },
+  );
+  const unit = b.units[0];
+  if (unit === undefined || isRefused(unit)) {
+    log(`fidelity style controls ${campaignArm} ${cell}: refused — ${JSON.stringify(unit)}`);
+    controlFailed = true;
+    return;
+  }
+  fidelityRecord.push({ arm: campaignArm, viewport: vp, theme, part: 'style controls', ...unit });
+  for (const m of unit.manifest)
+    log(
+      `fidelity manifest ${cell} ${m.name}: ${m.cases.map((c) => `${c.name}@${String(c.phase)}${c.blind ? ' unmeasured (no graded pixel; blind on the gold)' : ` footprint ${String(c.footprint)} px, gold refusal ${c.fired[0] ?? 'none'}`}`).join('; ')}${m.vacuous.length === 0 ? '' : ` — VACUOUS: ${m.vacuous.join('; ')}`}`,
+    );
+  for (const control of unit.controls) {
+    const { graded, missed, vacuous, uncorroborated } = gradeControl(control, unit.clean);
+    log(
+      `fidelity control ${cell} ${control.fault}: ${String(graded.length - missed.length)}/${String(graded.length)} refused by /${control.expect}/ beyond the clean case${missed.length === 0 ? '' : ` — MISSED ${missed.map(({ c, fired }) => `${c.name}@${String(c.phase)} [${fired.slice(0, 4).join('; ') || 'nothing beyond the clean case'}]`).join(', ')}`}${vacuous.length === 0 ? '' : ` — VACUOUS: ${vacuous.join('; ')}`}${uncorroborated.length === 0 ? '' : ` — uncorroborated (reported; MAIN rules): ${uncorroborated.join(', ')}`}`,
+    );
+    if (missed.length > 0 || vacuous.length > 0) controlFailed = true;
+  }
+  // Every family bound at this canvas ran, one control each.
+  if (unit.controls.length !== families.length) controlFailed = true;
+};
+
+/** @param {Viewport} vp @param {(typeof THEMES)[number]} theme */
+const fidelityCell = async (vp, theme) => {
+  if (!flag('--controls-only')) await coreCell(vp, theme);
+  if (campaignArm === 'glref' && !flag('--scenes-only')) await styleCell(vp, theme);
+};
+
+/**
  * g4d K3 C0 (untimed), per canvas and theme: the arm's isolated primitives, fans and whole views of the
  * shipped asset, each graded against the harness's own expectation; then each planted fault of the arm's
  * campaign (`arm-faults.ts` under the Canvas reference, `arm-glref.ts` under the GL positive), which
@@ -2716,7 +2816,7 @@ const writeRecord = () => {
 const fidelity = async () => {
   if (PARTIAL)
     log(
-      'fidelity: development run (--scenes-only, --theme, --views or a --viewport cut): never a qualification',
+      'fidelity: development run (--scenes-only, --controls-only, --theme, --views or a --viewport cut): never a qualification',
     );
   for (const vp of viewports) for (const theme of THEMES) await fidelityCell(vp, theme);
 };
@@ -2726,6 +2826,7 @@ const themeCut = value('--theme');
 const viewCut = value('--views')?.split(',');
 const PARTIAL = fidelityPartial({
   scenesOnly: flag('--scenes-only'),
+  controlsOnly: flag('--controls-only'),
   theme: themeCut,
   views: viewCut,
   viewports: list('--viewport'),
@@ -2749,8 +2850,82 @@ const THEMES = /** @type {const} */ (['light', 'dark']).filter(
 );
 if (THEMES.length === 0) fatal(`--theme ${String(themeCut)} is no shipped theme (light, dark)`);
 
+/**
+ * One fidelity page factory: each call opens a page on `browser` at the cell's viewport and theme, recording its text calls,
+ * and runs `run` over the K3 harness it builds there.
+ *
+ * @param {import('playwright').Browser} browser @param {keyof typeof VIEWPORTS} vp @param {'light' | 'dark'} theme
+ * @param {(token: string) => number[]} gold
+ */
+const pageCases = (browser, vp, theme, gold) => {
+  /**
+   * @template T
+   * @param {import('./layout-budget/arms.mjs').Arm} arm
+   * @param {string | undefined} fault
+   * @param {(h: import('./layout-budget/k3.mjs').Harness) => Promise<T[]>} run
+   * @param {string} [sheet] glsheet's sheet placement (k3s)
+   * @returns {Promise<T[]>}
+   */
+  const cases = async (arm, fault, run, sheet) => {
+    const { context, page, cdp } = await newPage(
+      browser,
+      vp,
+      // Every fidelity page records its text calls (K3c): the reference's and a candidate's alike.
+      {
+        arm,
+        throttle: false,
+        theme,
+        record: true,
+        ...(fault === undefined ? {} : { fault }),
+        ...(sheet === undefined ? {} : { sheet }),
+      },
+    );
+    try {
+      await opened(page, cdp, vp);
+      /** @type {import('./layout-budget/k3.mjs').Harness} */
+      const h = {
+        page,
+        arm,
+        dpr: VIEWPORTS[vp].dpr,
+        show: async (scene) => {
+          const gen = await page.evaluate((s) => window.budget.showScene(s), scene);
+          await drawn(page, gen);
+          await sleep(100);
+        },
+        refuse: (message) => {
+          throw new Refusal(message);
+        },
+        integrity: arm === 'canvas',
+        gold,
+        drawn: (gen) => drawn(page, gen),
+        // K3d: one trusted touch step; the page logs the pointer events it delivers.
+        touch: async (type, points) => {
+          await cdp.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: points.map((p) => ({ x: p.x, y: p.y, id: p.id })),
+          });
+        },
+        save: (name, bytes, ext = 'png') => {
+          if (!flag('--shots')) return;
+          const dir = join(
+            out,
+            'fidelity',
+            `${String(vp)}-${theme}-${arm}${fault === undefined ? '' : `-${fault}`}${sheet === undefined ? '' : `-${sheet}`}`,
+          );
+          mkdirSync(dir, { recursive: true });
+          writeFileSync(join(dir, `${name}.${ext}`), bytes);
+        },
+      };
+      return await run(h);
+    } finally {
+      await context.close();
+    }
+  };
+  return cases;
+};
+
 /** @param {Viewport} vp @param {(typeof THEMES)[number]} theme */
-const fidelityCell = async (vp, theme) => {
+const coreCell = async (vp, theme) => {
   const cell = `${String(vp)} ${theme}${PARTIAL ? ' [development run]' : ''}`;
   const gold = themeGold(theme);
   const b = await batch(
@@ -2758,69 +2933,7 @@ const fidelityCell = async (vp, theme) => {
     vp,
     1,
     async (browser) => {
-      /**
-       * @template T
-       * @param {import('./layout-budget/arms.mjs').Arm} arm
-       * @param {string | undefined} fault
-       * @param {(h: import('./layout-budget/k3.mjs').Harness) => Promise<T[]>} run
-       * @param {string} [sheet] glsheet's sheet placement (k3s)
-       * @returns {Promise<T[]>}
-       */
-      const cases = async (arm, fault, run, sheet) => {
-        const { context, page, cdp } = await newPage(
-          browser,
-          vp,
-          // Every fidelity page records its text calls (K3c): the reference's and a candidate's alike.
-          {
-            arm,
-            throttle: false,
-            theme,
-            record: true,
-            ...(fault === undefined ? {} : { fault }),
-            ...(sheet === undefined ? {} : { sheet }),
-          },
-        );
-        try {
-          await opened(page, cdp, vp);
-          /** @type {import('./layout-budget/k3.mjs').Harness} */
-          const h = {
-            page,
-            arm,
-            dpr: VIEWPORTS[vp].dpr,
-            show: async (scene) => {
-              const gen = await page.evaluate((s) => window.budget.showScene(s), scene);
-              await drawn(page, gen);
-              await sleep(100);
-            },
-            refuse: (message) => {
-              throw new Refusal(message);
-            },
-            integrity: arm === 'canvas',
-            gold,
-            drawn: (gen) => drawn(page, gen),
-            // K3d: one trusted touch step; the page logs the pointer events it delivers.
-            touch: async (type, points) => {
-              await cdp.send('Input.dispatchTouchEvent', {
-                type,
-                touchPoints: points.map((p) => ({ x: p.x, y: p.y, id: p.id })),
-              });
-            },
-            save: (name, bytes, ext = 'png') => {
-              if (!flag('--shots')) return;
-              const dir = join(
-                out,
-                'fidelity',
-                `${String(vp)}-${theme}-${arm}${fault === undefined ? '' : `-${fault}`}${sheet === undefined ? '' : `-${sheet}`}`,
-              );
-              mkdirSync(dir, { recursive: true });
-              writeFileSync(join(dir, `${name}.${ext}`), bytes);
-            },
-          };
-          return await run(h);
-        } finally {
-          await context.close();
-        }
-      };
+      const cases = pageCases(browser, vp, theme, gold);
       /** @param {import('./layout-budget/k3.mjs').Harness} h @param {readonly number[]} phases */
       const primitives = async (h, phases) => {
         const results = [];
@@ -2947,7 +3060,7 @@ const fidelityCell = async (vp, theme) => {
         campaignArm === 'canvas' || rosterOnly
           ? []
           : await cases(campaignArm, undefined, inventories);
-      /** @type {{ fault: string, expect: string | null, roster: string[], landed?: (c: object, clean: object) => boolean, cases: { name: string, phase: number, faults: string[], marks: Map<string, number[]> }[] }[]} */
+      /** @type {{ fault: string, expect: string | null, roster: string[], landed?: (c: object, clean: object) => boolean, manifest?: string[], cases: { name: string, phase: number, faults: string[], marks: Map<string, number[]> }[] }[]} */
       const controls = [];
       // k3u part 5 (scientist-9 r3 R5): each control's roster — every case its table declares at this cell.
       /** @param {readonly string[]} names @param {readonly number[]} phases */
