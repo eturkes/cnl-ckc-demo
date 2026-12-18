@@ -5,7 +5,7 @@ import {
   dpr,
   idealShape,
   strokeEdges,
-  strokes,
+  meshStrokes,
   type StrokeArgs,
 } from './support/network-stroke-cases';
 import {
@@ -20,7 +20,7 @@ import { hull, type Point } from './support/network-stroke-polygons';
 import { holds } from './support/property';
 
 const eachMesh = (check: (shape: Float64Array, ratio: number) => void): void => {
-  holds(fc.property(strokes, dpr, (args, ratio) => check(idealShape(args), ratio)));
+  holds(fc.property(meshStrokes, dpr, (args, ratio) => check(idealShape(args), ratio)));
   for (const [args, ratio] of strokeEdges) check(idealShape(args), ratio);
 };
 
@@ -89,10 +89,18 @@ it('R7 U2 outer: every shaft triangle is inside the dilated ideal', () => {
   });
 });
 
-it('R8 U2 inner: the mesh covers the eroded ideal, including folded and empty shafts', () => {
-  eachMesh((shape, ratio) => {
-    expect(innerFault(shape, triangles(shape, ratio), ratio)).toBeUndefined();
-  });
+const gradeInner = (shape: Float64Array, ratio: number): void => {
+  expect(innerFault(shape, triangles(shape, ratio), ratio)).toBeUndefined();
+};
+
+it('R8 U2 inner: generated meshes cover the eroded ideal', () => {
+  holds(fc.property(meshStrokes, dpr, (args, ratio) => gradeInner(idealShape(args), ratio)));
+}, 20_000);
+
+it('R8 U2 inner: folded, retraced and empty shafts keep their contracted coverage', () => {
+  for (const [args, ratio] of strokeEdges) gradeInner(idealShape(args), ratio);
+  // Shrunk witness: overlapping shaft triangles share a seam near the end.
+  gradeInner(idealShape([0, 0, 0, Number.MIN_VALUE, 1, -5]), 1);
 });
 
 const straight: StrokeArgs = [1, 0, 25, 0, 4, 0];
@@ -104,7 +112,7 @@ const slab = (a: number, b: number) => {
   return [hull([p, q, r]), hull([q, r, s])];
 };
 
-it('R9 U1 caps refuses only a witnessed axial 0.35-device-px extension', () => {
+it('R9 U1 caps names an axial 0.35-device-px extension at either end', () => {
   const shape = idealShape(straight);
   expect(capFault(shape, triangles(shape, 3), 3)).toBeUndefined();
   expect(capFault(shape, slab(1, 21), 3)).toBeUndefined();

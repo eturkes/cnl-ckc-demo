@@ -40,6 +40,21 @@ export const strokes = fc
   .oneof(points, relative)
   .filter(([ax, ay, bx, by]) => ax !== bx || ay !== by);
 
+// Keep uniform screen distances separate from the adjacent-length strata. Unstratified
+// Float64 generation heavily favours exponent extremes (many almost-coincident pairs).
+const css = fc.integer({ min: -80000, max: 80000 }).map((n) => n / 16);
+export const meshStrokes = fc
+  .oneof(
+    { weight: 12, arbitrary: fc.tuple(css, css, css, css, rim, fc.constant(0)) },
+    { weight: 16, arbitrary: fc.tuple(css, css, css, css, rim, bent) },
+    {
+      weight: 3,
+      arbitrary: relative.map(([ax, ay, bx, by, r]): StrokeArgs => [ax, ay, bx, by, r, 0]),
+    },
+    { weight: 1, arbitrary: relative },
+  )
+  .filter(([ax, ay, bx, by]) => ax !== bx || ay !== by);
+
 // Every mesh predicate reads these too: extremes, a short backwards shaft, exact retrace,
 // strong curvature just off a retrace, both signs, full 32-line fan and noninteger DPR.
 export const strokeEdges: readonly (readonly [StrokeArgs, number])[] = [
@@ -47,6 +62,7 @@ export const strokeEdges: readonly (readonly [StrokeArgs, number])[] = [
   [[0, 0, 5, 0, 5, 0], 2.75],
   [[5000, -5000, -5000, 5000, 20, -15.5], 3],
   [[0, 0, 0, -20, 20, 15.5], 1.5],
+  [[0, 0, -3, 4, 5, -0.5], 2.75],
   [[4900, -4900, 4901.0625, -4900, 1, -15.5], 3],
   [[-12, -2, -12, -1.5, 1, 0.5], 2.25],
 ];

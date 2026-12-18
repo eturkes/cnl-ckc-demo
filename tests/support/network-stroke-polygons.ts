@@ -60,44 +60,134 @@ function* edges(points: readonly Point[]): Generator<readonly [Point, Point]> {
 const overlaps = (a: Convex, b: Convex): boolean =>
   a.minX <= b.maxX && b.minX <= a.maxX && a.minY <= b.maxY && b.minY <= a.maxY;
 
-// Only all-positive-area coverage matters: closed covers then also contain the limit points.
-// Shaft meshes may have collapsed triangles; the outer predicate handles those separately.
-function subtract(input: Convex, cover: Convex): Convex[] {
-  if (!overlaps(input, cover)) return [input];
-  let inside = input.points;
-  const rest: Convex[] = [];
-  for (const [a, b] of edges(cover.points)) {
-    const left: Point[] = [];
-    const right: Point[] = [];
-    for (const [p, q] of edges(inside)) {
-      const x = turn(a, b, p);
-      const y = turn(a, b, q);
-      if ((x < 0 && y > 0) || (x > 0 && y < 0)) {
-        // Compute the intersection from the endpoint nearer the cut to avoid rounding onto the far edge.
-        const cut = Math.abs(x) < Math.abs(y) ? mix(p, q, x / (x - y)) : mix(q, p, y / (y - x));
-        left.push(cut);
-        right.push(cut);
-      }
-      if (y <= 0) right.push(q);
-      if (y >= 0) left.push(q);
+type Segment = readonly [Point, Point];
+const fromLeft = ([a, b]: Segment): Segment => (a[0] <= b[0] ? [a, b] : [b, a]);
+const yAt = ([[x, y], [u, v]]: Segment, at: number): number => y + ((at - x) / (u - x)) * (v - y);
+
+function interval(segments: readonly Segment[], x: number): [number, number] | undefined {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const edge of segments) {
+    const [a, b] = edge;
+    if (a[0] <= x && x < b[0]) {
+      const y = yAt(edge, x);
+      lo = Math.min(y, lo);
+      hi = Math.max(y, hi);
     }
-    const outside = hull(right);
-    if (outside.points.length > 2) rest.push(outside);
-    inside = left;
-    if (inside.length < 3) break;
   }
-  return rest;
+  return lo === Infinity ? undefined : [lo, hi];
 }
 
-export function uncovered(target: Convex, covers: readonly Convex[]): Point | undefined {
-  let todo = [target];
-  for (const cover of covers) {
-    if (!overlaps(target, cover)) continue;
-    todo = todo.flatMap((piece) => subtract(piece, cover));
-    if (todo.length === 0) return undefined;
+// Between consecutive vertex/edge-crossing x values, all vertical interval endpoints are
+// affine and retain their order. A midpoint certifies the open slab; closed covers then
+// also contain its limit points. No area cutoff (a thin open slit still fails).
+function slabGap(target: Convex, covers: readonly Convex[]): Point | undefined {
+  const relevant = covers.filter((c) => overlaps(target, c));
+  if (relevant.some((c) => target.points.every((p) => contains(c, p)))) return undefined;
+  const centre = scale(target.points.reduce(add, [0, 0] as Point), 1 / target.points.length);
+  if (!relevant.some((c) => contains(c, centre))) return centre;
+  const cut = [...edges(target.points)].map(fromLeft);
+  const take = relevant.map((p) => [...edges(p.points)].map(fromLeft));
+  const all = [...cut, ...take.flat()];
+  const xs = new Set([target.minX, target.maxX]);
+  const addEvent = (x: number): void => {
+    if (x > target.minX && x < target.maxX) xs.add(x);
+  };
+  for (const [i, seg] of all.entries()) {
+    const [a, b] = seg;
+    addEvent(a[0]);
+    addEvent(b[0]);
+    if (a[0] === b[0]) continue;
+    const d = sub(b, a);
+    for (let j = 0; j < i; j++) {
+      const e = all[j];
+      if (e === undefined) continue;
+      const [u, v] = e;
+      const lo = Math.max(a[0], u[0]);
+      const hi = Math.min(b[0], v[0]);
+      if (lo >= hi) continue;
+      if (
+        Math.min(a[1], b[1]) > Math.max(u[1], v[1]) ||
+        Math.min(u[1], v[1]) > Math.max(a[1], b[1])
+      )
+        continue;
+      const m = cross(d, sub(v, u));
+      if (m === 0) continue;
+      const meet = a[0] + (cross(sub(u, a), sub(v, u)) / m) * d[0];
+      if (meet > lo && meet < hi) addEvent(meet);
+    }
   }
-  const gap = todo[0]?.points;
-  return gap === undefined ? undefined : scale(gap.reduce(add, [0, 0] as Point), 1 / gap.length);
+  const events = [...xs].sort((a, b) => a - b);
+  let last = target.minX;
+  for (const next of events) {
+    const x = last + (next - last) / 2;
+    last = next;
+    if (!(x < next)) continue;
+    const needed = interval(cut, x);
+    if (needed === undefined || needed[0] === needed[1]) continue;
+    const spans = take
+      .flatMap((part) => {
+        const span = interval(part, x);
+        return span === undefined ? [] : [span];
+      })
+      .sort(([a], [b]) => a - b);
+    let y = needed[0];
+    for (const [lo, hi] of spans) {
+      if (lo > y) return [x, (y + Math.min(lo, needed[1])) / 2];
+      y = Math.max(y, hi);
+      if (y >= needed[1]) break;
+    }
+    if (y < needed[1]) return [x, (y + needed[1]) / 2];
+  }
+  return undefined;
+}
+
+// Most of a folded strip's many triangles are redundant for one target. A passing
+// subset certifies coverage by the full union; a missed point asks for one more cover.
+export function uncovered(target: Convex, covers: readonly Convex[], depth = 0): Point | undefined {
+  const relevant = covers.filter((c) => overlaps(target, c));
+  if (relevant.some((c) => target.points.every((p) => contains(c, p)))) return undefined;
+  let gap = scale(target.points.reduce(add, [0, 0] as Point), 1 / target.points.length);
+  const picked = new Set<Convex>();
+  for (let i = 0; i < 8; i++) {
+    let best: Convex | undefined;
+    let far = -Infinity;
+    for (const c of relevant) {
+      if (picked.has(c) || !contains(c, gap)) continue;
+      let min = Infinity;
+      for (const [a, b] of edges(c.points)) min = Math.min(min, turn(a, b, gap) / norm(sub(b, a)));
+      if (min > far) {
+        far = min;
+        best = c;
+      }
+    }
+    if (best === undefined) return gap;
+    picked.add(best);
+    const next = slabGap(target, [...picked]);
+    if (next === undefined) return undefined;
+    gap = next;
+  }
+  if (depth === 20) return gap;
+  const axis = target.maxX - target.minX >= target.maxY - target.minY ? 0 : 1;
+  const mid = axis === 0 ? (target.minX + target.maxX) / 2 : (target.minY + target.maxY) / 2;
+  const halves: Point[][] = [[], []];
+  for (const [a, b] of edges(target.points)) {
+    const l = a[axis] - mid;
+    const r = b[axis] - mid;
+    if ((l < 0 && r > 0) || (l > 0 && r < 0)) {
+      const xy = mix(a, b, l / (l - r));
+      const q: Point = axis === 0 ? [mid, xy[1]] : [xy[0], mid];
+      halves[0]?.push(q);
+      halves[1]?.push(q);
+    }
+    if (r <= 0) halves[0]?.push(b);
+    if (r >= 0) halves[1]?.push(b);
+  }
+  for (const half of halves) {
+    const result = uncovered(hull(half), relevant, depth + 1);
+    if (result !== undefined) return result;
+  }
+  return undefined;
 }
 
 export function contains(poly: Convex, p: Point): boolean {
@@ -129,11 +219,12 @@ function hidden(a: Point, b: Point, poly: Convex): [number, number] | null {
 export function boundary(polys: readonly Convex[]): Convex[] {
   const result: Convex[] = [];
   for (const poly of polys) {
+    const neighbours = polys.filter((other) => poly !== other && overlaps(poly, other));
     for (const [a, b] of edges(poly.points)) {
       const span = hull([a, b]);
-      const cuts = polys
+      const cuts = neighbours
         .flatMap((other) => {
-          if (poly === other || !overlaps(span, other)) return [];
+          if (!overlaps(span, other)) return [];
           const interval = hidden(a, b, other);
           return interval === null ? [] : [interval];
         })
