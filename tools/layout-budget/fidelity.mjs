@@ -5,11 +5,12 @@
 export const SAMPLES = 8;
 
 /**
- * A synthetic scene the adapter can show (g4d K3's isolated primitives): bare concepts, recommendation
- * lines, no labels (each reveals past the maximum zoom), the two envelopes in agreement.
+ * A synthetic scene the adapter can show (g4d K3's isolated primitives): bare concepts, lines (a recommendation
+ * unless a third element names the kind and the strike, k3st), no labels (each reveals past the maximum zoom), the two
+ * envelopes in agreement.
  *
  * @param {readonly { id: string, x: number, y: number }[]} nodes
- * @param {readonly (readonly [string, string])[]} lines
+ * @param {readonly (readonly [string, string] | readonly [string, string, { kind: 'recommendation' | 'implementation' | 'supporting', superseded: boolean }])[]} lines
  */
 export const syntheticScene = (nodes, lines) => {
   const envelope = { synthetic: 'g4d-k3' };
@@ -19,13 +20,13 @@ export const syntheticScene = (nodes, lines) => {
       envelope,
       classes: [],
       concepts: nodes.map((n) => ({ id: n.id, label: n.id, class: null })),
-      lines: lines.map(([source, target], k) => ({
+      lines: lines.map(([source, target, style], k) => ({
         id: `l${String(k)}`,
         source,
         target,
         reading: 'r',
-        kind: /** @type {const} */ ('recommendation'),
-        superseded: false,
+        kind: style?.kind ?? /** @type {const} */ ('recommendation'),
+        superseded: style?.superseded ?? false,
         guarded: false,
         occurrences: [],
       })),

@@ -111,7 +111,8 @@ repo's deltas.
   `d653ca3` (the blind `webgl:check` lane: red on `5d2bc41` at `6392ef5`, red L13 on MAIN's adapter `9d0a5c2` at `d653ca3`, merged), `wip/g4d-closure-red` `4f0c75f` + `wip/g4d-closure-red2`
   `36a06f8` (lane (d)'s closure reds, cited by `d502376` + `e0292d3`), `wip/scr-red` `23b5397` (the reverted own-screen probe's red,
   cited by `487e8f9`), `wip/k3e-red` `cbe0fca` (k3e's reds, `.agent/contracts/k3e.md`), `wip/k3st-red` `53a5142` + `7071826` +
-  `d5a3f04` + `30451da` (k3st's pure gold, glref-styles and scene-gold reds, `.agent/contracts/k3st.md` `## Red witnesses`).
+  `d5a3f04` + `30451da` + `eef9221` + `ede565b` (k3st's pure gold, glref-styles, scene-gold and roster reds,
+  `.agent/contracts/k3st.md` `## Red witnesses`).
 - MAIN's units landed from branches, each cited by its landing commit: `wip/n1-palette`
   `c774baf`, `wip/n2-replay` `60a74c4`, `wip/n3-mutate-timeout` `2235854`, `wip/n4-artifacts`
   `49b1143`, `wip/n5-inventory` `ee0f5b2`, `wip/n9-comparison` `3cf1d13`, `wip/n11-copy-sweep`

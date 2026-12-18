@@ -111,6 +111,7 @@ import {
   subjects,
   views,
 } from './layout-budget/k3-scene.mjs';
+import { ROSTER_PHASES, rosterCases } from './layout-budget/k3-roster.mjs';
 import { gestureWindows } from './layout-budget/windows.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -2828,6 +2829,10 @@ const fidelityCell = async (vp, theme) => {
       const fanPositives = scenesOnly
         ? []
         : await cases(campaignArm, undefined, (h) => fans(h, allFans, [0, 0.5]));
+      // k3st tier I: the isolated roster, graded on the arms that draw the styles (`arms.mjs` `STYLED`).
+      const roster = scenesOnly
+        ? []
+        : await cases(campaignArm, undefined, (h) => rosterCases(h, ROSTER_PHASES));
       // Whole scenes: the reference label sheet per view first, then the arm at the same views.
       const sheets = await cases('faults', 'labels-only', async (h) => {
         const out = [];
@@ -2982,6 +2987,7 @@ const fidelityCell = async (vp, theme) => {
       return {
         positives,
         fanPositives,
+        roster: roster.map(({ band: _band, ...c }) => ({ ...c, bandWorst: _band.worst })),
         inventory,
         scenePositives: [...scenePositives, ...detached].map(({ image: _image, ...c }) => ({
           ...c,
@@ -3054,7 +3060,31 @@ const fidelityCell = async (vp, theme) => {
     log(
       `fidelity ${campaignArm} ${cell} ${c.name}: ${c.faults.length === 0 ? 'pass' : c.faults.join('; ')} (submitted vertices without, with, with its twin: ${c.counts.map(String).join(', ')})`,
     );
-  const pixelCases = [...unit.positives, ...unit.fanPositives, ...unit.scenePositives];
+  /** @param {Record<string, number | null>} w */
+  const worstOf = (w) =>
+    Object.entries(w)
+      .map(([k, v]) => `${k} ${v === null ? '-' : v.toFixed(3)}`)
+      .join(', ');
+  for (const c of unit.roster)
+    log(
+      `fidelity ${campaignArm} ${cell} ${c.name} phase ${String(c.phase)}${c.heldOut ? ' (held out)' : ''}: ${c.faults.length === 0 ? 'pass' : c.faults.slice(0, 6).join('; ')}${c.measured.length === 0 ? '' : ` [measured, ungraded: ${c.measured.slice(0, 4).join('; ')}]`} (fan ${c.option}; repeat ${String(c.repeat)}; camera off ${c.cameraOff.toExponential(1)}; band worst ${String(c.bandWorst)}; read ${Object.entries(
+        c.read,
+      )
+        .map(([k, v]) => `${String(v)} ${k}`)
+        .join(
+          ', ',
+        )}; worst ${worstOf(c.worst)}; ${String(c.pieces)} pieces, ${String(c.hidden.length)} predeclared hidden, ${String(c.unresolved.length)} unresolved${c.unresolved.length === 0 ? '' : ` [${c.unresolved.slice(0, 6).join(', ')}]`})`,
+    );
+  const rosterNote =
+    unit.roster.length === 0
+      ? ''
+      : `; roster: ${String(unit.roster.reduce((n, c) => n + c.pieces - c.hidden.length - c.unresolved.length, 0))} pieces measured, ${String(unit.roster.reduce((n, c) => n + c.hidden.length, 0))} predeclared hidden (each terminal piece under its head among them), ${String(unit.roster.reduce((n, c) => n + c.unresolved.length, 0))} unresolved (own strike or sibling)${unit.roster[0]?.styled === true ? '' : ', styles measured, ungraded'}`;
+  const pixelCases = [
+    ...unit.positives,
+    ...unit.fanPositives,
+    ...unit.roster,
+    ...unit.scenePositives,
+  ];
   /** Every graded case: the captures, then the inventory (no capture). @type {{ name: string, phase: number, faults: string[], off: ReadonlySet<number>, rest?: 'observed' | 'capped' }[]} */
   const cases = [...pixelCases, ...unit.inventory];
   const failed = cases.filter((c) => c.faults.length > 0);
@@ -3149,7 +3179,7 @@ const fidelityCell = async (vp, theme) => {
     {
       verdict,
       control: counts.control,
-      summary: c0Summary(cases, read),
+      summary: `${c0Summary(cases, read)}${rosterNote}`,
     },
     true,
   );
