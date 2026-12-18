@@ -87,9 +87,9 @@ Leads rematched by MAIN before ruling; the detail sections stay in the gitignore
 
 ## Unit order
 
-1. S6 step 1 on the Mac — a diagnosis, never graded: a minimal changing scene against a spike arm, input → mark and mark → Viz at
-   recognition and at the final update, 1× and 4× CPU. The same stall on the minimal scene means B2's 50 ms criterion cannot
-   pass there on any arm — a budget or host question for the user, asked beside R5's duration.
+1. S6 step 1 — a diagnosis, never graded: the recorded stalls split at the draw mark, across hosts (`## Step 1` below; the
+   minimal-scene run replaced by the cross-host split). Its outcome — the C2 display path cannot meet B2's stall bound — makes
+   B1–B4's host a user question, asked beside R5's duration; it blocks step 4, not steps 2–3.
 2. Grader unit: the production arm into the registry (`arms.mjs`), its fidelity topology and K3 roster for the unstyled route.
 3. g4d part 1: unstyled production geometry — the GL backend + the 2D backend + the lifecycle (R-P2, R-P6 1, 2, 4); `g4.md`
    `## Canvas adapter` amended; U1–U6; a `tester` blind lane; the SwiftShader smoke; `layout:check` on the forced 2D backend; the
@@ -99,6 +99,32 @@ Leads rematched by MAIN before ruling; the detail sections stay in the gitignore
    a requalification; B3/B4's split if R5's move exceeds B3.
 6. g4d part 2: R1–R5 on both backends; styled U7 (the g4c host, 1× CPU, the full zoom range); the capacity sentinel.
 7. g4c's B1–B4 on the shipped styled path, both profiles.
+
+## Step 1 — the shared stall (diagnosis, never graded; 12-18)
+
+Each B2 stall split at the draw mark of the frame it presents (`.scratch/g4d/stall-split2.mjs` over the kept traces + sidecars,
+planned bound blocks alone through each session's `run.json`, the spike tree's own `windows.mjs` + `trace.mjs`): input → mark
+= the first (or last) camera-changing input to the draw mark of the leg's first (or last) owned presented frame; mark →
+presented = that mark to its `Display::FrameDisplayed`. Same C2 runner (4× renderer-main CPU), same three arms, Chromium 153
+(`playwright`'s pinned build) on both hosts.
+
+| host, display | arm | legs | recognition | input → mark | mark → presented | final | input → mark | mark → presented | in-leg frames: mark → presented |
+|---|---|---|---|---|---|---|---|---|---|
+| M3, lid closed → virtual 1920 × 1080 display (c2m), ANGLE Metal — the C2 of record | gl2 | 60 | 63.8 (50.0–82.7) | 25.1 | 39.3 (35.4–50.2) | 58.4 (50.1–91.6) | 27.3 | 38.8 (21.9–57.8) | 40.3 (34.5–58.3) |
+| same | sigma | 60 | 63.8 (52.6–84.4) | 25.0 | 39.1 | 57.0 (47.3–91.4) | 26.8 | 24.5 (22.0–58.0) | 40.0 (37.0–58.2) |
+| same | gl2sheet | 60 | 62.3 (50.2–81.6) | 24.0 | 39.4 | 61.4 (49.1–85.5) | 25.7 | 39.4 (22.3–57.6) | 40.4 (35.7–58.2) |
+| ThinkPad panel, Intel HD 530 on X11 `:7` — c2r A3 dev session `exp-smoke2`, 2 planned blocks | gl2 | 4 | 16.4 (16.3–25.2) | 2.7 | 14.2 | 23.7 (23.4–32.0) | 8.7 | 14.8 | 14.8 (12.1–27.1) |
+| same | sigma | 4 | 25.0 (16.5–33.6) | 11.5 | 13.5 | 52.4 (22.9–56.7) | 15.4 | 30.3 (13.6–43.0) | 14.2 (10.8–47.9) |
+| same | gl2sheet | 4 | 16.4 (16.1–17.1) | 2.2 | 14.2 | 31.4 (23.4–32.0) | 16.6 | 14.5 | 14.5 (12.9–27.9) |
+
+Medians in ms (range). Over 50 ms at either end: Mac 60 of 60 legs on every arm; panel gl2 0 of 4, gl2sheet 0 of 4, sigma 2
+of 4 (at the final update). Reading, scoped: at recognition and inside the legs the arms read alike on each host; the
+Mac's virtual-display path adds about 40 ms (≈ 2.4 frames) from a draw mark to its presentation on every frame, and its input
+waits over one frame for its draw, where the panel presents within one frame — so the stall sits in that host + display path,
+not in a renderer, and on that path B2's 50 ms stall bound cannot pass for any arm. The panel's four legs an arm, from a
+development session, give no B2 verdict. sigma's final update reads apart on both hosts (Mac 24.5 vs ≈ 39 ms mark → presented;
+panel 30.3 vs ≈ 14.6), unexplained. Not run: the Mac on a physical display (lid open), the minimal-scene run and the 1× vs 4×
+split — the display split decides whether the finding covers the Mac or only its virtual display.
 
 ## Part 2 rows (MAIN's draft of 12-14, amended by the ruling above; they become `g4.md` rows at step 6)
 
