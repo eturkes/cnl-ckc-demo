@@ -1,11 +1,13 @@
 // k3st's styled gold (`.agent/contracts/k3st.md` `## Gold` + `## Grading`): pure, float64, device px throughout.
-import { alphaOf } from './fidelity.mjs';
+import { alphaOf, curve, cutAt } from './fidelity.mjs';
 
 /**
  * @typedef {{ x: number, y: number }} Point
  * @typedef {{ a: Point, c: Point | null, b: Point }} Path  a line's centreline P: straight (c = null) or quadratic
  * @typedef {{ width: number, height: number, rgba: ArrayLike<number> }} Image
  * @typedef {{ mass: number, x: number, y: number }} Moment  Σα and the α-weighted centroid
+ * @typedef {import('./fidelity.mjs').Primitive} Primitive
+ * @typedef {import('./fidelity.mjs').Group} Group
  */
 
 /** A run end or dot centre within TIE device px of the true |P| is a tie, inclusive (k3st Y1, S5). */
@@ -150,16 +152,17 @@ export const dotCentres = (p, dpr) => {
 
 /**
  * Y2: two butt-capped bars, length 8 CSS and width w CSS, centred on P(|P|/2), turned ±60° from the tangent there
- * (the source → target direction at |P| = 0).
+ * (at |P| = 0: `axis`, the source → target unit direction; without it such a path throws by name).
  *
- * @param {Path} p @param {number} w CSS @param {number} dpr
+ * @param {Path} p @param {number} w CSS @param {number} dpr @param {Point} [axis]
  * @returns {{ centre: Point, tangent: Point, bars: Point[][] }}
  */
-export const strikeBars = (p, w, dpr) => {
+export const strikeBars = (p, w, dpr, axis) => {
   const total = arcLength(p);
   const t = total === 0 ? 0 : atLength(p, total / 2);
   const centre = pointAt(p, t);
-  const tangent = total === 0 ? tangentAt({ a: p.a, c: null, b: p.b }, 0) : tangentAt(p, t);
+  const tangent =
+    total === 0 ? (axis ?? tangentAt({ a: p.a, c: null, b: p.b }, 0)) : tangentAt(p, t);
   const bars = [Math.PI / 3, -Math.PI / 3].map((turn) => {
     const ux = tangent.x * Math.cos(turn) - tangent.y * Math.sin(turn);
     const uy = tangent.x * Math.sin(turn) + tangent.y * Math.cos(turn);
@@ -254,6 +257,107 @@ export const feet = (p, q, t0 = 0, t1 = 1) => {
  */
 export const runContains = (p, run, h, q) =>
   feet(p, q, run.t0, run.t1).some((f) => f.d <= h + 1e-12);
+
+/** P's control point over [t0, t1] (its blossom): with B(t0) and B(t1) it spans that stretch of P. @param {Path & { c: Point }} p @param {number} t0 @param {number} t1 @returns {Point} */
+const blossom = (p, t0, t1) => {
+  const [u0, u1] = [1 - t0, 1 - t1];
+  const m = u0 * t1 + t0 * u1;
+  return {
+    x: u0 * u1 * p.a.x + m * p.c.x + t0 * t1 * p.b.x,
+    y: u0 * u1 * p.a.y + m * p.c.y + t0 * t1 * p.b.y,
+  };
+};
+
+/**
+ * k3st `## Gold`: a dash run as a band-rule primitive. Straight: its butt box. Curved: its own quadratic (P over
+ * [t0, t1], so `quadraticHolds` reads its ink exactly, as `runContains` does) held as `curve`'s chord pieces, each end's
+ * plane cutting only the pieces within 2h of arc of that end: a run that turns back past one of its own ends keeps that
+ * ink (S10), which a cut on every piece (`curve` alone = `fold-cut`'s defect) clips. Limit: a piece within 2h of an end
+ * whose own normals cross that end's plane (curvature radius under h there) loses that ink.
+ *
+ * @param {Path} p @param {{ t0: number, t1: number }} run @param {number} h @returns {Primitive}
+ */
+export const runPrimitive = (p, { t0, t1 }, h) => {
+  const a = pointAt(p, t0);
+  const b = pointAt(p, t1);
+  if (p.c === null) return { kind: 'stroke', a, b, h };
+  const c = blossom(/** @type {Path & { c: Point }} */ (p), t0, t1);
+  const whole = curve(a, c, b, h);
+  if (whole.kind !== 'curve') return whole;
+  const start = cutAt(a, c, b);
+  const end = cutAt(b, c, a);
+  const lengths = whole.pieces.map((q) => Math.hypot(q.b.x - q.a.x, q.b.y - q.a.y));
+  const total = lengths.reduce((sum, l) => sum + l, 0);
+  let before = 0;
+  return {
+    ...whole,
+    pieces: whole.pieces.map((q, k) => {
+      const from = before;
+      before += lengths[k] ?? 0;
+      return {
+        ...q,
+        cuts: [
+          ...(start !== null && from < 2 * h ? [start] : []),
+          ...(end !== null && total - before < 2 * h ? [end] : []),
+        ],
+      };
+    }),
+  };
+};
+
+/**
+ * k3st `## Gold`: one line's styled primitives, device px, which replace its one stroke in its paint group — Y1's shaft
+ * by kind, Y2's two bars when superseded, the 7 × 6 head as R6 places it.
+ *
+ * @param {{ stroke: Primitive, head: Primitive }} line  `expectLine`'s, at the line's own width (Y3: 2.5 CSS highlighted)
+ * @param {{ kind: string, superseded: boolean, dpr: number, axis: Point }} style  `axis` = the source → target unit
+ *   direction, Y2's strike axis at |P| = 0
+ * @returns {Primitive[]}
+ */
+export const styledPrimitives = (line, { kind, superseded, dpr, axis }) => {
+  const { stroke } = line;
+  if (stroke.kind !== 'stroke' && stroke.kind !== 'curve')
+    throw new TypeError(`a line's shaft is a stroke or a curve, not a ${stroke.kind}`);
+  /** @type {Path} */
+  const p = { a: stroke.a, c: stroke.kind === 'curve' ? stroke.c : null, b: stroke.b };
+  const { h } = stroke;
+  /** @type {Primitive[]} */
+  let shaft;
+  if (kind === 'recommendation') shaft = [stroke];
+  else if (kind === 'implementation')
+    shaft = dashRuns(p, dpr).map((run) => runPrimitive(p, run, h));
+  else if (kind === 'supporting')
+    shaft = dotCentres(p, dpr).map(
+      (d) => /** @type {Primitive} */ ({ kind: 'disk', c: d.c, r: h }),
+    );
+  else throw new RangeError(`unknown line kind ${kind}`);
+  /** @type {Primitive[]} */
+  const strike = superseded
+    ? strikeBars(p, (2 * h) / dpr, dpr, axis).bars.map((q) => ({ kind: 'polygon', p: q }))
+    : [];
+  return [...shaft, ...strike, line.head];
+};
+
+/**
+ * k3st `## Gold` order: the unhighlighted lines' styled primitives as one `edge` group, the highlighted lines' as one
+ * `highlight` group painted after it (Y3); the caller appends the dot groups.
+ *
+ * @param {readonly { prims: readonly Primitive[], highlighted: boolean }[]} lines
+ * @param {{ edge: readonly number[], highlight: readonly number[] }} colours
+ * @returns {Group[]}
+ */
+export const lineGroups = (lines, { edge, highlight }) => [
+  {
+    name: 'edge',
+    colour: edge,
+    prims: lines.filter((l) => !l.highlighted).flatMap((l) => [...l.prims]),
+  },
+  {
+    name: 'highlight',
+    colour: highlight,
+    prims: lines.filter((l) => l.highlighted).flatMap((l) => [...l.prims]),
+  },
+];
 
 /** A pixel's α at image index i. @param {Image} image @param {number} i @param {readonly number[]} fg @param {readonly number[]} bg */
 const alphaAt = (image, i, fg, bg) =>

@@ -10,10 +10,15 @@ import {
   lobes,
   matchedFrames,
   pointAt,
+  dashRuns,
+  lineGroups,
   runContains,
+  runPrimitive,
   strikeBars,
+  styledPrimitives,
   tangentAt,
 } from '../tools/layout-budget/styles.mjs';
+import { expectLine, sdf, solidsOf } from '../tools/layout-budget/fidelity.mjs';
 
 type Point = { x: number; y: number };
 type Path = { a: Point; c: Point | null; b: Point };
@@ -228,5 +233,207 @@ describe('k3st styled gold (pure)', () => {
       true,
       { equal: false, diff: 100, first: 9000 },
     ]);
+  });
+  /** Whether `inside` flips within `r` device px of (x, y) in any of 8 directions: a point that close to a contour decides nothing. */
+  const nearContour = (
+    inside: (x: number, y: number) => boolean,
+    x: number,
+    y: number,
+    r = 0.03,
+  ) => {
+    const here = inside(x, y);
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4;
+      if (inside(x + r * Math.cos(a), y + r * Math.sin(a)) !== here) return true;
+    }
+    return false;
+  };
+  /** Points of a lattice over [x0, x1] × [y0, y1] where `gold` and `oracle` disagree away from the oracle's contour. */
+  const disagreements = (
+    box: { x0: number; x1: number; y0: number; y1: number },
+    step: number,
+    gold: (x: number, y: number) => boolean,
+    oracle: (x: number, y: number) => boolean,
+  ) => {
+    const out: Point[] = [];
+    for (let y = box.y0; y <= box.y1; y += step)
+      for (let x = box.x0; x <= box.x1; x += step)
+        if (gold(x, y) !== oracle(x, y) && !nearContour(oracle, x, y)) out.push({ x, y });
+    return out;
+  };
+
+  it('S9 a dash run reads the ink runContains reads, a fold behind its own start plane included', () => {
+    const hairpin: Path = { a: { x: 0, y: 0 }, c: { x: 200, y: 10 }, b: { x: 0, y: 20 } };
+    const gentle: Path = {
+      a: { x: 12.3, y: 40.6 },
+      c: { x: 90.1, y: 8.2 },
+      b: { x: 171.7, y: 37.9 },
+    };
+    const straight: Path = { a: { x: 5.2, y: 7.9 }, c: null, b: { x: 120.4, y: 52.3 } };
+    const cases = [
+      { p: hairpin, runs: [{ t0: 0.4, t1: 0.75 }], h: 2.25 },
+      { p: gentle, runs: dashRuns(gentle, 3), h: 2.25 },
+      { p: gentle, runs: dashRuns(gentle, 2), h: 2.5 },
+      { p: straight, runs: dashRuns(straight, 2), h: 1.5 },
+    ];
+    let behind = 0;
+    const bad: string[] = [];
+    for (const [i, { p, runs, h }] of cases.entries())
+      for (const run of runs) {
+        const prim = runPrimitive(p, run, h);
+        const xs = [run.t0, run.t1, (run.t0 + run.t1) / 2].map((t) => pointAt(p, t));
+        const pad = h + 1.5;
+        const box =
+          p.c === null || i > 0
+            ? {
+                x0: Math.min(...xs.map((q) => q.x)) - pad,
+                x1: Math.max(...xs.map((q) => q.x)) + pad,
+                y0: Math.min(...xs.map((q) => q.y)) - pad,
+                y1: Math.max(...xs.map((q) => q.y)) + pad,
+              }
+            : { x0: 20, x1: 104, y0: -4, y1: 24 };
+        const [start, u0] = [pointAt(p, run.t0), tangentAt(p, run.t0)];
+        const oracle = (x: number, y: number) => runContains(p, run, h, { x, y });
+        if (i === 0)
+          for (let y = box.y0; y <= box.y1; y += 0.25)
+            for (let x = box.x0; x <= box.x1; x += 0.25)
+              if (oracle(x, y) && (x - start.x) * u0.x + (y - start.y) * u0.y < -1) behind += 1;
+        const off = disagreements(box, 0.21, (x, y) => sdf(prim, x, y) <= 0, oracle);
+        if (off.length > 0)
+          bad.push(
+            `case ${String(i)} run [${run.t0.toFixed(4)}, ${run.t1.toFixed(4)}]: ${String(off.length)} points, first (${off[0]?.x.toFixed(2) ?? ''}, ${off[0]?.y.toFixed(2) ?? ''})`,
+          );
+      }
+    // The fold is real: the hairpin run holds ink more than 1 px behind its own start plane.
+    expect(behind).toBeGreaterThan(100);
+    expect(bad).toEqual([]);
+  });
+
+  /** An oblique straight line at DPR 2 (|P| = 100.37 device px), its oracle written from Y1–Y2 alone. */
+  const oblique = (kind: string, superseded: boolean) => {
+    const dpr = 2;
+    const th = 0.3;
+    const u = { x: Math.cos(th), y: Math.sin(th) };
+    const a = { x: 10.15, y: 15.35 };
+    const L = 100.37 / dpr;
+    const rim = 5 + 1;
+    const b = { x: a.x + u.x * (L + rim), y: a.y + u.y * (L + rim) };
+    const line = expectLine({ a, b, radius: 5, bend: 0, dpr, lineWidth: 1.5 });
+    const prims = styledPrimitives(line, { kind, superseded, dpr, axis: u });
+    const A = { x: a.x * dpr, y: a.y * dpr };
+    const Ld = L * dpr;
+    const h = 1.5;
+    const along = (x: number, y: number) => (x - A.x) * u.x + (y - A.y) * u.y;
+    const across = (x: number, y: number) => -(x - A.x) * u.y + (y - A.y) * u.x;
+    const head = line.head.kind === 'polygon' ? line.head.p : [];
+    const shaft = (x: number, y: number) => {
+      const [s, n] = [along(x, y), across(x, y)];
+      if (kind === 'recommendation') return s >= 0 && s <= Ld && Math.abs(n) <= h;
+      if (kind === 'implementation')
+        return s >= 0 && s <= Ld && Math.abs(n) <= h && s - 20 * Math.floor(s / 20) <= 12;
+      for (let k = 0; 8 * k <= Ld; k++)
+        if (Math.hypot(x - A.x - 8 * k * u.x, y - A.y - 8 * k * u.y) <= h) return true;
+      return false;
+    };
+    const bar = (x: number, y: number, turn: number) => {
+      const v = { x: Math.cos(th + turn), y: Math.sin(th + turn) };
+      const c = { x: A.x + (Ld / 2) * u.x, y: A.y + (Ld / 2) * u.y };
+      const [s, n] = [(x - c.x) * v.x + (y - c.y) * v.y, -(x - c.x) * v.y + (y - c.y) * v.x];
+      return Math.abs(s) <= 8 && Math.abs(n) <= h;
+    };
+    const oracle = (x: number, y: number) =>
+      shaft(x, y) ||
+      inPolygon(head, x, y) ||
+      (superseded && (bar(x, y, Math.PI / 3) || bar(x, y, -Math.PI / 3)));
+    const gold = (x: number, y: number) => prims.some((p) => sdf(p, x, y) <= 0);
+    return { prims, oracle, gold, box: { x0: 12, x1: 132, y0: 22, y1: 72 } };
+  };
+
+  it('S10 each kind draws its Y1 shaft, a superseded line its Y2 strike, and every line its head', () => {
+    const bad: string[] = [];
+    for (const kind of ['recommendation', 'implementation', 'supporting'])
+      for (const superseded of [false, true]) {
+        const { oracle, gold, box } = oblique(kind, superseded);
+        const off = disagreements(box, 0.19, gold, oracle);
+        if (off.length > 0)
+          bad.push(
+            `${kind}${superseded ? ' superseded' : ''}: ${String(off.length)} points, first (${off[0]?.x.toFixed(2) ?? ''}, ${off[0]?.y.toFixed(2) ?? ''})`,
+          );
+      }
+    expect(bad).toEqual([]);
+    expect(() => oblique('rule', false)).toThrow(/unknown line kind rule/);
+  });
+
+  it('S11 highlighted lines paint in their own group above the others', () => {
+    const dpr = 3;
+    const across = expectLine({
+      a: { x: 4, y: 20 },
+      b: { x: 60, y: 20 },
+      radius: 3,
+      bend: 0,
+      dpr,
+      lineWidth: 1.5,
+    });
+    const down = expectLine({
+      a: { x: 30, y: 2 },
+      b: { x: 30, y: 50 },
+      radius: 3,
+      bend: 0,
+      dpr,
+      lineWidth: 2.5,
+    });
+    const style = { kind: 'recommendation', superseded: false, dpr, axis: { x: 1, y: 0 } };
+    const edge = [120, 131, 143];
+    const highlight = [23, 27, 33];
+    const groups = lineGroups(
+      [
+        { prims: styledPrimitives(down, style), highlighted: true },
+        { prims: styledPrimitives(across, style), highlighted: false },
+      ],
+      { edge, highlight },
+    );
+    const solids = solidsOf(192, 156, { x: 0, y: 0 }, groups);
+    const at = (x: number, y: number) => groups[(solids[y * 192 + x] ?? 0) - 1];
+    // device px: the crossing at (90, 60), the ordinary line alone at x = 36, the highlight alone at y = 120
+    expect(at(89, 59)?.name).toBe('highlight');
+    expect(at(89, 59)?.colour).toEqual(highlight);
+    expect(at(36, 59)?.name).toBe('edge');
+    expect(at(89, 120)?.name).toBe('highlight');
+  });
+
+  it('S12 a strike at |P| = 0 turns from the given source → target axis; without one it throws by name', () => {
+    const dpr = 2;
+    const axis = { x: 0.6, y: 0.8 };
+    const line = expectLine({
+      a: { x: 10, y: 10 },
+      b: { x: 13.6, y: 14.8 },
+      radius: 5,
+      bend: 0,
+      dpr,
+      lineWidth: 1.5,
+    });
+    const prims = styledPrimitives(line, { kind: 'recommendation', superseded: true, dpr, axis });
+    const bars = prims.filter((p) => p.kind === 'polygon').slice(0, 2);
+    const turns = bars.map((p) => {
+      const [q0, q1] =
+        p.kind === 'polygon'
+          ? [p.p[0] as Point, p.p[1] as Point]
+          : [
+              { x: 0, y: 0 },
+              { x: 0, y: 0 },
+            ];
+      const along = Math.atan2(q1.y - q0.y, q1.x - q0.x) - Math.atan2(axis.y, axis.x);
+      return Math.round((Math.atan2(Math.sin(along), Math.cos(along)) * 180) / Math.PI);
+    });
+    expect(turns.sort((x, y) => x - y)).toEqual([-60, 60]);
+    expect(
+      Math.hypot(
+        bars[0]?.kind === 'polygon' ? (bars[0].p[1] as Point).x - (bars[0].p[0] as Point).x : 0,
+        bars[0]?.kind === 'polygon' ? (bars[0].p[1] as Point).y - (bars[0].p[0] as Point).y : 0,
+      ),
+    ).toBeCloseTo(16, 9);
+    expect(() => strikeBars({ a: { x: 3, y: 3 }, c: null, b: { x: 3, y: 3 } }, 1.5, dpr)).toThrow(
+      /no length and no direction/,
+    );
   });
 });
