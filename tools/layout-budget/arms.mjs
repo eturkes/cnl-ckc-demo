@@ -2,8 +2,11 @@
 // here: an unknown name refuses, never falls back to a default renderer, so a misnamed spike can never
 // be timed as another arm. A new arm = a name here + its loader in `page.ts` `LOADERS`.
 
-/** Timed renderers: the shipped Canvas 2D adapter and the frozen Cytoscape adapter (g4c's pilot). */
-export const RENDERERS = /** @type {const} */ (['canvas', 'cytoscape']);
+/**
+ * Timed renderers: the shipped adapter on its forced Canvas 2D route (`canvas`), the frozen Cytoscape
+ * adapter (g4c's pilot) and the shipped adapter on its default WebGL route (`webgl`, g4d part 1).
+ */
+export const RENDERERS = /** @type {const} */ (['canvas', 'cytoscape', 'webgl']);
 /**
  * Every arm the page can load: the renderers plus four untimed fixtures — the two-layer page (g4i W3),
  * the Canvas 2D renderer with one planted defect (g4d K3's controls, `arm-faults.ts`), an independent
@@ -18,13 +21,15 @@ export const ARMS = /** @type {const} */ ([...RENDERERS, 'fixture2', 'faults', '
  * k3s (scientist-11 A1): the layer set each arm the fidelity check grades must show, read off the host's census
  * at every settled view and response frame (`k3-labels.mjs` `topologyFaults`): the Canvas 2D renderer and its
  * planted copy draw one 2D canvas, the reference GL rasterizer a WebGL geometry canvas under a 2D label canvas,
- * its one-surface form one WebGL canvas holding both. An arm absent here is no fidelity arm.
+ * its one-surface form one WebGL canvas holding both, the shipped adapter's WebGL route two layers. An arm absent
+ * here is no fidelity arm.
  */
 export const FIDELITY_TOPOLOGY = /** @type {const} */ ({
   canvas: 'single-2d',
   faults: 'single-2d',
   glref: 'two-layer',
   glsheet: 'one-surface',
+  webgl: 'two-layer',
 });
 
 /**

@@ -85,7 +85,8 @@ these land with g2.
   answer; it loads its asset itself, lazily.
 - `src/network/canvas.ts` is the network's renderer, its own Canvas 2D drawing (g4b; Cytoscape
   enters the page only through `src/network/focus.ts`'s headless fcose, for a trace's view); it
-  exports `mountNetworkCanvas(container: HTMLElement, onSelect: (conceptId: string) => void)`
+  exports `mountNetworkCanvas(container: HTMLElement, onSelect: (conceptId: string) => void, options?: {
+  geometry?: 'auto' | '2d' })` (`'2d'` forces the Canvas 2D route; g4d part 1)
   returning `{ show(view: unknown): void; zoomTo(zoom: number, at?: { x: number; y: number }):
   void; camera(): { zoom; pan; minZoom; maxZoom }; destroy(): void }` — DOM tests mock the module
   whole (a mock adds `zoomTo` and `camera` where the page calls them), may call the captured

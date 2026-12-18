@@ -37,6 +37,15 @@ export interface NetworkCamera {
   readonly maxZoom: number;
 }
 
+/**
+ * `geometry`: `'auto'` (default) draws the geometry with WebGL2 where admitted, `'2d'` forces the
+ * Canvas 2D route — the g4b frame, which `layout:check` and K3's 2D reference grade (`.agent/contracts/g4.md`
+ * `### Geometry backends`). Until g4d part 1 lands both draw the Canvas 2D frame.
+ */
+export interface NetworkCanvasOptions {
+  readonly geometry?: 'auto' | '2d';
+}
+
 export interface NetworkCanvas {
   show(view: NetworkCanvasView): void;
   /** Zoom about a canvas point (default: its centre), clamped to the view's limits. */
@@ -239,6 +248,7 @@ const stateOf = (view: NetworkCanvasView, model: Model): State => {
 export const mountNetworkCanvas = (
   container: HTMLElement,
   onSelect: (conceptId: string) => void,
+  _options: NetworkCanvasOptions = {},
 ): NetworkCanvas => {
   const element = document.createElement('canvas');
   element.style.display = 'block';

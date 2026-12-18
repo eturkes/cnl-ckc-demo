@@ -420,7 +420,7 @@ export const mountFault =
         : context;
     } as typeof original;
     try {
-      return mountNetworkCanvas(container, onSelect);
+      return mountNetworkCanvas(container, onSelect, { geometry: '2d' });
     } finally {
       HTMLCanvasElement.prototype.getContext = original;
     }

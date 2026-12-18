@@ -396,6 +396,30 @@ describe('g4i W4 premises', () => {
     expect(premises()).toEqual([unmet]);
   });
 
+  it('g4dg a graph canvas fallen back to Canvas 2D breaks the premise; the forced route keeps it', () => {
+    mount(['labels']);
+    const canvas = document.querySelector('#canvas canvas') as HTMLCanvasElement;
+    canvas.dataset['geometry'] = '2d';
+    canvas.dataset['geometryReason'] = 'forced';
+    expect(premises()).toEqual([]);
+    for (const reason of ['no-webgl2', 'lost', 'restore-timeout']) {
+      canvas.dataset['geometryReason'] = reason;
+      expect(premises()).toEqual([`the network fell back to Canvas 2D (${reason})`]);
+    }
+    delete canvas.dataset['geometryReason'];
+    expect(premises()).toEqual(['the network fell back to Canvas 2D (no reason)']);
+  });
+
+  it('g4dg a two-layer host whose label canvas draws the GL route meets the premise', () => {
+    mount(['geometry', 'labels']);
+    const labels = [...document.querySelectorAll('#canvas canvas')][1] as HTMLCanvasElement;
+    labels.dataset['geometry'] = 'gl';
+    expect(premises()).toEqual([]);
+    labels.dataset['geometry'] = '2d';
+    labels.dataset['geometryReason'] = 'lost';
+    expect(premises()).toEqual(['the network fell back to Canvas 2D (lost)']);
+  });
+
   it('W4 an offscreen transfer anywhere breaks the premise', () => {
     mount(['geometry', 'labels']);
     document.createElement('canvas').transferControlToOffscreen();

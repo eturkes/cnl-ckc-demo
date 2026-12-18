@@ -137,6 +137,13 @@ export const P1 = () => {
       if (layer === 'geometry' && attributes?.preserveDrawingBuffer === true)
         unmet.push('the geometry canvas preserves its drawing buffer');
     }
+    // g4dg: the shipped adapter's witness — a run times or grades the route it names, never a silent fallback;
+    // its forced Canvas 2D route (the 2D reference arms) keeps the premise.
+    for (const canvas of new Set(graph.map((c) => c.canvas))) {
+      const reason = canvas.dataset['geometryReason'];
+      if (canvas.dataset['geometry'] === '2d' && reason !== 'forced')
+        unmet.push(`the network fell back to Canvas 2D (${reason ?? 'no reason'})`);
+    }
     const geometry = graph.filter((c) => c.layer === 'geometry').map((c) => c.canvas);
     const labels = graph.filter((c) => c.layer === 'labels').map((c) => c.canvas);
     if (geometry.length > 0) {

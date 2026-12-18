@@ -55,6 +55,7 @@ describe('g4d K1 arm chunks', () => {
       faults: 'single-2d',
       glref: 'two-layer',
       glsheet: 'one-surface',
+      webgl: 'two-layer',
     });
   });
 
@@ -149,6 +150,27 @@ describe('g4d K1 arm registry', () => {
     expect(harness).toMatch(/resolveArm\(value\('--arm'\) \?\? 'canvas'\)/u);
     expect(harness).not.toMatch(/arm = 'canvas'/u);
     expect(harness).not.toMatch(/\['canvas', 'cytoscape'\]/u);
-    expect(RENDERERS).toEqual(['canvas', 'cytoscape']);
+    expect(RENDERERS).toEqual(['canvas', 'cytoscape', 'webgl']);
+  });
+
+  it('K1.9 (g4dg) the 2D reference arms and layout:check force the Canvas 2D route; webgl takes the default', () => {
+    const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+    const count = (text: string, needle: string) => text.split(needle).length - 1;
+    // Every mount these files make passes the forced route as its last argument.
+    for (const [path, mounts] of [
+      ['../tools/layout-budget/arm-canvas.ts', 1],
+      ['../tools/layout-budget/arm-faults.ts', 1],
+      ['../tools/layout-probe/probe.ts', 2],
+    ] as const) {
+      const text = source(path);
+      expect(count(text, 'mountNetworkCanvas(')).toBe(mounts);
+      expect(
+        count(text, "onSelect, { geometry: '2d' })") +
+          count(text, "selected.push(id), { geometry: '2d' })"),
+      ).toBe(mounts);
+    }
+    expect(source('../tools/layout-budget/arm-webgl.ts')).toMatch(
+      /^export \{ mountNetworkCanvas as mount, NETWORK_FONT \} from '\.\.\/\.\.\/src\/network\/canvas\.ts';$/mu,
+    );
   });
 });

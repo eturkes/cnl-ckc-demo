@@ -729,7 +729,9 @@ variant alike.
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
   `pnpm ci:gate <unit>` decides a unit. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: the ruling's
   step 1 split the stall across hosts (`g4d-ruling.md` `## Step 1`): the Mac's virtual-display path cannot meet B2's 50 ms
-  stall bound; scientist-19 appraises it, then one user question — B1–B4's host + R5's duration. THEN: the g4d row's steps 2–7 (before step 4's pilot, the queue row `The Cytoscape
+  stall bound; scientist-19 appraises it, then one user question — B1–B4's host + R5's duration. Beside it: g4dg (step 2),
+  then part 1's contract (`g4.md` `### Geometry backends`, consultant-31 + the advisor) → a `tester` blind lane → MAIN's code.
+  THEN: the g4d row's steps 4–7 (before step 4's pilot, the queue row `The Cytoscape
   arm's path preflight outruns the unit bound`; turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
   `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` `8bd6097`, clean), its C0s + the C2 of record consumed by the ruling at
   those bytes. C2 host = the MacBook Air M3 (user 12-17, `Decisions`): clone at `8bd6097` (git bundle), M11 wrapper + probes
@@ -778,6 +780,9 @@ variant alike.
   `wip/k3s-red`, the old checker `wip/k3s-old-checker`; Stryker + consultant-19's survivor rulings
   (`.agent/contracts/mnt5-stryker.md` `## k3s`). Closes at S7: the requalification of record on the spike tree holding
   all three arms (canvas, glref, glsheet 74/74 a cell; every control n of n), then A, B and C K2 + C0.
+- [ ] g4dg grader unit (`.agent/contracts/g4dg.md` G1–G4; g4d step 2): `mountNetworkCanvas`'s `options.geometry` seam, the Canvas 2D
+  references (`canvas` + `faults` arms, `layout:check`'s probe) forced to `'2d'`, arm `webgl` = the shipped adapter's default
+  route (two-layer), P1 refusing a run whose network fell back to Canvas 2D.
 - [ ] g4d `kernel` WebGL geometry layer (user ruling; ruled 12-18, `.agent/contracts/g4d-ruling.md`: gl2 provisional, one
   adapter over a WebGL2 and a Canvas 2D geometry backend), in the ruling's order: (1) S6 step 1 on the Mac, a diagnosis; (2)
   grader unit: the production arm into `arms.mjs` + its unstyled fidelity roster; (3) part 1, unstyled: both backends + the

@@ -222,7 +222,7 @@ const boot = async (input: {
   readColours();
   observe(host);
   try {
-    adapter = mountNetworkCanvas(host, (id) => selected.push(id));
+    adapter = mountNetworkCanvas(host, (id) => selected.push(id), { geometry: '2d' });
   } catch (cause) {
     throw predicateFailure('R2', `mount failed: ${String(cause)}`);
   }
@@ -620,7 +620,7 @@ const pixelMode = async (part: 'label' | 'block') => {
   readColours();
   observe(host);
   try {
-    adapter = mountNetworkCanvas(host, (id) => selected.push(id));
+    adapter = mountNetworkCanvas(host, (id) => selected.push(id), { geometry: '2d' });
   } catch (cause) {
     throw predicateFailure('R2', `mount failed: ${String(cause)}`);
   }
