@@ -21,6 +21,8 @@ interface Scenario {
   lists?: string[];
   watch?: number | 'killed';
   pushFails?: boolean;
+  /** The commit `ls-remote` reports `ci/probe` at before the run; absent = no such branch. */
+  remote?: string;
   viewRaw?: string;
   view?: {
     status: string;
@@ -38,7 +40,14 @@ appendFileSync(process.env.FAKE_LOG, [require('node:path').basename(process.argv
 const out = (text) => process.stdout.write(text);
 if (args[0] === 'status') out(scenario.dirty ? ' M src/x.ts\\n' : '');
 else if (args[0] === 'push' && scenario.pushFails) process.exit(1);
-else if (args[0] === 'push' && args[1] === '-f') appendFileSync(process.env.FAKE_LOG + '.pushed', '');
+else if (args[0] === 'push' && args[2] === '--delete') appendFileSync(process.env.FAKE_LOG + '.deleted', '');
+else if (args[0] === 'push' && args[1] === '-f') {
+  // GitHub starts no run for a push that leaves the branch where it stands.
+  const fs = require('node:fs');
+    const stands = scenario.remote === '${'a'.repeat(40)}' && !fs.existsSync(process.env.FAKE_LOG + '.deleted');
+  if (!stands) appendFileSync(process.env.FAKE_LOG + '.pushed', '');
+}
+else if (args[0] === 'ls-remote') out(scenario.remote ? scenario.remote + '\\trefs/heads/ci/probe\\n' : '');
 else if (args[0] === 'rev-parse') out('${'a'.repeat(40)}\\n');
 else if (args[1] === 'list') {
   const fs = require('node:fs');
@@ -128,6 +137,20 @@ describe('ci:gate', () => {
     expect(run.out).toContain('ci:gate ok — run 222:');
     expect(run.calls.some((call) => call.startsWith('gh run watch 222 '))).toBe(true);
     expect(run.calls.some((call) => call.startsWith('gh run watch 111 '))).toBe(false);
+  });
+
+  it('a rerun of the commit its kept branch holds deletes the branch, so its push starts a fresh run', () => {
+    const run = gate({ remote: 'a'.repeat(40), listed: '222', watch: 0, view: green });
+    expect(run.out).toContain('ci:gate ok — run 222:');
+    const push = run.calls.indexOf('git push -f origin HEAD:refs/heads/ci/probe');
+    expect(run.calls.indexOf('git push origin --delete ci/probe')).toBeGreaterThan(-1);
+    expect(run.calls.indexOf('git push origin --delete ci/probe')).toBeLessThan(push);
+    // An amended commit moves the branch, so its push starts a run without a delete.
+    const amended = gate({ remote: 'b'.repeat(40), listed: '333', watch: 0, view: green });
+    expect(amended.out).toContain('ci:gate ok — run 333:');
+    expect(amended.calls.indexOf('git push origin --delete ci/probe')).toBeGreaterThan(
+      amended.calls.indexOf('git push -f origin HEAD:refs/heads/ci/probe'),
+    );
   });
 
   it('a red run names each red job alone and keeps the branch', () => {
