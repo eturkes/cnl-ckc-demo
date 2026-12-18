@@ -278,9 +278,12 @@ arm: medians gl2 69.0, sigma 68.5, gl2sheet 67.7 ms, range 55–92 ms. The decla
 `## Limits`), read from the kept traces by `.scratch/g4c/c2m/g8/c2-sens.mjs` (output `s9/sens.json`): its recovery
 reproduces this run's 108 path-preflight legs exactly (ticks, max gap, longGaps, late; lag proxy 1.53–3.67 ms beside the
 recorded 1.6–2.6 ms); over the 180 planned legs, all mapped, longGaps gl2 0, sigma 1, gl2sheet 0 and late ticks 0, 1, 0 —
-sigma's both in one leg (block half 1, third place, the return leg: max gap 19.7 ms, lag proxy 13.0 ms), every other group's
-max gap ≤ 14.6 ms; the mean start phase per arm × direction, place or half 6.3–10.3 ms of the 16.7 ms period, the spread
-chance gives 10–20 legs around 8.3 ms. No arm-linked imbalance; one gap in 60 legs cannot move a contrast by 1 pp.
+sigma's both in one leg (block 1, third place, the return leg: max gap 19.7 ms), every other group's max gap ≤ 14.6 ms; the mean start phase per arm × direction, place or half 6.3–10.3 ms of the 16.7 ms period, the spread
+chance gives 10–20 legs around 8.3 ms. The kept sidecars give the sender record exactly (`s9/sens-exact.json`): every planned
+leg sent 482 steps; late steps gl2 0, sigma 1 (that leg, its worst lag 11.1 ms; the trace proxy read 13.0), gl2sheet 0;
+the worst lag's median 2.2 ms on every arm, its maximum 6.8, 11.1 and 3.5 ms; start dither means 8.1, 9.4 and 8.5 ms; every
+leg ended on a release, none on a cancel; no camera change went unobserved. No arm-linked imbalance; one gap in 60 legs
+cannot move a contrast by 1 pp.
 
 **U7 on the Mac (after the C2 of record, a 10 min cool-down, load 1.07, no thermal warning; `.scratch/g4d/u7.mjs`, 10
 rounds; records `.scratch/g4c/c2m/g8/u7/`):** the CPU mesh rebuild per +3 % zoom step on the full view (1,483 lines, 375 × 812
