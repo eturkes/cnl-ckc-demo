@@ -735,11 +735,12 @@ variant alike.
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
   `pnpm ci:gate <unit>` decides a unit. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: part 1's
   code is committed (lanes (a)–(c) green: `layout:check` forced 2D, `webgl:check`, U1–U3 suites; `ci:gate g4d-p1` green), and
-  lane (d)'s `tools/layout-budget/closure.mjs` + its test; the Mac chain (`.scratch/c2m/g4d-p1.sh` there, records
-  `.scratch/c2m/g4d/p1/`) runs at `e0292d3`: the requalification (`--fidelity --arm canvas`, `glref`, `glsheet`) + the
-  production C0 (`--fidelity --arm webgl`), then `.agent/contracts/g4d-closure.json` written from a worktree at `e0292d3`
-  and the verdicts + closure digest into `g4d.md`. Beside it the user's 12-18 rulings: the closed-lid Mac hosts the pilot and
-  B1–B4 (the lid-open probe dropped, `scr` reverted) and B3's split (step 5).
+  lane (d)'s `tools/layout-budget/closure.mjs` + its test. Lane (d) on the Mac (`.agent/contracts/g4d.md` `## Lane (d) on the
+  Mac`): the requalification qualified, the production C0 failed one seam pixel in three 320 views → unit `k3e` (a grader
+  change, `scientist` first), then the requalification + C0 rerun and `g4d-closure.json`. Beside it: a development pilot on the
+  Mac (`.scratch/c2m/g4d/s4/`: are both arms' preflights inside the unit bound there?), then `--calibrate` + the pilot of
+  record (step 4); `k3st`'s contract under appraisal (consultant-32 done, its rows to rule; scientist-21 running), the user's
+  12-18 rulings: the closed-lid Mac hosts the pilot and B1–B4 (the lid-open probe dropped, `scr` reverted) and B3's split.
   THEN: the g4d row's steps 4–7 (before step 4's pilot, the queue row `The Cytoscape
   arm's path preflight outruns the unit bound`; turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
   `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` `8bd6097`, clean), its C0s + the C2 of record consumed by the ruling at
@@ -792,6 +793,11 @@ variant alike.
 - [x] 77e2ed1 g4dg grader unit (`.agent/contracts/g4dg.md` G1–G4; g4d step 2): `mountNetworkCanvas`'s `options.geometry` seam, the Canvas 2D
   references (`canvas` + `faults` arms, `layout:check`'s probe) forced to `'2d'`, arm `webgl` = the shipped adapter's default
   route (two-layer), P1 refusing a run whose network fell back to Canvas 2D.
+- [ ] k3e `kernel` K3's thin seams (production C0 on the Mac, `.agent/contracts/g4d.md` `## Lane (d) on the Mac`): a
+  missed solid where two strokes' ideal overlap is thinner than the admitted geometric tolerance → waived by a rule a
+  `scientist` appraises first (e.g. the gap rescue over the strokes eroded by U2's 0.25 px), every K3 control still refused;
+  red: today's grader refusing a synthetic 0.07 px seam under a 0.05 px-sag mesh; then the requalification + production C0
+  rerun on the Mac and `.agent/contracts/g4d-closure.json` written from those runs.
 - [ ] k3st `kernel` K3's styled gold (g4d step 5, contract `.agent/contracts/k3st.md`): Y1–Y4 into `g4.md` `### Line styles`,
   the gold + `glref`/`glsheet` styled from their own arc length + the `styles2d` fixture + 17 planted controls, `layout:check`'s
   2D Y1–Y4 (red until part 2), the styled requalification on the Mac; `consultant` on the contract + `scientist` on the bounds

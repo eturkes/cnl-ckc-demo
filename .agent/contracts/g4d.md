@@ -383,3 +383,22 @@ Cases green from birth — modules absent at base (K1.1, K1.2, K1.5, K1.6; S1–
 readings pinned on a sound tree (F30–F36, F38–F42, F44–F50, and the rows S16 and S17 gained in the mutation
 triage, `wip/g4h-png-tests`) — take their credit from `pnpm stryker`'s default operators, recorded with
 every survivor in `.agent/contracts/mnt5-stryker.md` `## g4h`.
+
+## Lane (d) on the Mac (part 1's bytes, `e0292d3` = `96a50e3`'s closure)
+
+`.scratch/c2m/g4d-p1.sh` on the MacBook Air M3 (lid closed, ANGLE Metal, M11 wrapper), records `.scratch/g4d/mac-p1/`;
+closure tree `204600ca…` at start and end, equal to `main`'s at `96a50e3` (the scr revert restored the grader bytes).
+
+- Requalification: `--fidelity --arm canvas` rc 0 in 2026 s, `glref` rc 0 in 2727 s, `glsheet` rc 0 in 3669 s — each
+  qualified mechanically (no `VACUOUS`, `MISSED` or `uncorroborated` line; every control n of n).
+- Production C0 (`--fidelity --arm webgl --shots`) rc 1 in 1945 s: 375 and 1152 pass 60/60 in both themes; 320 (288 × 320
+  @ 2) fails 57/60 in both themes — `focus-opioid`, `block-pan-held`, `block-pan-settled`, each `band edge: 1 solid
+  pixels off` by 29 codes (light) / 23 (dark), at device (330, 301) and (303, 161).
+- Diagnosis (`.scratch/g4d/c0-fail/diag.mjs`: the view's lines through the shipped `lineShape` + `meshLine`, exact
+  arithmetic): pixel (330, 301) of `focus-opioid` sits 1.275 device px from `line:18`'s centreline and 1.651 from
+  `line:986`'s (half-width 1.5): the ideal strokes overlap there by about 0.07 px, so the gold's union holds no contour
+  within 1 px and grades the pixel solid. The shipped mesh (end-curve sag ≤ 0.05 device px, inside U2's 0.25) leaves a sliver:
+  2 of 256 points of the pixel uncovered; the GPU's 4× MSAA missed one sample (75 % ink = the 29 codes). The Canvas 2D route
+  shows the same seam (`q-canvas` 320 `focus-opioid`, measured). Ruling (MAIN): a grader defect — K3 demands a solid where
+  two strokes overlap by less than the geometric tolerance it admits elsewhere (slab centre 0.45, U2 0.25) — fixed in its own
+  unit `k3e` before the rerun; the product stays as it is.
