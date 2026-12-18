@@ -8,7 +8,6 @@ import type { NetworkScene } from '../../src/network/asset.ts';
 import type { NetworkCamera, NetworkCanvasView } from '../../src/network/canvas.ts';
 import type { FocusSet } from '../../src/network/focus.ts';
 import { type Arm, resolveArm } from './arms.mjs';
-import { syntheticScene } from './fidelity.mjs';
 import type { PointerSample } from './k3-gesture.mjs';
 import { type TextCall, topologyOf } from './k3-labels.mjs';
 
@@ -1134,23 +1133,6 @@ const api = {
   /** g4d K3: show the shipped scene's full view again after synthetic ones. */
   showReal: (): number => {
     scene = realScene;
-    return full();
-  },
-  /**
-   * scr: the minimal scene as the full view — two concepts at the shipped layout's bounding-box corners and one line, so
-   * its fit and the pan's camera path match the full scene's while the content shrinks to one line.
-   */
-  showMinimal: (): number => {
-    const nodes = (realScene as NetworkScene).layout.nodes;
-    const xs = nodes.map((n) => n.x);
-    const ys = nodes.map((n) => n.y);
-    scene = syntheticScene(
-      [
-        { id: 'a', x: Math.min(...xs), y: Math.min(...ys) },
-        { id: 'b', x: Math.max(...xs), y: Math.max(...ys) },
-      ],
-      [['a', 'b']],
-    );
     return full();
   },
   /** g4d K3: zoom the shown view about a canvas point; the draw lands after the count it returns. */

@@ -92,8 +92,11 @@ Leads rematched by MAIN before ruling; the detail sections stay in the gitignore
    B2's 50 ms maximum, a high risk of another breach there (scientist-19 D4) — makes B1–B4's host a user question, asked beside
    R5's duration. The user ruled (12-18): probe the Mac's own screen first — gl2 on its physical display against a fresh
    virtual-display baseline at identical bytes (scientist-19 D6), in one lid-open session of a few hours at a time the user
-   chooses, its design appraised by a `scientist` before it runs — and pick step 4's host from its result. It blocks step 4, not
-   steps 2–3.
+   chooses, its design appraised by a `scientist` before it runs — and pick step 4's host from its result. The user then dropped
+   every lid-dependent design as too involved (12-18, after scientist-20 failed 9 of the draft's 10 rows, among them the remote
+   viewer's confound and the recurring lid-open sessions a built-in host would need): steps 4 and 7 run on the closed-lid Mac,
+   as C2 did, and a pan over 50 ms there counts as a renderer failure, whatever its cause. The probe's design and switches
+   (`487e8f9`) are reverted.
 2. Grader unit: the production arm into the registry (`arms.mjs`), its fidelity topology and K3 roster for the unstyled route.
 3. g4d part 1: unstyled production geometry — the GL backend + the 2D backend + the lifecycle (R-P2, R-P6 1, 2, 4); `g4.md`
    `## Canvas adapter` amended; U1–U6; a `tester` blind lane; the SwiftShader smoke; `layout:check` on the forced 2D backend; the

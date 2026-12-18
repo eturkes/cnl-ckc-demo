@@ -108,7 +108,9 @@ repo's deltas.
   merged as ruled, `.agent/contracts/c2m.md`), `wip/c2m-red` `abbcbb2` (c2m's red witness on stubs, same contract), `wip/c2i-red` `849a402` (c2i's reds,
   `.agent/contracts/c2i.md` `## Red witnesses`), `wip/t8b-red` `c15d7e8` (T8b's reds: `af962fb` the stub, `c15d7e8` B9; `.agent/contracts/c2r.md` `## T8b`), `wt/tester-19`
   `42e083b` (g4d part 1's blind U1–U3 suites, red on the stubs at `1b9cb8e`, merged; the reference at the tip), `wt/tester-20`
-  `d653ca3` (the blind `webgl:check` lane: red on `5d2bc41` at `6392ef5`, red L13 on MAIN's adapter `9d0a5c2` at `d653ca3`, merged).
+  `d653ca3` (the blind `webgl:check` lane: red on `5d2bc41` at `6392ef5`, red L13 on MAIN's adapter `9d0a5c2` at `d653ca3`, merged), `wip/g4d-closure-red` `4f0c75f` + `wip/g4d-closure-red2`
+  `36a06f8` (lane (d)'s closure reds, cited by `d502376` + `e0292d3`), `wip/scr-red` `23b5397` (the reverted own-screen probe's red,
+  cited by `487e8f9`).
 - MAIN's units landed from branches, each cited by its landing commit: `wip/n1-palette`
   `c774baf`, `wip/n2-replay` `60a74c4`, `wip/n3-mutate-timeout` `2235854`, `wip/n4-artifacts`
   `49b1143`, `wip/n5-inventory` `ee0f5b2`, `wip/n9-comparison` `3cf1d13`, `wip/n11-copy-sweep`

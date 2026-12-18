@@ -481,11 +481,11 @@ consultants' tables → `.agent/contracts/gi-orientation.md`.
   the tree holding every arm. Chosen over timing the two built arms first (no two-arm screen bounds a
   fresh run: scientist-10 Z1–Z2) and over leaving C unmeasured.
 
-- **B1–B4's host comes from a probe of the Mac's own screen; B3 splits** (user, 12-18). On the Mac's virtual display every
-  recorded pan leg breached B2's 50 ms stall bound in all three arms, and the records cannot say whether that display causes it
-  (scientist-19 D4–D6). gl2 runs on the Mac's physical screen against a fresh virtual-display baseline at identical bytes, in one
-  lid-open session the user schedules, its design appraised by a `scientist` first; the host for g4c's pilot and B1–B4 follows
-  from the result. B3 times the first visible response to a selection against its 100 ms bound, and a separate bound times the
+- **g4c's pilot and B1–B4 run on the closed-lid Mac, as C2 did; B3 splits** (user, 12-18). On that Mac's virtual display every
+  recorded pan leg breached B2's 50 ms stall bound in all three arms, and the records cannot say whether the display causes it
+  (scientist-19 D4–D6). The user first ruled a probe of the Mac's own screen in a lid-open session, then dropped every
+  lid-dependent design as too involved: a pan over 50 ms on the closed-lid Mac counts as a renderer failure, whatever its cause.
+  B3 times the first visible response to a selection against its 100 ms bound, and a separate bound times the
   finished move into the focus view (the user's move ruling stands); a grader unit, appraised before any B3 or B4 run.
 
 **MAIN (IMPLEMENT orientation)**, the readings three independent navigators share, and the
@@ -670,10 +670,9 @@ variant alike.
 - [ ] g4c `kernel` phone interaction budgets B1–B4 (`pnpm layout:budget`, scientist-2's protocols in
   `.scratch/agents/scientist-2.md` + r3 M5/M6, harness + B4 appraised before the runs): cold open,
   pan/zoom, selection-to-paint and a trace's focus layout timed on the full asset at 4× CPU in a
-  pinned Chromium with VERIFIED Intel hardware raster (`tools/browser.mjs`'s chromiumfish forces
-  `--use-angle=swiftshader`: chrome://gpu names SwiftShader, so its frames raster on the CPU),
-  presented-frame endpoints; first the paired,
-  feature-matched replay of the Canvas renderer against the Cytoscape adapter it replaced (the
+  pinned Chromium with VERIFIED hardware raster, on the closed-lid MacBook Air M3 through ANGLE Metal (user 12-18;
+  never chromiumfish, whose `--use-angle=swiftshader` rasters on the CPU), presented-frame endpoints; first the paired,
+  feature-matched replay of the shipped renderer (g4d's unstyled WebGL route) against the Cytoscape adapter it replaced (the
   adapter's bytes from `wip/g4b-cytoscape-arm` `9819f7c`, formatted into
   `tools/layout-budget/cytoscape-arm.ts`); batches run
   only on BM host admission, else `inconclusive`; a miss reopens the renderer; before g5.
@@ -737,10 +736,10 @@ variant alike.
   `pnpm ci:gate <unit>` decides a unit. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: part 1's
   code is committed (lanes (a)–(c) green: `layout:check` forced 2D, `webgl:check`, U1–U3 suites; `ci:gate g4d-p1` green), and
   lane (d)'s `tools/layout-budget/closure.mjs` + its test; the Mac chain (`.scratch/c2m/g4d-p1.sh` there, records
-  `.scratch/c2m/g4d/p1/`) runs at `e0292d3`: the requalification (`--fidelity --arm
-  canvas`, `glref`, `glsheet`) + the production C0 (`--fidelity --arm webgl`), the closure digest into `g4d.md`. Beside it the
-  user's 12-18 rulings: B1–B4's host from a Mac own-screen probe (design → a `scientist` before it runs; owed: the user's
-  lid-open session) and B3's split (step 5).
+  `.scratch/c2m/g4d/p1/`) runs at `e0292d3`: the requalification (`--fidelity --arm canvas`, `glref`, `glsheet`) + the
+  production C0 (`--fidelity --arm webgl`), then `.agent/contracts/g4d-closure.json` written from a worktree at `e0292d3`
+  and the verdicts + closure digest into `g4d.md`. Beside it the user's 12-18 rulings: the closed-lid Mac hosts the pilot and
+  B1–B4 (the lid-open probe dropped, `scr` reverted) and B3's split (step 5).
   THEN: the g4d row's steps 4–7 (before step 4's pilot, the queue row `The Cytoscape
   arm's path preflight outruns the unit bound`; turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
   `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` `8bd6097`, clean), its C0s + the C2 of record consumed by the ruling at
@@ -801,11 +800,8 @@ variant alike.
   gold + its controls + `layout:check`'s 2D R1–R3, B3/B4's split if R5's move exceeds B3; (6) part 2: R1–R5
   (`g4d-ruling.md` `## Part 2 rows`) on both backends, styled U7, the capacity sentinel; (7) g4c's B1–B4 on the shipped
   styled path.
-  - Step 4's host (user 12-18): the Mac's own screen, probed first against a fresh virtual-display baseline
-    (`g4d-ruling.md` `## Unit order` 1); owed by the user: one lid-open session of a few hours, at a time they choose.
-    Design `.agent/contracts/scr.md` (scientist-20 appraising, `.scratch/agents/scientist-20.md`); the harness switches
-    (`--cpu-rate`, `--scene minimal`, `--scenario`, `--display`) landed; owed before the session: the appraisal ruled,
-    `tools/layout-budget/screen-probe.mjs` (the analysis + decision rule), the user's time.
+  - Steps 4 and 7 run on the closed-lid Mac, as C2 did (user 12-18, `Decisions`): a pan over 50 ms there is a renderer
+    failure, whatever its cause, and reopens the renderer under the g4d ruling (diagnosis first, then sigma).
 - [x] 984a7bb n3 answer panel: page-wide date control; the exclusion line on every answer; the
   superseded group struck, or unstruck under its own heading when the date precedes it; the
   `Superseded <date> · <citation>` facts line; every new string in `en.ts` + `ja.ts`.
