@@ -302,14 +302,6 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   refuses its own edge; admission's same form was fixed at c2m on tester-18's red (`.agent/contracts/c2m.md` `## Rulings on
   tester-18`). Accept: a held-out block at exactly ±5 % promotes and `referenceUsable` admits the record it writes, each
   seen red on the ratio form, and 5.01 % still misses. `pri` low.
-- **The Cytoscape arm's path preflight outruns the unit bound** — on c2i's bytes every leg waits for its release, as
-  Chrome's gesture command had made it wait, and the Cytoscape adapter sees a release 0.3–3.7 s after the stream's last ack
-  at 4× CPU. At a 1-min load near 7 its preflight ran past `UNIT_TIMEOUT` (600 s): `C2 terminal: error — timeout: pilot
-  controls cytoscape unit 0` (`.scratch/g4c/c2i/c2dev-4`), its zoom runs having taken 130–180 s apiece one pass earlier
-  against 102–114 s under Chrome's generator (`pilot-2`, load unrecorded). C2's spike arms draw like the Canvas arm, whose
-  preflight passed every pass; `--pilot` (the shipped renderer against Cytoscape) is the reader. Accept: `pnpm layout:budget
-  --pilot` on the pilot's host (the closed-lid Mac, user 12-18) completes `path:cytoscape` inside its unit bound, or the bound is re-derived from a measured unit
-  time in its own grader unit. `pri` med.
 - **T8b's B script is exact on the Mac reading's inputs alone** — `tools/layout-budget/b-rule.mjs` (scientist-17 r2 V1,
   `.agent/contracts/c2r.md` `## T8b`) compares the sham's and the plant's profile fields with each other alone (a field
   absent from both passes) and never with a pinned host identity, argv or a full control and lock roster; it admits an empty
@@ -345,7 +337,6 @@ first sentence; `claims:check` refuses a stale index. The `low` rows are prose o
 | `graph:check` C6 goes red on the i7-6820HQ machine | `pnpm graph:check` rc 0 on three consecutive runs on that machine, the victim one the renderer's own hit test resolves to — or the lane's component campaign retired with the linguistic graph (`.agent/spec.md` `Tasks` g7) |
 | The gate grades each mutant's code anchor but never the test name its check selects | a `tests/mutant-anchors.test.ts` case refuses, by label, a vitest check whose name matches no title its suite can produce (`it`/`test`/`describe` titles with `.each` placeholders `%s`, `$name` read as wildcards, describe + case joined), seen red on a planted renamed title, green over the real table |
 | `presentedDraws` never proves that the presented reporter carries its draw's main frame | `presentedDraws` refuses a draw whose selected reporter does not hold, inside its `Commit` stage (both ends), the flow-linked commit of the draw's own main frame — planted wrong-commit, reused-sequence and missing-commit traces each seen red — while the g4c suite's synthetic reporters and `trace-200-trimmed.json` gain the stage and flow events real traces hold, every assertion unchanged; a census over the kept traces names each newly refused draw |
-| The Cytoscape arm's path preflight outruns the unit bound | `pnpm layout:budget --pilot` on the pilot's host (the closed-lid Mac, user 12-18) completes `path:cytoscape` inside its unit bound, or the bound is re-derived from a measured unit time in its own grader unit |
 
 ## Accepted-open
 

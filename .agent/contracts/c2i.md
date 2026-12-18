@@ -175,8 +175,8 @@ Branch `wip/c2i-red` (off `f50ebd1`):
   its overhead tap mid-gesture (G10, red witnesses above). `c2dev-4` (G10 complete): the C2 lock slot took one measurement,
   its unit a bare schedule; the clock and layer controls fired; the Canvas arm's path preflight fired — 12 per-leg lines each
   for the clean, late and binding runs with lag and `longGaps`, the 40 ms binding run passing the per-leg floor on every leg,
-  3/3 missing frames refused; the Cytoscape arm's preflight then outran the 600 s unit bound at load ≈ 7 (queue row `The
-  Cytoscape arm's path preflight outruns the unit bound`: off C2's path, its spike arms drawing like the Canvas arm).
+  3/3 missing frames refused; the Cytoscape arm's preflight then outran the 600 s unit bound at load ≈ 7 (off C2's path, its spike arms
+  drawing like the Canvas arm; the closed-lid Mac's pilot of record completed it inside the bound, `g4.md` `### Results`).
 
 ## Rulings (MAIN on scientist-16, `.scratch/agents/scientist-16.md`)
 
