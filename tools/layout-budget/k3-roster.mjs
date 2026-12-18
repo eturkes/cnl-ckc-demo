@@ -118,7 +118,7 @@ export const ROSTER = frozen([
   },
   // S7's terminal siblings: the last run or dot exposed beside the head.
   .../** @type {(keyof typeof KIND)[]} */ (['imp', 'sup']).flatMap((k) =>
-    [104, 104.5].map((len) => ({
+    [104, 104.5, 106, 108, 116].map((len) => ({
       name: `terminal-${k}-${String(len)}`,
       nodes: pair(len),
       lines: [line(k)],
@@ -153,7 +153,7 @@ export const ROSTER_PHASES = Object.freeze([0.5, 0, 0.25, 0.75]);
 /** A cell, CSS px: every case's dots and pieces inside it, cells `gap` apart. */
 export const CELL = Object.freeze({ width: 136, height: 44, gap: 4 });
 /** frameFull keeps every point METRICS.margin + METRICS.radius (the largest dot's) inside the canvas; the corners and the cells' points keep 1 px more. */
-const INSET = METRICS.margin + R + 1;
+const INSET = METRICS.margin + METRICS.radius + 1;
 /** A run end's edge witness bound, device px of tapered ink (k3st tier I; fixed before the A/A reads it). */
 export const END_BOUND = 0.5;
 /** The causes that make a masked window predeclared hidden (k3st `## Grading` Terminal pieces): a node's dot, the line's own head. */
@@ -521,7 +521,7 @@ export const maskPieces = (gold, region) => {
       return { name: w.name, causes: [...hit] };
     });
     const clear = windows.some((w) => w.causes.length === 0);
-    const hidden = !clear && (l.short || HIDDEN.size > 0);
+    const hidden = !clear && (l.short || windows.every((w) => w.causes.some((c) => HIDDEN.has(c))));
     return {
       piece,
       windows,
@@ -552,7 +552,7 @@ export const endWitness = (image, offset, p, end, h, gold, w, fg, bg) => {
       if (!w.test(x + 0.5, y + 0.5)) continue;
       const f = footOf(p, { x: x + 0.5, y: y + 0.5 });
       if (f === null) continue;
-      const weight = Math.min(1, Math.max(0, 1.5 - Math.abs(f.n)));
+      const weight = Math.min(1, Math.max(0, 1.5 - Math.abs(f.s - end)));
       sum += (alphaAt(image, py * image.width + px, fg, bg) - gridCoverage(gold, x, y)) * weight;
     }
   return sum / (2 * h);
@@ -681,7 +681,7 @@ export const gradeCell = (image, offset, gold, paint) => {
         note('lobe', at);
         if (off > Math.max(1, 0.1 * w.mass))
           faults.push(`lobe ${piece.id}/${String(k)}: mass off ${off.toFixed(2)} px²`);
-        if (at > BOUNDS.centre && off > Math.max(1, 0.1 * w.mass))
+        if (at > BOUNDS.centre)
           faults.push(`lobe ${piece.id}/${String(k)}: centroid off ${at.toFixed(3)} px`);
       }
     }
@@ -735,7 +735,7 @@ export const gradeCell = (image, offset, gold, paint) => {
         if (k - start > best.length) best = disks.slice(start, k).map((_, j) => start + j);
         start = k + 1;
       }
-    if (best.length >= 2 && best.length === disks.length) {
+    if (best.length >= 2) {
       const first = /** @type {{ s: number }} */ (
         disks[/** @type {number} */ (best[0])]?.piece.disk
       );
@@ -801,7 +801,11 @@ export const readCell = (image, layout, cell, { dpr, camera, paint }) => {
     if (option === 'mirror' && !gold.fanned) return [];
     return [{ option, gold, grade: gradeCell(area.image, area.offset, gold, paint) }];
   });
-  readings.sort((a, b) => a.grade.unresolved.length - b.grade.unresolved.length);
+  readings.sort(
+    (a, b) =>
+      a.grade.faults.length - b.grade.faults.length ||
+      a.grade.unresolved.length - b.grade.unresolved.length,
+  );
   const best = /** @type {(typeof readings)[number]} */ (readings[0]);
   return { option: best.option, ...best.grade };
 };

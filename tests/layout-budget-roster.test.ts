@@ -10,7 +10,6 @@ import {
   ROSTER,
   ROSTER_PHASES,
   cellGold,
-  gradeCell,
   maskPieces,
   readCell,
   rosterScenes,
@@ -121,7 +120,10 @@ const capture = (
         const a = cover(x, y);
         if (a === 0) continue;
         const i = (y - y0) * (x1 - x0) + (x - x0);
-        g.colour.forEach((v, k) => (mixed[3 * i + k] += (v - (mixed[3 * i + k] ?? 0)) * a));
+        g.colour.forEach((v, k) => {
+          const was = mixed[3 * i + k] ?? 0;
+          mixed[3 * i + k] = was + (v - was) * a;
+        });
       }
   }
   for (let y = y0; y < y1; y++)
@@ -167,7 +169,7 @@ const runs = (l: Line, dpr: number, on: number, period: number, shift = 0): Prim
 const disks = (l: Line, ss: readonly number[]): Primitive[] =>
   ss
     .filter((s) => s >= 0 && s <= l.total + 1e-9)
-    .map((s) => ({ kind: 'disk', c: pointAt(l.path, atLength(l.path, s)), r: l.h }) as Primitive);
+    .map((s) => ({ kind: 'disk', c: pointAt(l.path, atLength(l.path, s)), r: l.h }));
 const every = (step: number, dpr: number, l: Line, shift = 0) =>
   Array.from(
     { length: Math.floor((l.total / dpr - shift) / step + 1e-9) + 1 },
@@ -189,7 +191,7 @@ const bars = (c: Point, u: Point, turn: number, l: Line, dpr: number): Primitive
         { x: c.x + ux * len + uy * h, y: c.y + uy * len - ux * h },
         { x: c.x - ux * len + uy * h, y: c.y - uy * len - ux * h },
       ],
-    } as Primitive;
+    };
   });
 const strikeFrame = (gold: Gold) => {
   const piece = gold.pieces.find((p) => p.kind === 'strike');
@@ -206,7 +208,7 @@ describe('k3st tier I roster', () => {
       for (const phase of ROSTER_PHASES) {
         const scenes = rosterScenes(canvas, canvas.dpr, phase);
         const names = scenes.flatMap((s) => s.cells.map((c) => c.case.name));
-        expect(names.toSorted()).toEqual(ROSTER.map((c) => c.name).toSorted());
+        expect(names.sort()).toEqual(ROSTER.map((c) => c.name).sort());
         for (const s of scenes) {
           const fit = frameFull(s.scene.layout, canvas);
           expect(fit.zoom).toBe(1);
@@ -352,6 +354,21 @@ describe('k3st tier I roster', () => {
         const r = read(canvas, scene, cell, capture(canvas, u3, cell));
         expect(r.faults).toEqual([]);
         expect(r.option).toBe('u3');
+        // nothing measured goes unread: each measured piece's witnesses are each read once
+        const masked = maskPieces(u3, region(cell, canvas.dpr));
+        const clear = (m: (typeof masked)[number], w: string) =>
+          m.windows.find((x) => x.name === w)?.causes.length === 0;
+        const measured = masked.filter((m) => m.status === 'measured');
+        expect(r.read).toEqual({
+          runs: measured.filter((m) => m.piece.run?.complete === true && clear(m, 'core')).length,
+          ends: measured
+            .filter((m) => m.piece.kind === 'run')
+            .reduce((n, m) => n + Number(clear(m, 'front')) + Number(clear(m, 'rear')), 0),
+          dots: measured.filter((m) => m.piece.kind === 'disk').length,
+          harmonics: r.read.harmonics,
+          lobes: 4 * measured.filter((m) => m.piece.kind === 'strike').length,
+          cores: 8 * measured.filter((m) => m.piece.kind === 'core').length,
+        });
         if (!u3.fanned) return;
         const mirror = goldOf(scene, cell, canvas.dpr, 'mirror');
         const m = read(canvas, scene, cell, capture(canvas, mirror, cell));
@@ -434,10 +451,7 @@ describe('k3st tier I roster', () => {
       control: 'solid',
       on: 'straight-imp',
       witness: /^band (edge|background): /,
-      shaft: (l) => [
-        { kind: 'stroke', a: l.path.a, b: l.path.b, h: l.h } as Primitive,
-        ...headOf(l),
-      ],
+      shaft: (l) => [{ kind: 'stroke', a: l.path.a, b: l.path.b, h: l.h }, ...headOf(l)],
     },
     {
       control: 'strike-none',
@@ -475,9 +489,7 @@ describe('k3st tier I roster', () => {
       on: 'hl-core',
       witness: /^core l\d+#core slab \d+ width off/,
       shaft: (l, dpr) =>
-        l.lit
-          ? [{ kind: 'stroke', a: l.path.a, b: l.path.b, h: dpr } as Primitive, ...headOf(l)]
-          : undefined,
+        l.lit ? [{ kind: 'stroke', a: l.path.a, b: l.path.b, h: dpr }, ...headOf(l)] : undefined,
     },
   ];
 
