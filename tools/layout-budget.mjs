@@ -77,6 +77,7 @@ import {
   TraceError,
 } from './layout-budget/trace.mjs';
 import { P1 } from './layout-budget/p1.mjs';
+import { digest, files } from './layout-budget/closure.mjs';
 import { ditherStream, legPlan, play, releaseFault, stepOf } from './layout-budget/gesture.mjs';
 import { armChunks, c0Counts, recordedArms, RENDERERS, resolveArm } from './layout-budget/arms.mjs';
 import {
@@ -411,19 +412,6 @@ const gpuOf = async (/** @type {Browser} */ browser) => {
 };
 
 // ---------------------------------------------------------------- build + serve
-
-/** @param {string} directory @returns {string[]} */
-const files = (directory) =>
-  readdirSync(directory, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? files(join(directory, e.name)) : [join(directory, e.name)],
-  );
-/** @param {string[]} paths */
-const digest = (paths) => {
-  const hash = createHash('sha256');
-  for (const p of [...paths].sort())
-    hash.update(relative(ROOT, p)).update('\0').update(readFileSync(p));
-  return hash.digest('hex');
-};
 
 /** @type {Record<string, string>} */
 const MIME = {
@@ -2451,17 +2439,19 @@ const lock = {
   dirty:
     execFileSync('git', ['status', '--porcelain'], { cwd: ROOT, encoding: 'utf8' }).trim() !== '',
   digests: {
-    build: digest(files(DIST)),
+    // `closure.mjs` hashes its own build the same way, so a record proves the run served its bytes (g4.md lane (d)).
+    build: digest(DIST, files(DIST)),
     assets: digest(
+      ROOT,
       ['clinical-network.json', 'clinical-network-layout.json'].map((f) =>
         join(ROOT, 'kb/generated/graph', f),
       ),
     ),
-    harness: digest([
+    harness: digest(ROOT, [
       join(ROOT, 'tools/layout-budget.mjs'),
       ...files(join(ROOT, 'tools/layout-budget')),
     ]),
-    renderer: digest(files(join(ROOT, 'src/network'))),
+    renderer: digest(ROOT, files(join(ROOT, 'src/network'))),
   },
   cpuRate: CPU_RATE,
   categories: CATEGORIES,

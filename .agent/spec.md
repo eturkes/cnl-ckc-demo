@@ -735,8 +735,8 @@ variant alike.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md` (resume body: "Continue the
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
   `pnpm ci:gate <unit>` decides a unit. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: part 1's
-  code is committed (lanes (a)–(c) green: `layout:check` forced 2D, `webgl:check`, U1–U3 suites); next its lane (d):
-  `tools/layout-budget/closure.mjs` + its test, then on the Mac (git bundle of `main`) the requalification (`--fidelity --arm
+  code is committed (lanes (a)–(c) green: `layout:check` forced 2D, `webgl:check`, U1–U3 suites; `ci:gate g4d-p1` green), and
+  lane (d)'s `tools/layout-budget/closure.mjs` + its test; next on the Mac (git bundle of `main`) the requalification (`--fidelity --arm
   canvas`, `glref`, `glsheet`) + the production C0 (`--fidelity --arm webgl`), the closure digest into `g4d.md`. Beside it the
   user's 12-18 rulings: B1–B4's host from a Mac own-screen probe (design → a `scientist` before it runs; owed: the user's
   lid-open session) and B3's split (step 5).
