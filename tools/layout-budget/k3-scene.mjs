@@ -642,7 +642,7 @@ export const expectScene = ({ nodes, lines, camera, dpr, style = null }) => {
       radius: radius(l.target),
       bend,
       dpr,
-      lineWidth: lit && HIGHLIGHT_WIDTH < 0 ? HIGHLIGHT_WIDTH : METRICS.lineWidth,
+      lineWidth: lit ? HIGHLIGHT_WIDTH : METRICS.lineWidth,
     });
     if (style === null) return { id, line, lit, prims: [line.stroke, line.head] };
     const length = Math.hypot(b.x - a.x, b.y - a.y);
@@ -671,7 +671,7 @@ export const expectScene = ({ nodes, lines, camera, dpr, style = null }) => {
       pairs: pairsOf(lines),
       placed,
       optionsOf,
-      searched: (/** @type {Pair} */ p) => p.forward.length > 1,
+      searched: (/** @type {Pair} */ p) => p.reverse.length > 0,
     };
   }
   const rank = (/** @type {string} */ id) => {
@@ -693,8 +693,7 @@ export const expectScene = ({ nodes, lines, camera, dpr, style = null }) => {
     const n = p.forward.length;
     const u3 = p.forward.map((id, k) => {
       const l = /** @type {(typeof lines)[number]} */ (byId.get(id));
-      const first = /** @type {(typeof lines)[number]} */ (byId.get(/** @type {string} */ (p.forward[0])));
-      return (k - (n - 1) / 2) * (l.source === first.source ? 1 : -1);
+      return (k - (n - 1) / 2) * (rank(l.source) < rank(l.target) ? 1 : -1);
     });
     return n < 2
       ? [{ forward: u3, reverse: [], mirror: false }]

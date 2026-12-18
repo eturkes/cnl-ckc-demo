@@ -12,6 +12,9 @@
 // framebuffer nothing shows, coincident instances dropped; or the legal positive (k3u part 5): every
 // line on R6's other side, each fan mirrored across its chord.
 //
+// k3st: it draws Y1–Y4 (`g4.md` `### Line styles`) from its own arc length (`glref-styles.ts`), each paint
+// group rasterized in one call, each line's styled primitives kept per shape and moved by a pan.
+//
 // Fixture `glsheet` (k3s, `mountSheet`): the same geometry, its labels painted on a 2D sheet that each
 // callback uploads into a texture and composites last (`texelFetch` 1:1, premultiplied upload, ONE /
 // ONE_MINUS_SRC_ALPHA, alpha kept 1) — one visible canvas. The painter's canvas sits in the host at opacity 0
@@ -21,6 +24,7 @@ import type { NetworkCanvasView } from '../../src/network/canvas.ts';
 import { ANCHORS, METRICS } from '../../src/network/geometry.ts';
 import { mountFault } from './arm-faults.ts';
 import { expectLine } from './fidelity.mjs';
+import { HIGHLIGHT_WIDTH, KINDS, type P, type Prim, styledLine } from './glref-styles.ts';
 
 /**
  * K3c's label controls: a moved sheet, two labels painted in the other order, a label canvas composited
@@ -107,19 +111,51 @@ const GRID = 7;
 
 // The mask pass: each texel is one sample, GRID × GRID per device pixel at offsets
 // ((i + 0.37) / GRID, (j + 0.61) / GRID) from its top-left corner, set where any primitive of the group
-// covers it — a union, so two primitives' shared samples count once.
+// covers it — a union, so two primitives' shared samples count once. A group rasterizes in one call: each
+// primitive's quads carry its shape as flat attributes (a styled full view holds tens of thousands).
 // kind 0 = butt box a → b (half width h), 1 = triangle a b c, 2 = disk at a (radius h),
 // 3 = quadratic a (control c) b as 64 equal parametric pieces, round at the joints, butt at both ends:
-// within h of an end point nothing lies past that end's plane (a joint's round would, on pieces under h).
+// within h of an end point nothing lies past that end's plane (a joint's round would, on pieces under h);
+// 4 = the union of the quadratic's normal segments ±h over [t0, t1] (k3st Y1's curved dash run), exact:
+// p lies on the normal at t iff g(t) = (p − P(t))·P′(t) / 2 = 0, a cubic, which g′'s roots split into
+// monotone pieces of one root each, found by bisection — no plane cuts the union, so a run that folds
+// back past its own end keeps that ink.
+const PRIM_VERTEX = `#version 300 es
+uniform vec2 size;
+in vec2 corner;
+in float shape;
+in vec2 pa;
+in vec2 pb;
+in vec2 pc;
+in vec3 extent;
+flat out int kind;
+flat out vec2 a;
+flat out vec2 b;
+flat out vec2 c;
+flat out float h;
+flat out float t0;
+flat out float t1;
+void main() {
+  kind = int(shape + 0.5);
+  a = pa;
+  b = pb;
+  c = pc;
+  h = extent.x;
+  t0 = extent.y;
+  t1 = extent.z;
+  gl_Position = vec4(corner.x / size.x * 2.0 - 1.0, 1.0 - corner.y / size.y * 2.0, 0.0, 1.0);
+}`;
 const FRAGMENT = `#version 300 es
 precision highp float;
 precision highp int;
 uniform vec2 size;
-uniform int kind;
-uniform vec2 a;
-uniform vec2 b;
-uniform vec2 c;
-uniform float h;
+flat in int kind;
+flat in vec2 a;
+flat in vec2 b;
+flat in vec2 c;
+flat in float h;
+flat in float t0;
+flat in float t1;
 out vec4 outColour;
 float cross2(vec2 u, vec2 v) { return u.x * v.y - u.y * v.x; }
 bool box(vec2 p, vec2 s, vec2 e, float w, bool startCap, bool endCap) {
@@ -134,6 +170,53 @@ bool box(vec2 p, vec2 s, vec2 e, float w, bool startCap, bool endCap) {
 }
 vec2 bez(float t) { return (1.0 - t) * (1.0 - t) * a + 2.0 * (1.0 - t) * t * c + t * t * b; }
 bool pastEnd(vec2 p, vec2 tip) { return length(p - tip) < h && dot(p - tip, tip - c) > 0.0; }
+// d = p − a, A = c − a, B = a − 2c + b: P(t) − a = t (2A + tB), P′(t) / 2 = A + tB.
+float foot(vec2 d, vec2 A, vec2 B, float t) { return dot(d - t * (2.0 * A + t * B), A + t * B); }
+bool reaches(vec2 d, vec2 A, vec2 B, float t) {
+  vec2 q = d - t * (2.0 * A + t * B);
+  return dot(q, q) <= h * h;
+}
+bool sweep(vec2 p) {
+  vec2 A = c - a;
+  vec2 B = a - 2.0 * c + b;
+  vec2 d = p - a;
+  // g′(t) = 0 ⇔ 3 B·B t² + 6 A·B t + 2 A·A − d·B = 0.
+  float qa = 3.0 * dot(B, B);
+  float qb = 6.0 * dot(A, B);
+  float qc = 2.0 * dot(A, A) - dot(d, B);
+  float r1 = t1;
+  float r2 = t1;
+  if (qa == 0.0) {
+    if (qb != 0.0) r1 = -qc / qb;
+  } else {
+    float disc = qb * qb - 4.0 * qa * qc;
+    if (disc >= 0.0) {
+      float q = -0.5 * (qb + (qb < 0.0 ? -1.0 : 1.0) * sqrt(disc));
+      r1 = q / qa;
+      r2 = q != 0.0 ? qc / q : r1;
+    }
+  }
+  float cut[4];
+  cut[0] = t0;
+  cut[1] = clamp(min(r1, r2), t0, t1);
+  cut[2] = clamp(max(r1, r2), t0, t1);
+  cut[3] = t1;
+  for (int i = 0; i < 3; i++) {
+    float u = cut[i];
+    float v = cut[i + 1];
+    float gu = foot(d, A, B, u);
+    float gv = foot(d, A, B, v);
+    if ((gu == 0.0 && reaches(d, A, B, u)) || (gv == 0.0 && reaches(d, A, B, v))) return true;
+    if ((gu < 0.0) == (gv < 0.0)) continue;
+    for (int k = 0; k < 32; k++) {
+      float m = 0.5 * (u + v);
+      if ((foot(d, A, B, m) < 0.0) == (gu < 0.0)) u = m;
+      else v = m;
+    }
+    if (reaches(d, A, B, u) || reaches(d, A, B, v)) return true;
+  }
+  return false;
+}
 bool inside(vec2 p) {
   if (kind == 0) return box(p, a, b, h, true, true);
   if (kind == 1) {
@@ -143,6 +226,7 @@ bool inside(vec2 p) {
     return !((d1 < 0.0 || d2 < 0.0 || d3 < 0.0) && (d1 > 0.0 || d2 > 0.0 || d3 > 0.0));
   }
   if (kind == 2) return length(p - a) <= h;
+  if (kind == 4) return sweep(p);
   if (pastEnd(p, a) || pastEnd(p, b)) return false;
   for (int i = 0; i < 64; i++) {
     if (box(p, bez(float(i) / 64.0), bez(float(i + 1) / 64.0), h, i == 0, i == 63)) return true;
@@ -206,12 +290,100 @@ const COMPOSITE_TWO = COMPOSITE.replace(
   'outColour = vec4(c.rgb + lift, c.a) + weight * texelFetch(extra, ivec2(0), 0);',
 );
 
-type P = { x: number; y: number };
-type Prim =
-  | { kind: 'stroke'; a: P; b: P; h: number }
-  | { kind: 'curve'; a: P; c: P; b: P; h: number }
-  | { kind: 'polygon'; p: P[] }
-  | { kind: 'disk'; c: P; r: number };
+/** The mask program's vertex attributes in location order, with their float counts: kind, a, b, c, (h, t0, t1). */
+const PRIM_ATTRIBUTES = [
+  ['corner', 2],
+  ['shape', 1],
+  ['pa', 2],
+  ['pb', 2],
+  ['pc', 2],
+  ['extent', 3],
+] as const;
+const STRIDE = PRIM_ATTRIBUTES.reduce((n, [, size]) => n + size, 0);
+/** The quads a sweep shades: its run in quarters, each boxed with its own blossom control. */
+const SWEEP_PIECES = 4;
+
+type Quadratic = { a: P; c: P; b: P };
+const bezier = (q: Quadratic, t: number): P => ({
+  x: (1 - t) * (1 - t) * q.a.x + 2 * (1 - t) * t * q.c.x + t * t * q.b.x,
+  y: (1 - t) * (1 - t) * q.a.y + 2 * (1 - t) * t * q.c.y + t * t * q.b.y,
+});
+/** The control point of q's stretch over [u, v]. */
+const blossom = (q: Quadratic, u: number, v: number): P => {
+  const m = (1 - u) * v + u * (1 - v);
+  return {
+    x: (1 - u) * (1 - v) * q.a.x + m * q.c.x + u * v * q.b.x,
+    y: (1 - u) * (1 - v) * q.a.y + m * q.c.y + u * v * q.b.y,
+  };
+};
+const shifted = (p: Prim, dx: number, dy: number): Prim => {
+  const m = (q: P): P => ({ x: q.x + dx, y: q.y + dy });
+  switch (p.kind) {
+    case 'stroke':
+      return { ...p, a: m(p.a), b: m(p.b) };
+    case 'curve':
+    case 'sweep':
+      return { ...p, a: m(p.a), c: m(p.c), b: m(p.b) };
+    case 'polygon':
+      return { kind: 'polygon', p: p.p.map(m) };
+    case 'disk':
+      return { ...p, c: m(p.c) };
+  }
+};
+/** A copy of prims moved by (dx, dy) device px. */
+const movedBy = (prims: readonly Prim[], dx: number, dy: number) =>
+  dx === 0 && dy === 0 ? [...prims] : prims.map((p) => shifted(p, dx, dy));
+const quadsOf = (p: Prim) => (p.kind === 'curve' ? 64 : p.kind === 'sweep' ? SWEEP_PIECES : 1);
+/**
+ * A group's mask-pass vertices: the quads each primitive shades (one box, or one per curve piece as the
+ * shader's loop, or per sweep quarter), six vertices a quad, each the corner then the primitive's shape.
+ */
+const packed = (prims: readonly Prim[]) => {
+  const out = new Float32Array(prims.reduce((n, p) => n + quadsOf(p), 0) * 6 * STRIDE);
+  let n = 0;
+  const quad = (points: readonly P[], pad: number, shape: readonly number[]) => {
+    const xs = points.map((q) => q.x);
+    const ys = points.map((q) => q.y);
+    const [l, r] = [Math.min(...xs) - pad, Math.max(...xs) + pad];
+    const [t, b] = [Math.min(...ys) - pad, Math.max(...ys) + pad];
+    for (const [x, y] of [
+      [l, t],
+      [r, t],
+      [l, b],
+      [l, b],
+      [r, t],
+      [r, b],
+    ] as const) {
+      out[n++] = x;
+      out[n++] = y;
+      for (const s of shape) out[n++] = s;
+    }
+  };
+  for (const p of prims) {
+    if (p.kind === 'stroke')
+      quad([p.a, p.b], p.h + 2, [0, p.a.x, p.a.y, p.b.x, p.b.y, 0, 0, p.h, 0, 0]);
+    else if (p.kind === 'polygon') {
+      const [a, b, c] = p.p;
+      if (p.p.length !== 3 || a === undefined || b === undefined || c === undefined)
+        throw new Error(`glref: a polygon of ${String(p.p.length)} corners`);
+      quad(p.p, 2, [1, a.x, a.y, b.x, b.y, c.x, c.y, 0, 0, 0]);
+    } else if (p.kind === 'disk') quad([p.c], p.r + 2, [2, p.c.x, p.c.y, 0, 0, 0, 0, p.r, 0, 0]);
+    else if (p.kind === 'curve') {
+      const shape = [3, p.a.x, p.a.y, p.b.x, p.b.y, p.c.x, p.c.y, p.h, 0, 1];
+      for (let i = 0; i < 64; i++)
+        quad([bezier(p, i / 64), bezier(p, (i + 1) / 64)], p.h + 2, shape);
+    } else {
+      // The run's own stretch of P: over [0, 1] its normal segments are P's over [t0, t1], in small coordinates.
+      const sub = { a: bezier(p, p.t0), c: blossom(p, p.t0, p.t1), b: bezier(p, p.t1) };
+      const shape = [4, sub.a.x, sub.a.y, sub.b.x, sub.b.y, sub.c.x, sub.c.y, p.h, 0, 1];
+      for (let i = 0; i < SWEEP_PIECES; i++) {
+        const [u, v] = [i / SWEEP_PIECES, (i + 1) / SWEEP_PIECES];
+        quad([bezier(sub, u), blossom(sub, u, v), bezier(sub, v)], p.h + 2, shape);
+      }
+    }
+  }
+  return out;
+};
 
 const mountWith =
   (sheet: 'host' | 'detached' | null) => (host: HTMLElement, onSelect: (id: string) => void) => {
@@ -240,28 +412,28 @@ const mountWith =
         throw new Error(`glref: ${gl.getShaderInfoLog(s) ?? 'shader failed'}`);
       return s;
     };
-    /** Both programs read `corner` at location 0, so one vertex array serves them. */
-    const link = (fragment: string) => {
+    /** Every program reads `corner` at location 0; the mask program also its primitive's shape. */
+    const link = (
+      fragment: string,
+      vertex = VERTEX,
+      attributes: readonly string[] = ['corner'],
+    ) => {
       const program = gl.createProgram();
-      gl.attachShader(program, shader(gl.VERTEX_SHADER, VERTEX));
+      gl.attachShader(program, shader(gl.VERTEX_SHADER, vertex));
       gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fragment));
-      gl.bindAttribLocation(program, 0, 'corner');
+      for (const [i, name] of attributes.entries()) gl.bindAttribLocation(program, i, name);
       gl.linkProgram(program);
       if (gl.getProgramParameter(program, gl.LINK_STATUS) !== true)
         throw new Error(`glref: ${gl.getProgramInfoLog(program) ?? 'link failed'}`);
       return program;
     };
-    const program = link(FRAGMENT);
+    const program = link(
+      FRAGMENT,
+      PRIM_VERTEX,
+      PRIM_ATTRIBUTES.map(([name]) => name),
+    );
     const resolver = link(RESOLVE);
-    const at = (name: string) => gl.getUniformLocation(program, name);
-    const u = {
-      size: at('size'),
-      kind: at('kind'),
-      a: at('a'),
-      b: at('b'),
-      c: at('c'),
-      h: at('h'),
-    };
+    const sizeAt = gl.getUniformLocation(program, 'size');
     const v = {
       size: gl.getUniformLocation(resolver, 'size'),
       mask: gl.getUniformLocation(resolver, 'mask'),
@@ -273,6 +445,17 @@ const mountWith =
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const primBuffer = gl.createBuffer();
+    const primVao = gl.createVertexArray();
+    gl.bindVertexArray(primVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, primBuffer);
+    let offset = 0;
+    for (const [i, [, size]] of PRIM_ATTRIBUTES.entries()) {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, size, gl.FLOAT, false, STRIDE * 4, offset * 4);
+      offset += size;
+    }
+    gl.bindVertexArray(vao);
     /** The sample mask, GRID × the canvas each way: one R8 texel a sample. */
     let mask: {
       texture: WebGLTexture;
@@ -326,6 +509,13 @@ const mountWith =
 
     let view: NetworkCanvasView | null = null;
     let pending = false;
+    /** Y3: the highlighted line ids; `show` clears them. */
+    let highlighted: ReadonlySet<string> | null = null;
+    /** Y4: the kinds the full view draws (null = every kind), held across its `show`s. */
+    let kindsOn: ReadonlySet<string> | null = null;
+    /** Each line's styled primitives for one shape (ends, zoom, DPR, slot, kind, highlight), and their scene. */
+    const styled = new Map<string, { key: string; at: P; prims: Prim[] }>();
+    let styledScene: unknown = null;
     /** offscreen: the framebuffer the geometry is lost in. */
     let stray: { framebuffer: WebGLFramebuffer; width: number; height: number } | null = null;
     const width = () => host.clientWidth;
@@ -492,8 +682,6 @@ const mountWith =
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (view === null) return;
       const { scene } = view;
-      const shown = view.kind === 'full' ? null : new Set(view.lines);
-      const edge = token('--graph-edge');
       const classOf = new Map(scene.network.concepts.map((n) => [n.id, n.class]));
       const filled = new Map(scene.network.classes.map((c) => [c.id, c.filled]));
       const nodes = new Map(
@@ -501,26 +689,59 @@ const mountWith =
           ? scene.layout.nodes.map((n) => [n.id, { x: n.x, y: n.y }])
           : view.nodes.map(([id, x, y]) => [id, { x, y }]),
       );
-      const point = (id: string): P => {
+      const place = (id: string): P => {
         const n = nodes.get(id);
         if (n === undefined) throw new Error(`glref: unknown concept ${id}`);
+        return n;
+      };
+      const point = (id: string): P => {
+        const n = place(id);
         return { x: n.x * camera.zoom + camera.pan.x, y: n.y * camera.zoom + camera.pan.y };
       };
       const radius = (id: string) =>
         ((ANCHORS as readonly string[]).includes(id) ? METRICS.anchorDot : METRICS.dot) / 2;
-      // R6: the n lines of one unordered pair take slots k − (n − 1)/2, signed in the pair's first direction.
-      const pairs = new Map<string, { source: string; count: number }>();
-      const lines = scene.network.lines.filter((l) => shown === null || shown.has(l.id));
-      const slots = lines.map((l) => {
-        const key = [l.source, l.target].sort().join('\u0000');
-        const pair = pairs.get(key) ?? { source: l.source, count: 0 };
-        pairs.set(key, pair);
-        pair.count += 1;
-        return { key, k: pair.count - 1, flip: l.source !== pair.source };
-      });
-      const strokes: Prim[] = [];
-      const heads: Prim[] = [];
-      const tips: P[] = [];
+      // U3 (`src/network/strokes.ts` `fanOffsets`): the drawn lines in commanded order — the full view's after
+      // the kind filter (Y4), a focus view's as its `show` names them — the k-th of a pair's n at k − (n − 1)/2,
+      // signed by the pair's layout order.
+      const order = new Map(scene.layout.nodes.map((n, i) => [n.id, i]));
+      const rank = (id: string) => {
+        const i = order.get(id);
+        if (i === undefined) throw new Error(`glref: unknown concept ${id}`);
+        return i;
+      };
+      const byId = new Map(scene.network.lines.map((l) => [l.id, l]));
+      const lines =
+        view.kind === 'full'
+          ? scene.network.lines.filter((l) => kindsOn === null || kindsOn.has(l.kind))
+          : view.lines.map((id) => {
+              const l = byId.get(id);
+              if (l === undefined) throw new Error(`glref: unknown line ${id}`);
+              return l;
+            });
+      const fans = new Map<string, number[]>();
+      for (const [i, l] of lines.entries()) {
+        const [s, t] = [rank(l.source), rank(l.target)];
+        const key = s < t ? `${String(s)} ${String(t)}` : `${String(t)} ${String(s)}`;
+        const members = fans.get(key);
+        if (members === undefined) fans.set(key, [i]);
+        else members.push(i);
+      }
+      const bends = new Float64Array(lines.length);
+      for (const members of fans.values())
+        for (const [k, i] of members.entries()) {
+          const l = lines[i];
+          if (l === undefined) continue;
+          bends[i] =
+            (k - (members.length - 1) / 2) *
+            (rank(l.source) < rank(l.target) ? 1 : -1) *
+            (fault === 'reflect' ? -1 : 1);
+        }
+      if (styledScene !== scene) {
+        styledScene = scene;
+        styled.clear();
+      }
+      const W = geometryCanvas.width;
+      const H = geometryCanvas.height;
       // dedup: the places and paths already drawn.
       const taken = new Set<string>();
       const coincident = (key: string) => {
@@ -529,101 +750,104 @@ const mountWith =
         taken.add(key);
         return false;
       };
+      const drawn: { lit: boolean; prims: Prim[]; head: Prim | null; tip: P }[] = [];
       for (const [i, l] of lines.entries()) {
-        const slot = slots[i];
-        const pair = slot === undefined ? undefined : pairs.get(slot.key);
-        if (slot === undefined || pair === undefined) continue;
-        const bend =
-          (slot.k - (pair.count - 1) / 2) * (slot.flip ? -1 : 1) * (fault === 'reflect' ? -1 : 1);
-        if (coincident(JSON.stringify([point(l.source), point(l.target), bend]))) continue;
-        const line = expectLine({
-          a: point(l.source),
-          b: point(l.target),
+        const bend = bends[i] ?? 0;
+        const [a, b] = [point(l.source), point(l.target)];
+        if (coincident(JSON.stringify([a, b, bend]))) continue;
+        const lit = highlighted?.has(l.id) === true;
+        const r6 = expectLine({
+          a,
+          b,
           radius: radius(l.target),
           bend,
           dpr: ratio,
-          lineWidth: METRICS.lineWidth,
+          lineWidth: lit ? HIGHLIGHT_WIDTH : METRICS.lineWidth,
         });
-        strokes.push(line.stroke);
-        heads.push(line.head);
-        tips.push(line.tip);
-      }
-      if (fault === 'gpu-no-head' && tips.length > 0) {
-        const centre = { x: geometryCanvas.width / 2, y: geometryCanvas.height / 2 };
-        const far = (q: P) => Math.hypot(q.x - centre.x, q.y - centre.y);
-        const nearest = tips.reduce((best, q, k) => (far(q) < far(tips[best] ?? q) ? k : best), 0);
-        heads.splice(nearest, 1);
-      }
-      if (fault === 'preview' && cheap) heads.length = 0;
-      gl.bindVertexArray(vao);
-      /** The quad(s) a primitive shades: one box, or one per curve piece (64, as the shader's loop). */
-      const quads = (p: Prim): number[] => {
-        const box = (points: P[], pad: number) => {
-          const left = Math.min(...points.map((q) => q.x)) - pad;
-          const right = Math.max(...points.map((q) => q.x)) + pad;
-          const top = Math.min(...points.map((q) => q.y)) - pad;
-          const bottom = Math.max(...points.map((q) => q.y)) + pad;
-          return [left, top, right, top, left, bottom, left, bottom, right, top, right, bottom];
-        };
-        if (p.kind !== 'curve') {
-          const points = p.kind === 'polygon' ? p.p : p.kind === 'disk' ? [p.c] : [p.a, p.b];
-          return box(points, (p.kind === 'disk' ? p.r : p.kind === 'polygon' ? 0 : p.h) + 2);
+        // A line whose hull, strike reach and head miss the canvas adds nothing to it.
+        const [stroke, cap] = [r6.stroke as Prim, r6.head as Prim];
+        const hull = [
+          ...(stroke.kind === 'curve'
+            ? [stroke.a, stroke.c, stroke.b]
+            : stroke.kind === 'stroke'
+              ? [stroke.a, stroke.b]
+              : []),
+          ...(cap.kind === 'polygon' ? cap.p : []),
+        ];
+        const reach = (4 + (lit ? HIGHLIGHT_WIDTH : METRICS.lineWidth)) * ratio + 2;
+        if (
+          Math.max(...hull.map((q) => q.x)) < -reach ||
+          Math.min(...hull.map((q) => q.x)) > W + reach ||
+          Math.max(...hull.map((q) => q.y)) < -reach ||
+          Math.min(...hull.map((q) => q.y)) > H + reach
+        )
+          continue;
+        const [na, nb] = [place(l.source), place(l.target)];
+        const key = JSON.stringify([
+          na,
+          nb,
+          camera.zoom,
+          ratio,
+          bend,
+          radius(l.target),
+          l.kind,
+          l.superseded,
+          lit,
+        ]);
+        let entry = styled.get(l.id);
+        if (entry?.key !== key) {
+          entry = {
+            key,
+            at: a,
+            prims: styledLine(
+              {
+                a,
+                b,
+                radius: radius(l.target),
+                bend,
+                kind: l.kind,
+                superseded: l.superseded,
+                highlighted: lit,
+              },
+              ratio,
+              METRICS.lineWidth,
+            ),
+          };
+          styled.set(l.id, entry);
         }
-        const at = (t: number) => ({
-          x: (1 - t) * (1 - t) * p.a.x + 2 * (1 - t) * t * p.c.x + t * t * p.b.x,
-          y: (1 - t) * (1 - t) * p.a.y + 2 * (1 - t) * t * p.c.y + t * t * p.b.y,
-        });
-        return Array.from({ length: 64 }, (_, i) =>
-          box([at(i / 64), at((i + 1) / 64)], p.h + 2),
-        ).flat();
-      };
-      const rasterize = (p: Prim) => {
-        const corners = quads(p);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(corners), gl.STREAM_DRAW);
-        const [a = { x: 0, y: 0 }, b = { x: 0, y: 0 }, c = { x: 0, y: 0 }] =
-          p.kind === 'curve'
-            ? [p.a, p.b, p.c]
-            : p.kind === 'polygon'
-              ? p.p
-              : p.kind === 'disk'
-                ? [p.c]
-                : [p.a, p.b];
-        gl.uniform1i(u.kind, { stroke: 0, polygon: 1, disk: 2, curve: 3 }[p.kind]);
-        gl.uniform2f(u.a, a.x, a.y);
-        gl.uniform2f(u.b, b.x, b.y);
-        gl.uniform2f(u.c, c.x, c.y);
-        gl.uniform1f(u.h, p.kind === 'disk' ? p.r : p.kind === 'polygon' ? 0 : p.h);
-        gl.drawArrays(gl.TRIANGLES, 0, corners.length / 2);
-      };
+        const prims = movedBy(entry.prims, (a.x - entry.at.x) * ratio, (a.y - entry.at.y) * ratio);
+        const head = prims.pop() ?? null;
+        drawn.push({ lit, prims, head, tip: r6.tip });
+      }
+      if (fault === 'gpu-no-head' && drawn.length > 0) {
+        const centre = { x: W / 2, y: H / 2 };
+        const far = (q: P) => Math.hypot(q.x - centre.x, q.y - centre.y);
+        const nearest = drawn.reduce(
+          (best, d) => (far(d.tip) < far(best.tip) ? d : best),
+          drawn[0] as (typeof drawn)[number],
+        );
+        nearest.head = null;
+      }
+      const headless = fault === 'preview' && cheap;
+      const lineGroup = (lit: boolean): Prim[] =>
+        drawn
+          .filter((d) => d.lit === lit)
+          .flatMap((d) => (headless || d.head === null ? d.prims : [...d.prims, d.head]));
       if (fault === 'offscreen') {
         // A texture of the canvas's size that nothing ever samples: the page still sees every draw call.
-        if (
-          stray === null ||
-          stray.width !== geometryCanvas.width ||
-          stray.height !== geometryCanvas.height
-        ) {
+        if (stray === null || stray.width !== W || stray.height !== H) {
           const texture = gl.createTexture();
           gl.bindTexture(gl.TEXTURE_2D, texture);
-          gl.texImage2D(
-            gl.TEXTURE_2D,
-            0,
-            gl.RGBA,
-            geometryCanvas.width,
-            geometryCanvas.height,
-            0,
-            gl.RGBA,
-            gl.UNSIGNED_BYTE,
-            null,
-          );
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
           const framebuffer = gl.createFramebuffer();
           gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
           gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-          stray = { framebuffer, width: geometryCanvas.width, height: geometryCanvas.height };
+          stray = { framebuffer, width: W, height: H };
         }
       }
       const target = fault === 'offscreen' && stray !== null ? stray.framebuffer : null;
-      // Every fill the scene's classes name composites whether a dot carries it or not, so a frame's
-      // submission follows its instances alone (K3e's inventory).
+      // Every fill the scene's classes name composites whether a dot carries it or not, and so does the
+      // highlight group, so a frame's submission follows its instances alone (K3e's inventory).
       const fills = [
         ...new Set([
           ...scene.network.classes.filter((c) => c.filled).map((c) => `--concept-${c.id}`),
@@ -632,55 +856,52 @@ const mountWith =
       ];
       const dots = new Map(fills.map((f): [string, Prim[]] => [f, []]));
       for (const id of nodes.keys()) {
-        const place = point(id);
-        if (coincident(`${String(place.x)},${String(place.y)}`)) continue;
+        const at = point(id);
+        if (coincident(`${String(at.x)},${String(at.y)}`)) continue;
         const cls = classOf.get(id) ?? null;
         const fill =
           cls !== null && filled.get(cls) === true ? `--concept-${cls}` : '--concept-other';
         dots.get(fill)?.push({
           kind: 'disk',
-          c: { x: place.x * ratio, y: place.y * ratio },
+          c: { x: at.x * ratio, y: at.y * ratio },
           r: radius(id) * ratio,
         });
       }
+      // k3st order (`g4.md` `### Line styles`): the unhighlighted lines, then the highlighted ones, then the dots.
       const groups = [
-        { colour: edge, prims: [...strokes, ...heads] },
+        { colour: token('--graph-edge'), prims: lineGroup(false) },
+        { colour: token('--graph-highlight'), prims: lineGroup(true) },
         ...fills.map((f) => ({ colour: token(f), prims: dots.get(f) ?? [] })),
       ];
-      const sheet = maskOf(geometryCanvas.width, geometryCanvas.height);
-      const whole = new Float32Array([
-        0,
-        0,
-        geometryCanvas.width,
-        0,
-        0,
-        geometryCanvas.height,
-        0,
-        geometryCanvas.height,
-        geometryCanvas.width,
-        0,
-        geometryCanvas.width,
-        geometryCanvas.height,
-      ]);
+      const sheet = maskOf(W, H);
+      const whole = new Float32Array([0, 0, W, 0, 0, H, 0, H, W, 0, W, H]);
       for (const group of groups) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.framebuffer);
         gl.viewport(0, 0, sheet.width * GRID, sheet.height * GRID);
         gl.disable(gl.BLEND);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
-        gl.useProgram(program);
-        gl.uniform2f(u.size, geometryCanvas.width, geometryCanvas.height);
-        for (const p of group.prims) rasterize(p);
+        const data = packed(group.prims);
+        if (data.length > 0) {
+          gl.useProgram(program);
+          gl.uniform2f(sizeAt, W, H);
+          gl.bindVertexArray(primVao);
+          gl.bindBuffer(gl.ARRAY_BUFFER, primBuffer);
+          gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
+          gl.drawArrays(gl.TRIANGLES, 0, data.length / STRIDE);
+        }
         gl.bindFramebuffer(gl.FRAMEBUFFER, target);
-        gl.viewport(0, 0, geometryCanvas.width, geometryCanvas.height);
+        gl.viewport(0, 0, W, H);
         gl.enable(gl.BLEND);
         gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
         gl.useProgram(resolver);
-        gl.uniform2f(v.size, geometryCanvas.width, geometryCanvas.height);
+        gl.uniform2f(v.size, W, H);
         gl.uniform1i(v.mask, 0);
         gl.uniform3f(v.colour, group.colour[0], group.colour[1], group.colour[2]);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, sheet.texture);
+        gl.bindVertexArray(vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
         gl.bufferData(gl.ARRAY_BUFFER, whole, gl.STREAM_DRAW);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
         // Unbound before the next group's mask pass renders into the same texture.
@@ -934,6 +1155,7 @@ const mountWith =
     return {
       show: (next: NetworkCanvasView) => {
         shows += 1;
+        highlighted = null;
         routed(() => {
           painter.show(next);
         });
@@ -947,7 +1169,41 @@ const mountWith =
         });
         schedule();
       },
+      /** Y3: ids validated as one array against the view's lines (the full view's whole set, `kinds` aside). */
+      highlight: (ids: unknown) => {
+        if (ids !== null) {
+          if (!Array.isArray(ids))
+            throw new TypeError('glref: highlight takes an array of line ids or null');
+          const known = new Set<unknown>(
+            view === null
+              ? []
+              : view.kind === 'full'
+                ? view.scene.network.lines.map((l) => l.id)
+                : view.lines,
+          );
+          const unknown: unknown = ids.find((id) => !known.has(id));
+          if (unknown !== undefined)
+            throw new Error(
+              `glref: highlight names no line of the view: ${JSON.stringify(unknown)}`,
+            );
+        }
+        highlighted = ids === null ? null : new Set(ids as string[]);
+        schedule();
+      },
+      /** Y4: the kinds the full view draws; a focus view draws every line it names. */
+      kinds: (on: unknown) => {
+        if (!Array.isArray(on))
+          throw new TypeError('glref: kinds takes an array of document kinds');
+        const unknown: unknown = on.find((k) => !(KINDS as readonly unknown[]).includes(k));
+        if (unknown !== undefined)
+          throw new Error(`glref: unknown line kind ${JSON.stringify(unknown)}`);
+        kindsOn = new Set(on as string[]);
+        schedule();
+      },
       destroy: () => {
+        highlighted = null;
+        kindsOn = null;
+        styled.clear();
         window.requestAnimationFrame = frame;
         geometryCanvas.remove();
         painter.destroy();

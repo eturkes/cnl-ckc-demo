@@ -16,6 +16,10 @@ type Adapter = {
   destroy(): void;
   camera?: () => NetworkCamera;
   zoomTo?: (zoom: number, at?: { readonly x: number; readonly y: number }) => void;
+  /** k3st Y3 (`g4.md` `### Line styles`): the named lines highlighted, `null` clears. */
+  highlight?: (ids: readonly string[] | null) => void;
+  /** k3st Y4: the document kinds the full view draws. */
+  kinds?: (on: readonly string[]) => void;
 };
 type SceneModule = typeof import('./scene.ts');
 type FocusModule = typeof import('../../src/network/focus.ts');
@@ -840,9 +844,14 @@ const camera = (): NetworkCamera | null => {
     : { zoom: core.zoom(), pan: core.pan(), minZoom: core.minZoom(), maxZoom: core.maxZoom() };
 };
 
+/** k3st: the line styles the page last commanded — its own record, never the adapter's report; `show` clears the highlight (Y3). */
+let commandedLit: readonly string[] | null = null;
+let commandedKinds: readonly string[] | null = null;
+
 const show = (view: NetworkCanvasView): number => {
   window.__budgetGen += 1;
   current = view;
+  commandedLit = null;
   (adapter as Adapter).show(view);
   return window.__budgetGen;
 };
@@ -1123,6 +1132,9 @@ const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Mat
 const sameFrame = (c: NetworkCamera, f: { zoom: number; pan: { x: number; y: number } }) =>
   near(c.zoom, f.zoom) && near(c.pan.x, f.pan.x) && near(c.pan.y, f.pan.y);
 
+const drawCount = () =>
+  performance.getEntriesByType('mark').filter((m) => m.name.startsWith('budget:draw:')).length;
+
 const api = {
   arm,
   /** g4d K3: show a synthetic scene through the adapter (untimed); resolves with its generation. */
@@ -1137,15 +1149,32 @@ const api = {
   },
   /** g4d K3: zoom the shown view about a canvas point; the draw lands after the count it returns. */
   zoomTo: (zoom: number, x: number, y: number): number => {
-    const before = performance
-      .getEntriesByType('mark')
-      .filter((m) => m.name.startsWith('budget:draw:')).length;
+    const before = drawCount();
     (adapter as Adapter).zoomTo?.(zoom, { x, y });
     return before;
   },
+  /** k3st Y3: highlight lines through the adapter, `null` clears; the draw lands after the count it returns. */
+  highlight: (ids: readonly string[] | null): number => {
+    const before = drawCount();
+    const target = adapter as Adapter;
+    if (target.highlight === undefined) throw new Error(`arm ${arm}: no highlight`);
+    target.highlight(ids);
+    commandedLit = ids === null ? null : [...ids];
+    return before;
+  },
+  /** k3st Y4: the document kinds the full view draws; the draw lands after the count it returns. */
+  kinds: (on: readonly string[]): number => {
+    const before = drawCount();
+    const target = adapter as Adapter;
+    if (target.kinds === undefined) throw new Error(`arm ${arm}: no kinds`);
+    target.kinds(on);
+    commandedKinds = [...on];
+    return before;
+  },
+  /** k3st: the highlight and kinds the page commanded (null = none, every kind). */
+  style: () => ({ highlight: commandedLit, kinds: commandedKinds }),
   /** g4d K3: graph draw marks so far (a camera move keeps its generation). */
-  drawMarks: () =>
-    performance.getEntriesByType('mark').filter((m) => m.name.startsWith('budget:draw:')).length,
+  drawMarks: drawCount,
   /** g4d K3: the view the page commanded (its input to the adapter, never the adapter's report). */
   view: () =>
     current === null

@@ -741,11 +741,13 @@ variant alike.
   GI-13 closed (`9c010c9`, G1–G18; `ci:gate gi13` green at `a58426d`, with k3st's r2 residuals adopted). k3st part 1 = the
   pure styled gold and its band-rule assembly (`tools/layout-budget/styles.mjs` `styledPrimitives` + `lineGroups`, reds
   `wip/k3st-red`) + glref's own styled geometry (`tools/layout-budget/glref-styles.ts`, differential against the gold);
-  next in k3st: glref drawing it (sweep shader kind, highlight + kinds API, U3 slots), the scene's and roster's golds onto
-  `styledPrimitives`, the other positives, the controls. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
-  re-review; its build follows part 2's R5 code. Lane (d) reruns on the Mac on `wip/k3e`
-  `02d3c8f` (grader bytes equal to the k3e commit's; `.scratch/c2m/g4d-p2.sh`, records `.scratch/c2m/g4d/p2/`, ≈ 3 h from
-  14:10Z): the requalification, then the production C0, then `g4d-closure.json`. Step 4's pilot of record ran: `stop: investigate — a 91.0 ms freeze`
+  glref draws it (an exact sweep, one call per paint group, `highlight` + `kinds`, U3 slots) and the
+  whole-scene gold reads styled on the `STYLED` arms (`k3-scene.mjs`); next in k3st: the isolated roster (tier I) and
+  its golds, the new whole-scene cases (kinds, highlight, the state sequence, gestures), the other positives, the
+  controls. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
+  re-review; its build follows part 2's R5 code. Lane (d) passed on the Mac at k3e's bytes (`g4d.md` `## Lane (d) on the Mac`,
+  `.agent/contracts/g4d-closure.json`, records `.scratch/g4d/mac-p2/`); `main`'s closure moved with k3st (`app.css`, grader) →
+  the lane reruns at k3st's qualification of record. Step 4's pilot of record ran: `stop: investigate — a 91.0 ms freeze`
   (record + scientist-22's reading: `g4.md` `### Results`); the B2 bound is asked of the user (12-18: keep 50 ms with a
   same-harness diagnostic of a near-empty scene + the sigma spike | a new delay limit | the delay reported only) — no sigma or
   grader work before the ruling. THEN: the g4d row's steps 5–7 under that ruling (turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
@@ -799,7 +801,7 @@ variant alike.
 - [x] 77e2ed1 g4dg grader unit (`.agent/contracts/g4dg.md` G1–G4; g4d step 2): `mountNetworkCanvas`'s `options.geometry` seam, the Canvas 2D
   references (`canvas` + `faults` arms, `layout:check`'s probe) forced to `'2d'`, arm `webgl` = the shipped adapter's default
   route (two-layer), P1 refusing a run whose network fell back to Canvas 2D.
-- [ ] k3e `kernel` K3's thin seams (production C0 on the Mac, `.agent/contracts/g4d.md` `## Lane (d) on the Mac`): a
+- [x] 1bedfaa k3e `kernel` K3's thin seams (production C0 on the Mac, `.agent/contracts/g4d.md` `## Lane (d) on the Mac`): a
   missed solid where two strokes' ideal overlap is thinner than the admitted geometric tolerance → waived by a rule a
   `scientist` appraises first (e.g. the gap rescue over the strokes eroded by U2's 0.25 px), every K3 control still refused;
   red: today's grader refusing a synthetic 0.07 px seam under a 0.05 px-sag mesh; then the requalification + production C0
