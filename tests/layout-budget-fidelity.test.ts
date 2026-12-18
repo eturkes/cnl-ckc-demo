@@ -35,6 +35,7 @@ import {
   quadraticHolds,
   resolvedKeys,
   sdf,
+  seamWithin,
   slabs,
   solidMisses,
   solidsOf,
@@ -6407,5 +6408,259 @@ describe('k3e thin seams', () => {
         },
       ),
     );
+  });
+});
+
+describe('k3e GI-13 survivor cases (scientist-21 rulings; k3e S1–S5)', () => {
+  const fg = [120, 131, 143];
+  const bg = [238, 241, 244];
+  const short = [149, 159, 168];
+  type Prims = Parameters<typeof solidsOf>[3][number]['prims'];
+  type Prim = Prims[number];
+  const at = { x: 0, y: 0 };
+  const axis = (y: number, h = 1.5): Prim => ({
+    kind: 'stroke',
+    a: { x: -20, y },
+    b: { x: 21, y },
+    h,
+  });
+  const tri = (x: number, y = 0.5): Prim => ({
+    kind: 'polygon',
+    p: [
+      { x, y },
+      { x: x + 14, y: y - 6 },
+      { x: x + 14, y: y + 6 },
+    ],
+  });
+  /** A head whose base runs along y and whose tip sits 14 below it. */
+  const cap = (y: number): Prim => ({
+    kind: 'polygon',
+    p: [
+      { x: 0.5, y: y + 14 },
+      { x: -5.5, y },
+      { x: 6.5, y },
+    ],
+  });
+  const thin = () => [axis(0.5 - 1.465), axis(0.5 + 1.465)];
+  /** Two shafts across the pixel centre along direction θ: the lower covers the normal through A, the upper starts at B. */
+  const parallel = (A: number, B: number, theta: number, curved = false): Prim[] => {
+    const [c, s] = [Math.cos(theta), Math.sin(theta)];
+    const point = (x: number, y: number) => ({ x: 0.5 + x * c - y * s, y: 0.5 + x * s + y * c });
+    return [-1, 1].map((sign) => {
+      const v = (sign < 0 ? A : B) + sign * 1.5;
+      return curved
+        ? curveOf(
+            point(-200, v + sign * 10),
+            point(0, v - sign * 10),
+            point(200, v + sign * 10),
+            1.5,
+          )
+        : { kind: 'stroke' as const, a: point(-200, v), b: point(200, v), h: 1.5 };
+    });
+  };
+  /** [nominal solid, seams, gaps, over, unresolved, solid, split kept, split unresolved] — both readers on one pixel. */
+  const observe = (
+    prims: Prims,
+    rgb: readonly number[] = short,
+    groups: { name: string; colour: number[]; prims: Prims }[] = [
+      { name: 'edge', colour: fg, prims },
+    ],
+  ) => {
+    const image = { width: 1, height: 1, rgba: Uint8Array.from([...rgb, 255]) };
+    const band = bandCheck(image, at, groups, bg);
+    const solid = solidsOf(1, 1, at, groups);
+    const split = missSplit(image, [bg, ...groups.map((g) => g.colour)], solid, undefined, {
+      offset: at,
+      groups,
+    });
+    return [
+      solid[0],
+      (band as { seams?: number }).seams,
+      band.gaps,
+      band.over,
+      band.unresolved,
+      band.solid,
+      split.kept,
+      split.unresolved,
+    ];
+  };
+  const SEAM = [1, 1, 0, 0, 0, 0, 0, 0];
+  const KEPT = [1, 0, 0, 1, 0, 1, 1, 0];
+  const FLOOR = [1, 0, 0, 1, 1, 1, 0, 1];
+
+  it('G1 a lone shaft read one sample short stays a fault in both readers (S2: no seam inside one shaft)', () => {
+    expect(observe([axis(0.5)])).toEqual(KEPT);
+  });
+
+  it('G2 two shafts whose cores leave only a corner of the pixel bare are a seam, straight and curved, at 45°', () => {
+    expect([
+      observe(parallel(0.82, 0.75, Math.PI / 4)),
+      observe(parallel(0.82, 0.75, Math.PI / 4, true)),
+    ]).toEqual([SEAM, SEAM]);
+  });
+
+  it('G3 a third shaft whose ideal (not core) reaches the pixel leaves the thin pair a seam', () => {
+    expect(observe([...thin(), axis(2.98)])).toEqual(SEAM);
+  });
+
+  it('G4 a head whose exterior lies 0.9 px from the centre leaves the thin pair a seam', () => {
+    expect(observe([...thin(), tri(1.4)])).toEqual(SEAM);
+  });
+
+  it('G5 a near-parallel pair bare along one edge is a seam, straight and curved (S1: eroded ideal, not the ideal)', () => {
+    expect([observe(parallel(0.55, 0.48, 0)), observe(parallel(0.55, 0.48, 0, true))]).toEqual([
+      SEAM,
+      SEAM,
+    ]);
+  });
+
+  it('G6 a head base abutting a shaft core exactly closes the bare strip: kept, never floor', () => {
+    expect(observe([axis(-0.75), cap(0.5)])).toEqual(KEPT);
+  });
+
+  it("G7 a head covering the thin pair's whole bare strip keeps the fault", () => {
+    expect([seamWithin([...thin(), cap(0.24)], 0.5, 0.5), observe([...thin(), cap(0.24)])]).toEqual(
+      ['none', KEPT],
+    );
+  });
+
+  it('G8 a curve 1 px off the centre that cannot cover the bare strip leaves the thin pair a seam', () => {
+    const across = curveOf({ x: -200, y: 13 }, { x: 0.5, y: -7 }, { x: 201, y: 13 }, 1.5);
+    expect(observe([...thin(), across])).toEqual(SEAM);
+  });
+
+  it("G9 a seam across a curve's butt end is certified at any rotation (S2 cut witness)", () => {
+    const flat = (theta: number, off: number): Prims => {
+      const [u, v] = [Math.cos(theta), Math.sin(theta)];
+      const pt = (a: number, b: number) => ({ x: 0.5 + u * a - v * b, y: 0.5 + v * a + u * b });
+      return [
+        curveOf(pt(-200, off), pt(-100, off), pt(0.1, off), 2.25),
+        { kind: 'stroke', a: pt(1.3, -200), b: pt(1.3, 200), h: 1.5 },
+      ];
+    };
+    const bent = (theta: number, off: number): Prims => {
+      const [u, v] = [Math.cos(theta), Math.sin(theta)];
+      const pt = (a: number, b: number) => ({ x: 0.5 + u * a - v * b, y: 0.5 + v * a + u * b });
+      const e = pt(0.1, off);
+      const [B, D] = [15, 600];
+      const angle = theta + Math.atan2(4 * B, D);
+      const [C, S] = [Math.cos(angle), Math.sin(angle)];
+      return [
+        curveOf(
+          { x: e.x - C * D, y: e.y - S * D },
+          { x: e.x - (C * D) / 2 - S * 2 * B, y: e.y - (S * D) / 2 + C * 2 * B },
+          e,
+          2.25,
+        ),
+        { kind: 'stroke', a: pt(2.05, -200), b: pt(2.05, 200), h: 2.25 },
+      ];
+    };
+    const cases = [
+      flat(Math.PI / 4, 1),
+      flat(Math.PI / 2, 0.1),
+      flat(0, 0),
+      bent(Math.PI / 4, 1),
+      bent(Math.PI / 4, -1),
+      bent(0.1, 0.65),
+      bent(1.4, 0.65),
+    ];
+    expect(cases.map((c) => [seamWithin(c, 0.5, 0.5), observe(c)])).toEqual(
+      cases.map(() => ['seam', SEAM]),
+    );
+  });
+
+  // G10 + G11 run the seam search to its budget by design: 2.75 s + 0.78 s alone, G10 past 5 s under Stryker.
+  it(
+    'G10 a folded shaft covering the pixel stays undecided: floor, never a seam',
+    { timeout: 60_000 },
+    () => {
+      const fold = curveOf({ x: -1.5, y: -5.1 }, { x: 0.5, y: 14.9 }, { x: 2.5, y: -5.1 }, 1.5);
+      expect([seamWithin([fold], 0.5, 0.5), observe([fold])]).toEqual(['floor', FLOOR]);
+    },
+  );
+
+  it(
+    'G11 a witness 0.2500000005 from a curve end is no certificate (closer than CORE only)',
+    { timeout: 60_000 },
+    () => {
+      const z = 0.5 + 0.2499990005;
+      const R = Math.hypot(400, 40);
+      const cut = curveOf(
+        { x: 0.5 + 16000 / R, y: z - 160000 / R },
+        { x: 0.5, y: z - R / 2 },
+        { x: 0.5, y: z },
+        1.5,
+      );
+      expect([
+        seamWithin([cut, axis(1.7500001)], 0.5, 0.5),
+        observe([cut, axis(1.7500001)]),
+      ]).toEqual(['floor', FLOOR]);
+    },
+  );
+
+  it('G12 a witness the search would reach at cell 65,537 is past GAP_BUDGET: floor, unresolved', () => {
+    const L = 2 ** -16;
+    const y = 0.5 + 3 * L;
+    const prims: Prims = [
+      axis(y - 1e-6 - 1.25),
+      axis(y + 1e-6 + 1.25),
+      { kind: 'stroke', a: { x: 2 * L - 1.25, y: -20 }, b: { x: 2 * L - 1.25, y: 21 }, h: 1.5 },
+    ];
+    expect([seamWithin(prims, 0.5, 0.5), observe(prims)]).toEqual(['floor', FLOOR]);
+  });
+
+  it('G13 a bare corner first sampled below GAP_FLOOR stops unresolved: floor, never a seam or a kept fault', () => {
+    const t = Math.SQRT1_2 + 0.25 - 1e-6;
+    const prims = parallel(t, t - 0.07, Math.PI / 4);
+    expect([seamWithin(prims, 0.5, 0.5), observe(prims)]).toEqual(['floor', FLOOR]);
+  });
+
+  it('G14 each quadrant alone can hold the witness: the search visits all four children', () => {
+    const quads = [3, -3, 1, -1].map((k) => parallel(0.82, 0.75, (k * Math.PI) / 4));
+    expect(quads.map((q) => [seamWithin(q, 0.5, 0.5), observe(q)])).toEqual(
+      quads.map(() => ['seam', SEAM]),
+    );
+  });
+
+  it('G15 seamWithin answers none for a lone shaft, never an empty verdict', () => {
+    expect(seamWithin([axis(0.5)], 0.5, 0.5)).toBe('none');
+  });
+
+  it('G16 a lower paint 1 px from the centre takes the waiver away (S3: within 1 px, inclusive)', () => {
+    expect(
+      observe([], short, [
+        { name: 'under', colour: [200, 60, 60], prims: [axis(3)] },
+        { name: 'edge', colour: fg, prims: thin() },
+      ]),
+    ).toEqual([2, 0, 0, 1, 0, 1, 1, 0]);
+  });
+
+  it('G17 a pixel 1 code off its solid is no miss: no gap search runs, the pixel counts solid', () => {
+    const prims = [axis(-0.525), axis(2.525)];
+    expect([observe(prims, [121, 131, 143]), observe(prims, fg)]).toEqual([
+      [1, 0, 0, 0, 0, 1, 0, 0],
+      [1, 0, 0, 0, 0, 1, 0, 0],
+    ]);
+  });
+
+  it('G18 seamAt records the first 4,096 seams and seams counts every one (S5)', () => {
+    const width = 4098;
+    const image = {
+      width,
+      height: 1,
+      rgba: Uint8Array.from(Array.from({ length: width }, () => [...short, 255]).flat()),
+    };
+    const prims = thin().map((p) =>
+      p.kind === 'stroke' ? { ...p, b: { ...p.b, x: width + 20 } } : p,
+    );
+    const band = bandCheck(image, at, [{ name: 'edge', colour: fg, prims }], bg) as {
+      seams: number;
+      seamAt: { x: number; y: number; rgb: number[] }[];
+    };
+    expect([band.seams, band.seamAt.length, band.seamAt.at(-1)]).toEqual([
+      4098,
+      4096,
+      { x: 4095.5, y: 0.5, rgb: short },
+    ]);
   });
 });

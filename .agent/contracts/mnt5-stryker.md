@@ -2026,3 +2026,22 @@ Every survivor below awaits a ruling by a non-author (`.agent/review.md` GI-13).
 | `tools/layout-budget/fidelity.mjs:1112:13` | StringLiteral | "\"\"" | Survived |
 | `tools/layout-budget/fidelity.mjs:1119:13` | ConditionalExpression | "true" | Survived |
 | `tools/layout-budget/fidelity.mjs:1119:13` | EqualityOperator | "seamAt.length <= 4096" | Survived |
+
+
+### GI-13 — the survivors ruled by a non-author (scientist-21, `.scratch/agents/scientist-21-gi13.md`)
+
+Ids M01–M76 = the table above in order. 50 specified (48 counterexamples on the conforming grader + M75/M76, the cap S5
+did not state), 17 equivalent (M02 M15 M16 M20 M21 M37 M38 M39 M63 M64 M65 M66 M67 M69 M70 M71 M74: corner permutations, unreachable nullish fallbacks, pure cache reuse, a zero
+divisor's nonfinite probe), 9 open (M22 M25 M29 M32 M33 M34 M35 M36 M48: the 1e-9 precision guard's strictness at CORE, extra exterior probes, a
+stricter prune of an equality cell — none changes a verdict k3e states). Two contract fixes, the grader unchanged: S5 now
+states `seamAt` = the first 4,096 (`seams` counts every one), the search text one `GAP_BUDGET` per search.
+
+Missing cases: `tests/layout-budget-fidelity.test.ts` `k3e GI-13 survivor cases` G1–G18, the probes' fixtures
+(`.scratch/agents/scientist-21/gi13-*.mjs`) with the contract's verdicts (G10 + G11: a 60 s timeout, each running the seam
+search to its budget by design, 2.75 s + 0.78 s alone, G10 past 5 s under Stryker's instrumentation). Rerun, same mutate
+ranges, `STRYKER_TESTNAME='k3e thin seams|band waives a miss only on a gap|GI-13'`: Killed 253, Timeout 10, Survived 25,
+NoCoverage 1 — the 26 alive = the 17 equivalent + 9 open, every one. The 10 timeouts replayed (each mutant applied to the
+file, `vitest -t <same> --testTimeout=120000`, the file restored and `sha256sum`-checked): 944:66 ×2, 957:34 ×2, 958:49,
+971:67, 975:21 and 976:60 fail by assertion (1–10 cases each); 996:9 `false` (no budget) fails G12 by assertion alone —
+the whole block never ends, G10's fold searching without bound; 1051:28 `j--` exits its worker after 52 s, a
+non-terminating mutant detected by non-termination, never credited as a kill.
