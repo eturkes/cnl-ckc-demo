@@ -304,6 +304,16 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   preflight passed every pass; `--pilot` (Canvas against Cytoscape) is the reader. Accept: `pnpm layout:budget --pilot` on
   the quiet panel display completes `path:cytoscape` inside its unit bound, or the bound is re-derived from a measured unit
   time in its own grader unit. `pri` med.
+- **T8b's B script is exact on the Mac reading's inputs alone** — `tools/layout-budget/b-rule.mjs` (scientist-17 r2 V1,
+  `.agent/contracts/c2r.md` `## T8b`) compares the sham's and the plant's profile fields with each other alone (a field
+  absent from both passes) and never with a pinned host identity, argv or a full control and lock roster; it admits an empty
+  claim or preflight list; it checks the manifest's slot count, never T3's rotation and uniqueness, so a duplicate final slot
+  reads one batch twice; it sums the three arms' rates in floating point, so 148 + 700 + 152 of 20,000 reads
+  .05000000000000001 and skips an eligible B; a resample reading `unread` counts as a non-exceedance; its comment still says
+  every preflight must be `bound`. The Mac reading reached none of these (r2 re-checked its inputs). Accept: before any
+  second T8b reading, each gap a case seen red on `8b7acf9`'s script — a planted input refused by name per validity gap, the
+  integer-count tie selecting the smaller B, an unread resample's handling ruled by a `scientist` against T8b's "unread
+  result" and pinned — while the Mac reading's own inputs still read B 10. `pri` low.
 
 ## Index — one line per `high` + `med` row
 
