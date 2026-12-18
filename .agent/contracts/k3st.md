@@ -45,7 +45,8 @@ loss, restore or the Canvas 2D fallback keep `kinds` and the highlight and draw 
 ## Appraisal rulings
 
 Every row's remedy is adopted; each lands where the right column says. Re-review round (r2, `.scratch/agents/consultant-32-r2.md`): C1 C2 C4 C9 C10 resolved; C3 C5 C6 C7's residuals adopted in
-place. Detail: `.scratch/agents/consultant-32.md`,
+place. scientist-21 r2 (`.scratch/agents/scientist-21-r2.md`): S1 S4 S6 S8 S9 S10 resolved; S2 S3 S5 S7's residuals
+and two register notes adopted in place. Detail: `.scratch/agents/consultant-32.md`,
 `.scratch/agents/scientist-21.md` (probes under `.scratch/agents/scientist-21/`).
 
 | row | verdict | ruling | lands in |
@@ -67,7 +68,7 @@ place. Detail: `.scratch/agents/consultant-32.md`,
 | S5 | fail(med) | float64; exact straight tie fixtures; curved ties refined independently; integer `k` | `## Gold` |
 | S6 | fail(high) | Y3 clear = matched-frame compare after an identical delivered pan; A/A first; instability = instrument | `## Grading` |
 | S7 | fail(high) | footprint masks counted by cause; terminal pieces by sibling fixtures + end-only plants, else `unmeasured` | `## Grading` |
-| S8 | fail(high) | hl-width on an isolated straight core; strike by four lobe windows at ordinary width | `## Grading` |
+| S8 | fail(med) | hl-width on an isolated straight core; strike by four lobe windows at ordinary width | `## Grading` |
 | S9 | fail(high) | frozen manifest, A/A, independent positives incl. a 4× MSAA one, held-out origins, worst + runner-up logged | `## Positives + qualification` |
 | S10 | fail(high) | folded runs by per-run membership; fan slots by ordered commanded membership; style state reset + read | `## Gold`, `## layout:check` |
 
@@ -79,9 +80,10 @@ shader-side arc length would leave it void).
 ## Gold (`tools/layout-budget/fidelity.mjs`, pure, float64)
 
 - `arcLength`: a quadratic's arc length in closed form; `atLength(P, s)` inverts it by bisection to 1e-9 device px; a
-  straight line's is exact. `k` is enumerated by integer. A run end or dot centre within 1e-6 device px of `|P|` is a
-  tie: exact straight fixtures pin inclusive equality; on a curve the tie is refined by an independent quadrature and the
-  record names it `tie`.
+  straight line's is exact. `k` is enumerated by integer. A run end or dot centre within 1e-6 device px of the TRUE `|P|`
+  is a tie, inclusive: exact straight fixtures pin the equality; on a curve, wherever an estimate's interval (its own
+  error bound plus the tie radius) meets a period boundary or the tie zone, an independent quadrature refines it before
+  the one deterministic rule applies, and the record names it `tie`.
 - A run's ink = the union of `P`'s normal segments ±h over the run's own `s` interval (per-run restricted-normal
   membership), cap planes cut at the run's own ends alone — a run that turns back past one of its own ends keeps its ink
   (S10: `line:298`'s run [60, 72] device px at pixel [129, 159] on 288 × 320); exact retraces and zero speed handled apart.
@@ -105,7 +107,9 @@ shader-side arc length would leave it void).
     device width over the h + 1 normal tube, its bound fixed on the A/A — a tapered-ink witness, never read as a
     displacement.
   - Dot: per disk, ink mass within max(1 device px², 10 %) of the gold's and its centroid ≤ .45; the signed first harmonic
-    Σα cos(2πs / 4d) / Σα > 0 over a clean full-period region (a half-period shift flips its sign).
+    Σα cos(2π s_dev / 4d) / Σα > 0 over a clean full-period region, `s_dev` = d · s (device px; period 4 CSS = 4d device
+    px), its clean and +2-CSS-shift signs pinned at d2 and d3 (a half-period shift flips the sign). Every window names its
+    widths in device px: `h_dev` = d · w / 2; `t` = signed device-px distance from `P`.
   - Gaps: every isolated case also runs the band rule, so the pixels between runs and between disks that lie past the band
     grade as background — the witness for extra ink, which neither the per-piece metrics nor the harmonic see (C3 r2); a case
     with no graded gap pixel on a canvas reads `unmeasured` for extra-ink controls there.
@@ -118,8 +122,11 @@ shader-side arc length would leave it void).
   round trip run first; any instability reads instrument `unresolved`, never a tolerance. Sticky `show`: `show(same
   ids)` while highlighted against a fresh, never-highlighted `show`.
 - **Terminal pieces** (S7): no geometry read on the GL route. Shifted-length sibling fixtures expose the last run or dot
-  (`|P|` = 104, 104 + 0.5, 106, 108 CSS px and the 1-device-px end plants); a terminal piece no sibling exposes reads
-  `unmeasured`, named on every verdict.
+  (`|P|` = 104, 104 + 0.5, 106, 108 CSS px, 116 where the 7-px head hides the last dot — d1 ordinary width — and the
+  1-device-px end plants); a terminal piece no sibling exposes reads `unmeasured`, named on every verdict. The manifest
+  names the predeclared hidden pieces (a first disk under the source dot, a piece under the head, the zero-length and
+  short lines' pieces): they are exempt from the required isolated windows; any other piece missing its required
+  witness stays `unresolved`.
 
 ## Positives + qualification
 
@@ -141,8 +148,8 @@ shader-side arc length would leave it void).
 ## Cases (`--fidelity`, every canvas and theme)
 
 - **Isolated roster** (S3's geometry: source (10, 16) → target (120, 16), radii 5, shaft 104, both axes +0.5 device px, the
-  crop integer): per kind a straight and a curved line; a superseded straight line per kind; a curved superseded line (the
-  arc midpoint and its tangent, not t = .5); a strike centred in a dash gap; a highlighted superseded line whose head and
+  crop integer): per kind a straight and a curved line; a superseded straight line per kind; a curved superseded line (R6 is symmetric, so
+  its arc midpoint is t = .5: arc length is discriminated at the curved lines' non-midpoint dash and dot sites); a strike centred in a dash gap; a highlighted superseded line whose head and
   strike cross rival ink and pass under a dot; a highlighted line crossing an ordinary vertical stroke at s = 52; the
   terminal siblings; a straight highlighted core; a zero-length and a retrace line; a short line (`|P|` < 6).
 - **Real strike**: `concept:opioid-use-disorder` `line:489`, its visible midpoint, label clearance and pan checked on each
@@ -162,12 +169,15 @@ shader-side arc length would leave it void).
 ## Controls (planted on `glref` unless named; each refused by its named witness beyond its clean case, on its cells alone)
 
 Canvases: d1 = 1152 @ 1, d2 = 288 @ 2, d3 = 343 @ 3, both themes. A cell whose witness is blind there is reassigned or
-reads `VACUOUS` before any run. Band minima per cell = S3's (`.scratch/agents/scientist-21.md` `## S3`).
+reads `VACUOUS` before any run. S3's band minima (`.scratch/agents/scientist-21.md` `## S3`) are CPU-model estimates at
+its poses: the manifest re-derives each on the frozen fixtures before qualification. In the witness column, `;` separates
+the witnesses of different case families (each required on its own cases) and `+` joins witnesses each required on the
+same case; a required witness that cannot fire on its case is a manifest defect, `VACUOUS` before any run.
 
 | control | defect | witness | canvases |
 |---|---|---|---|
 | `dash-phase` | every pattern 2 CSS px later | dash edge witness; dots: harmonic | all |
-| `dash-length` | runs 7 on / 3 off | dash core + edge witness; a rear-cap plant apart | all |
+| `dash-length` | runs 7 on / 3 off | rear-cap edge witness (the core slab reads unchanged: a 6 → 7 run keeps its interior); a rear-cap plant apart | all |
 | `dots-dashed` | supporting as 1.5 on / 3.5 off, round | per-disk mass | all |
 | `kind-swap` | implementation ↔ supporting | per-disk mass; band | all |
 | `solid` | every pattern dropped | band | all |
@@ -188,8 +198,8 @@ reads `VACUOUS` before any run. Band minima per cell = S3's (`.scratch/agents/sc
 | `phase-zoom` | the pattern in model px (scales with zoom) | harmonic; band | all |
 | `dot-missing` | one disk omitted mid-train | per-disk mass | all |
 | `dot-extra` | one extra disk displaced half a step mid-train | gap band; per-disk mass | all |
-| `head-colour`, `strike-colour` | +2 codes on the head, the strike alone | band | all |
-| `fold-cut` | a folded run cut across the whole shaft's end planes | band | d2 |
+| `head-colour`, `strike-colour` | +2 codes on the head, the strike alone | band, on cells whose manifest shows a resolved solid pixel on that piece (d1 ordinary dotted shows none on the strike: a highlighted or solid case there) | all |
+| `fold-cut` | a folded run's ink clipped by both of its own sub-run's end planes (the known defect) | band, a localized refusal at the registered site in the plant's direction | d2 |
 
 Before any grading, the manifest binds each control to its case, phase, planted footprint, expected localized refusal and
 observed landed delta; tile, tessellation, clip and switch faults plant apart, so one cannot qualify another. Same-colour
