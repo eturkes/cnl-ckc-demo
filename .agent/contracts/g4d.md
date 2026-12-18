@@ -255,6 +255,14 @@ input → presented 51.382–77.376 ms at recognition and 50.415–77.976 ms at 
 all three arms alike: over B2's 50 ms criterion, so no B2 verdict on the Mac and g4c's B1–B4 host stays open; a platform or
 display latency until shown otherwise, never subtracted (`.agent/contracts/c2r.md` `## T8b` S6).
 
+**Mac runs of record (c2m M12 step 8; spike tree `8bd6097` = `main` `2a3b804` merged; ANGLE Metal + Skia Graphite in every
+record; records `.scratch/g4c/c2m/g8/s8/`):** the requalification of record passed mechanically on all three arms — canvas
+repeatability 56/56 in all six cells (rc 0, 2045 s; nominal accuracy `measured`), glref pass in all six cells (rc 0, 2727
+s), glsheet 74/74 in all six cells (rc 0, 3710 s), every control n of n (146, 66 and 174 lines), no `VACUOUS`, `MISSED` or
+`uncorroborated` line — then the C0s of record: gl2 r6, sigma r2 and gl2sheet r6 each 60/60 in all six cells (rc 0; 1905,
+1905 and 1885 s). The harness bytes read equal before the first run and after the last. Under the byte rule these replace
+the panel's C0s of record for C2: every arm is C0-eligible on the Mac.
+
 ## Arm C (one surface) — built and measured (user ruling 12-08)
 
 C = `gl2sheet` (`wt/builder-44` `8aaa3dc`; its revisions take gl2's geometry): A's geometry + today's Canvas 2D label
