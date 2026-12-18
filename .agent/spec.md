@@ -742,8 +742,8 @@ variant alike.
   pure styled gold and its band-rule assembly (`tools/layout-budget/styles.mjs` `styledPrimitives` + `lineGroups`, reds
   `wip/k3st-red`) + glref's own styled geometry (`tools/layout-budget/glref-styles.ts`, differential against the gold);
   glref draws it (an exact sweep, one call per paint group, `highlight` + `kinds`, U3 slots) and the
-  whole-scene gold reads styled on the `STYLED` arms (`k3-scene.mjs`); next in k3st: the isolated roster (tier I) and
-  its golds, the new whole-scene cases (kinds, highlight, the state sequence, gestures), the other positives, the
+  whole-scene gold reads styled on the `STYLED` arms (`k3-scene.mjs`); the isolated roster (tier I, `k3-roster.mjs`)
+  reads each piece on those arms; next in k3st: the new whole-scene cases (kinds, highlight, the state sequence, gestures), the other positives, the
   controls. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
   re-review; its build follows part 2's R5 code. Lane (d) passed on the Mac at k3e's bytes (`g4d.md` `## Lane (d) on the Mac`,
   `.agent/contracts/g4d-closure.json`, records `.scratch/g4d/mac-p2/`); `main`'s closure moved with k3st (`app.css`, grader) →

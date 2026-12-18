@@ -25,6 +25,29 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
   upstream by g5 M4/P4; a change there is a g5 unit, never a side effect of this grader.
 - **Y3 colour = the text colours** (a darker, thicker line; no hue beside the codebook's seven): 15.24 / 17.19 against the
   sunken ground, 4.48 / 5.30 against the base line (C2).
+- **Tier I roster = `tools/layout-budget/k3-roster.mjs`** (part 2b), graded on the `STYLED` arms; every other arm's metric
+  faults read `measured`, its repeatability, camera and backing graded. Rulings:
+  - **Cell 136 × 44 CSS px, source at (7, 22)**, S3's horizontal geometry (|P| = 104 unless named): the crossing cases' verticals
+    (through s = 52 and through the head) and the lone dot keep their dots inside the cell. Two corner concepts at
+    `METRICS.margin + METRICS.radius + 1` — frameFull's own inset for the largest dot, + 1 — make each scene the corners' zoom-1
+    fit; cells sit `CELL.gap` apart at integer origins + the origin phase. d2 holds one column (the |P| = 116 sibling): 7
+    scenes an origin there. Packing: T1.
+  - **Predeclared hidden** = a piece of a zero-length, retrace or short line (|P| < 6 CSS on the straight chord), or one whose
+    every window lies under a node's dot or its own head (a first disk under the source dot: P starts at the source's
+    centre; a piece under the head). Every other masked piece reads `unresolved`, named on its verdict line and counted on
+    the C0 claim; on the frozen roster that is a dot under its own strike and a curved pair's pieces beside their sibling
+    at the shared ends alone (T2). The terminal piece under the head reads hidden on every sibling; the siblings expose the
+    last piece before the head at 1–6 CSS px from it on every canvas and origin (T3).
+  - **Edge witness t = the arc distance from the run's end**, END_BOUND = 0.5 device px of tapered ink, fixed before any A/A
+    reads it (a t from P would not localize the end). Clean worst: 0.16 (glref under SwiftShader, d1 + d2, four origins).
+  - **Lobe bounds = the dot's**: mass within max(1 device px², 10 %) of the gold's, centroid ≤ .45 (the rows name no figure).
+  - **Nothing measured goes unread** (T4): each measured piece's witnesses are each read once — a slab per complete run with
+    a clear core, an edge witness per clear end, an inventory per disk, four lobes per strike, eight slabs per highlighted
+    core. The first build read no dash slab anywhere: its rebuilt run primitive occluded itself (red `ede565b`).
+  - The controls T5 plants on CPU rasters fire their witnesses on all three canvases: `dash-phase` (edge witness; dots: the
+    harmonic), `dash-length` (rear edge), `dots-dashed` + `dot-missing` (per-disk mass), `dot-extra` (the gap band or per-disk
+    mass), `kind-swap` (per-disk mass; band), `solid` (band), `strike-none` (lobe mass), `strike-shift` +
+    `strike-angle` (lobe centroid), `hl-width` (core width); planted on `glref` with the rest of the table at part (4).
 
 ## Appraisal rulings
 
@@ -241,5 +264,8 @@ the matched-frame compare under a residue. glref's own styled positions (`tests/
 a differential against the gold: every count equal, every piece within 1e-4 device px) at `d5a3f04` (a 64-piece arc-length
 table: 2/2 red). The styled scene gold (`tests/layout-budget-scene-styles.test.ts`, SS1 against production's `fanOffsets`)
 at `30451da` (U3's sign by each pair's first line, highlighted lines at the ordinary width, the unstyled search on one-way
-pairs: 3/3 red). Controls: each refused on the Mac's qualification of record (`canvas`,
+pairs: 3/3 red). The isolated roster (`tests/layout-budget-roster.test.ts`) at `eef9221` (18/90 leaves red on a
+present-but-wrong `k3-roster.mjs`: T1–T3 on each canvas, T4 on the fans whose lines differ, T5) and `ede565b` (T4's read-count
+rule, 33/108: every dash-bearing case); its other clean cases and T6 (the controls' clean twins, an in-suite control) await
+Stryker at part (6). Controls: each refused on the Mac's qualification of record (`canvas`,
 `glref`, `glsheet`, `styles2d`, `glmsaa`).

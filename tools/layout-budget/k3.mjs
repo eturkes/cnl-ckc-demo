@@ -82,33 +82,49 @@ export const offNear = (keys, width, tip, reach) =>
 export const PHASES = Object.freeze([0, 0.5, 0.25, 0.75]);
 
 /**
+ * k3st S6: the cases at rest whose instrument read unstable — unresolved, apart from every other reading.
+ *
+ * @template {{ rest?: string, instrument?: readonly string[] }} C
+ * @param {readonly C[]} cases
+ * @returns {C[]}
+ */
+const instrumentOf = (cases) => cases.filter((c) => c.rest === 'instrument');
+
+/**
  * k3u P6: a candidate cell's C0 verdict. A scene whose rest wait hit its cap is unresolved, never a fail —
  * K3 admits an arm that redraws every frame, and its remedy is a spike revision — so its faults are set
  * apart and the cell reads inconclusive unless a resolved case fails. A case whose every fault is a miss
- * no gap decision settles (`band unresolved`, k3u GI-10) is set apart the same way (`undecided`).
+ * no gap decision settles (`band unresolved`, k3u GI-10) is set apart the same way (`undecided`), and so is a
+ * case whose instrument read unstable (`instrument`: k3st S6's matched frames, never a tolerance).
  *
- * @template {{ faults: readonly string[], rest?: 'observed' | 'capped' }} C
+ * @template {{ faults: readonly string[], rest?: 'observed' | 'capped', instrument?: readonly string[] }} C
  * @param {readonly C[]} cases
  * @param {number} unmixed  the mixing reads off their midpoint
  * @returns {{ verdict: 'pass' | 'fail' | 'inconclusive', failed: C[], capped: C[], undecided: C[] }}
  */
 export const c0Verdict = (cases, unmixed) => {
   const capped = cases.filter((c) => c.rest === 'capped');
+  const instrument = instrumentOf(cases);
   // k3u GI-10: misses whose gap the gold cannot decide (`band unresolved`) leave their case unresolved.
   const undecided = cases.filter(
     (c) =>
       c.rest !== 'capped' &&
+      !instrument.includes(c) &&
       c.faults.length > 0 &&
       c.faults.every((f) => f.startsWith('band unresolved: ')),
   );
   const failed = cases.filter(
-    (c) => c.rest !== 'capped' && c.faults.length > 0 && !undecided.includes(c),
+    (c) =>
+      c.rest !== 'capped' &&
+      c.faults.length > 0 &&
+      !undecided.includes(c) &&
+      !instrument.includes(c),
   );
   return {
     verdict:
       failed.length > 0
         ? 'fail'
-        : unmixed > 0 || capped.length > 0 || undecided.length > 0
+        : unmixed > 0 || capped.length > 0 || undecided.length > 0 || instrument.length > 0
           ? 'inconclusive'
           : 'pass',
     failed,
@@ -234,8 +250,14 @@ export const K3_UNMEASURED = Object.freeze([
  * @param {readonly unknown[]} cases
  * @param {{ failed: readonly { name: string, phase: number }[], capped: readonly { name: string }[], undecided: readonly { name: string }[] }} read  `c0Verdict`'s
  */
-export const c0Summary = (cases, read) =>
-  `${String(cases.length - read.failed.length - read.capped.length - read.undecided.length)}/${String(cases.length)} cases within K3's bounds${read.failed.length === 0 ? '' : `; failing: ${read.failed.map((c) => `${c.name}@${String(c.phase)}`).join(', ')}`}${read.capped.length === 0 ? '' : `; rest: capped (unresolved): ${read.capped.map((c) => c.name).join(', ')}`}${read.undecided.length === 0 ? '' : `; band unresolved: ${read.undecided.map((c) => c.name).join(', ')}`}; unmeasured: ${K3_UNMEASURED.join('; ')}`;
+export const c0Summary = (cases, read) => {
+  const instrument = instrumentOf(
+    /** @type {readonly { name?: string, rest?: string, instrument?: readonly string[] }[]} */ (
+      cases
+    ),
+  );
+  return `${String(cases.length - read.failed.length - read.capped.length - read.undecided.length - instrument.length)}/${String(cases.length)} cases within K3's bounds${read.failed.length === 0 ? '' : `; failing: ${read.failed.map((c) => `${c.name}@${String(c.phase)}`).join(', ')}`}${read.capped.length === 0 ? '' : `; rest: capped (unresolved): ${read.capped.map((c) => c.name).join(', ')}`}${read.undecided.length === 0 ? '' : `; band unresolved: ${read.undecided.map((c) => c.name).join(', ')}`}${instrument.length === 0 ? '' : `; instrument unresolved: ${instrument.map((c) => String(c.name)).join(', ')}`}; unmeasured: ${K3_UNMEASURED.join('; ')}`;
+};
 
 /** K3's three canvases; with both themes, the six cells a qualification or a contender's pass needs. */
 export const FIDELITY_VIEWPORTS = /** @type {readonly [320, 375, 1152]} */ (

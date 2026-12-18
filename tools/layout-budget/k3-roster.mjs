@@ -25,7 +25,6 @@ import {
   harmonic,
   lobes,
   pointAt,
-  runPrimitive,
   strikeBars,
 } from './styles.mjs';
 
@@ -366,6 +365,11 @@ export const cellGold = (layout, cell, { dpr, camera, option, paint }) => {
     if (l.isolated) {
       if (l.kind === 'implementation')
         for (const [k, run] of dashRuns(path, dpr).entries()) {
+          // The line's own styled run (`styledPrimitives` lists the runs first, in dashRuns order): grading
+          // reads every primitive but this one as another's, so a rebuilt twin would occlude its own slab.
+          const prim = x.prims[k];
+          if (prim?.kind !== 'stroke' && prim?.kind !== 'curve')
+            throw new Error(`roster: ${x.id}'s run ${String(k)} is no styled run`);
           const L = run.s1 - run.s0;
           const complete = Math.abs(L - 6 * dpr) <= 1e-6;
           /** @type {Window[]} */
@@ -378,7 +382,7 @@ export const cellGold = (layout, cell, { dpr, camera, option, paint }) => {
             kind: /** @type {const} */ ('run'),
             line: x.id,
             windows,
-            run: { ...run, prim: runPrimitive(path, run, h), complete },
+            run: { ...run, prim, complete },
           });
         }
       if (l.kind === 'supporting')

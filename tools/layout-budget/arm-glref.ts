@@ -24,7 +24,7 @@ import type { NetworkCanvasView } from '../../src/network/canvas.ts';
 import { ANCHORS, METRICS } from '../../src/network/geometry.ts';
 import { mountFault } from './arm-faults.ts';
 import { expectLine } from './fidelity.mjs';
-import { HIGHLIGHT_WIDTH, KINDS, type P, type Prim, styledLine } from './glref-styles.ts';
+import { HIGHLIGHT_WIDTH, lineStyles, type P, type Prim, styledLine } from './glref-styles.ts';
 
 /**
  * K3c's label controls: a moved sheet, two labels painted in the other order, a label canvas composited
@@ -509,10 +509,8 @@ const mountWith =
 
     let view: NetworkCanvasView | null = null;
     let pending = false;
-    /** Y3: the highlighted line ids; `show` clears them. */
-    let highlighted: ReadonlySet<string> | null = null;
-    /** Y4: the kinds the full view draws (null = every kind), held across its `show`s. */
-    let kindsOn: ReadonlySet<string> | null = null;
+    /** Y3 + Y4: the highlighted lines (`show` clears them) and the kinds the full view draws, held across its `show`s. */
+    const lineStyle = lineStyles('glref');
     /** Each line's styled primitives for one shape (ends, zoom, DPR, slot, kind, highlight), and their scene. */
     const styled = new Map<string, { key: string; at: P; prims: Prim[] }>();
     let styledScene: unknown = null;
@@ -712,7 +710,7 @@ const mountWith =
       const byId = new Map(scene.network.lines.map((l) => [l.id, l]));
       const lines =
         view.kind === 'full'
-          ? scene.network.lines.filter((l) => kindsOn === null || kindsOn.has(l.kind))
+          ? scene.network.lines.filter((l) => lineStyle.drawn(l.kind))
           : view.lines.map((id) => {
               const l = byId.get(id);
               if (l === undefined) throw new Error(`glref: unknown line ${id}`);
@@ -755,7 +753,7 @@ const mountWith =
         const bend = bends[i] ?? 0;
         const [a, b] = [point(l.source), point(l.target)];
         if (coincident(JSON.stringify([a, b, bend]))) continue;
-        const lit = highlighted?.has(l.id) === true;
+        const lit = lineStyle.lit(l.id);
         const r6 = expectLine({
           a,
           b,
@@ -1155,7 +1153,7 @@ const mountWith =
     return {
       show: (next: NetworkCanvasView) => {
         shows += 1;
-        highlighted = null;
+        lineStyle.show();
         routed(() => {
           painter.show(next);
         });
@@ -1171,38 +1169,23 @@ const mountWith =
       },
       /** Y3: ids validated as one array against the view's lines (the full view's whole set, `kinds` aside). */
       highlight: (ids: unknown) => {
-        if (ids !== null) {
-          if (!Array.isArray(ids))
-            throw new TypeError('glref: highlight takes an array of line ids or null');
-          const known = new Set<unknown>(
-            view === null
-              ? []
-              : view.kind === 'full'
-                ? view.scene.network.lines.map((l) => l.id)
-                : view.lines,
-          );
-          const unknown: unknown = ids.find((id) => !known.has(id));
-          if (unknown !== undefined)
-            throw new Error(
-              `glref: highlight names no line of the view: ${JSON.stringify(unknown)}`,
-            );
-        }
-        highlighted = ids === null ? null : new Set(ids as string[]);
+        lineStyle.highlight(
+          ids,
+          view === null
+            ? []
+            : view.kind === 'full'
+              ? view.scene.network.lines.map((l) => l.id)
+              : view.lines,
+        );
         schedule();
       },
       /** Y4: the kinds the full view draws; a focus view draws every line it names. */
       kinds: (on: unknown) => {
-        if (!Array.isArray(on))
-          throw new TypeError('glref: kinds takes an array of document kinds');
-        const unknown: unknown = on.find((k) => !(KINDS as readonly unknown[]).includes(k));
-        if (unknown !== undefined)
-          throw new Error(`glref: unknown line kind ${JSON.stringify(unknown)}`);
-        kindsOn = new Set(on as string[]);
+        lineStyle.kinds(on);
         schedule();
       },
       destroy: () => {
-        highlighted = null;
-        kindsOn = null;
+        lineStyle.destroy();
         styled.clear();
         window.requestAnimationFrame = frame;
         geometryCanvas.remove();
