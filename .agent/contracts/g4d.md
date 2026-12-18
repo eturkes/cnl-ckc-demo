@@ -266,8 +266,8 @@ the panel's C0s of record for C2: every arm is C0-eligible on the Mac.
 **C2 of record (c2m M12 step 9, the same tree and bytes; records `.scratch/g4c/c2m/g8/s9/`; appraised by scientist-18,
 `.scratch/agents/scientist-18.md`):** `--calibrate` passed at 225.2 ms (blocks 225.3, 224.4, 227.2, 225.2 and 224.4 ms;
 spread 1.0122; held-out −0.37 %). The session completed in 1 h 49 min (rc 0), the harness bytes equal after it: the lock (pan
-480/480 ticks at 120.0/s), the clock and layer controls, three path preflights (every leg pass, late 0, sender lag at most
-2.64 ms), three endpoint preflights, BM6 over 10 pooled batches an arm (100 pairs; traced − untraced median gl2 +0.20 ms on
+480/480 ticks at 120.0/s), the clock and layer controls, three path preflights (every leg pass, late 0, sender lag 1.59–2.64
+ms), three endpoint preflights, BM6 over 10 pooled batches an arm (100 pairs; traced − untraced median gl2 +0.20 ms on
 16.3, sigma −1.20 on 18.0, gl2sheet −0.30 on 16.7: `ok` each), the +40 ms control (clean − busy −66.16 pp [−66.38, −65.95]
 over 4 blocks), then 30 of 30 whole blocks. Missed display slots: gl2 0 of 13,835, sigma 0 of 13,834, gl2sheet 1 of 13,846
 (block 7, first place, the outbound leg). K5's contrasts: gl2 − sigma 0.00 pp [0.00, 0.00], gl2 − gl2sheet and sigma −
@@ -286,7 +286,7 @@ ms). Inside the legs every gap between presented frames reads 16.666–16.667 ms
 two legs' gaps and four stalls: medians gl2 69.0, sigma 68.5, gl2sheet 67.7 ms, range 55–92 ms. The declared sensitivity
 (`.agent/contracts/c2i.md` `## Limits`), read from the kept traces by `.scratch/g4c/c2m/g8/c2-sens.mjs` (output
 `s9/sens.json`): its recovery reproduces this run's 108 path-preflight legs exactly (ticks, max gap, longGaps, late; lag proxy
-1.53–3.67 ms beside the recorded 1.60–2.64 ms); over the 180 planned legs, all mapped, longGaps gl2 0, sigma 1, gl2sheet 0 and
+1.53–3.67 ms beside the recorded 1.59–2.64 ms); over the 180 planned legs, all mapped, longGaps gl2 0, sigma 1, gl2sheet 0 and
 late ticks 0, 1, 0 — sigma's both in one leg (block 1, third place, the return leg: max gap 19.75 ms), every other group's max
 gap at most 14.62 ms; the mean start phase per arm × direction, place or half 6.34–10.25 ms (20 or 30 legs a cell) and per
 arm × direction × place × half 2.74–11.50 ms (4–6 legs a cell), around the 8.33 ms a uniform phase gives. The kept sidecars
@@ -294,7 +294,8 @@ give the sender record exactly (`s9/sens-exact.json`): every planned leg sent 48
 its worst lag 11.12 ms; the trace proxy read 12.98), gl2sheet 0; the worst lag's median 2.2 ms on every arm, its maximum
 6.82, 11.12 and 3.54 ms; start dither means 8.1, 9.4 and 8.5 ms; every leg ended on a release, none on a cancel; no camera
 change went unobserved. macOS's indexer (`mds_stores`) shows in 71 of the 3,227 two-second process samples, at most twice in
-any block's window and in 19 blocks, blocks 1 and 7 among them: intermittent beside every arm. No material input imbalance
+any block's window and in 19 blocks: intermittent beside every arm. In blocks 1 and 7 it shows once, 3.4–3.5 s into
+the block, before the block's first run began. No material input imbalance
 detected — not exact balance — and one gap in 60 legs cannot move a contrast by 1 pp.
 
 **U7 on the Mac (after the C2 of record, a 10 min cool-down, load 1.07, no thermal warning; `.scratch/g4d/u7.mjs`, 10
