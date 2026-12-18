@@ -40,7 +40,7 @@ path into `node_modules`; the two Japanese rules name `./fonts/` relative to `sr
 
 Role tokens: `--surface`, `--surface-raised`, `--surface-sunken`, `--text`, `--text-muted`,
 `--border`, `--action`, `--action-text`, `--warn`, `--focus-ring`, plus the graph palette
-`--graph-{label,document,entity,event,operator,value,edge,path}` and the clinical network's concept
+`--graph-{label,document,entity,event,operator,value,edge,highlight,path}` and the clinical network's concept
 fills `--concept-<class>` + `--concept-other`. Every token must appear in
 a declared contrast pair. `--border` must clear 3:1 against `--surface` in both themes;
 `contrast:check` owns that ruling, so read the ratio from the check rather than the hex.

@@ -8,26 +8,10 @@ consultant-32 C1–C10, scientist-21 S1–S10 (`## Appraisal rulings`); shape by
 red first, then the gold, the positives, the roster and the controls; the qualification of record before any production
 exposure.
 
-## Y rows (CSS px; device px = CSS px × DPR; every length screen-fixed)
+## Y rows
 
-`P` = a line's R6 centreline (`g4.md` `## Canvas adapter`): from the source's point to the tip, the point `R_target + 1`
-short of the target's, straight or the quadratic. `s` = arc length along `P` from the source's point, `|P|` its whole
-length, both float64. `w` = the line's width: 1.5, or 2.5 when highlighted (Y3); `h` = w/2.
-
-| id | row |
-|---|---|
-| Y1 | Style per document kind (`line.kind`): `recommendation` solid (today's stroke); `implementation` dashed — butt-ended runs of `P` over `s ∈ [10k, 10k + 6] ∩ [0, \|P\|]` for each integer `k ≥ 0`, an empty or zero-length intersection drawing nothing; `supporting` dotted — a disk of diameter `w` centred on `P(4k)` for each integer `k ≥ 0` with `4k ≤ \|P\|`, equality included (a dot sits on the tip when `\|P\|` is a multiple of 4; no dot is clipped). The pattern is source-fixed: it restarts on every line at the source's point, whatever the zoom, clip, tile or tessellation. The 7 × 6 arrowhead stays solid for every kind; every kind draws in `--graph-edge` (kind = pattern, never hue: the codebook owns hue). |
-| Y2 | A superseded line (`line.superseded`) carries a strike: two butt-capped bars of length 8 and width `w`, each centred on `P(\|P\|/2)`, turned +60° and −60° from the strike axis = `P`'s tangent there; both bars draw in full even past a short shaft (culling counts them). Axis at `\|P\| = 0`: the source → target direction; at a retrace's stationary midpoint: the one-sided tangent axis (reversal exchanges the bars, one picture). The line keeps its kind's pattern and the line's colour. |
-| Y3 | `highlight(ids \| null)`: the named lines that the view draws draw after every other line and before the dots, in `--graph-highlight`, at `w` = 2.5 with their pattern, strike and 7 × 6 head; every other line keeps its look (no dimming). Ids are scene-local and validated as one array: an id outside the view's lines throws by name and leaves the state unchanged. A named line that `kinds` hides stays hidden and shows highlighted again when `kinds` restores it. `null` clears; a highlight survives pan, zoom and `kinds`; `show` clears it. A cleared highlight leaves the frame equal to the frame never highlighted (graded as the matched-frame compare below). |
-| Y4 | `kinds(on)` (full view alone): the lines whose kind is outside `on` are not drawn, and each pair's fan re-spreads over the drawn lines in ordered visible membership (U3); the set holds across `show`s of the full view until the next `kinds`; a focus view draws every line its `show` names — g5 M4/P4's upstream filter stays the page's. The camera, every dot and every label stay (no refit). An unknown kind throws by name and leaves the state unchanged. |
-| Y5 | held (the move into a focus view, `g4d-ruling.md` R5) |
-
-**Order + lifecycle (frozen).** One frame: the unhighlighted lines in line order, each as shaft → strike → head; then the
-highlighted lines the same way; then the concept dots; the labels on their own layer. A theme flip, a DPR change, a context
-loss, restore or the Canvas 2D fallback keep `kinds` and the highlight and draw the same styles; `destroy` drops both.
-
-`--graph-highlight` = a new token, light `#171b21`, dark `#f2f4f7`, declared in `contrast:check` as a LARGE pair on
-`--surface-sunken` in both themes.
+Y1–Y4, the frozen order + lifecycle and `--graph-highlight` live in `g4.md` `### Line styles` (moved there verbatim; Y5 held
+until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check`'s new predicates encode that geometry.
 
 ## MAIN's rulings on the ruled text
 
