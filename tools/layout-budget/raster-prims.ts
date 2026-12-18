@@ -175,21 +175,6 @@ export const meshOf = (prims: readonly Prim[]): Float32Array => {
   return new Float32Array(out);
 };
 
-/**
- * Whether q lies on one line (its control point on the chord's line, a retrace included): undefined when it bends; else
- * the point in (t0, t1) where it turns back, or null when it runs one way. Chrome's stroker drew such a quadratic's
- * retrace with most of its ink missing (the roster's `retrace` at DPR 2, SwiftShader), so styles2d strokes segments.
- */
-const straightTurn = (q: Quadratic, t0: number, t1: number): P | null | undefined => {
-  const A = { x: q.c.x - q.a.x, y: q.c.y - q.a.y };
-  const B = { x: q.a.x - 2 * q.c.x + q.b.x, y: q.a.y - 2 * q.c.y + q.b.y };
-  const BB = B.x * B.x + B.y * B.y;
-  return undefined;
-  if (!(BB > 0)) return null;
-  const star = -(A.x * B.x + A.y * B.y) / BB;
-  return star > t0 && star < t1 ? bezier(q, star) : null;
-};
-
 /** One Canvas 2D path command, device px. */
 export type Op =
   | { op: 'moveTo' | 'lineTo'; args: [number, number] }
@@ -199,8 +184,7 @@ export type Op =
 /**
  * A paint group as Canvas 2D subpaths: one fill (heads, strike bars, dots as explicit disks — `ringOf` — and an exact
  * retrace's stationary disk) and one stroke per line width (each straight dash or shaft a segment, each curved one its own
- * arc cut of P, or segments where P lies on one line), both with butt caps; a zero-length stroke adds nothing, as its
- * butt-capped ink is empty.
+ * arc cut of P), both with butt caps; a zero-length stroke adds nothing, as its butt-capped ink is empty.
  */
 export const pathsOf = (prims: readonly Prim[]) => {
   const fill: Op[] = [];
@@ -236,23 +220,11 @@ export const pathsOf = (prims: readonly Prim[]) => {
       case 'curve':
       case 'sweep': {
         const [t0, t1] = p.kind === 'curve' ? [0, 1] : [p.t0, p.t1];
-        const ops = stroke(2 * p.h);
-        const turn = straightTurn(p, t0, t1);
-        if (turn === undefined) {
-          const q = p.kind === 'curve' ? p : subQuadratic(p, t0, t1);
-          ops.push(
-            { op: 'moveTo', args: [q.a.x, q.a.y] },
-            { op: 'quadraticCurveTo', args: [q.c.x, q.c.y, q.b.x, q.b.y] },
-          );
-        } else {
-          // P on one line: its stretch as segments, split where it turns back (each its own subpath: no join).
-          const stops = [bezier(p, t0), ...(turn === null ? [] : [turn]), bezier(p, t1)];
-          for (let i = 0; i + 1 < stops.length; i++) {
-            const [u, v] = [stops[i] as P, stops[i + 1] as P];
-            if (u.x !== v.x || u.y !== v.y)
-              ops.push({ op: 'moveTo', args: [u.x, u.y] }, { op: 'lineTo', args: [v.x, v.y] });
-          }
-        }
+        const q = p.kind === 'curve' ? p : subQuadratic(p, t0, t1);
+        stroke(2 * p.h).push(
+          { op: 'moveTo', args: [q.a.x, q.a.y] },
+          { op: 'quadraticCurveTo', args: [q.c.x, q.c.y, q.b.x, q.b.y] },
+        );
         const still = stationary(p, t0, t1);
         if (still !== null) polygon(ringOf(still, p.h));
         break;

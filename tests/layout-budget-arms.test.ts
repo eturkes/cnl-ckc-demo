@@ -11,6 +11,7 @@ import {
   FIDELITY_TOPOLOGY,
   recordedArms,
   RENDERERS,
+  OWN_FIT,
   resolveArm,
   ROSTER_ONLY,
   STYLED,
@@ -152,6 +153,7 @@ describe('g4d K1 arm registry', () => {
 
   it('K1.10 (k3st) the roster-alone positives are styled fixtures that grade their roster and nothing else', () => {
     expect(ROSTER_ONLY).toEqual(['glmsaa', 'styles2d']);
+    expect(OWN_FIT).toEqual(['styles2d']);
     for (const arm of ROSTER_ONLY) {
       expect((STYLED as readonly string[]).includes(arm)).toBe(true);
       expect((RENDERERS as readonly string[]).includes(arm)).toBe(false);
@@ -173,6 +175,11 @@ describe('g4d K1 arm registry', () => {
       /!rosterOnly &&\n {8}matchedHere &&/u,
     ])
       expect(harness).toMatch(part);
+    // Its verdict names what the roster never reads: the layer set, and an own-fit arm's camera.
+    expect(harness).toMatch(
+      /unmeasured on a roster-alone arm: its layer set \(read on whole scenes alone\)/u,
+    );
+    expect(harness).toMatch(/\(OWN_FIT\)\.includes\(campaignArm\)/u);
     expect(harness).toMatch(
       /const roster = scenesOnly\n {8}\? \[\]\n {8}: await cases\(campaignArm, undefined, \(h\) => rosterCases\(h, ROSTER_PHASES\)\)/u,
     );

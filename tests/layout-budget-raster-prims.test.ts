@@ -248,18 +248,11 @@ describe('raster-prims (k3st positives)', () => {
       { op: 'moveTo', args: [0, 0] },
       { op: 'quadraticCurveTo', args: [20, 12, 40, 0] },
     ]);
-    // An exact retrace strokes its arc and fills the disk at its stationary point, P(.5) = (15, 0).
+    // An exact retrace fills the disk at its stationary point, P(.5) = (15, 0), beside its stroked arc.
     const retrace = pathsOf([
       { kind: 'curve', a: { x: 0, y: 0 }, c: { x: 30, y: 0 }, b: { x: 0, y: 0 }, h: 1.5 },
     ]);
     expect(retrace.fill).toEqual(ring(ringOf({ x: 15, y: 0 }, 1.5)));
-    // On one line, it strokes out to its turn and back as two segments, never as a quadratic Chrome's stroker drops.
-    expect(retrace.strokes.get(3)).toEqual([
-      { op: 'moveTo', args: [0, 0] },
-      { op: 'lineTo', args: [15, 0] },
-      { op: 'moveTo', args: [15, 0] },
-      { op: 'lineTo', args: [0, 0] },
-    ]);
     expect(pathsOf([{ kind: 'curve', ...q, h: 1.5 }]).fill).toEqual([]);
     // Every filled subpath winds one way, so an overlap never cancels under the nonzero rule.
     const winding = (ops: readonly Op[]) => {
