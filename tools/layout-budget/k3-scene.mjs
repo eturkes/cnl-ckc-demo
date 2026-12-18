@@ -1039,14 +1039,15 @@ const differing = (a, b) => {
 /**
  * k3st C5 (consultant-32 r2): a style change at a fixed pose against the frame before it — the reported camera,
  * the label sheet and text calls, and every dot's interior (pixel centres within r − 1.5 device px of its centre,
- * where no line shows: dots draw over every line) — each unchanged.
+ * where no line shows: dots draw over every line) — each unchanged. An arm with no label sheet apart from its
+ * geometry reads `sheet: 'none'` (unmeasured), never a change.
  *
  * @param {{ camera: Camera | null, sheet: { width: number, height: number, rgba: ArrayLike<number> } | null, calls: unknown, image: { width: number, height: number, rgba: ArrayLike<number> } }} before
  * @param {{ camera: Camera | null, sheet: { width: number, height: number, rgba: ArrayLike<number> } | null, calls: unknown, image: { width: number, height: number, rgba: ArrayLike<number> } }} after
  * @param {readonly { c: { x: number, y: number }, r: number }[]} dots  device px
- * @returns {string[]}
+ * @returns {{ faults: string[], dots: number, sheet: 'equal' | 'none' | 'changed', calls: 'equal' | 'changed' }}
  */
-export const fixedPoseFaults = (before, after, dots) => {
+export const fixedPose = (before, after, dots) => {
   /** @type {string[]} */
   const faults = [];
   if (before.camera === null || after.camera === null)
@@ -1055,14 +1056,21 @@ export const fixedPoseFaults = (before, after, dots) => {
     faults.push(
       `fixed pose: the camera moved by ${cameraGap(before.camera, after.camera).toExponential(2)} across a style change`,
     );
-  const sheet = differing(before.sheet, after.sheet);
+  const none = false;
+  const sheet = none ? 0 : differing(before.sheet, after.sheet);
   if (sheet > 0)
-    faults.push(`fixed pose: ${String(sheet)} label sheet px changed across a style change`);
-  if (JSON.stringify(before.calls) !== JSON.stringify(after.calls))
-    faults.push('fixed pose: the label text calls changed across a style change');
+    faults.push(
+      sheet === Infinity
+        ? 'fixed pose: the label sheet appeared, vanished or changed size across a style change'
+        : `fixed pose: ${String(sheet)} label sheet px changed across a style change`,
+    );
+  const calls = JSON.stringify(before.calls) === JSON.stringify(after.calls);
+  if (!calls) faults.push('fixed pose: the label text calls changed across a style change');
   const { width, height } = after.image;
-  let changed = before.image.width === width && before.image.height === height ? 0 : Infinity;
-  for (const d of changed === 0 ? [] : dots) {
+  const sized = before.image.width === width && before.image.height === height;
+  let read = 0;
+  let changed = sized ? 0 : Infinity;
+  for (const d of sized ? [] : dots) {
     const inner = d.r - 1.5;
     if (inner <= 0) continue;
     for (let y = Math.max(0, Math.floor(d.c.y - inner)); y < Math.min(height, d.c.y + inner); y++)
@@ -1072,6 +1080,7 @@ export const fixedPoseFaults = (before, after, dots) => {
         x++
       ) {
         if (Math.hypot(x + 0.5 - d.c.x, y + 0.5 - d.c.y) > inner) continue;
+        read += 1;
         const i = 4 * (y * width + x);
         for (let c = 0; c < 4; c++)
           if (before.image.rgba[i + c] !== after.image.rgba[i + c]) {
@@ -1082,7 +1091,12 @@ export const fixedPoseFaults = (before, after, dots) => {
   }
   if (changed > 0)
     faults.push(`fixed pose: ${String(changed)} dot px changed across a style change`);
-  return faults;
+  return {
+    faults,
+    dots: read,
+    sheet: none ? 'none' : sheet > 0 ? 'changed' : 'equal',
+    calls: calls ? 'equal' : 'changed',
+  };
 };
 
 /**
@@ -1328,6 +1342,10 @@ export const sceneCase = async (
   } = await command(h, scene, view, true);
   // k3st: a frame never at rest before its last style step leaves that step's comparison unresolved.
   const rested = prior?.rest === 'capped' ? 'capped' : commandRest;
+  // k3st C5: a styled view ending on a style step is read against the frame before it, or not graded at all.
+  const ending = view.then?.at(-1);
+  if (drawsStyles(h) && ending !== undefined && !('show' in ending) && prior === null)
+    h.refuse('input: no frame was read before the last style step');
   // Each page predicts from its own delivered log: a sheet read elsewhere is no reference for this view.
   if (sheet?.camera !== undefined && cameraGap(sheet.camera, camera) > 1e-6)
     h.refuse('input: the reference sheet was read at another camera');
@@ -1613,8 +1631,8 @@ export const sceneCase = async (
     });
   }
   // k3st C5: a style change at a fixed pose leaves the camera, the labels and every dot as they were.
-  const poseFaults =
-    prior === null || poseNow === null ? [] : fixedPoseFaults(prior, poseNow, dots);
+  const pose = prior === null || poseNow === null ? null : fixedPose(prior, poseNow, dots);
+  const poseFaults = pose?.faults ?? [];
   const disks = dots.map((d) => /** @type {Primitive} */ ({ kind: 'disk', c: d.c, r: d.r }));
   /** @type {Fan} */
   const NONE = { forward: [], reverse: [] };
@@ -1970,6 +1988,7 @@ export const sceneCase = async (
     response: responseRead,
     plant,
     compatibility,
+    pose: pose === null ? null : { dots: pose.dots, sheet: pose.sheet, calls: pose.calls },
     exempted: exempt.reduce((n, v) => n + v, 0),
     unmeasured,
     faults: [

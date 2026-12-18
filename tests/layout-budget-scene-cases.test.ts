@@ -11,7 +11,7 @@ import { c0Summary, c0Verdict } from '../tools/layout-budget/k3.mjs';
 import {
   clearVerdict,
   expectScene,
-  fixedPoseFaults,
+  fixedPose,
   loadAssets,
   matchedFrame,
   matchedViews,
@@ -470,7 +470,7 @@ describe('k3st fixed-pose and matched-frame graders', () => {
   };
   const plain = () => image(40, 30, () => [240, 236, 228, 255]);
   const camera = { zoom: 0.5, pan: { x: 3, y: -4 } };
-  const read = (over: Partial<Parameters<typeof fixedPoseFaults>[0]> = {}) => ({
+  const read = (over: Partial<Parameters<typeof fixedPose>[0]> = {}) => ({
     camera,
     sheet: plain(),
     calls: [{ text: 'a', x: 1, y: 2 }],
@@ -480,31 +480,49 @@ describe('k3st fixed-pose and matched-frame graders', () => {
   const dots = [{ c: { x: 20, y: 15 }, r: 6 }];
 
   it('SC4 a style change at a fixed pose: the camera, the label sheet and calls, and every dot interior unchanged; a line pixel outside the dots is free to change', () => {
-    expect(fixedPoseFaults(read(), read(), dots)).toEqual([]);
+    const faults = (...args: Parameters<typeof fixedPose>) => fixedPose(...args).faults;
+    expect(fixedPose(read(), read(), dots)).toEqual({
+      faults: [],
+      // r − 1.5 = 4.5: 2 × (8 + 8 + 8 + 6) pixel centres at |dx| = 0.5, 1.5, 2.5, 3.5.
+      dots: 60,
+      sheet: 'equal',
+      calls: 'equal',
+    });
+    // An arm with no label sheet apart from its geometry: unmeasured there, never a change.
+    expect(fixedPose(read({ sheet: null }), read({ sheet: null }), dots)).toEqual({
+      faults: [],
+      // r − 1.5 = 4.5: 2 × (8 + 8 + 8 + 6) pixel centres at |dx| = 0.5, 1.5, 2.5, 3.5.
+      dots: 60,
+      sheet: 'none',
+      calls: 'equal',
+    });
+    expect(faults(read(), read({ sheet: null }), dots)).toEqual([
+      'fixed pose: the label sheet appeared, vanished or changed size across a style change',
+    ]);
     const lineMoved = image(40, 30, (x, y) =>
       y === 2 && x < 10 ? [20, 20, 20, 255] : [240, 236, 228, 255],
     );
-    expect(fixedPoseFaults(read(), read({ image: lineMoved }), dots)).toEqual([]);
-    expect(
-      fixedPoseFaults(read(), read({ camera: { zoom: 0.5, pan: { x: 3.01, y: -4 } } }), dots),
-    ).toEqual(['fixed pose: the camera moved by 1.00e-2 across a style change']);
-    expect(fixedPoseFaults(read(), read({ camera: null }), dots)).toEqual([
+    expect(faults(read(), read({ image: lineMoved }), dots)).toEqual([]);
+    expect(faults(read(), read({ camera: { zoom: 0.5, pan: { x: 3.01, y: -4 } } }), dots)).toEqual([
+      'fixed pose: the camera moved by 1.00e-2 across a style change',
+    ]);
+    expect(faults(read(), read({ camera: null }), dots)).toEqual([
       'fixed pose: the arm reports no camera',
     ]);
     const label = image(40, 30, (x, y) =>
       x === 5 && y === 5 ? [0, 0, 0, 255] : [240, 236, 228, 255],
     );
-    expect(fixedPoseFaults(read(), read({ sheet: label }), dots)).toEqual([
+    expect(faults(read(), read({ sheet: label }), dots)).toEqual([
       'fixed pose: 1 label sheet px changed across a style change',
     ]);
-    expect(fixedPoseFaults(read(), read({ calls: [{ text: 'b', x: 1, y: 2 }] }), dots)).toEqual([
+    expect(faults(read(), read({ calls: [{ text: 'b', x: 1, y: 2 }] }), dots)).toEqual([
       'fixed pose: the label text calls changed across a style change',
     ]);
     // A pixel 2 px inside the dot's rim changes; one on the rim's 1.5 px band does not count.
     const dot = image(40, 30, (x, y) =>
       (x === 20 && y === 11) || (x === 25 && y === 15) ? [9, 9, 9, 255] : [240, 236, 228, 255],
     );
-    expect(fixedPoseFaults(read(), read({ image: dot }), dots)).toEqual([
+    expect(faults(read(), read({ image: dot }), dots)).toEqual([
       'fixed pose: 1 dot px changed across a style change',
     ]);
   });
