@@ -304,7 +304,7 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   missed; a 40 ms busy control 60.6 %), where two unadmitted ThinkPad blocks had read sigma 13.5 points worse, so a Mac C2
   speaks for Mac cadence at this load alone (scientist-14 S2). g4.md E1, E2 and E5 are re-cut for macOS in unit c2m, a
   grader change appraised before any run; the requalification and the three C0s run again on the Mac's Metal path before
-  C2 grades. g4c's B1–B4 host stays open until its pilot.
+  C2 grades. g4c's pilot and B1–B4 run there too (user 12-18, entry below).
 - **The harness sends its own touch stream** (c2i, grader changes under the pin-edit ruling): Chrome 153's synthetic
   gesture timer skips a tick whenever it wakes over 4.17 ms late, which refused C2's path preflights on the M3. Every pan
   and pinch on both hosts is now `Input.dispatchTouchEvent` steps on an absolute 120 Hz grid, a late step sent late,
@@ -792,6 +792,10 @@ variant alike.
 - [x] 77e2ed1 g4dg grader unit (`.agent/contracts/g4dg.md` G1–G4; g4d step 2): `mountNetworkCanvas`'s `options.geometry` seam, the Canvas 2D
   references (`canvas` + `faults` arms, `layout:check`'s probe) forced to `'2d'`, arm `webgl` = the shipped adapter's default
   route (two-layer), P1 refusing a run whose network fell back to Canvas 2D.
+- [ ] k3st `kernel` K3's styled gold (g4d step 5, contract `.agent/contracts/k3st.md`): Y1–Y4 into `g4.md` `### Line styles`,
+  the gold + `glref`/`glsheet` styled from their own arc length + the `styles2d` fixture + 17 planted controls, `layout:check`'s
+  2D Y1–Y4 (red until part 2), the styled requalification on the Mac; `consultant` on the contract + `scientist` on the bounds
+  and controls before code. Then `b3s` (B3's split, appraised before any B3 or B4 run).
 - [ ] g4d `kernel` WebGL geometry layer (user ruling; ruled 12-18, `.agent/contracts/g4d-ruling.md`: gl2 provisional, one
   adapter over a WebGL2 and a Canvas 2D geometry backend), in the ruling's order: (1) S6 step 1 on the Mac, a diagnosis; (2)
   grader unit: the production arm into `arms.mjs` + its unstyled fidelity roster; (3) part 1, unstyled: both backends + the
