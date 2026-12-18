@@ -207,7 +207,7 @@ export const curve = (a, c, b, h) => {
  *
  * @param {Point} tip @param {Point} control @param {Point} far @returns {Cut | null}
  */
-const cutAt = (tip, control, far) => {
+export const cutAt = (tip, control, far) => {
   const from = control.x === tip.x && control.y === tip.y ? far : control;
   const length = Math.hypot(tip.x - from.x, tip.y - from.y);
   return length === 0

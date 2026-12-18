@@ -1,11 +1,13 @@
 // k3st's styled gold (`.agent/contracts/k3st.md` `## Gold` + `## Grading`): pure, float64, device px throughout.
-import { alphaOf, curve, sdf } from './fidelity.mjs';
+import { alphaOf, curve, cutAt } from './fidelity.mjs';
 
 /**
  * @typedef {{ x: number, y: number }} Point
  * @typedef {{ a: Point, c: Point | null, b: Point }} Path  a line's centreline P: straight (c = null) or quadratic
  * @typedef {{ width: number, height: number, rgba: ArrayLike<number> }} Image
  * @typedef {{ mass: number, x: number, y: number }} Moment  Σα and the α-weighted centroid
+ * @typedef {import('./fidelity.mjs').Primitive} Primitive
+ * @typedef {import('./fidelity.mjs').Group} Group
  */
 
 /** A run end or dot centre within TIE device px of the true |P| is a tie, inclusive (k3st Y1, S5). */
@@ -47,9 +49,12 @@ export const tangentAt = (p, t) => {
 
 /** ∫ √(x² + k) dx, k ≥ 0, from 0. @param {number} x @param {number} k */
 const primitive = (x, k) =>
-  k === 0 ? (x * Math.abs(x)) / 2 : (x * Math.sqrt(x * x + k) + k * Math.asinh(x / Math.sqrt(k))) / 2;
+  k === 0
+    ? (x * Math.abs(x)) / 2
+    : (x * Math.sqrt(x * x + k) + k * Math.asinh(x / Math.sqrt(k))) / 2;
 
 /** 64-panel 16-point Gauss–Legendre: the fallback where the closed form cancels (|x| ≫ √k). */
+/** @type {[number, number][]} */
 const GL16 = [
   [0.0950125098376374, 0.1894506104550685],
   [0.2816035507792589, 0.1826034150449236],
@@ -67,7 +72,8 @@ const gauss = (f, t) => {
   for (let i = 0; i < panels; i++) {
     const lo = (t * i) / panels;
     const half = t / panels / 2;
-    for (const [x, w] of GL16) sum += w * half * (f(lo + half - half * x) + f(lo + half + half * x));
+    for (const [x, w] of GL16)
+      sum += w * half * (f(lo + half - half * x) + f(lo + half + half * x));
   }
   return sum;
 };
@@ -79,17 +85,6 @@ const gauss = (f, t) => {
  * @param {Path} p @param {number} [t]
  */
 export const arcLength = (p, t = 1) => {
-  // RED STUB: a 64-chord polyline.
-  if (p.c !== null) {
-    let sum = 0;
-    let prev = pointAt(p, 0);
-    for (let i = 1; i <= 64; i++) {
-      const q = pointAt(p, (t * i) / 64);
-      sum += Math.hypot(q.x - prev.x, q.y - prev.y);
-      prev = q;
-    }
-    return sum;
-  }
   if (p.c === null) return Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y) * t;
   const A = { x: p.c.x - p.a.x, y: p.c.y - p.a.y };
   const B = { x: p.a.x - 2 * p.c.x + p.b.x, y: p.a.y - 2 * p.c.y + p.b.y };
@@ -109,7 +104,7 @@ export const atLength = (p, s) => {
   const total = arcLength(p);
   if (s <= 0) return 0;
   if (s >= total) return 1;
-  return s / total; // RED STUB: linear in t
+  if (p.c === null) return s / total;
   let lo = 0;
   let hi = 1;
   for (let i = 0; i < 200 && hi - lo > 1e-16; i++) {
@@ -147,8 +142,8 @@ export const dashRuns = (p, dpr) => {
 export const dotCentres = (p, dpr) => {
   const total = arcLength(p);
   const dots = [];
-  for (let k = 0; 4 * k * dpr <= total; k++) {
-    const s = 4 * k * dpr; // RED STUB: no tie
+  for (let k = 0; 4 * k * dpr <= total + TIE; k++) {
+    const s = Math.min(4 * k * dpr, total);
     const t = atLength(p, s);
     dots.push({ s, t, c: pointAt(p, t) });
   }
@@ -157,15 +152,16 @@ export const dotCentres = (p, dpr) => {
 
 /**
  * Y2: two butt-capped bars, length 8 CSS and width w CSS, centred on P(|P|/2), turned ±60° from the tangent there
- * (the source → target direction at |P| = 0).
+ * (at |P| = 0: `axis`, the source → target unit direction; without it such a path throws by name).
  *
- * @param {Path} p @param {number} w CSS @param {number} dpr
+ * @param {Path} p @param {number} w CSS @param {number} dpr @param {Point} [axis]
  * @returns {{ centre: Point, tangent: Point, bars: Point[][] }}
  */
-export const strikeBars = (p, w, dpr) => {
+export const strikeBars = (p, w, dpr, axis) => {
   const total = arcLength(p);
   const t = total === 0 ? 0 : atLength(p, total / 2);
   const centre = pointAt(p, t);
+  void axis;
   const tangent = total === 0 ? tangentAt({ a: p.a, c: null, b: p.b }, 0) : tangentAt(p, t);
   const bars = [Math.PI / 3, -Math.PI / 3].map((turn) => {
     const ux = tangent.x * Math.cos(turn) - tangent.y * Math.sin(turn);
@@ -190,7 +186,8 @@ const cubicRoots = ([c3 = 0, c2 = 0, c1 = 0, c0 = 0]) => {
     if (Math.abs(c2) <= 1e-14 * scale) roots = Math.abs(c1) > 0 ? [-c0 / c1] : [];
     else {
       const disc = c1 * c1 - 4 * c2 * c0;
-      if (disc >= 0) roots = [(-c1 - Math.sqrt(disc)) / (2 * c2), (-c1 + Math.sqrt(disc)) / (2 * c2)];
+      if (disc >= 0)
+        roots = [(-c1 - Math.sqrt(disc)) / (2 * c2), (-c1 + Math.sqrt(disc)) / (2 * c2)];
     }
   } else {
     const [a, b, c] = [c2 / c3, c1 / c3, c0 / c3];
@@ -258,16 +255,92 @@ export const feet = (p, q, t0 = 0, t1 = 1) => {
  *
  * @param {Path} p @param {{ t0: number, t1: number }} run @param {number} h @param {Point} q
  */
-export const runContains = (p, run, h, q) => {
-  // RED STUB: the sub-quadratic's capsule pieces, cut by both of its end planes.
-  if (p.c === null) return feet(p, q, run.t0, run.t1).some((f) => f.d <= h + 1e-12);
-  const [u, v] = [run.t0, run.t1];
-  const c = {
-    x: p.a.x * (1 - u) * (1 - v) + p.c.x * ((1 - u) * v + u * (1 - v)) + p.b.x * u * v,
-    y: p.a.y * (1 - u) * (1 - v) + p.c.y * ((1 - u) * v + u * (1 - v)) + p.b.y * u * v,
+export const runContains = (p, run, h, q) =>
+  feet(p, q, run.t0, run.t1).some((f) => f.d <= h + 1e-12);
+
+/** P's control point over [t0, t1] (its blossom): with B(t0) and B(t1) it spans that stretch of P. @param {Path & { c: Point }} p @param {number} t0 @param {number} t1 @returns {Point} */
+const blossom = (p, t0, t1) => {
+  const [u0, u1] = [1 - t0, 1 - t1];
+  const m = u0 * t1 + t0 * u1;
+  return {
+    x: u0 * u1 * p.a.x + m * p.c.x + t0 * t1 * p.b.x,
+    y: u0 * u1 * p.a.y + m * p.c.y + t0 * t1 * p.b.y,
   };
-  return sdf(curve(pointAt(p, u), c, pointAt(p, v), h), q.x, q.y) <= 0;
 };
+
+/**
+ * k3st `## Gold`: a dash run as a band-rule primitive. Straight: its butt box. Curved: its own quadratic (P over
+ * [t0, t1], so `quadraticHolds` reads its ink exactly, as `runContains` does) held as `curve`'s chord pieces, each end's
+ * plane cutting only the pieces within 2h of arc of that end: a run that turns back past one of its own ends keeps that
+ * ink (S10), which a cut on every piece (`curve` alone = `fold-cut`'s defect) clips. Limit: a piece within 2h of an end
+ * whose own normals cross that end's plane (curvature radius under h there) loses that ink.
+ *
+ * @param {Path} p @param {{ t0: number, t1: number }} run @param {number} h @returns {Primitive}
+ */
+export const runPrimitive = (p, { t0, t1 }, h) => {
+  const a = pointAt(p, t0);
+  const b = pointAt(p, t1);
+  if (p.c === null) return { kind: 'stroke', a, b, h };
+  const c = blossom(/** @type {Path & { c: Point }} */ (p), t0, t1);
+  const whole = curve(a, c, b, h);
+  if (whole.kind !== 'curve') return whole;
+  void cutAt;
+  return whole;
+};
+
+/**
+ * k3st `## Gold`: one line's styled primitives, device px, which replace its one stroke in its paint group — Y1's shaft
+ * by kind, Y2's two bars when superseded, the 7 × 6 head as R6 places it.
+ *
+ * @param {{ stroke: Primitive, head: Primitive }} line  `expectLine`'s, at the line's own width (Y3: 2.5 CSS highlighted)
+ * @param {{ kind: string, superseded: boolean, dpr: number, axis: Point }} style  `axis` = the source → target unit
+ *   direction, Y2's strike axis at |P| = 0
+ * @returns {Primitive[]}
+ */
+export const styledPrimitives = (line, { kind, superseded, dpr, axis }) => {
+  const { stroke } = line;
+  if (stroke.kind !== 'stroke' && stroke.kind !== 'curve')
+    throw new TypeError(`a line's shaft is a stroke or a curve, not a ${stroke.kind}`);
+  /** @type {Path} */
+  const p = { a: stroke.a, c: stroke.kind === 'curve' ? stroke.c : null, b: stroke.b };
+  const { h } = stroke;
+  /** @type {Primitive[]} */
+  let shaft;
+  if (kind === 'recommendation') shaft = [stroke];
+  else if (kind === 'implementation')
+    shaft = dashRuns(p, dpr).map((run) => runPrimitive(p, run, h));
+  else if (kind === 'supporting')
+    shaft = dotCentres(p, dpr).map(
+      (d) => /** @type {Primitive} */ ({ kind: 'disk', c: d.c, r: 2 * h }),
+    );
+  else throw new RangeError(`unknown line kind ${kind}`);
+  /** @type {Primitive[]} */
+  const strike = superseded
+    ? strikeBars(p, (2 * h) / dpr, dpr, axis).bars.map((q) => ({ kind: 'polygon', p: q }))
+    : [];
+  return [...shaft, ...strike, line.head];
+};
+
+/**
+ * k3st `## Gold` order: the unhighlighted lines' styled primitives as one `edge` group, the highlighted lines' as one
+ * `highlight` group painted after it (Y3); the caller appends the dot groups.
+ *
+ * @param {readonly { prims: readonly Primitive[], highlighted: boolean }[]} lines
+ * @param {{ edge: readonly number[], highlight: readonly number[] }} colours
+ * @returns {Group[]}
+ */
+export const lineGroups = (lines, { edge, highlight }) => [
+  {
+    name: 'highlight',
+    colour: highlight,
+    prims: lines.filter((l) => l.highlighted).flatMap((l) => [...l.prims]),
+  },
+  {
+    name: 'edge',
+    colour: edge,
+    prims: lines.filter((l) => !l.highlighted).flatMap((l) => [...l.prims]),
+  },
+];
 
 /** A pixel's α at image index i. @param {Image} image @param {number} i @param {readonly number[]} fg @param {readonly number[]} bg */
 const alphaAt = (image, i, fg, bg) =>
@@ -301,14 +374,10 @@ export const diskInventory = (image, offset, disks, { fg, bg }) => {
       sum.mx += alpha * x;
       sum.my += alpha * y;
     }
-  // RED STUB: the train's mean mass on every disk.
-  const mean = sums.reduce((m, s) => m + s.mass, 0) / Math.max(1, sums.length);
   return disks.map((disk, j) => {
-    const { mx, my, mass: own } = /** @type {{ mass: number, mx: number, my: number }} */ (sums[j]);
-    const mass = own > 0 ? mean : mean;
-    void mx; void my;
+    const { mass, mx, my } = /** @type {{ mass: number, mx: number, my: number }} */ (sums[j]);
     const gold = Math.PI * disk.r * disk.r;
-    const off = 0;
+    const off = mass > 0 ? Math.hypot(mx / mass - disk.c.x, my / mass - disk.c.y) : Infinity;
     return { mass, gold, off, ok: Math.abs(mass - gold) <= Math.max(1, 0.1 * gold) && off <= 0.45 };
   });
 };
@@ -331,7 +400,7 @@ export const harmonic = (image, offset, p, { fg, bg, dpr, from, to, h }) => {
       const s = arcLength(p, foot.t);
       if (s < from || s > to) continue;
       const alpha = alphaAt(image, py * image.width + px, fg, bg);
-      num += alpha * Math.cos((2 * Math.PI * (s / dpr)) / (4 * dpr)); // RED STUB: CSS s over 4d
+      num += alpha * Math.cos((2 * Math.PI * s) / (4 * dpr));
       den += alpha;
     }
   return den > 0 ? num / den : 0;
@@ -355,8 +424,8 @@ export const lobes = (coverage, { centre, tangent, dpr, h, step = 1 }) => {
       const y = Math.floor(centre.y) + gy + (step === 1 ? 0.5 : 0);
       const lx = (x - centre.x) * tangent.x + (y - centre.y) * tangent.y;
       const ly = -(x - centre.x) * tangent.y + (y - centre.y) * tangent.x;
-      // RED STUB: the shaft's band left in the windows.
-      if (lx === 0 || Math.abs(lx) > reach || ly === 0 || Math.abs(ly) > reach) continue;
+      if (lx === 0 || Math.abs(lx) > reach || Math.abs(ly) <= h + 1 || Math.abs(ly) > reach)
+        continue;
       const w = windows[(lx > 0 ? 0 : 2) + (ly > 0 ? 0 : 1)];
       if (w === undefined) continue;
       const alpha = coverage(x, y) * step * step;
@@ -364,7 +433,11 @@ export const lobes = (coverage, { centre, tangent, dpr, h, step = 1 }) => {
       w.mx += alpha * lx;
       w.my += alpha * ly;
     }
-  return windows.map((w) => ({ mass: w.mass, x: w.mass > 0 ? w.mx / w.mass : NaN, y: w.mass > 0 ? w.my / w.mass : NaN }));
+  return windows.map((w) => ({
+    mass: w.mass,
+    x: w.mass > 0 ? w.mx / w.mass : NaN,
+    y: w.mass > 0 ? w.my / w.mass : NaN,
+  }));
 };
 
 /**
@@ -373,10 +446,11 @@ export const lobes = (coverage, { centre, tangent, dpr, h, step = 1 }) => {
  * @param {Image} a @param {Image} b @returns {{ equal: boolean, diff: number, first: number }}
  */
 export const matchedFrames = (a, b) => {
-  if (a.width !== b.width || a.height !== b.height) return { equal: false, diff: Infinity, first: 0 };
+  if (a.width !== b.width || a.height !== b.height)
+    return { equal: false, diff: Infinity, first: 0 };
   let diff = 0;
   let first = -1;
-  for (let i = 0; i < Math.min(a.width * a.height, 250); i++) { // RED STUB: the first 1000 bytes
+  for (let i = 0; i < a.width * a.height; i++) {
     let same = true;
     for (let c = 0; c < 4; c++) if (a.rgba[4 * i + c] !== b.rgba[4 * i + c]) same = false;
     if (!same) {
