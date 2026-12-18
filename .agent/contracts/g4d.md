@@ -404,3 +404,17 @@ closure tree `204600ca…` at start and end, equal to `main`'s at `96a50e3` (the
   near it (`q-canvas` 320 `focus-opioid`, measured), not the same graded pixel. Ruling (MAIN): a grader defect — K3 demands
   full coverage where U2 admits geometry that leaves a point of the pixel bare — fixed in its own unit `k3e`
   (`.agent/contracts/k3e.md`) before the rerun; the product stays as it is.
+
+### Rerun (k3e's grader: `wip/k3e` `02d3c8f` = `1bedfaa`'s closure)
+
+`.scratch/c2m/g4d-p2.sh` on the same Mac, records `.scratch/g4d/mac-p2/`; closure tree `f4923918…` at start and end, equal to
+`1bedfaa`'s.
+
+- Requalification: `--arm canvas` rc 0 in 2025 s, `glref` rc 0 in 2687 s, `glsheet` rc 0 in 3689 s — each qualified
+  mechanically.
+- Production C0 (`--arm webgl --shots`) rc 0 in 1924 s: 60/60 cases in each of the six cells (320, 375, 1152 × light,
+  dark); 6 claims pass. Every verdict line names what C0 leaves unmeasured and the declared co-presentation.
+- `.agent/contracts/g4d-closure.json` = closure `ebbaad10…` from those four runs (Apple M3 through ANGLE Metal, Chromium
+  153.0.8010.12), written at `1bedfaa`'s bytes. On `main` past k3st's `--graph-highlight` token and styled grader,
+  `closure.mjs --check` reads `app.css, grader` moved (exit 2): the lane is due again and reruns at k3st's qualification of
+  record.
