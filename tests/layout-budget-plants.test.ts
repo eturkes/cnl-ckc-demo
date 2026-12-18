@@ -13,7 +13,7 @@ import {
   type StylePlant,
 } from '../tools/layout-budget/glref-styles.ts';
 import {
-  CONTROL_PHASE,
+  CONTROL_PHASES,
   GOLD_PLANTS,
   K3_STYLE_CONTROLS,
   controlManifest,
@@ -83,20 +83,35 @@ describe('k3st control plants', () => {
       dead: [{ cases: ['straight-imp'], expect: /^dash l\d+#run\d+ rear edge off/u }],
       blind: [{ cases: ['straight-imp'], expect: /^no such witness$/u }],
       live: [{ cases: ['straight-imp'], expect: /^dash l\d+#run\d+ rear edge off/u }],
+      stale: [
+        {
+          cases: ['straight-imp'],
+          expect: /^dash l\d+#run\d+ rear edge off/u,
+          blind: [{ dpr: 2, phase: 0.5 }],
+        },
+      ],
     };
     const plants = {
       dead: { shaft: (l: { prims: readonly unknown[] }) => l.prims },
       blind: GOLD_PLANTS['dash-length'],
       live: GOLD_PLANTS['dash-length'],
+      stale: GOLD_PLANTS['dash-length'],
     };
     const m = controlManifest(CANVAS, PAINT, {
       table: table as unknown as typeof K3_STYLE_CONTROLS,
       plants: plants as unknown as typeof GOLD_PLANTS,
+      phases: [0.5],
     });
     expect(m.map((c) => [c.name, c.vacuous])).toEqual([
-      ['dead', ['straight-imp: the plant moves no pixel']],
-      ['blind', ['straight-imp: /^no such witness$/ never refuses the plant on the gold']],
+      ['dead', ['straight-imp@0.5: the plant moves no pixel']],
+      ['blind', ['straight-imp@0.5: /^no such witness$/ never refuses the plant on the gold']],
       ['live', []],
+      [
+        'stale',
+        [
+          'straight-imp@0.5: declared blind, yet /^dash l\\d+#run\\d+ rear edge off/ refuses the plant on the gold',
+        ],
+      ],
     ]);
     expect(m[2]?.cases[0]?.footprint).toBeGreaterThan(0);
     expect(m[2]?.cases[0]?.fired.length).toBeGreaterThan(0);
@@ -160,7 +175,7 @@ describe('k3st control plants', () => {
     },
   );
 
-  it('P3 every glref plant has its gold plant and its families, each on roster cases at the controls origin', () => {
+  it('P3 every glref plant has its gold plant and its families, each on roster cases at the graded origins', () => {
     expect(Object.keys(K3_STYLE_CONTROLS).sort()).toEqual([...STYLE_PLANTS].sort());
     expect(Object.keys(GOLD_PLANTS).sort()).toEqual([...STYLE_PLANTS].sort());
     const names = new Set(ROSTER.map((c) => c.name));
@@ -171,12 +186,24 @@ describe('k3st control plants', () => {
           expect(names.has(c), c).toBe(true);
           expect(held.has(c), c).toBe(false);
         }
-    expect(CONTROL_PHASE).toBe(0.5);
+    expect(CONTROL_PHASES).toEqual([0.5, 0]);
     // the ordinary strike's colour plant binds the canvases whose strike shows a solid pixel (k3st `## Controls`)
     expect(styleControlsAt(1).map((c) => c.name)).not.toContain('strike-colour (ordinary)');
     expect(styleControlsAt(2).map((c) => c.name)).toContain('strike-colour (ordinary)');
-    expect(styleControlsAt(1)).toHaveLength(19);
-    expect(styleControlsAt(3)).toHaveLength(20);
+    expect(styleControlsAt(1)).toHaveLength(21);
+    expect(styleControlsAt(3)).toHaveLength(21);
+    // the extra-ink families on dots read no graded gap pixel at DPR 1 on the integer grid
+    expect(
+      styleControlsAt(1)
+        .filter((c) => c.blind.length > 0)
+        .map((c) => [c.name, c.blind]),
+    ).toEqual([
+      ['solid (dots)', [0]],
+      ['dot-extra (gap band)', [0]],
+    ]);
+    expect(styleControlsAt(2).filter((c) => c.blind.length > 0)).toEqual([]);
+    expect(styleControlsAt(1).map((c) => c.name)).toContain('dot-extra (per-disk mass)');
+    expect(styleControlsAt(2).map((c) => c.name)).not.toContain('dot-extra (per-disk mass)');
   });
 
   it('P4 a colour plant paints its pieces 2 codes off as a group of their own beside its line group; none lost or added', () => {
@@ -201,7 +228,7 @@ describe('k3st control plants', () => {
     const shape = (g: readonly ({ token: string; nudge?: true } | undefined)[]) =>
       g.map((x) => [x?.token, x?.nudge === true]);
     const moved = { 'head-colour': [0, 0], 'strike-colour': [0, 0] };
-    for (const s of rosterScenes({ width: 288, height: 320 }, 2, CONTROL_PHASE)) {
+    for (const s of rosterScenes({ width: 288, height: 320 }, 2, 0.5)) {
       const clean = groups(s, null);
       expect(clean.some((g) => g.nudge === true)).toBe(false);
       expect(shape(groups(s, 'dash-phase'))).toEqual(shape(clean));
@@ -234,4 +261,100 @@ describe('k3st control plants', () => {
     expect(moved['head-colour'].every((n) => n > 0)).toBe(true);
     expect(moved['strike-colour'].every((n) => n > 0)).toBe(true);
   });
+
+  it.each([1, 2, 3])(
+    'P5 each plant is the size the contract names, on both constructions (straight |P| = 104 CSS, DPR %i)',
+    (d) => {
+      const p: Path = { a: { x: 0, y: 0 }, c: null, b: { x: 104 * d, y: 0 } };
+      const h = 0.75 * d;
+      const axis = { x: 1, y: 0 };
+      /** Runs as [x0, x1], disks by x, bars by centre and angle off P (degrees), all CSS px. */
+      const read = (
+        prims: readonly { kind: string; a?: Point; b?: Point; c?: Point; p?: Point[] }[],
+      ) => {
+        const quads = prims.filter((q) => q.kind === 'polygon').map((q) => q.p ?? []);
+        const bars =
+          quads.length > 0 && quads.every((q) => q.length === 3)
+            ? quads.flatMap((q, i) => (i % 2 === 0 ? [[q[0], q[1], q[2], quads[i + 1]?.[2]]] : []))
+            : quads;
+        const css = (v: number) => Math.round((v / d) * 1e6) / 1e6;
+        return {
+          runs: prims
+            .filter((q) => q.kind === 'stroke')
+            .map((q) => [css(q.a?.x ?? NaN), css(q.b?.x ?? NaN)]),
+          disks: prims.filter((q) => q.kind === 'disk').map((q) => css(q.c?.x ?? NaN)),
+          bars: bars.map((q) => {
+            const [q0, q1] = q as Point[];
+            const cx = (q as Point[]).reduce((s, v) => s + v.x, 0) / 4;
+            const angle =
+              (Math.atan2((q1?.y ?? 0) - (q0?.y ?? 0), (q1?.x ?? 0) - (q0?.x ?? 0)) * 180) /
+              Math.PI;
+            return [css(cx), Math.round(Math.abs(angle))];
+          }),
+        };
+      };
+      const both = (kind: Kind, superseded: boolean, plant: StylePlant) => {
+        const prims = styledPrimitives(
+          { stroke: { kind: 'stroke', a: p.a, b: p.b, h }, head: { kind: 'polygon', p: [] } },
+          { kind, superseded, dpr: d, axis },
+        );
+        const head = prims.at(-1);
+        const line = {
+          path: p,
+          total: 104 * d,
+          h,
+          prims,
+          head,
+          spec: { kind, superseded },
+          lit: false,
+        };
+        const gold = (GOLD_PLANTS[plant]?.shaft?.(line as never, d, null as never) ?? prims).filter(
+          (q) => q !== head,
+        );
+        const ours = styledParts(p, { kind, superseded, dpr: d, h, axis, plant });
+        const [g, o] = [read(gold), read([...ours.shaft, ...ours.strike])];
+        expect(o, `${plant}: glref against the gold`).toEqual(g);
+        return g;
+      };
+      const tenths = (k: number, on: number, shift = 0) =>
+        Array.from({ length: k }, (_, i) => [10 * i + shift, Math.min(10 * i + shift + on, 104)]);
+      expect(both('implementation', false, 'dash-phase').runs.slice(0, 3)).toEqual(tenths(3, 6, 2));
+      expect(both('supporting', false, 'dash-phase').disks.slice(0, 3)).toEqual([2, 6, 10]);
+      expect(both('implementation', false, 'dash-length').runs.slice(0, 3)).toEqual(tenths(3, 7));
+      const end = (plant: StylePlant) => both('implementation', false, plant).runs[0];
+      const six = (v: number) => Math.round(v * 1e6) / 1e6;
+      expect(end('dash-end+')).toEqual([0, six(6 + 1 / d)]);
+      expect(end('dash-end-')).toEqual([0, six(6 - 1 / d)]);
+      const dashed = both('supporting', false, 'dots-dashed');
+      expect(dashed.runs.slice(0, 2)).toEqual([
+        [0, 1.5],
+        [5, 6.5],
+      ]);
+      expect(dashed.disks.slice(0, 4)).toEqual([0, 1.5, 5, 6.5]);
+      expect(both('supporting', false, 'kind-swap').runs.slice(0, 2)).toEqual(tenths(2, 6));
+      expect(both('implementation', false, 'kind-swap').disks.slice(0, 3)).toEqual([0, 4, 8]);
+      expect(both('implementation', false, 'solid').runs).toEqual([[0, 104]]);
+      const missing = both('supporting', false, 'dot-missing').disks;
+      expect([missing.includes(52), missing.includes(48), missing.length]).toEqual([
+        false,
+        true,
+        26,
+      ]);
+      const extra = both('supporting', false, 'dot-extra').disks;
+      expect([extra.includes(54), extra.length]).toEqual([true, 28]);
+      expect(both('recommendation', true, 'strike-none').bars).toEqual([]);
+      expect(both('recommendation', true, 'strike-shift').bars).toEqual([
+        [54, 60],
+        [54, 60],
+      ]);
+      expect(both('recommendation', true, 'strike-angle').bars).toEqual([
+        [52, 45],
+        [52, 45],
+      ]);
+      expect(both('recommendation', false, 'strike-all').bars).toEqual([
+        [52, 60],
+        [52, 60],
+      ]);
+    },
+  );
 });

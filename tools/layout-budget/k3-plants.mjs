@@ -305,13 +305,15 @@ export const GOLD_PLANTS = Object.freeze({
 });
 
 /**
- * k3st `## Controls`, tier I: each glref plant → its case families, each family its roster cases at S3's origin and the
+ * k3st `## Controls`, tier I: each glref plant → its case families, each family its roster cases at both graded origins and the
  * witness that must refuse the plant there beyond the clean case (`gradeControl`). `dprs` binds a family to the canvases
  * whose manifest shows its witness live (`head-colour` + `strike-colour`: a resolved solid pixel on the piece). The
- * whole-scene and state rows (`hl-under`, `hl-residue`, `hl-show`, `hl-drop`, `kind-*`, `phase-*`, `fold-cut`) and the
+ * `blind` declares the cells (DPR, origin) where a family's witness has no graded pixel, which read `unmeasured`
+ * (`## Grading`: a case with no graded gap pixel reads unmeasured for extra-ink controls there); the manifest holds each
+ * declaration to the gold. The whole-scene and state rows (`hl-under`, `hl-residue`, `hl-show`, `hl-drop`, `kind-*`, `phase-*`, `fold-cut`) and the
  * forced-2D row are graded elsewhere.
  *
- * @type {Readonly<Record<string, readonly { label?: string, cases: readonly string[], expect: RegExp, dprs?: readonly number[] }[]>>}
+ * @type {Readonly<Record<string, readonly { label?: string, cases: readonly string[], expect: RegExp, dprs?: readonly number[], blind?: readonly { dpr: number, phase: number }[] }[]>>}
  */
 export const K3_STYLE_CONTROLS = Object.freeze({
   'dash-phase': [
@@ -334,7 +336,16 @@ export const K3_STYLE_CONTROLS = Object.freeze({
     },
     { label: 'dashes drawn dotted', cases: ['straight-imp'], expect: /^band (edge|background): /u },
   ],
-  solid: [{ cases: ['straight-imp', 'straight-sup'], expect: /^band (edge|background): /u }],
+  solid: [
+    { label: 'dashes', cases: ['straight-imp'], expect: /^band (edge|background): /u },
+    // At DPR 1 on the integer grid every gap pixel between 1.5 px dots 4 px apart lies in the 1 px band: no graded gap.
+    {
+      label: 'dots',
+      cases: ['straight-sup'],
+      expect: /^band (edge|background): /u,
+      blind: [{ dpr: 1, phase: 0 }],
+    },
+  ],
   'strike-none': [{ cases: ['struck-rec'], expect: /^lobe l\d+#strike\/\d: mass off/u }],
   'strike-shift': [{ cases: ['struck-rec'], expect: /^lobe l\d+#strike\/\d: centroid off/u }],
   'strike-angle': [{ cases: ['struck-rec'], expect: /^lobe l\d+#strike\/\d: centroid off/u }],
@@ -349,8 +360,8 @@ export const K3_STYLE_CONTROLS = Object.freeze({
   ],
 });
 
-/** The origin the controls plant at: S3's +.5 device px. */
-export const CONTROL_PHASE = 0.5;
+/** The origins the controls plant at: S3's +.5 device px, then the integer grid — the roster's graded origins. */
+export const CONTROL_PHASES = Object.freeze([0.5, 0]);
 
 /** A family's control name: the plant, with its label where the plant binds several families. @param {string} plant @param {{ label?: string }} family */
 export const controlName = (plant, family) =>
@@ -365,36 +376,44 @@ export const styleControlsAt = (dpr, table = K3_STYLE_CONTROLS) =>
   Object.entries(table).flatMap(([plant, families]) =>
     families
       .filter((f) => f.dprs === undefined || f.dprs.includes(dpr))
-      .map((f) => ({ plant, name: controlName(plant, f), cases: f.cases, expect: f.expect })),
+      .map((f) => ({
+        plant,
+        name: controlName(plant, f),
+        cases: f.cases,
+        expect: f.expect,
+        /** The origins where the witness reads no graded pixel on this canvas: `unmeasured`, never planted. */
+        blind: (f.blind ?? []).filter((b) => b.dpr === dpr).map((b) => b.phase),
+      })),
   );
 
 /**
  * The manifest (k3st `## Controls`): before any run, each bound family read on the CPU raster of its cases at
- * `CONTROL_PHASE` — the plant's footprint (the cell's pixels whose codes it changes) and the faults its witness reads
+ * `CONTROL_PHASES` — the plant's footprint (the cell's pixels whose codes it changes) and the faults its witness reads
  * beyond the clean raster. A case the plant leaves unmoved, or whose witness never refuses it there, makes the family
  * VACUOUS: no GL run can vouch for a witness the gold itself cannot fire.
  *
  * @param {Canvas} canvas @param {Paint} paint
- * @param {{ table?: typeof K3_STYLE_CONTROLS, plants?: typeof GOLD_PLANTS }} [bound]  the control table and gold plants read (the module's own)
+ * @param {{ table?: typeof K3_STYLE_CONTROLS, plants?: typeof GOLD_PLANTS, phases?: readonly number[] }} [bound]  the control table, gold plants and origins read (the module's own)
  */
 export const controlManifest = (
   canvas,
   paint,
-  { table = K3_STYLE_CONTROLS, plants = GOLD_PLANTS } = {},
+  { table = K3_STYLE_CONTROLS, plants = GOLD_PLANTS, phases = CONTROL_PHASES } = {},
 ) => {
   const { dpr } = canvas;
-  const cells = new Map(
-    rosterScenes(canvas, dpr, CONTROL_PHASE).flatMap((scene) =>
-      scene.cells.map((cell) => /** @type {const} */ ([cell.case.name, { scene, cell }])),
-    ),
-  );
+  /** @type {Map<string, { scene: Scene, cell: Cell }>} */
+  const cells = new Map();
+  for (const phase of phases)
+    for (const scene of rosterScenes(canvas, dpr, phase))
+      for (const cell of scene.cells)
+        cells.set(`${cell.case.name}@${String(phase)}`, { scene, cell });
   /** @type {Map<string, { gold: Gold, image: ReturnType<typeof cpuCapture>, read: ReturnType<typeof readCell> }>} */
   const clean = new Map();
-  /** @param {string} name */
-  const cleanOf = (name) => {
-    const found = cells.get(name);
-    if (found === undefined) throw new Error(`manifest: no roster case ${name}`);
-    let c = clean.get(name);
+  /** @param {string} at  `<case>@<phase>` */
+  const cleanOf = (at) => {
+    const found = cells.get(at);
+    if (found === undefined) throw new Error(`manifest: no roster case ${at}`);
+    let c = clean.get(at);
     if (c === undefined) {
       const gold = cellGold(found.scene.scene.layout, found.cell, {
         dpr,
@@ -409,46 +428,57 @@ export const controlManifest = (
         paint,
       });
       c = { gold, image, read };
-      clean.set(name, c);
+      clean.set(at, c);
     }
     return { ...found, ...c };
   };
   return styleControlsAt(dpr, table).map((control) => {
     const plant = plants[control.plant];
     if (plant === undefined) throw new Error(`manifest: no gold plant for ${control.plant}`);
-    const cases = control.cases.map((name) => {
-      const c = cleanOf(name);
-      const groups = groupsOf(c.gold, paint, {
-        ...(plant.shaft === undefined
-          ? {}
-          : { shaft: (/** @type {Line} */ l) => plant.shaft?.(l, dpr, c.gold) }),
-        ...(plant.colour === undefined ? {} : { colour: plant.colour }),
-      });
-      const image = cpuCapture(canvas, c.cell, groups, paint);
-      const r = cellRegion(c.cell, dpr);
-      let footprint = 0;
-      for (let y = Math.floor(r.top); y < Math.ceil(r.bottom); y++)
-        for (let x = Math.floor(r.left); x < Math.ceil(r.right); x++) {
-          const i = 4 * (y * image.width + x);
-          if ([0, 1, 2].some((k) => image.rgba[i + k] !== c.image.rgba[i + k])) footprint += 1;
-        }
-      const read = readCell(image, c.scene.scene.layout, c.cell, {
-        dpr,
-        camera: c.scene.camera,
-        paint,
-      });
-      const fired = beyondClean(read, {
-        faults: c.read.faults,
-        off: new Set(c.read.band.keys.keys()),
-      }).filter((f) => control.expect.test(f));
-      const vacuous = [
-        ...(footprint === 0 ? [`${name}: the plant moves no pixel`] : []),
-        ...(footprint > 0 && fired.length === 0
-          ? [`${name}: /${control.expect.source}/ never refuses the plant on the gold`]
-          : []),
-      ];
-      return { name, footprint, fired, vacuous };
-    });
+    const cases = control.cases.flatMap((name) =>
+      phases.map((phase) => {
+        const blind = control.blind.includes(phase);
+        const at = `${name}@${String(phase)}`;
+        const c = cleanOf(at);
+        const groups = groupsOf(c.gold, paint, {
+          ...(plant.shaft === undefined
+            ? {}
+            : { shaft: (/** @type {Line} */ l) => plant.shaft?.(l, dpr, c.gold) }),
+          ...(plant.colour === undefined ? {} : { colour: plant.colour }),
+        });
+        const image = cpuCapture(canvas, c.cell, groups, paint);
+        const r = cellRegion(c.cell, dpr);
+        let footprint = 0;
+        for (let y = Math.floor(r.top); y < Math.ceil(r.bottom); y++)
+          for (let x = Math.floor(r.left); x < Math.ceil(r.right); x++) {
+            const i = 4 * (y * image.width + x);
+            if ([0, 1, 2].some((k) => image.rgba[i + k] !== c.image.rgba[i + k])) footprint += 1;
+          }
+        const read = readCell(image, c.scene.scene.layout, c.cell, {
+          dpr,
+          camera: c.scene.camera,
+          paint,
+        });
+        const fired = beyondClean(read, {
+          faults: c.read.faults,
+          off: new Set(c.read.band.keys.keys()),
+        }).filter((f) => control.expect.test(f));
+        // A declared blind cell must stay blind on the gold, so a stale declaration cannot hide a live witness.
+        const vacuous = blind
+          ? fired.length > 0
+            ? [
+                `${at}: declared blind, yet /${control.expect.source}/ refuses the plant on the gold`,
+              ]
+            : []
+          : [
+              ...(footprint === 0 ? [`${at}: the plant moves no pixel`] : []),
+              ...(footprint > 0 && fired.length === 0
+                ? [`${at}: /${control.expect.source}/ never refuses the plant on the gold`]
+                : []),
+            ];
+        return { name, phase, blind, footprint, fired, vacuous };
+      }),
+    );
     return { ...control, cases, vacuous: cases.flatMap((c) => c.vacuous) };
   });
 };

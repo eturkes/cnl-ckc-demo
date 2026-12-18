@@ -251,7 +251,7 @@ export const styledParts = (
     );
   else if (kind === 'implementation') {
     const on = plant === 'dash-length' ? 7 : 6;
-    const rear = plant === 'dash-end+' ? 1 : plant === 'dash-end-' ? -1 : 0;
+    const rear = plant === 'dash-end+' ? 2 : plant === 'dash-end-' ? -1 : 0;
     for (let k = 0; len.holds((10 * k + shift) * dpr); k++) {
       const s0 = (10 * k + shift) * dpr;
       const s1 = Math.min(

@@ -14,6 +14,7 @@ import {
   rosterScenes,
 } from '../tools/layout-budget/k3-roster.mjs';
 import {
+  CONTROL_PHASES,
   K3_STYLE_CONTROLS,
   bars,
   cellRegion,
@@ -278,22 +279,26 @@ describe('k3st tier I roster', () => {
   });
 
   /**
-   * Each tier I control (`k3-plants.mjs` `K3_STYLE_CONTROLS`), planted on the gold at S3's origin: the manifest must read
+   * Each tier I control (`k3-plants.mjs` `K3_STYLE_CONTROLS`), planted on the gold at each graded origin: the manifest must read
    * every family's plant as moving its case and its named witness as refusing it there. A third of the table a case keeps
    * each well inside vitest's default timeout at DPR 3.
    */
-  it.each(CANVASES.flatMap((c) => [0, 1, 2].map((part) => ({ ...c, part }))))(
-    'T5 the planted defects fire their named witnesses ($width×$height @ $dpr, part $part)',
+  it.each(
+    CANVASES.flatMap((c) =>
+      [0, 1, 2].flatMap((part) => CONTROL_PHASES.map((phase) => ({ ...c, part, phase }))),
+    ),
+  )(
+    'T5 the planted defects fire their named witnesses ($width×$height @ $dpr, part $part, origin $phase)',
     (canvas) => {
       const table = Object.fromEntries(
         Object.entries(K3_STYLE_CONTROLS).filter((_, i) => i % 3 === canvas.part),
       ) as typeof K3_STYLE_CONTROLS;
-      const m = controlManifest(canvas, PAINT, { table });
+      const m = controlManifest(canvas, PAINT, { table, phases: [canvas.phase] });
       expect(m.map((c) => c.name)).toEqual(styleControlsAt(canvas.dpr, table).map((c) => c.name));
       expect(m.length).toBeGreaterThan(5);
       expect(m.flatMap((c) => c.vacuous)).toEqual([]);
       for (const c of m)
-        for (const k of c.cases)
+        for (const k of c.cases.filter((x) => !x.blind))
           expect(k.fired.length, `${c.name} on ${k.name}`).toBeGreaterThan(0);
     },
   );
