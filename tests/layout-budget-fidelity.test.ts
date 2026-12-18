@@ -6139,3 +6139,273 @@ describe('k3u P5 downAt', () => {
     expect(downAt([down(1, p), { type: 'up', id: 1, ...p }], [])).toBe(true);
   });
 });
+
+// k3e (`.agent/contracts/k3e.md`, scientist-21 E4): a missed solid where two shafts overlap by less than U2 admits, read
+// one 4× sample short, is a seam; every wider overlap, lone shaft, wrong colour and deeper loss stays a fault.
+describe('k3e thin seams', () => {
+  const fg = [120, 131, 143];
+  const bg = [238, 241, 244];
+  /** The Mac's read at (330, 301): 3/4 of fg over bg, within a code of (3·fg + bg) / 4. */
+  const short = [149, 159, 168];
+  type Prims = Parameters<typeof solidsOf>[3][number]['prims'];
+  const groupsOf = (prims: Prims) => [{ name: 'edge', colour: fg, prims }];
+  const read = (prims: Prims, rgb: readonly number[]) =>
+    bandCheck(
+      { width: 1, height: 1, rgba: Uint8Array.from([...rgb, 255]) },
+      { x: 0, y: 0 },
+      groupsOf(prims),
+      bg,
+    );
+  const verdict = (b: ReturnType<typeof read>) =>
+    b.over === 0 ? 'pass' : b.unresolved > 0 ? 'unresolved' : 'fault';
+  /** Two R6 curves, chord 400 device px, sag B, bowed toward each other so that at x = 0.125 their centrelines sit
+   * 1.5 − o/2 above and below y = 0.625: overlap o at the third standard 4× site of pixel (0, 0). */
+  const pair = (o: number, B = 10, t = 15 / 32) =>
+    [1, -1].map((s) => {
+      const y = 0.625 + s * (1.5 - o / 2 + B - B * (1 - 2 * t) ** 2);
+      const x0 = 0.125 - 400 * t;
+      return curveOf({ x: x0, y }, { x: x0 + 200, y: y - s * 2 * B }, { x: x0 + 400, y }, 1.5);
+    });
+  const shaft = (y: number, h = 1.5) => ({
+    kind: 'stroke' as const,
+    a: { x: -200, y },
+    b: { x: 201, y },
+    h,
+  });
+
+  it('K1 the thin pair read one sample short is a seam, waived and counted apart; read solid it passes', () => {
+    const thin = read(pair(0.07), short);
+    expect([verdict(thin), thin.gaps, (thin as { seams?: number }).seams]).toEqual(['pass', 0, 1]);
+    expect(verdict(read(pair(0.07), fg))).toBe('pass');
+  });
+
+  it('K2 fan ranking reads the same verdict: missSplit waives the seam under rescue and keeps it without', () => {
+    const groups = groupsOf(pair(0.07));
+    const image = { width: 1, height: 1, rgba: Uint8Array.from([...short, 255]) };
+    const solid = solidsOf(1, 1, { x: 0, y: 0 }, groups);
+    expect([
+      solid[0],
+      missSplit(image, [bg, fg], solid, undefined, { offset: { x: 0, y: 0 }, groups }),
+      missSplit(image, [bg, fg], solid),
+    ]).toEqual([1, { kept: 0, unresolved: 0 }, { kept: 1, unresolved: 0 }]);
+  });
+
+  it('K3 the thin pair stays a fault read +2 on red alone, read 2/4, or read as the background', () => {
+    expect(
+      [[122, 131, 143], [179, 186, 194], bg].map((rgb) => verdict(read(pair(0.07), rgb))),
+    ).toEqual(['fault', 'fault', 'fault']);
+  });
+
+  it('K4 a pair overlapping by 0.54 (cores overlap) read one sample short stays a fault', () => {
+    expect(verdict(read(pair(0.54), short))).toBe('fault');
+  });
+
+  it('K5 two straight shafts whose cores touch exactly stay a fault, never unresolved', () => {
+    expect(verdict(read([shaft(0.5 - 1.25), shaft(0.5 + 1.25)], short))).toBe('fault');
+  });
+
+  it('K6 a lone shaft keeps its interior: 1.10 deep read one sample short, 1.5 deep read as the background', () => {
+    expect([verdict(read([shaft(0.9)], short)), verdict(read([shaft(0.5)], bg))]).toEqual([
+      'fault',
+      'fault',
+    ]);
+  });
+
+  it('K7 a missing shaft beside another stays a fault', () => {
+    expect(verdict(read([shaft(0.5), shaft(6.5)], bg))).toBe('fault');
+  });
+
+  it('K9 a group holding a dot near the pixel takes no seam waiver', () => {
+    expect(
+      verdict(
+        read([...pair(0.07), { kind: 'disk' as const, c: { x: 0.5, y: 1.2 }, r: 0.3 }], short),
+      ),
+    ).toBe('fault');
+  });
+
+  it('K10 a lower paint within 1 px takes the waiver away: the colour beneath is no longer the background', () => {
+    const band = bandCheck(
+      { width: 1, height: 1, rgba: Uint8Array.from([...short, 255]) },
+      { x: 0, y: 0 },
+      [
+        { name: 'under', colour: [200, 60, 60], prims: [shaft(0.5, 3)] },
+        { name: 'edge', colour: fg, prims: pair(0.07) },
+      ],
+      bg,
+    );
+    expect([verdict(band), band.seams]).toEqual(['fault', 0]);
+  });
+
+  it('K11 the colour guard holds each channel within 1 code of the 3/4 blend, no further', () => {
+    const fg2 = [120, 132, 144];
+    const bg2 = [240, 240, 240];
+    const at = (rgb: readonly number[]) =>
+      verdict(
+        bandCheck(
+          { width: 1, height: 1, rgba: Uint8Array.from([...rgb, 255]) },
+          { x: 0, y: 0 },
+          [{ name: 'edge', colour: fg2, prims: pair(0.07) }],
+          bg2,
+        ),
+      );
+    // (3·fg2 + bg2) / 4 = [150, 159, 168] exactly.
+    expect(
+      [
+        [151, 159, 168],
+        [150, 158, 169],
+        [152, 159, 168],
+        [150, 161, 168],
+        [150, 159, 166],
+      ].map(at),
+    ).toEqual(['pass', 'pass', 'fault', 'fault', 'fault']);
+  });
+
+  it('K12 a seam away from the origin is waived where it lies and logged with its centre and RGB', () => {
+    const moved = pair(0.07).map((p) =>
+      p.kind === 'curve'
+        ? curveOf(
+            { x: p.a.x + 7, y: p.a.y + 5 },
+            { x: p.c.x + 7, y: p.c.y + 5 },
+            { x: p.b.x + 7, y: p.b.y + 5 },
+            p.h,
+          )
+        : p,
+    );
+    const band = bandCheck(
+      {
+        width: 3,
+        height: 2,
+        rgba: Uint8Array.from([
+          ...fg,
+          255,
+          ...fg,
+          255,
+          ...fg,
+          255,
+          ...fg,
+          255,
+          ...short,
+          255,
+          ...fg,
+          255,
+        ]),
+      },
+      { x: 6, y: 4 },
+      groupsOf(moved),
+      bg,
+    );
+    expect([verdict(band), band.seams, band.seamAt]).toEqual([
+      'pass',
+      1,
+      [{ x: 7.5, y: 5.5, rgb: short }],
+    ]);
+  });
+
+  it("K13 a seam at a curve's butt end is certified across that end", () => {
+    // A (h = 3) ends at x = 0.6; B runs past it vertically, its left edge at x = 0.3, its core from 0.55. Beyond A's
+    // end B's core holds every point, so the only bare points lie in (0.35, 0.55): inside A, within CORE of its end
+    // plane alone.
+    const a = curveOf({ x: -200, y: 0.5 }, { x: -100, y: 1 }, { x: 0.6, y: 0.5 }, 3);
+    const b = curveOf({ x: 1.55, y: -200 }, { x: 2.05, y: 0.5 }, { x: 1.55, y: 201 }, 1.5);
+    expect([verdict(read([a, b], short)), verdict(read([a, b], fg))]).toEqual(['pass', 'pass']);
+  });
+
+  it('K14 a background solid read as ink stays a fault in both readers', () => {
+    const groups = groupsOf([shaft(0.5)]);
+    const image = { width: 1, height: 1, rgba: Uint8Array.from([...short, 255]) };
+    const at = { x: 0, y: 4 };
+    const solid = solidsOf(1, 1, at, groups);
+    expect([
+      solid[0],
+      verdict(bandCheck(image, at, groups, bg)),
+      missSplit(image, [bg, fg], solid, undefined, { offset: at, groups }),
+    ]).toEqual([0, 'fault', { kept: 1, unresolved: 0 }]);
+  });
+
+  it('K15 a head covering the bare strip takes the seam away; one beside it leaves the seam', () => {
+    const head = (l: number, r: number) => ({
+      kind: 'polygon' as const,
+      p: [
+        { x: l, y: -2 },
+        { x: r, y: -2 },
+        { x: r, y: 3 },
+        { x: l, y: 3 },
+      ],
+    });
+    expect([
+      verdict(read([...pair(0.07), head(-1, 2)], short)),
+      verdict(read([...pair(0.07), head(-1, 0.05)], short)),
+    ]).toEqual(['fault', 'pass']);
+  });
+
+  it('K16 a lower paint farther than 1 px leaves the waiver', () => {
+    const band = bandCheck(
+      { width: 1, height: 1, rgba: Uint8Array.from([...short, 255]) },
+      { x: 0, y: 0 },
+      [
+        { name: 'under', colour: [200, 60, 60], prims: [shaft(50)] },
+        { name: 'edge', colour: fg, prims: pair(0.07) },
+      ],
+      bg,
+    );
+    expect([verdict(band), band.seams]).toEqual(['pass', 1]);
+  });
+
+  it('K17 the butt-end seam rotated 0.6 rad about the pixel centre is still certified across that end', () => {
+    const [c, s] = [Math.cos(0.6), Math.sin(0.6)];
+    const r = (p: { x: number; y: number }) => ({
+      x: 0.5 + (p.x - 0.5) * c - (p.y - 0.5) * s,
+      y: 0.5 + (p.x - 0.5) * s + (p.y - 0.5) * c,
+    });
+    const a = curveOf(r({ x: -200, y: 0.5 }), r({ x: -100, y: 1 }), r({ x: 0.6, y: 0.5 }), 3);
+    const b = curveOf(r({ x: 1.55, y: -200 }), r({ x: 2.05, y: 0.5 }), r({ x: 1.55, y: 201 }), 1.5);
+    expect(verdict(read([a, b], short))).toBe('pass');
+  });
+
+  it('K18 vertical shafts: a bare strip between their cores is a seam, cores that touch stay a fault', () => {
+    const upright = (x: number) => ({
+      kind: 'stroke' as const,
+      a: { x, y: -200 },
+      b: { x, y: 201 },
+      h: 1.5,
+    });
+    expect([
+      verdict(read([upright(0.5 - 1.4), upright(0.5 + 1.4)], short)),
+      verdict(read([upright(0.5 - 1.25), upright(0.5 + 1.25)], short)),
+    ]).toEqual(['pass', 'fault']);
+  });
+
+  it('K8 two overlapping horizontal shafts read one sample short: waived exactly when a point of the pixel lies outside both cores', () => {
+    const core = 0.25;
+    holds(
+      fc.property(
+        fc.double({ min: 1.2, max: 2.5, noNaN: true }),
+        fc.double({ min: -1.5, max: 1.5, noNaN: true }),
+        fc.double({ min: 0.001, max: 0.999, noNaN: true }),
+        (h, mid, f) => {
+          // centrelines y1 < y2 overlapping by f of their joint width: the union is one band.
+          const sep = 2 * h * (1 - f);
+          const y1 = 0.5 + mid - sep / 2;
+          const y2 = 0.5 + mid + sep / 2;
+          const low = 0.5 - (y1 - h);
+          const high = y2 + h - 0.5;
+          // the centre must be solid: both union edges farther than the band's lattice reach.
+          if (low < 1.1 || high < 1.1) return true;
+          const c1 = [y1 - h + core, y1 + h - core];
+          const c2 = [y2 - h + core, y2 + h - core];
+          const edges = [c1[0], c1[1], c2[0], c2[1]].flatMap((e = 0) => [e, e - 1]);
+          if (edges.some((e) => Math.abs(e) < 1e-3)) return true;
+          const [l1 = 0, h1 = 0] = c1;
+          const [l2 = 0, h2 = 0] = c2;
+          const bare =
+            Math.min(l1, l2) > 0 || Math.max(h1, h2) < 1 || (h1 < l2 && h1 < 1 && l2 > 0);
+          const b = read([shaft(y1, h), shaft(y2, h)], short);
+          return (
+            verdict(b) === (bare ? 'pass' : 'fault') &&
+            (b as { seams?: number }).seams === (bare ? 1 : 0)
+          );
+        },
+      ),
+    );
+  });
+});

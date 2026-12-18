@@ -735,16 +735,14 @@ variant alike.
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
   `pnpm ci:gate <unit>` decides a unit. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: part 1's
   code is committed (lanes (a)–(c) green: `layout:check` forced 2D, `webgl:check`, U1–U3 suites; `ci:gate g4d-p1` green), and
-  lane (d)'s `tools/layout-budget/closure.mjs` + its test. Lane (d) on the Mac (`.agent/contracts/g4d.md` `## Lane (d) on the Mac`): the
-  requalification qualified; the production C0 refused one seam pixel (`line:23` × `line:370`, one geometry in three 320
-  views) → unit `k3e` (scientist-21's appraisal `.scratch/agents/scientist-21-k3e.md` first), then the requalification + C0
-  rerun and `g4d-closure.json`. Step 4: the development pilot (`.scratch/g4d/mac-pilot-dev/`) read `stop: investigate — a
-  89.5 ms freeze` — every WebGL zoom window's recognition 56–82 ms and final 51–89 ms at 0 % missed, the renderer's own stage
-  ≈ 5 ms of it, the rest Chrome's synthetic-touch stamping, frame alignment and the Mac's display path (scientist-22
-  appraising, `.scratch/agents/scientist-22.md`); `path:cytoscape` finished inside the unit bound. The pilot of record runs
-  on the Mac (`.scratch/c2m/g4d-pilot-rec.sh`: `--calibrate`, then `--pilot --arm webgl --keep-traces`; records
-  `.scratch/c2m/g4d/s4r/`); then the user rules the B2 freeze bound (no sigma or grader work before). `k3st`'s contract is
-  rewritten with every appraisal row ruled. THEN: the g4d row's steps 5–7 under that ruling (turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
+  lane (d)'s `tools/layout-budget/closure.mjs` + its test. k3e (`.agent/contracts/k3e.md`) is committed — the seam waiver, red at `wip/k3e-red`, its Stryker survivors open as
+  review GI-13 (scientist-21 rules them, with its k3st S1–S10 re-review round). Lane (d) reruns on the Mac on `wip/k3e`
+  `02d3c8f` (grader bytes equal to the k3e commit's; `.scratch/c2m/g4d-p2.sh`, records `.scratch/c2m/g4d/p2/`, ≈ 3 h from
+  14:10Z): the requalification, then the production C0, then `g4d-closure.json`. Step 4's pilot of record ran (`.scratch/g4d/
+  mac-pilot-rec/`, admitted, 6 pairs): `stop: investigate — a 91.0 ms freeze`, all 72 WebGL zoom windows over 50 ms at
+  recognition or final (49.5–91.0 ms) at 0.1 % missed, Cytoscape 95.5 % missed; scientist-22 (`.scratch/agents/scientist-22.md`):
+  a near-empty draw would read ≈ 58/61 ms median, no arm likely passes — the user rules the B2 freeze bound next
+  (no sigma or grader work before). THEN: the g4d row's steps 5–7 under that ruling (turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
   `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` `8bd6097`, clean), its C0s + the C2 of record consumed by the ruling at
   those bytes. C2 host = the MacBook Air M3 (user 12-17, `Decisions`): clone at `8bd6097` (git bundle), M11 wrapper + probes
   in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/`. Records that stay: `.scratch/g4c/c2m/g8/` (dev C2, T8 + T8b, step6.md), `.scratch/g4c/c2m/mac-logs/chain5/`,

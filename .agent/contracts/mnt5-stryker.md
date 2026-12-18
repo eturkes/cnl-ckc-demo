@@ -1937,3 +1937,92 @@ whose timeout is the detection, no input missing.
 | C006 | `input.mjs:21:22` | ConditionalExpression | `false` | Survived | equivalent — a trace window holds a null rate only under two ticks, which the tick check already refuses. |
 | C007 | `input.mjs:21:41` | ConditionalExpression | `false` | Survived | equivalent — a trace window holds a null largest gap only under two ticks, as C006. |
 | C008 | `windows.mjs:44:39` | UpdateOperator | `k--` | Timeout | specified, detected — the reversed loop never reaches its bound; W4's populated windows hang on it. |
+
+## k3e — the seam reader (`tools/layout-budget/fidelity.mjs` `CORE` … `missReader`, `.agent/contracts/k3e.md`)
+
+`STRYKER_SUITE=tests/layout-budget-fidelity.test.ts STRYKER_TESTNAME='k3e thin seams|band waives a miss only on a gap'
+STRYKER_MUTATE=tools/layout-budget/fidelity.mjs:646-646,…:679-680,…:920-1055,…:1110-1121 pnpm stryker`: Killed 148,
+Timeout 65, Survived 71, NoCoverage 5. Credit: K3–K7 (green on the old grader) and K9–K18 (written after the code) kill
+the seam reader's mutants beside K1, K2 and K8 (seen red at `wip/k3e-red` `cbe0fca`). Earlier passes named the cases
+K12–K18 add: the cut certificate (K13 built so only A's end plane certifies, K17 rotated), the lower-paint and disk rules
+(K9, K10, K16), the background readers (K14), heads (K15), the colour guard's 1-code limit (K11), vertical cores (K18).
+Every survivor below awaits a ruling by a non-author (`.agent/review.md` GI-13).
+
+| mutant | mutator | replacement | verdict |
+| --- | --- | --- | --- |
+| `tools/layout-budget/fidelity.mjs:679:55` | ArithmeticOperator | "want + 1" | Survived |
+| `tools/layout-budget/fidelity.mjs:679:90` | StringLiteral | "\"\"" | Survived |
+| `tools/layout-budget/fidelity.mjs:928:3` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:928:14` | StringLiteral | "\"\"" | Survived |
+| `tools/layout-budget/fidelity.mjs:929:7` | ArithmeticOperator | "-boxSdf(p, x, y) + CORE" | Survived |
+| `tools/layout-budget/fidelity.mjs:929:7` | UnaryOperator | "+boxSdf(p, x, y)" | Survived |
+| `tools/layout-budget/fidelity.mjs:930:7` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:930:18` | StringLiteral | "\"\"" | Survived |
+| `tools/layout-budget/fidelity.mjs:931:9` | ArithmeticOperator | "quadraticDepth(p, x, y) + CORE" | Survived |
+| `tools/layout-budget/fidelity.mjs:932:9` | UnaryOperator | "+sdf(p, x, y)" | Survived |
+| `tools/layout-budget/fidelity.mjs:941:3` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:941:14` | StringLiteral | "\"\"" | Survived |
+| `tools/layout-budget/fidelity.mjs:944:7` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:944:18` | StringLiteral | "\"\"" | Survived |
+| `tools/layout-budget/fidelity.mjs:944:40` | ArithmeticOperator | "x - dx" | Survived |
+| `tools/layout-budget/fidelity.mjs:944:48` | ArithmeticOperator | "y - dy" | Survived |
+| `tools/layout-budget/fidelity.mjs:944:66` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:944:66` | EqualityOperator | "sdf(p, x + dx, y + dy) < 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:944:66` | EqualityOperator | "sdf(p, x + dx, y + dy) > 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:944:73` | ArithmeticOperator | "x - dx" | Survived |
+| `tools/layout-budget/fidelity.mjs:944:81` | ArithmeticOperator | "y - dy" | Survived |
+| `tools/layout-budget/fidelity.mjs:956:35` | EqualityOperator | "-boxSdf(p, x, y) <= CORE - EDGE" | Survived |
+| `tools/layout-budget/fidelity.mjs:957:34` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:957:34` | EqualityOperator | "sdf(p, x, y) <= EDGE" | Survived |
+| `tools/layout-budget/fidelity.mjs:957:34` | EqualityOperator | "sdf(p, x, y) >= EDGE" | Survived |
+| `tools/layout-budget/fidelity.mjs:958:7` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:958:35` | StringLiteral | "\"\"" | Survived |
+| `tools/layout-budget/fidelity.mjs:958:49` | BooleanLiteral | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:962:5` | EqualityOperator | "Math.hypot(wx - x, wy - y) <= CORE - EDGE" | Survived |
+| `tools/layout-budget/fidelity.mjs:962:34` | ArithmeticOperator | "CORE + EDGE" | Survived |
+| `tools/layout-budget/fidelity.mjs:962:49` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:965:19` | MethodExpression | "Math.max(...ts.map(off))" | Survived |
+| `tools/layout-budget/fidelity.mjs:968:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:968:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:968:9` | EqualityOperator | "d >= nearest + EDGE" | Survived |
+| `tools/layout-budget/fidelity.mjs:968:9` | LogicalOperator | "d > nearest + EDGE && !(d > 0)" | Survived |
+| `tools/layout-budget/fidelity.mjs:968:33` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:968:33` | EqualityOperator | "d >= 0" | Survived |
+| `tools/layout-budget/fidelity.mjs:974:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:975:21` | ArithmeticOperator | "(x - cut.x) * cut.ux - (y - cut.y) * cut.uy" | Survived |
+| `tools/layout-budget/fidelity.mjs:975:21` | ArithmeticOperator | "(x - cut.x) / cut.ux" | Survived |
+| `tools/layout-budget/fidelity.mjs:975:44` | ArithmeticOperator | "(y - cut.y) / cut.uy" | Survived |
+| `tools/layout-budget/fidelity.mjs:976:60` | ArithmeticOperator | "depth - STEP" | Survived |
+| `tools/layout-budget/fidelity.mjs:996:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:996:9` | EqualityOperator | "i > 3 * GAP_BUDGET" | Survived |
+| `tools/layout-budget/fidelity.mjs:996:37` | StringLiteral | "\"\"" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:1000:19` | ArithmeticOperator | "s / Math.SQRT2" | Survived |
+| `tools/layout-budget/fidelity.mjs:1001:27` | EqualityOperator | "coreDepth(p, cx, cy) > reach" | Survived |
+| `tools/layout-budget/fidelity.mjs:1003:9` | ConditionalExpression | "false" | Survived |
+| `tools/layout-budget/fidelity.mjs:1003:9` | EqualityOperator | "s < GAP_FLOOR" | Survived |
+| `tools/layout-budget/fidelity.mjs:1003:25` | BlockStatement | "{}" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:1004:15` | BooleanLiteral | "false" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:1008:16` | ArithmeticOperator | "cx + h" | Survived |
+| `tools/layout-budget/fidelity.mjs:1008:24` | ArithmeticOperator | "cy + h" | Survived |
+| `tools/layout-budget/fidelity.mjs:1008:35` | ArithmeticOperator | "cx - h" | Survived |
+| `tools/layout-budget/fidelity.mjs:1008:43` | ArithmeticOperator | "cy + h" | Survived |
+| `tools/layout-budget/fidelity.mjs:1008:54` | ArithmeticOperator | "cx + h" | Survived |
+| `tools/layout-budget/fidelity.mjs:1008:62` | ArithmeticOperator | "cy - h" | Survived |
+| `tools/layout-budget/fidelity.mjs:1008:73` | ArithmeticOperator | "cx - h" | Survived |
+| `tools/layout-budget/fidelity.mjs:1008:81` | ArithmeticOperator | "cy - h" | Survived |
+| `tools/layout-budget/fidelity.mjs:1010:18` | StringLiteral | "\"\"" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:1010:28` | StringLiteral | "\"\"" | Survived |
+| `tools/layout-budget/fidelity.mjs:1038:9` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:1039:21` | OptionalChaining | "groups[k].prims" | Survived |
+| `tools/layout-budget/fidelity.mjs:1039:41` | ArrayDeclaration | "[\"Stryker was here\"]" | NoCoverage |
+| `tools/layout-budget/fidelity.mjs:1040:7` | CallExpression | ";" | Survived |
+| `tools/layout-budget/fidelity.mjs:1050:54` | StringLiteral | "\"\"" | Survived |
+| `tools/layout-budget/fidelity.mjs:1051:37` | EqualityOperator | "gridAt(j).sdf(x, y) < BOUNDS.band" | Survived |
+| `tools/layout-budget/fidelity.mjs:1051:80` | StringLiteral | "\"\"" | Survived |
+| `tools/layout-budget/fidelity.mjs:1052:30` | OptionalChaining | "groups[k].colour" | Survived |
+| `tools/layout-budget/fidelity.mjs:1052:67` | StringLiteral | "\"\"" | Survived |
+| `tools/layout-budget/fidelity.mjs:1110:9` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:1110:9` | EqualityOperator | "error >= BOUNDS.band" | Survived |
+| `tools/layout-budget/fidelity.mjs:1112:13` | StringLiteral | "\"\"" | Survived |
+| `tools/layout-budget/fidelity.mjs:1119:13` | ConditionalExpression | "true" | Survived |
+| `tools/layout-budget/fidelity.mjs:1119:13` | EqualityOperator | "seamAt.length <= 4096" | Survived |
