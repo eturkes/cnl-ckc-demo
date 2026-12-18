@@ -736,7 +736,7 @@ variant alike.
   until the g4d unit lands. Other worktrees, clean: `g4d-spikes` (`wip/g4d-spikes`), `n5` (`wip/g5-page`), `builder-44`
   (`wt/builder-44` `8aaa3dc`), `builder-45`, `builder-46`. Owed by the user: the evidence-branch push go at d1 (every `wt/*`,
   `wip/*`, `worktree-agent-*` branch absent from `origin`).
-- [ ] c2r `kernel` C2 runner on a shared host (contract `.agent/contracts/c2r.md`, scientist-12 ruled), a grader change in its
+- [x] 62161a1 c2r `kernel` C2 runner on a shared host (contract `.agent/contracts/c2r.md`, scientist-12 ruled), a grader change in its
   own unit before C2 grades: BM6 = the written OR; turbo-off mode lock; `--calibrate` = the Recalibration protocol with
   candidate + promotion; host-only slot replacement (≤ 4 per slot) with a post-close settle; per-attempt journal +
   checkpoint; typed terminal outcomes + sessions; R9 late main frames. `pnpm ci:gate c2r`.
