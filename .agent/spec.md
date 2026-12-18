@@ -461,8 +461,8 @@ consultants' tables → `.agent/contracts/gi-orientation.md`.
   paths (`.agent/contracts/g4.md` `### Results`). Per-element paths (same picture) left the
   full-network pan at 33 % missed; curves as straight pieces showed corners on wide fans; straight
   lines drop the fans. Lines, arrowheads and dots move to a WebGL layer at screen-fixed sizes; the
-  Canvas 2D label layer, the layout asset and the reveal rule stay. It reopens MAIN's renderer ruling
-  below under the IMPLEMENT orientation steps (unit g4d).
+  Canvas 2D label layer, the layout asset and the reveal rule stay. It reopened MAIN's renderer ruling
+  below under the IMPLEMENT orientation steps; the g4d ruling below settles it.
 - **Production takes the most performant label path; tests may assume** (user, g4i, after
   scientist-5 G5–G7 found two visible canvases unprovable as co-presented): "For production, choose
   the most performant option, even if we can't test it conclusively (having some assumptions is OK).
@@ -513,7 +513,7 @@ consultant-amended method:
   itself, and the page loads Cytoscape only for a trace's view (scientist-2 r3: a main-thread
   discriminator, no frame-time verdict; consultant-14). Whether the renderer meets the phone
   budgets is g4c's paired replay against the Cytoscape adapter on a verified GPU; a miss reopens the
-  choice, sigma.js the named rival. The maximum zoom is 1: every label reveals by then.
+  choice — diagnosis first, then sigma.js (spike B) the named rival (g4d ruling below). The maximum zoom is 1: every label reveals by then.
 - **The evaluation date is run context** (spike `wt/builder-40`, mechanism `cf3fd3e`): the engine
   API freezes a validated date per call; a trusted wrapper `clinical_run(Ctx, Goal)` sets a
   global with `setup_call_cleanup` and restores the prior value on every surviving exit; a fresh
@@ -534,6 +534,18 @@ consultant-amended method:
   (polarity as edge state, Cytoscape's zoom floor, spanning scopes, reader-relative labels, orphan
   contexts, kind fills) bind the shipped linguistic graph alone; polarity's duty — no line reads
   as a claim the source denies — carries to the new network.
+- **g4d ruling: gl2 goes forward provisionally, over one adapter with two geometry backends** (12-18;
+  consultant-28…30 + the advisor; `.agent/contracts/g4d-ruling.md`). After 30 complete, balanced blocks of full-fit pans in C2, the K5 verdict was “no demonstrated speed winner”. We ran Chromium 153 on the MacBook Air M3 with ANGLE Metal, a 60 Hz display, a 375 × 812 viewport at DPR 3, a 4× slowdown on the renderer’s main thread and the harness’s 120 Hz touch stream. Within the pan legs, gl2 missed 0 of 13,835 display slots, sigma 0 of 13,834 and gl2sheet 1 of 13,846. The paired differences in percentage points were gl2 − sigma 0.00 [0.00, 0.00] and each two-layer arm − gl2sheet −0.01 [−0.02, 0.00], rounded; none demonstrated an advantage greater than 1.00 point. This near-floor result assumes that both canvas updates in one callback appear together. It does not show equal speed or establish performance on phones. Every pan leg had a response delay above 50 ms at recognition or at the final update. Those delays do not enter the missed-slot comparison. We take gl2 (our WebGL2 geometry with a separate Canvas 2D label layer) forward provisionally by the two-layer preference, with sigma as the rival. The one-surface gl2sheet did not demonstrate superiority. The paired pilot and B1–B4 qualification remain due. One adapter keeps the camera, input, view,
+  visibility, highlight, motion, the label painter and generations over a WebGL2 geometry backend and a Canvas 2D one that
+  draws the same meanings and is never performance-qualified. WebGL2 draws only after a real 4× RGBA8 allocation succeeds,
+  re-checked at every allocation; a lost context draws the 2D backend at once and latches it after 3 s without a restore.
+  The hardware pixel lane runs on the production route and falls due again whenever an input of the rendering closure
+  changes; a SwiftShader smoke grades the GL path inside `release:check`; `layout:check` keeps the forced 2D backend.
+  Production geometry lands unstyled first, so C0 and g4c's feature-matched pilot run on today's graders; the kind patterns,
+  strike, highlight and the move into a focus view follow with their own grader extension. B3's completed-focus bound
+  stands until a grader unit rules on the move. Accepted risks: no promise for phones, other engines or drivers, or the
+  fallback's speed; co-presentation declared; the C2 floor forecasts nothing for larger bags; relation ids stay
+  scene-local.
 
 **MAIN:** the marks are ONE compiled goal per question, `clinical_marks/3` at the end of
 `PROOF_SOURCE`: it reads the grade, qualifier, preference, interval and order heads out of
@@ -715,25 +727,19 @@ variant alike.
   `8cf98d1`, 5 of 5), green on the tree.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md` (resume body: "Continue the
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
-  `pnpm ci:gate <unit>` decides a unit. Spike tree = `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u`, `main` merged at
-  `9eff30f`, clean); C0 of record passed six of six for sigma r2, gl2 r6, gl2sheet r6 (`g4d.md` `## Spike state`), voided for
-  C2 by the byte rule once the harness changes. C2 host = the MacBook Air M3 (user 12-17, `Decisions`): clone at `9eff30f` (git
-  bundle), M11 wrapper + probes in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/m12/`. NOW: consultant-28…30 (read-only; lens pairs scale + performance, agent maintainability + operability, dependency risk +
-  data-model rigidity) rule MAIN's draft ruling `.scratch/g4d/ruling-draft.md` P1–P6 (`.scratch/agents/consultant-{28,29,30}.md`,
-  markers `consultant-<n>-DONE-1`), then the advisor. scientist-18 appraised the C2 + U7 (`.scratch/agents/scientist-18.md`:
-  S1 fail low, S2 pass, S3 fail low, S4 fail med, S5 fail med, S6 pass; its corrections in `g4d.md` `## Spike state`). The Mac
-  runs of record at `8bd6097` (spike tree = `main` `2a3b804` merged; records `.scratch/g4c/c2m/g8/s8/` + `s9/` + `u7/`,
-  the Mac's own under `.scratch/c2m/m12/g8/`): step 8 passed (requalification + the three C0s of record), step 9 passed
-  (`--calibrate` 225.2 ms, the C2 of record 30/30: gl2 0, sigma 0, gl2sheet 1 missed slot, no dominance → K5 "no
-  demonstrated speed winner"), U7 on the Mac gl2 1.96 / sigma 1.76 ms; readings in `.agent/contracts/g4d.md` `## Spike
-  state`. Records that stay: `.scratch/g4c/c2m/g8/` (dev C2, T8 + T8b, step6.md), `.scratch/g4c/c2m/mac-logs/chain5/`,
+  `pnpm ci:gate <unit>` decides a unit. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: the ruling's
+  step 1 — S6 step 1 on the Mac, a diagnosis never graded: a minimal changing scene against a spike arm, input → mark and
+  mark → Viz at recognition + the final update, 1× + 4× CPU; the same stall on the minimal scene → one user question (B2's
+  50 ms on that host + R5's duration). THEN: the g4d row's steps 2–7 (before step 4's pilot, the queue row `The Cytoscape
+  arm's path preflight outruns the unit bound`; turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
+  `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` `8bd6097`, clean), its C0s + the C2 of record consumed by the ruling at
+  those bytes. C2 host = the MacBook Air M3 (user 12-17, `Decisions`): clone at `8bd6097` (git bundle), M11 wrapper + probes
+  in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/`. Records that stay: `.scratch/g4c/c2m/g8/` (dev C2, T8 + T8b, step6.md), `.scratch/g4c/c2m/mac-logs/chain5/`,
   `.scratch/g4c/c2m/m12/` (own-generator probes), `.scratch/g4c/c2i/` (Linux runs, Stryker), the ThinkPad pieces
   (`quiet-run.sh` `QUIET_PAUSE`, `.scratch/g4c/quiet-wait.mjs`, `.scratch/g4c/c2r/block1.sh`), C2 attempts 1–2
   (`.scratch/g4c/c2rec/`), recalibrations 1–6 (`.scratch/g4c/s7/recal-*`), the A3 legs (`.scratch/g4c/c2r/a3/`), the
-  ambient probes, `.scratch/g4d/u7-8bd6097/`.
-  THEN: MAIN's ruling (`.scratch/g4d/ruling-draft.md`) → ≥ 3 `consultant`s + the advisor → `Decisions` → the g4d unit → g4c's
-  pilot + campaign (turbo off: scientist-12 S1; first the queue row `The Cytoscape arm's path preflight outruns the unit
-  bound`). Then g5 part 2, g6, g7, r1, d1. Spike + teammate branches land merged onto
+  ambient probes, `.scratch/g4d/u7-8bd6097/`, the panel's detail sections (`.scratch/agents/scientist-18.md`, `consultant-{28,29,30}.md`).
+  Spike + teammate branches land merged onto
   the template refresh, never exact-tree; holding branches `wt/builder-45` + `wt/builder-46` (merged into the spike tree) stay
   until the g4d unit lands. Other worktrees, clean: `g4d-spikes` (`wip/g4d-spikes`), `n5` (`wip/g5-page`), `builder-44`
   (`wt/builder-44` `8aaa3dc`), `builder-45`, `builder-46`. Owed by the user: the evidence-branch push go at d1 (every `wt/*`,
@@ -773,15 +779,14 @@ variant alike.
   `wip/k3s-red`, the old checker `wip/k3s-old-checker`; Stryker + consultant-19's survivor rulings
   (`.agent/contracts/mnt5-stryker.md` `## k3s`). Closes at S7: the requalification of record on the spike tree holding
   all three arms (canvas, glref, glsheet 74/74 a cell; every control n of n), then A, B and C K2 + C0.
-- [ ] g4d `kernel` WebGL geometry layer (user ruling): orientation first — a `researcher` per candidate
-  (an own WebGL2 layer, sigma.js), the budget check for spikes (each spike implements the adapter
-  `src/network/canvas.ts` exports, timed through the harness's canvas arm) with a `scientist` on the
-  two-canvas presented endpoint and on what replaces `layout:check`'s Canvas 2D call observation; the
-  spike check carries scientist-4's C0 fidelity cameras, the GL-primitive + final-pixel oracle and the
-  C2 tie rule, declared before the first spike grades (`.agent/contracts/g4i.md`); a
-  check-graded spike per finalist (builder teammates), ≥ 3 `consultant`s + the advisor on the
-  ruling → `Decisions`; then the unit: contract `g4.md` `## Canvas adapter` amended, a blind
-  rendered lane, geometry in WebGL, labels in Canvas 2D; before g4c's campaign.
+- [ ] g4d `kernel` WebGL geometry layer (user ruling; ruled 12-18, `.agent/contracts/g4d-ruling.md`: gl2 provisional, one
+  adapter over a WebGL2 and a Canvas 2D geometry backend), in the ruling's order: (1) S6 step 1 on the Mac, a diagnosis; (2)
+  grader unit: the production arm into `arms.mjs` + its unstyled fidelity roster; (3) part 1, unstyled: both backends + the
+  lifecycle, `g4.md` `## Canvas adapter` amended, U1–U6, a `tester` blind lane, the SwiftShader smoke, `layout:check` on the
+  forced 2D backend, the requalification + the production C0; (4) g4c's feature-matched pilot; (5) grader units: styled K3
+  gold + its controls + `layout:check`'s 2D R1–R3, B3/B4's split if R5's move exceeds B3; (6) part 2: R1–R5
+  (`g4d-ruling.md` `## Part 2 rows`) on both backends, styled U7, the capacity sentinel; (7) g4c's B1–B4 on the shipped
+  styled path.
 - [x] 984a7bb n3 answer panel: page-wide date control; the exclusion line on every answer; the
   superseded group struck, or unstruck under its own heading when the date precedes it; the
   `Superseded <date> · <citation>` facts line; every new string in `en.ts` + `ja.ts`.
