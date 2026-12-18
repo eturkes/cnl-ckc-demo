@@ -198,3 +198,15 @@ Branch `wip/c2i-red` (off `f50ebd1`):
   arm-linked phase or gap imbalance (`longGaps`, the sender's lag, by arm × direction × order × half), or when a K5
   dominance call disappears once the slower arm is credited one missed slot per ≥ T gap of its own legs (a sensitivity,
   never a correction; K5 unchanged).
+- How that reading is taken (MAIN, declared while the C2 of record runs, before its planned values unseal): `runArm`
+  returns `{ arm, missed, slots, worst, ends, workload }` alone, so a planned unit keeps neither its legs' windows, the
+  sender's `{ steps, late, worst }` nor its dither — G9 and G13 hold for `b2Run`'s own records, not for C2's units (queue
+  row `C2's planned units drop each leg's window, sender record and dither`). The reading takes them from the kept traces
+  (`.scratch/g4c/c2m/g8/c2-sens.mjs`, which imports the harness's own `gestureWindows`, `eventLatencies` and
+  `presentedDraws`): ticks, `maxGap` and `longGaps` per leg exactly; the start phase = the first tick's offset from the
+  nearest presented frame, mod T; the sender's lag by a proxy = the spread of each distinct tick's deviation from the leg's
+  120 Hz grid (receipt stamps: sender lag plus transport jitter), late = a deviation past one step. On the development C2's
+  108 recorded zoom-path legs the traces give ticks, max gap, `longGaps` and late equal on 108 of 108, the proxy 1.59–2.48 ms
+  beside the recorded lag 1.7–2.5 ms. Each bound planned attempt's journal window holds its pan traces, in time order = its
+  arm order; leg 0 = the first pan direction, leg 1 = the return (`panLegs`); a half = blocks 1–15 or 16–30. The
+  `scientist` on C2 rules whether this suffices.

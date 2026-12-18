@@ -314,6 +314,13 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   second T8b reading, each gap a case seen red on `8b7acf9`'s script — a planted input refused by name per validity gap, the
   integer-count tie selecting the smaller B, an unread resample's handling ruled by a `scientist` against T8b's "unread
   result" and pinned — while the Mac reading's own inputs still read B 10. `pri` low.
+- **C2's planned units drop each leg's window, sender record and dither** — `runArm` (`tools/layout-budget.mjs`) returns
+  `{ arm, missed, slots, worst, ends, workload }` from the `b2Run` it calls, so the C2 record keeps no leg's `windows`
+  (`longGaps`, `maxGap`), sender `{ steps, late, worst }` or start dither, which c2i G9 + G13 keep for `b2Run`'s own
+  records and its `## Limits` reads for the C2 of record; that reading takes them from the kept traces instead
+  (`.agent/contracts/c2i.md` `## Limits`). Accept: a planned C2 unit carries each leg's window line, sender record and
+  dither, seen red on `runArm`'s current return, and the trace recovery reads equal to them on one development C2. `pri`
+  low.
 
 ## Index — one line per `high` + `med` row
 
