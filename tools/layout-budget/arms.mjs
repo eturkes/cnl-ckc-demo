@@ -33,6 +33,12 @@ export const FIDELITY_TOPOLOGY = /** @type {const} */ ({
 });
 
 /**
+ * k3st: the fidelity arms that draw Y1–Y4 (`g4.md` `### Line styles`), graded against the styled gold; every
+ * other arm reads against the unstyled one until part 2 draws the styles (its styled cells `measured`).
+ */
+export const STYLED = /** @type {const} */ (['glref', 'glsheet']);
+
+/**
  * Every chunk file an arm's module loads, from Vite's build manifest (g4d K1: a run names and hashes
  * what it timed): the arm's own chunk, then its static imports, transitively, each once, in walk order.
  *

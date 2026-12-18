@@ -741,8 +741,10 @@ variant alike.
   GI-13 closed (`9c010c9`, G1–G18; `ci:gate gi13` green at `a58426d`, with k3st's r2 residuals adopted). k3st part 1 = the
   pure styled gold and its band-rule assembly (`tools/layout-budget/styles.mjs` `styledPrimitives` + `lineGroups`, reds
   `wip/k3st-red`) + glref's own styled geometry (`tools/layout-budget/glref-styles.ts`, differential against the gold);
-  next in k3st: glref drawing it (sweep shader kind, highlight + kinds API, U3 slots), the scene's and roster's golds onto
-  `styledPrimitives`, the other positives, the controls. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
+  glref draws it (an exact sweep, one call per paint group, `highlight` + `kinds`, U3 slots) and the
+  whole-scene gold reads styled on the `STYLED` arms (`k3-scene.mjs`); next in k3st: the isolated roster (tier I) and
+  its golds, the new whole-scene cases (kinds, highlight, the state sequence, gestures), the other positives, the
+  controls. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
   re-review; its build follows part 2's R5 code. Lane (d) reruns on the Mac on `wip/k3e`
   `02d3c8f` (grader bytes equal to the k3e commit's; `.scratch/c2m/g4d-p2.sh`, records `.scratch/c2m/g4d/p2/`, ≈ 3 h from
   14:10Z): the requalification, then the production C0, then `g4d-closure.json`. Step 4's pilot of record ran: `stop: investigate — a 91.0 ms freeze`

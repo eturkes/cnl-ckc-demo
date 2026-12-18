@@ -86,7 +86,11 @@ shader-side arc length would leave it void).
 - **Tier W — whole-scene views** (full view, `kinds`, focus, gesture frames): the union band rule against the styled gold,
   unmasked — ink where solid, background where clear, the 1-px band ungraded, an undecidable pixel `band unresolved`. A GL
   arm's geometry grades on raw G where it has it; the composite elsewhere, label ink exempt as today. No foreground verdict
-  is read from pixels an opaque label or dot hides.
+  is read from pixels an opaque label or dot hides. Until part 2 the styled gold grades the arms that draw the styles
+  (`arms.mjs` `STYLED`: `glref`, `glsheet`); every other arm keeps the unstyled gold, its styled cells `measured`. A pair
+  reads under U3's fan or its whole mirror (`k3-scene.mjs` `expectScene`), pinned across the cell's cameras by name. An
+  in-situ subject's slabs read on its solid lines alone: a subject whose lines are all patterned reads `unmeasured`, its
+  tips still graded.
 - **Tier I — the isolated roster** (`## Cases`): per-piece metrics in exclusive, unclipped cells; each mask = a footprint
   intersection with another expected piece, a node, the other X arm, the own shaft, a crossing line, label ink, the canvas
   edge or an ambiguous fold, counted by cause; a piece with no measurable witness reads `unresolved`, never pass.
@@ -119,7 +123,10 @@ shader-side arc length would leave it void).
 ## Positives + qualification
 
 - `glref` + `glsheet` (one geometry module): styled positions from their OWN float64 numeric arc length (1e4 pieces, ties
-  refined apart), never the gold's `arcLength`/`dashes`/`dots`/`strike`; R6's base path stays `expectLine`.
+  refined apart), never the gold's `arcLength`/`dashes`/`dots`/`strike`; R6's base path stays `expectLine`. A curved run
+  rasterizes exactly — the roots of (p − P(t))·P′(t), split at its critical points — never through the gold's normal
+  quads; each paint group draws in one call, each line's primitives kept per shape and moved by a pan (a 1e4-piece table
+  costs ≈ 0.7 ms a line).
 - `styles2d` (new fixture, the isolated roster alone): Canvas 2D drawing explicit disks at every admitted centre, exact
   tips included, and each dash as an arc-cut sub-quadratic. Native `setLineDash([6, 4])` / `([0, 4])` round is end-exclusive
   at an exact multiple (no dot at 16 on a 16 px path) and off by up to 11.7 % in dot mass at DPR 1: a diagnostic cross-check
@@ -232,5 +239,7 @@ S9's apex-start run at `8c0a726` (its 2h end-cut rule: 42 points of ink lost at 
 membership on S10's fold; per-disk inventory; the harmonic's sign under a half-period shift; lobe centroids under ±45°;
 the matched-frame compare under a residue. glref's own styled positions (`tests/layout-budget-glref-styles.test.ts`,
 a differential against the gold: every count equal, every piece within 1e-4 device px) at `d5a3f04` (a 64-piece arc-length
-table: 2/2 red). Controls: each refused on the Mac's qualification of record (`canvas`,
+table: 2/2 red). The styled scene gold (`tests/layout-budget-scene-styles.test.ts`, SS1 against production's `fanOffsets`)
+at `30451da` (U3's sign by each pair's first line, highlighted lines at the ordinary width, the unstyled search on one-way
+pairs: 3/3 red). Controls: each refused on the Mac's qualification of record (`canvas`,
 `glref`, `glsheet`, `styles2d`, `glmsaa`).

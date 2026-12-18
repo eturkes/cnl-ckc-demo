@@ -2,7 +2,9 @@
 // fixed cameras through the arm's own `show` and `zoomTo`, graded against R6's expectation at the camera
 // the harness predicts from the commanded view (frameFull, frameFocus, zoom about a point) — never the
 // arm's report. Label ink (the reference sheet's, dilated 1 px) and overlaps of differently filled dots
-// (whose paint order no contract states) leave the band; labels are graded on their own sheet.
+// (whose paint order no contract states) leave the band; labels are graded on their own sheet. k3st: an arm
+// that draws Y1–Y4 (`arms.mjs` `STYLED`) is graded against the styled gold (`styles.mjs`) — U3's slots, each
+// fan's mirror its one legal alternative, the highlighted lines their own group after the rest.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -25,7 +27,7 @@ import {
   standing,
 } from './fidelity.mjs';
 import { downAt, gestureCamera, responseFaults } from './k3-gesture.mjs';
-import { FIDELITY_TOPOLOGY } from './arms.mjs';
+import { FIDELITY_TOPOLOGY, STYLED } from './arms.mjs';
 import {
   callFaults,
   compositeFaults,
@@ -39,6 +41,7 @@ import {
 } from './k3-labels.mjs';
 import { headReach, lengthOf, offNear } from './k3.mjs';
 import { decodePng } from './png.mjs';
+import { HIGHLIGHT_WIDTH, lineGroups, styledPrimitives } from './styles.mjs';
 
 /** @typedef {import('./fidelity.mjs').Primitive} Primitive */
 /** @typedef {import('../../src/network/asset.ts').NetworkScene} NetworkScene */
@@ -546,7 +549,8 @@ export const exemptOf = (sheet, image, dots) => {
  * @param {NetworkScene} scene
  * @param {{ kind: 'full' } | { kind: 'focus', subject: string | null, nodes: readonly (readonly [string, number, number])[], lines: readonly string[] }} commanded
  * @param {{ width: number, height: number }} canvas
- * @returns {{ camera: Camera, nodes: { id: string, x: number, y: number }[], lineIds: Set<string> }}
+ * @returns {{ camera: Camera, nodes: { id: string, x: number, y: number }[], lineIds: Set<string>, order: string[] }}
+ *   `order` = the lines in commanded order (U3): the scene's for the full view, the `show`'s for a focus view
  */
 export const viewModel = (scene, commanded, canvas) => {
   if (commanded.kind === 'full')
@@ -554,6 +558,7 @@ export const viewModel = (scene, commanded, canvas) => {
       camera: frameFull(scene.layout, canvas),
       nodes: scene.layout.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y })),
       lineIds: new Set(scene.network.lines.map((l) => l.id)),
+      order: scene.network.lines.map((l) => l.id),
     };
   const sizes = new Map(scene.layout.nodes.map((n) => [n.id, { W: n.W, H: n.H }]));
   const block =
@@ -565,6 +570,7 @@ export const viewModel = (scene, commanded, canvas) => {
     camera: frameFocus({ subject: commanded.subject, nodes }, sizes, block, canvas),
     nodes,
     lineIds: new Set(commanded.lines),
+    order: [...commanded.lines],
   };
 };
 
@@ -595,19 +601,26 @@ export const zoomOf = (view, kind, canvas, fit) => {
   };
 };
 
+/** @typedef {{ forward: number[], reverse: number[], mirror?: boolean }} Fan */
+/** @typedef {{ first: string, forward: string[], reverse: string[] }} Pair */
+
 /**
  * R6's expectation for a view's lines at a camera, device px: each concept's screen point and dot radius,
- * the unordered pairs, and each pair's lines under one legal fan (a reverse line's bend is its pair-frame
- * offset, negated).
+ * the unordered pairs, each pair's options and its lines as placed under one. Unstyled: a pair's legal fans
+ * (a reverse line's bend is its pair-frame offset, negated), searched only where a pair runs both ways.
+ * Styled (k3st `## Gold`): `lines` in commanded order after the kind filter, a pair's k-th of n at U3's
+ * k − (n − 1)/2 signed by the pair's layout order — or the whole fan mirrored, R6's one legal alternative,
+ * never a style moved into another line's slot — each line's styled primitives at its own width (Y3).
  *
  * @param {{
  *   nodes: readonly { id: string, x: number, y: number }[],
- *   lines: readonly { id: string, source: string, target: string }[],
+ *   lines: readonly { id: string, source: string, target: string, kind: string, superseded: boolean }[],
  *   camera: Camera,
  *   dpr: number,
+ *   style?: { lit: ReadonlySet<string>, rank: ReadonlyMap<string, number> } | null,
  * }} view
  */
-export const expectScene = ({ nodes, lines, camera, dpr }) => {
+export const expectScene = ({ nodes, lines, camera, dpr, style = null }) => {
   const positions = new Map(
     nodes.map((n) => [
       n.id,
@@ -619,22 +632,84 @@ export const expectScene = ({ nodes, lines, camera, dpr }) => {
   const byId = new Map(lines.map((l) => [l.id, l]));
   /** @param {string} id @param {number} bend */
   const lineAt = (id, bend) => {
-    const l = /** @type {{ source: string, target: string }} */ (byId.get(id));
-    return expectLine({
-      a: /** @type {{ x: number, y: number }} */ (positions.get(l.source)),
-      b: /** @type {{ x: number, y: number }} */ (positions.get(l.target)),
+    const l = /** @type {(typeof lines)[number]} */ (byId.get(id));
+    const lit = style?.lit.has(id) === true;
+    const a = /** @type {{ x: number, y: number }} */ (positions.get(l.source));
+    const b = /** @type {{ x: number, y: number }} */ (positions.get(l.target));
+    const line = expectLine({
+      a,
+      b,
       radius: radius(l.target),
       bend,
       dpr,
-      lineWidth: METRICS.lineWidth,
+      lineWidth: lit ? HIGHLIGHT_WIDTH : METRICS.lineWidth,
     });
+    if (style === null) return { id, line, lit, prims: [line.stroke, line.head] };
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const axis = length > 0 ? { x: (b.x - a.x) / length, y: (b.y - a.y) / length } : { x: 1, y: 0 };
+    return {
+      id,
+      line,
+      lit,
+      prims: styledPrimitives(line, { kind: l.kind, superseded: l.superseded, dpr, axis }),
+    };
   };
-  /** @param {{ forward: string[], reverse: string[] }} p @param {ReturnType<typeof legalFans>[number]} fan */
+  /** @param {Pair} p @param {Fan} fan */
   const placed = (p, fan) => [
-    ...p.forward.map((id, i) => ({ id, line: lineAt(id, fan.forward[i] ?? 0) })),
-    ...p.reverse.map((id, i) => ({ id, line: lineAt(id, -(fan.reverse[i] ?? 0)) })),
+    ...p.forward.map((id, i) => lineAt(id, fan.forward[i] ?? 0)),
+    ...p.reverse.map((id, i) => lineAt(id, -(fan.reverse[i] ?? 0))),
   ];
-  return { positions, radius, pairs: pairsOf(lines), placed };
+  if (style === null) {
+    /** @param {Pair} p @returns {Fan[]} */
+    const optionsOf = (p) =>
+      p.reverse.length === 0
+        ? [legalFans(p.forward.length, 0)[0] ?? { forward: [], reverse: [] }]
+        : legalFans(p.forward.length, p.reverse.length);
+    return {
+      positions,
+      radius,
+      pairs: pairsOf(lines),
+      placed,
+      optionsOf,
+      searched: (/** @type {Pair} */ p) => p.reverse.length > 0,
+    };
+  }
+  const rank = (/** @type {string} */ id) => {
+    const r = style.rank.get(id);
+    if (r === undefined) throw new Error(`k3st: concept ${id} has no layout rank`);
+    return r;
+  };
+  /** U3's pairs: each pair's members in commanded order (`forward`), every bend absolute. @type {Map<string, Pair>} */
+  const pairs = new Map();
+  for (const l of lines) {
+    const [s, t] = [rank(l.source), rank(l.target)];
+    const key = s < t ? `${l.source}\u0000${l.target}` : `${l.target}\u0000${l.source}`;
+    const p = pairs.get(key) ?? { first: '', forward: [], reverse: [] };
+    p.forward.push(l.id);
+    pairs.set(key, p);
+  }
+  /** @param {Pair} p @returns {Fan[]} */
+  const optionsOf = (p) => {
+    const n = p.forward.length;
+    const u3 = p.forward.map((id, k) => {
+      const l = /** @type {(typeof lines)[number]} */ (byId.get(id));
+      return (k - (n - 1) / 2) * (rank(l.source) < rank(l.target) ? 1 : -1);
+    });
+    return n < 2
+      ? [{ forward: u3, reverse: [], mirror: false }]
+      : [
+          { forward: u3, reverse: [], mirror: false },
+          { forward: u3.map((b) => -b), reverse: [], mirror: true },
+        ];
+  };
+  return {
+    positions,
+    radius,
+    pairs,
+    placed,
+    optionsOf,
+    searched: (/** @type {Pair} */ p) => p.forward.length > 1,
+  };
 };
 
 /** How far camera `a` sits off `b`: the zoom relatively, the pan in CSS px. @param {Camera} a @param {Camera} b */
@@ -799,6 +874,7 @@ const command = async (h, scene, view, film = false) => {
     camera,
     nodes: model.nodes,
     lineIds: model.lineIds,
+    order: model.order,
     release,
     response,
     rest: rested,
@@ -866,6 +942,8 @@ export const sceneCase = async (
     camera,
     nodes,
     lineIds,
+    order,
+    commanded,
     release,
     response,
     rest: rested,
@@ -1115,8 +1193,31 @@ export const sceneCase = async (
     if (!fills.has(name)) fills.set(name, h.gold(name));
     return name;
   };
-  const lines = scene.network.lines.filter((l) => lineIds.has(l.id));
-  const { positions, radius, pairs, placed } = expectScene({ nodes, lines, camera, dpr });
+  // k3st: an arm drawing Y1–Y4 is graded against the styled gold, under the styles the page commanded (Y3
+  // highlight, Y4 kinds on the full view alone), its lines in commanded order (U3).
+  const styled = h.arm !== undefined && /** @type {readonly string[]} */ (STYLED).includes(h.arm);
+  const commandedStyle = styled ? await page.evaluate(() => window.budget.style()) : null;
+  const sceneLines = new Map(scene.network.lines.map((l) => [l.id, l]));
+  const shownKinds = commandedStyle?.kinds ?? null;
+  const lines = styled
+    ? order
+        .map((id) => /** @type {(typeof scene.network.lines)[number]} */ (sceneLines.get(id)))
+        .filter(
+          (l) => commanded.kind !== 'full' || shownKinds === null || shownKinds.includes(l.kind),
+        )
+    : scene.network.lines.filter((l) => lineIds.has(l.id));
+  const { positions, radius, pairs, placed, optionsOf, searched } = expectScene({
+    nodes,
+    lines,
+    camera,
+    dpr,
+    style: styled
+      ? {
+          lit: new Set(commandedStyle?.highlight ?? []),
+          rank: new Map(scene.layout.nodes.map((n, i) => [n.id, i])),
+        }
+      : null,
+  });
   /** @type {{ id: string, c: { x: number, y: number }, r: number, fill: string }[]} */
   const dots = [];
   for (const n of nodes) {
@@ -1129,7 +1230,7 @@ export const sceneCase = async (
     });
   }
   const disks = dots.map((d) => /** @type {Primitive} */ ({ kind: 'disk', c: d.c, r: d.r }));
-  /** @typedef {ReturnType<typeof legalFans>[number]} Fan */
+  /** @type {Fan} */
   const NONE = { forward: [], reverse: [] };
   const { mask: exempt, overlaps } = exemptOf(inked, image, dots);
   const dotGroups = [...fills.keys()].map((name) => ({
@@ -1143,20 +1244,27 @@ export const sceneCase = async (
   const choice = new Map();
   /** Each pair's lines as placed under its chosen fan. @type {Map<string, ReturnType<typeof placed>>} */
   const drawnPairs = new Map();
-  /** @param {string} key @param {{ forward: string[], reverse: string[] }} p @param {Fan} fan */
+  /** @param {string} key @param {Pair} p @param {Fan} fan */
   const choose = (key, p, fan) => {
     choice.set(key, fan);
     drawnPairs.set(key, placed(p, fan));
   };
-  for (const [key, p] of pairs)
-    choose(key, p, legalFans(p.forward.length, p.reverse.length)[0] ?? NONE);
+  for (const [key, p] of pairs) choose(key, p, optionsOf(p)[0] ?? NONE);
+  /**
+   * The line groups a placement paints: one `edge` group, or (styled) `edge` then `highlight`.
+   *
+   * @param {readonly { lit: boolean, prims: Primitive[] }[]} placedLines
+   */
+  const lineLayers = (placedLines) =>
+    styled
+      ? lineGroups(
+          placedLines.map((x) => ({ prims: x.prims, highlighted: x.lit })),
+          { edge, highlight: h.gold('--graph-highlight') },
+        )
+      : [{ name: 'edge', colour: edge, prims: placedLines.flatMap((x) => x.prims) }];
   const geometry = () => {
     const placedAll = [...drawnPairs.values()].flat();
-    return {
-      placedAll,
-      strokes: placedAll.map((x) => x.line.stroke),
-      heads: placedAll.map((x) => x.line.head),
-    };
+    return { placedAll, prims: placedAll.flatMap((x) => x.prims) };
   };
   /** The lines of the view's named subject, null when it names none. */
   const subjectIds = view.subject === undefined ? null : new Set(named[view.subject].lines);
@@ -1170,25 +1278,28 @@ export const sceneCase = async (
     /** @type {{ x: number, y: number }[]} */
     let tips = [];
     let measured = 0;
-    if (view.subject === undefined || subjectIds === null) return { faults: found, measured, tips };
+    let solid = 0;
+    if (view.subject === undefined || subjectIds === null)
+      return { faults: found, measured, solid, tips };
     const subject = view.subject;
-    const { placedAll, strokes, heads } = geometry();
+    const { placedAll, prims } = geometry();
     const own = placedAll.filter((x) => subjectIds.has(x.id));
     const others = [
-      ...placedAll
-        .filter((x) => !subjectIds.has(x.id))
-        .flatMap((x) => [x.line.stroke, x.line.head]),
+      ...placedAll.filter((x) => !subjectIds.has(x.id)).flatMap((x) => x.prims),
       ...disks,
     ];
     for (const [i, x] of own.entries()) {
+      // k3st tier W: a dashed or dotted line has no solid stroke to slab; its pieces are tier I's.
+      if (styled && sceneLines.get(x.id)?.kind !== 'recommendation') continue;
+      solid += 1;
       const metrics = curveSlabs(
         image,
         { x: 0, y: 0 },
         x.line.stroke,
         [
           ...others,
-          ...own.filter((_, j) => j !== i).flatMap((y) => [y.line.stroke, y.line.head]),
-          x.line.head,
+          ...own.filter((_, j) => j !== i).flatMap((y) => y.prims),
+          ...x.prims.filter((p) => p !== x.line.stroke),
         ],
         {
           from: (METRICS.anchorDot / 2 + 3) * dpr,
@@ -1238,7 +1349,7 @@ export const sceneCase = async (
             top: tip.y - window,
             bottom: tip.y + window,
           },
-          gold: [...strokes, ...heads],
+          gold: prims,
           exclude: disks,
           fg: edge,
           bg: surface,
@@ -1246,7 +1357,7 @@ export const sceneCase = async (
       );
       found.push(...massFaults(`${subject} tip`, m));
     }
-    return { faults: found, measured, tips };
+    return { faults: found, measured, solid, tips };
   };
   /** Each mixed pair on the image → the fan it is read under. @type {Map<string, string>} */
   const fans = new Map();
@@ -1258,19 +1369,25 @@ export const sceneCase = async (
   // the pair's own box with every other pair as it stands. A fan falls only to one the capture favours
   // on the pixels where the two differ in their solids (`standing`): near a pair's ends two fans'
   // golds lie within the band of each other, and no pixel there may decide between them.
-  const solidColours = [surface, edge, ...dotGroups.map((g) => g.colour)];
+  const solidColours = [
+    surface,
+    edge,
+    ...(styled ? [h.gold('--graph-highlight')] : []),
+    ...dotGroups.map((g) => g.colour),
+  ];
   for (const [key, p] of pairs) {
-    if (p.reverse.length === 0) continue;
-    const options = legalFans(p.forward.length, p.reverse.length);
+    if (!searched(p)) continue;
+    const options = optionsOf(p);
     const reachOf = options.flatMap((fan) =>
-      placed(p, fan).flatMap((x) => {
-        const b = bounds(x.line.stroke);
-        return [
-          ...(x.line.head.kind === 'polygon' ? x.line.head.p : []),
-          { x: b.left, y: b.top },
-          { x: b.right, y: b.bottom },
-        ];
-      }),
+      placed(p, fan).flatMap((x) =>
+        x.prims.flatMap((prim) => {
+          const b = bounds(prim);
+          return [
+            { x: b.left, y: b.top },
+            { x: b.right, y: b.bottom },
+          ];
+        }),
+      ),
     );
     const left = Math.max(0, Math.floor(Math.min(...reachOf.map((q) => q.x)) - 6));
     const right = Math.min(image.width, Math.ceil(Math.max(...reachOf.map((q) => q.x)) + 6));
@@ -1300,20 +1417,20 @@ export const sceneCase = async (
       }
     const rest = [...drawnPairs]
       .filter(([other]) => other !== key)
-      .flatMap(([, lines]) => lines.flatMap((x) => [x.line.stroke, x.line.head]))
-      .filter(hits);
+      .flatMap(([, others]) => others)
+      .map((x) => ({ lit: x.lit, prims: x.prims.filter(hits) }));
     const localDots = dotGroups.map((g) => ({ ...g, prims: g.prims.filter(hits) }));
     const optionGroups = options.map((fan) => [
-      {
-        colour: edge,
-        prims: [...rest, ...placed(p, fan).flatMap((x) => [x.line.stroke, x.line.head])],
-      },
+      ...lineLayers([...rest, ...placed(p, fan)]),
       ...localDots,
     ]);
     const solids = optionGroups.map((groups) =>
       solidsOf(local.width, local.height, { x: left, y: top }, groups),
     );
-    const texts = options.map((o) => JSON.stringify(o));
+    // A styled fan is U3 or its mirror whatever the view's membership, so the pin names which.
+    const texts = options.map((o) =>
+      styled ? (o.mirror === true ? 'mirror' : 'u3') : JSON.stringify(o),
+    );
     const stood = standing(local, solidColours, solids, localExempt).map((k) => texts[k] ?? '');
     const prior = pinned.get(key);
     const kept = prior === undefined ? stood : stood.filter((t) => prior.has(t));
@@ -1349,11 +1466,10 @@ export const sceneCase = async (
     fans.set(key.replace('\u0000', '|'), ranked[0]?.text ?? '');
     if (own) subjectFan = ranked[0]?.text ?? null;
   }
-  const { strokes, heads } = geometry();
   const band = bandCheck(
     image,
     { x: 0, y: 0 },
-    [{ name: 'edge', colour: edge, prims: [...strokes, ...heads] }, ...dotGroups],
+    [...lineLayers(geometry().placedAll), ...dotGroups],
     surface,
     exempt,
   );
@@ -1382,7 +1498,7 @@ export const sceneCase = async (
     }
     const near = [...band.keys]
       .filter(([key, want]) => {
-        if (want !== 'edge' && want !== 'background') return false;
+        if (want !== 'edge' && want !== 'highlight' && want !== 'background') return false;
         const px = (key % image.width) + 0.5;
         const py = Math.floor(key / image.width) + 0.5;
         const cx = Math.floor(px / reach);
@@ -1403,6 +1519,8 @@ export const sceneCase = async (
   // The named subject under the fans chosen; as on the isolated fans, the band's misses inside a
   // head's reach are that tip's.
   const read = subjectRead();
+  /** @type {string[]} */
+  const unmeasured = [];
   faults.push(...read.faults);
   if (view.subject !== undefined) {
     const subject = view.subject;
@@ -1419,7 +1537,10 @@ export const sceneCase = async (
       faults.push(
         `${subject}: ${String(read.tips.length)} of ${String(view.tips)} tips on the image`,
       );
-    if (read.measured < (view.slabs ?? 1)) faults.push(`${subject}: no measurable slab`);
+    // k3st: a styled subject with no solid line leaves its slabs to tier I, named unmeasured.
+    if (styled && read.solid === 0)
+      unmeasured.push(`${subject} slabs: every line patterned (k3st tier I)`);
+    else if (read.measured < (view.slabs ?? 1)) faults.push(`${subject}: no measurable slab`);
   }
   // Legacy compatibility (K3, scientist-7 S2): raw bytes against the Canvas 2D reference's capture of
   // the same view — a measurement, never a bound.
@@ -1460,6 +1581,7 @@ export const sceneCase = async (
     plant,
     compatibility,
     exempted: exempt.reduce((n, v) => n + v, 0),
+    unmeasured,
     faults: [
       ...(repeat !== 0 ? [`repeat: ${String(repeat)} bytes differ between two captures`] : []),
       ...(cameraOff > 1e-6
