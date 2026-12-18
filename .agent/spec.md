@@ -471,8 +471,8 @@ consultants' tables → `.agent/contracts/gi-orientation.md`.
   that one callback's two canvas updates co-present, beside the per-run premises g4i enforces.
 - **Labels stay a separate Canvas 2D layer above the WebGL geometry** (user, g4i: "the more correct
   and visually appealing option, even at the cost of more work now"): every label drawn exactly as
-  today; g4i's instrument proves that both layers of one camera revision show in one presented frame,
-  rather than folding labels into the WebGL frame as sprites (a sub-pixel shift per label).
+  today; g4i's instrument enforces each run's premises and declares, never proves, that both layers of one camera
+  revision show in one presented frame (scientist-18 S6), rather than folding labels into the WebGL frame as sprites (a sub-pixel shift per label).
 - **The one-surface label path gets built and measured** (user, 12-08, at g4d's spike stage): the
   third candidate C — A's geometry with today's Canvas 2D label painter drawing a hidden full-size
   sheet, copied into the WebGL frame each frame, one visible canvas — is built as a spike and timed
@@ -718,8 +718,10 @@ variant alike.
   `pnpm ci:gate <unit>` decides a unit. Spike tree = `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u`, `main` merged at
   `9eff30f`, clean); C0 of record passed six of six for sigma r2, gl2 r6, gl2sheet r6 (`g4d.md` `## Spike state`), voided for
   C2 by the byte rule once the harness changes. C2 host = the MacBook Air M3 (user 12-17, `Decisions`): clone at `9eff30f` (git
-  bundle), M11 wrapper + probes in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/m12/`. NOW: scientist-18 (astra, read-only) appraises the C2 of record + U7 + the trace recovery
-  (`.scratch/agents/scientist-18.md`, marker `scientist-18-DONE-1`); MAIN keeps drafting the ruling meanwhile. The Mac
+  bundle), M11 wrapper + probes in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/m12/`. NOW: consultant-28…30 (read-only; lens pairs scale + performance, agent maintainability + operability, dependency risk +
+  data-model rigidity) rule MAIN's draft ruling `.scratch/g4d/ruling-draft.md` P1–P6 (`.scratch/agents/consultant-{28,29,30}.md`,
+  markers `consultant-<n>-DONE-1`), then the advisor. scientist-18 appraised the C2 + U7 (`.scratch/agents/scientist-18.md`:
+  S1 fail low, S2 pass, S3 fail low, S4 fail med, S5 fail med, S6 pass; its corrections in `g4d.md` `## Spike state`). The Mac
   runs of record at `8bd6097` (spike tree = `main` `2a3b804` merged; records `.scratch/g4c/c2m/g8/s8/` + `s9/` + `u7/`,
   the Mac's own under `.scratch/c2m/m12/g8/`): step 8 passed (requalification + the three C0s of record), step 9 passed
   (`--calibrate` 225.2 ms, the C2 of record 30/30: gl2 0, sigma 0, gl2sheet 1 missed slot, no dominance → K5 "no
