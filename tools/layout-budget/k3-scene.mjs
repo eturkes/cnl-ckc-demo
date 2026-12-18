@@ -160,7 +160,7 @@ export const subjects = (scene) => {
   let strike;
   for (const l of scene.network.lines) {
     const held = l.superseded ? sets.get(`concept:${l.source}`)?.lines : undefined;
-    if (held === undefined || strike !== undefined) continue;
+    if (held === undefined || (strike !== undefined && strike.held <= held.length)) continue;
     const first = (/** @type {string} */ kind) =>
       held.find((x) => x.id !== l.id && lineOf.get(x.id)?.kind === kind)?.id;
     const [r, s] = [first('recommendation'), first('supporting')];
@@ -510,7 +510,7 @@ export const views = (s) => {
   // then dragged.
   const pose = /** @type {const} */ ({
     show: 'full',
-    zoom: (/** @type {number} */ z) => z * 2.5,
+    zoom: (/** @type {number} */ z) => Math.max(z * 2.5, s.seq.reveal * 1.01),
     at: landing(s.seq.at, centre),
     touch: moved(offCentre, -17.25, 11.5),
   });
@@ -533,7 +533,7 @@ export const views = (s) => {
     {
       key: 'kinds-pan',
       show: 'full',
-      zoom: (z) => z * 2.5,
+      zoom: (z) => Math.max(z * 6, s.kindFan.reveal * 1.01),
       at: landing(s.kindFan.at, centre),
       touch: moved(offCentre, -17.25, 11.5),
       then: [{ kinds: ['recommendation'] }],
@@ -974,7 +974,8 @@ const settleLabels = async (page) => {
 };
 
 /** k3st: whether the arm draws Y1–Y4, so a view's style steps run (`arms.mjs` `STYLED`). @param {SceneHarness} h */
-const drawsStyles = (h) => h.arm !== undefined;
+const drawsStyles = (h) =>
+  h.arm !== undefined && /** @type {readonly string[]} */ (STYLED).includes(h.arm);
 
 /** k3st: whether a view commands a style step. @param {View} view */
 export const styledView = (view) =>
@@ -1056,7 +1057,7 @@ export const fixedPose = (before, after, dots) => {
     faults.push(
       `fixed pose: the camera moved by ${cameraGap(before.camera, after.camera).toExponential(2)} across a style change`,
     );
-  const none = false;
+  const none = before.sheet === null && after.sheet === null;
   const sheet = none ? 0 : differing(before.sheet, after.sheet);
   if (sheet > 0)
     faults.push(
@@ -1070,7 +1071,7 @@ export const fixedPose = (before, after, dots) => {
   const sized = before.image.width === width && before.image.height === height;
   let read = 0;
   let changed = sized ? 0 : Infinity;
-  for (const d of sized ? [] : dots) {
+  for (const d of sized ? dots : []) {
     const inner = d.r - 1.5;
     if (inner <= 0) continue;
     for (let y = Math.max(0, Math.floor(d.c.y - inner)); y < Math.min(height, d.c.y + inner); y++)
@@ -1255,7 +1256,8 @@ const command = async (h, scene, view, film = false) => {
     }
     if (view.resize !== undefined) await resize([null, null]);
     // k3st Y4: every kind drawn again, so no filter carries into the next view.
-
+    if (styles && [...(view.pre ?? []), ...then].some((step) => 'kinds' in step))
+      await styleStep({ kinds: every });
   };
   return {
     box,
@@ -2134,8 +2136,8 @@ export const clearVerdict = (f) => {
       rest: /** @type {'observed' | 'capped'} */ (
         instrument.some((t) => t.startsWith('rest: ')) ? 'capped' : 'observed'
       ),
-      instrument: [],
-      faults: [...instrument, ...(differs ? [text] : [])],
+      instrument,
+      faults: differs ? [text] : [],
       off: new Set(keys),
       marks: new Map(differs ? [[text, keys]] : []),
     };

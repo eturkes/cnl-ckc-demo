@@ -8,12 +8,21 @@
  */
 export const RENDERERS = /** @type {const} */ (['canvas', 'cytoscape', 'webgl']);
 /**
- * Every arm the page can load: the renderers plus four untimed fixtures — the two-layer page (g4i W3),
+ * Every arm the page can load: the renderers plus six untimed fixtures — the two-layer page (g4i W3),
  * the Canvas 2D renderer with one planted defect (g4d K3's controls, `arm-faults.ts`), an independent
- * WebGL2 rasterizer of K3's expectation (its GL positive, `arm-glref.ts`) and that rasterizer with its
- * labels composited inside it (k3s's one-surface positive, `arm-glsheet.ts`).
+ * WebGL2 rasterizer of K3's expectation (its GL positive, `arm-glref.ts`), that rasterizer with its
+ * labels composited inside it (k3s's one-surface positive, `arm-glsheet.ts`), and k3st's two other styled
+ * positives: its scene through a 4× MSAA pass (`arm-glmsaa.ts`) and through Canvas 2D (`arm-styles2d.ts`).
  */
-export const ARMS = /** @type {const} */ ([...RENDERERS, 'fixture2', 'faults', 'glref', 'glsheet']);
+export const ARMS = /** @type {const} */ ([
+  ...RENDERERS,
+  'fixture2',
+  'faults',
+  'glref',
+  'glsheet',
+  'glmsaa',
+  'styles2d',
+]);
 
 /** @typedef {(typeof ARMS)[number]} Arm */
 
@@ -29,6 +38,8 @@ export const FIDELITY_TOPOLOGY = /** @type {const} */ ({
   faults: 'single-2d',
   glref: 'two-layer',
   glsheet: 'one-surface',
+  glmsaa: 'two-layer',
+  styles2d: 'single-2d',
   webgl: 'two-layer',
 });
 
@@ -36,7 +47,14 @@ export const FIDELITY_TOPOLOGY = /** @type {const} */ ({
  * k3st: the fidelity arms that draw Y1–Y4 (`g4.md` `### Line styles`), graded against the styled gold; every
  * other arm reads against the unstyled one until part 2 draws the styles (its styled cells `measured`).
  */
-export const STYLED = /** @type {const} */ (['glref', 'glsheet']);
+export const STYLED = /** @type {const} */ (['glref', 'glsheet', 'glmsaa', 'styles2d']);
+
+/**
+ * k3st `## Positives`: the styled positives that draw the isolated roster alone (tier I), each an antialiasing model
+ * independent of glref's 7 × 7 mask — 4× MSAA, and Canvas 2D's CPU raster. A fidelity run on one grades its roster and
+ * nothing else: no primitive, fan, whole scene, matched frame, inventory or control.
+ */
+export const ROSTER_ONLY = /** @type {const} */ (['glmsaa']);
 
 /**
  * Every chunk file an arm's module loads, from Vite's build manifest (g4d K1: a run names and hashes

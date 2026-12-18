@@ -37,18 +37,25 @@ export const lineStyles = (name: string) => {
     },
     /** `lines` = the ids the view can draw: the full view's whole set (`kinds` aside), a focus view's own. */
     highlight: (ids: unknown, lines: Iterable<string>) => {
-      lit = ids === null ? null : new Set(ids as string[]);
       if (ids !== null) {
+        if (!Array.isArray(ids))
+          throw new TypeError(`${name}: highlight takes an array of line ids or null`);
         const known = new Set<unknown>(lines);
-        const unknown: unknown = (ids as unknown[]).find((id) => !known.has(id));
+        const unknown: unknown = ids.find((id) => !known.has(id));
         if (unknown !== undefined)
-          throw new Error(`${name}: highlight names no line of the view: ${JSON.stringify(unknown)}`);
+          throw new Error(
+            `${name}: highlight names no line of the view: ${JSON.stringify(unknown)}`,
+          );
       }
+      lit = ids === null ? null : new Set(ids as string[]);
     },
     kinds: (next: unknown) => {
+      if (!Array.isArray(next))
+        throw new TypeError(`${name}: kinds takes an array of document kinds`);
+      const unknown: unknown = next.find((k) => !(KINDS as readonly unknown[]).includes(k));
+      if (unknown !== undefined)
+        throw new Error(`${name}: unknown line kind ${JSON.stringify(unknown)}`);
       on = new Set(next as string[]);
-      const unknown: unknown = (next as unknown[]).find((k) => !(KINDS as readonly unknown[]).includes(k));
-      if (unknown !== undefined) throw new Error(`${name}: unknown line kind ${JSON.stringify(unknown)}`);
     },
     /** Whether a line draws highlighted. */
     lit: (id: string) => lit?.has(id) === true,

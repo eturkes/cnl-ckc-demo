@@ -88,7 +88,8 @@ export const PHASES = Object.freeze([0, 0.5, 0.25, 0.75]);
  * @param {readonly C[]} cases
  * @returns {C[]}
  */
-const instrumentOf = (cases) => cases.filter((c) => c.rest === 'instrument');
+const instrumentOf = (cases) =>
+  cases.filter((c) => c.rest !== 'capped' && (c.instrument?.length ?? 0) > 0);
 
 /**
  * k3u P6: a candidate cell's C0 verdict. A scene whose rest wait hit its cap is unresolved, never a fail —
