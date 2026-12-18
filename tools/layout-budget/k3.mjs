@@ -146,13 +146,20 @@ export const c0Verdict = (cases, unmixed) => {
  * clean case's misses (`corroborated`) is named in `uncorroborated`, reported beside the verdict.
  *
  * @template {{ name: string, phase: number, faults: readonly string[], marks: ReadonlyMap<string, readonly number[]>, rest?: string }} C
- * @param {{ expect: string | null, cases: readonly C[], roster?: readonly string[], landed?: (c: object, clean: object) => boolean }} control  `expect` null = a legal positive
- * @param {readonly { name: string, phase: number, faults: readonly string[], off: ReadonlySet<number>, rest?: string }[]} cleans
+ * k3st `## Controls`: a control whose manifest reads it vacuous before any run (`manifest`, e.g. `k3-plants.mjs`
+ * `controlManifest`) vouches for nothing, and neither does a case whose clean case's instrument read unstable (S6's
+ * matched frames: `instrument`, unresolved) — a comparison against an unstable reference cannot refuse anything.
+ *
+ * @param {{ expect: string | null, cases: readonly C[], roster?: readonly string[], landed?: (c: object, clean: object) => boolean, manifest?: readonly string[] }} control  `expect` null = a legal positive
+ * @param {readonly { name: string, phase: number, faults: readonly string[], off: ReadonlySet<number>, rest?: string, instrument?: readonly string[] }[]} cleans
  * @returns {{ graded: { c: C, fired: string[] }[], missed: { c: C, fired: string[] }[], vacuous: string[], uncorroborated: string[] }}
  */
 export const gradeControl = (control, cleans) => {
   const expect = control.expect === null ? null : new RegExp(control.expect, 'u');
-  const vacuous = control.cases.length === 0 ? ['no graded case'] : [];
+  const vacuous = [
+    ...(control.cases.length === 0 ? ['no graded case'] : []),
+    ...(control.manifest ?? []).map((m) => `manifest: ${m}`),
+  ];
   /** @type {string[]} */
   const uncorroborated = [];
   /** @param {{ name: string, phase: number }} c */
@@ -171,6 +178,8 @@ export const gradeControl = (control, cleans) => {
     if (matches.length === 0) vacuous.push(`${at} has no clean case`);
     if (matches.length > 1) vacuous.push(`${at} has ${String(matches.length)} clean cases`);
     const clean = matches.length === 1 ? matches[0] : undefined;
+    if ((clean?.instrument?.length ?? 0) > 0)
+      vacuous.push(`${at} has a clean case whose instrument read unstable`);
     if (
       expect === null &&
       clean !== undefined &&
@@ -266,14 +275,15 @@ export const FIDELITY_VIEWPORTS = /** @type {readonly [320, 375, 1152]} */ (
 );
 
 /**
- * A development cut of a fidelity run, never a qualification: the scenes alone, one theme, some views,
- * or viewports short of all three (k3u P11).
+ * A development cut of a fidelity run, never a qualification: the scenes alone, the style controls alone (k3st), one
+ * theme, some views, or viewports short of all three (k3u P11).
  *
- * @param {{ scenesOnly: boolean, theme: string | undefined, views: readonly string[] | undefined, viewports: readonly string[] }} cut
+ * @param {{ scenesOnly: boolean, controlsOnly?: boolean, theme: string | undefined, views: readonly string[] | undefined, viewports: readonly string[] }} cut
  * @returns {boolean}
  */
-export const fidelityPartial = ({ scenesOnly, theme, views, viewports }) =>
+export const fidelityPartial = ({ scenesOnly, controlsOnly = false, theme, views, viewports }) =>
   scenesOnly ||
+  controlsOnly ||
   theme !== undefined ||
   views !== undefined ||
   (viewports.length > 0 && FIDELITY_VIEWPORTS.some((vp) => !viewports.includes(String(vp))));

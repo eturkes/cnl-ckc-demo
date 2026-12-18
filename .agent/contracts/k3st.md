@@ -116,6 +116,44 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
   draws under 1e-3 in magnitude (a 0…1 range: 0.1 % in its middle half), so R1 passed on a wrong sub-quadratic; R1 and R4
   draw integers scaled. The suites already on `fc.double` → `.agent/deferred.md` row `Property tests draw fast-check
   doubles that cluster at zero`.
+- **Controls, tier I = `tools/layout-budget/k3-plants.mjs`** (part 4a): glref plants each piece defect in its own styled
+  geometry (`glref-styles.ts` `STYLE_PLANTS`, its own arc length); the gold plants the same defect apart (`GOLD_PLANTS`, the
+  gold's `runs`/`disks`/`bars`); `tests/layout-budget-plants.test.ts` P2 holds the two to 1e-4 device px. `K3_STYLE_CONTROLS`
+  binds each plant to its roster families at both graded origins (`CONTROL_PHASES`: S3's +.5, then the integer grid):
+  - straight-imp: `dash-phase` (edge witness), `dash-length` and the rear-cap plants apart `dash-end+`/`dash-end-` (each run's
+    rear end ±1 device px, S3's 1-device-px end plants) (rear edge), `kind-swap` drawn dotted (band); straight-sup:
+    `dash-phase` (harmonic), `dots-dashed` + `kind-swap` drawn dashed (per-disk mass), `dot-missing` (dot 13's mass),
+    `dot-extra` as two families — the gap band, and per-disk mass (dot 13 or 14) on d1 alone, where the added disk
+    lies inside the window h + 1.5 device px reads round each disk; `solid` (band) on both, as two families; struck-rec: `strike-none` (lobe mass), `strike-shift`
+    (2 CSS along P, by arc length on both sides) + `strike-angle` (lobe centroid); straight-rec: `strike-all` (band),
+    `head-colour` (band edge); hl-core: `hl-colour` (band highlight), `hl-width` (core width); `strike-colour`: struck-rec
+    on d2 + d3 (band edge; d1's ordinary strike holds 1 solid pixel on the gold, too thin to bind) and hl-struck-cross on
+    every canvas (band highlight).
+  - **Blind cells, declared**: at d1 on the integer grid every gap pixel between dots lies in the 1 px band, so `solid`
+    (dots) and `dot-extra` (gap band) read `unmeasured` there (`## Grading`: no graded gap pixel); the manifest holds each
+    declaration to the gold — a declared cell whose witness refuses the plant there reads `VACUOUS`, as stale.
+  - **Literal pins** (P5): every geometry plant's size on a straight |P| = 104 CSS line, on both constructions — first run
+    [2, 8] CSS under `dash-phase`, 7 CSS runs, 6 ± 1/d CSS rear ends, no disk at 52 and one at 54 CSS, the strike at 54 CSS and
+    at 45°; two constructions oversized alike agree under P2 and fail P5 (`d3603a5`).
+  - **Manifest = `controlManifest`**, read before any run: each family's plant must move a pixel of its case on the gold's
+    CPU raster and its witness refuse it there beyond the clean raster, else `VACUOUS` (exit 3). On the frozen roster every
+    family reads live on all three canvases (footprints 5–2,172 px). Landed delta = the GL capture's cell digest off the clean
+    capture's; the expected localized refusal = the witness, indexed where the plant sits (dot 13; dot 13 or 14).
+  - `gradeControl` reads a control its manifest reads vacuous, or one beside a clean case whose instrument read unstable
+    (the matched frames' `instrument`), as `VACUOUS`: the rule owed at (4), general.
+  - Whole-scene rows → part 4b: `fold-cut` (its registered site is S10's `line:298` on the full view at 288 × 320),
+    `hl-under`/`-residue`/`-show`/`-drop`, `kind-drawn`/`-refit`/`-fan`, `phase-restart`/`-zoom`; part 4c: the forced-2D
+    row on `styles2d` and the native `setLineDash` diagnostic.
+  - Roster T5 now reads the manifest (its 13 test-local plants → the module's 20 families, each canvas in three parts); P2
+    found three gold-plant defects before the red, none on a bound case: pattern plants dropping a struck line's strike,
+    `solid` drawing a curve as its chord, `strike-shift` moving along a straight tangent rather than P.
+  - **A batch unit of its own per cell** (`tools/layout-budget.mjs` `styleCell`): its clean twins captured in the unit, then
+    the manifest, then one page per plant. The first full glref cell holding the controls hit the untimed guard
+    (`UNTIMED_TIMEOUT`, 1 h a unit) on the panel at 320 light and wrote no line; the guard stays, the work splits.
+    `--controls-only` runs this unit alone: a development cut, never a qualification.
+  - Development reads (never of record): SwiftShader probe, glref, every family case landed and refused beyond its clean
+    case at 288 × 320 @ 2 (21/21) and 1152 × 660 @ 1 (20/20); 343 × 440 @ 3 lies past SwiftShader's 8192 texture limit
+    (glref's 7× sample mask needs 7203 × 9240) → the panel.
 
 ## Appraisal rulings
 
@@ -351,5 +389,12 @@ Stryker at part (6). The other positives' primitives and registry (`tests/layout
 `tests/layout-budget-arms.test.ts` K1.10) at `1e88892` (14/25 red on present-but-wrong `raster-prims.ts`, `arms.mjs` and
 7bdd6ec's page and harness: a sub-quadratic's control at P's midpoint, 8-gon disks, naive quads, one stroke for every
 width, zero-length strokes kept, mixed winding, `ROSTER_ONLY` short of `styles2d`, `OWN_FIT` empty, no loaders, no roster
-gate; it supersedes `8ed4318`, cut while the withdrawn straight-line split stood); R3 and K1.1, K1.2, K1.4–K1.9 await Stryker at part (6). Controls: each refused on the Mac's qualification of record (`canvas`,
+gate; it supersedes `8ed4318`, cut while the withdrawn straight-line split stood); R3 and K1.1, K1.2, K1.4–K1.9 await Stryker at part (6). The
+control plants (`tests/layout-budget-plants.test.ts` P1–P5, roster T5, fidelity `k3st M1`) at `9114aed` (28 red: P1, P2 ×3,
+P3, P4, P5 ×3, T5 ×18, M1 on a `k3-plants.mjs` painting no plant, its pattern plants dropping the strike, its table short of
+`dot-extra`; glref's dash phase 1 CSS px late; `dash-end+` +2 device px on both sides; strike-colour leaving the strike in its
+line group; `d5debde`'s `k3.mjs`) and `d3603a5` (the tree's own plants with `dash-end+` +2 on both sides alone: P5 ×3 red,
+P2 green — the literal pins see what the two constructions' agreement cannot) and `0438c48` (`tests/layout-budget-arms.test.ts`
+K1.11, fidelity P11's controls-only case and `k3st M1` on `d5debde`'s harness and `k3.mjs`: 3 red); T6 stays the roster suite's
+in-suite control. Controls: each refused on the Mac's qualification of record (`canvas`,
 `glref`, `glsheet`, `styles2d`, `glmsaa`).

@@ -4,14 +4,33 @@
 import type { NetworkCanvasView } from '../../src/network/canvas.ts';
 import { ANCHORS, METRICS } from '../../src/network/geometry.ts';
 import { expectLine } from './fidelity.mjs';
-import { HIGHLIGHT_WIDTH, type lineStyles, type P, type Prim, styledLine } from './glref-styles.ts';
+import {
+  HIGHLIGHT_WIDTH,
+  type lineStyles,
+  type P,
+  type Prim,
+  type StatePlant,
+  type StylePlant,
+  styledLineParts,
+} from './glref-styles.ts';
 
-/** One drawn line: its styled primitives, its head apart (glref's controls drop or withhold it), its tip. */
-export type StyledLine = { lit: boolean; prims: Prim[]; head: Prim | null; tip: P };
-/** Each line's primitives for one shape (ends, zoom, DPR, slot, kind, highlight), and the scene they belong to. */
+/**
+ * One drawn line: its styled primitives (shaft, then strike), its strike's primitives among them (a colour plant paints
+ * them apart), its head apart (glref's controls drop or withhold it), its tip.
+ */
+export type StyledLine = {
+  lit: boolean;
+  prims: Prim[];
+  strike: Prim[];
+  head: Prim | null;
+  tip: P;
+  /** R6's path, device px (part 4b's differential reads the slot from it). */
+  path: Prim;
+};
+/** Each line's parts for one shape (ends, zoom, DPR, slot, kind, highlight), and the scene they belong to. */
 export type StyledCache = {
   scene: unknown;
-  lines: Map<string, { key: string; at: P; prims: Prim[] }>;
+  lines: Map<string, { key: string; at: P; prims: Prim[]; strike: number }>;
 };
 export const styledCache = (): StyledCache => ({ scene: null, lines: new Map() });
 
@@ -36,7 +55,9 @@ const movedBy = (prims: readonly Prim[], dx: number, dy: number) =>
 /**
  * The view's lines and dots at the camera, device px (`ratio` = device px per CSS px; W × H the canvas): a line whose
  * hull, strike reach and head miss the canvas is left out. `reflect` and `dedup` are glref's planted faults (every bend
- * negated; an instance coinciding with an earlier one dropped).
+ * negated; an instance coinciding with an earlier one dropped); `plant` = one of glref-styles' `STYLE_PLANTS`; `state` =
+ * one of its `STATE_PLANTS` that acts on the scene (`kind-drawn`, `kind-fan`); `dropLit` = `hl-drop-pan`'s dropped
+ * highlight (`arm-glref.ts` decides when).
  */
 export const styledScene = ({
   view,
@@ -48,6 +69,9 @@ export const styledScene = ({
   cache,
   reflect = false,
   dedup = false,
+  plant = null,
+  state = null,
+  dropLit = false,
 }: {
   view: NetworkCanvasView;
   camera: { readonly zoom: number; readonly pan: P };
@@ -58,6 +82,9 @@ export const styledScene = ({
   cache: StyledCache;
   reflect?: boolean;
   dedup?: boolean;
+  plant?: StylePlant | null;
+  state?: StatePlant | null;
+  dropLit?: boolean;
 }) => {
   const { scene } = view;
   const classOf = new Map(scene.network.concepts.map((n) => [n.id, n.class]));
@@ -88,7 +115,7 @@ export const styledScene = ({
     return i;
   };
   const byId = new Map(scene.network.lines.map((l) => [l.id, l]));
-  const lines =
+  const shown =
     view.kind === 'full'
       ? scene.network.lines.filter((l) => style.drawn(l.kind))
       : view.lines.map((id) => {
@@ -96,24 +123,44 @@ export const styledScene = ({
           if (l === undefined) throw new Error(`glref: unknown line ${id}`);
           return l;
         });
-  const fans = new Map<string, number[]>();
-  for (const [i, l] of lines.entries()) {
-    const [s, t] = [rank(l.source), rank(l.target)];
-    const key = s < t ? `${String(s)} ${String(t)}` : `${String(t)} ${String(s)}`;
-    const members = fans.get(key);
-    if (members === undefined) fans.set(key, [i]);
-    else members.push(i);
-  }
-  const bends = new Float64Array(lines.length);
-  for (const members of fans.values())
-    for (const [k, i] of members.entries()) {
-      const l = lines[i];
-      if (l === undefined) continue;
-      bends[i] =
-        (k - (members.length - 1) / 2) *
-        (rank(l.source) < rank(l.target) ? 1 : -1) *
-        (reflect ? -1 : 1);
+  /** Each line's U3 bend among `set`, by id. */
+  const bendsOf = (set: readonly (typeof shown)[number][]) => {
+    const fans = new Map<string, number[]>();
+    for (const [i, l] of set.entries()) {
+      const [s, t] = [rank(l.source), rank(l.target)];
+      const key = s < t ? `${String(s)} ${String(t)}` : `${String(t)} ${String(s)}`;
+      const members = fans.get(key);
+      if (members === undefined) fans.set(key, [i]);
+      else members.push(i);
     }
+    const out = new Map<string, number>();
+    for (const members of fans.values())
+      for (const [k, i] of members.entries()) {
+        const l = set[i];
+        if (l === undefined) continue;
+        out.set(
+          l.id,
+          (k - (members.length - 1) / 2) *
+            (rank(l.source) < rank(l.target) ? 1 : -1) *
+            (reflect ? -1 : 1),
+        );
+      }
+    return out;
+  };
+  // k3st part 4b: `kind-drawn` draws the switched-off lines too, each at its slot among every line, the shown ones at
+  // theirs among the shown; `kind-fan` draws the shown lines at their slots among every line.
+  const filtering = view.kind === 'full' && shown.length < scene.network.lines.length;
+  const every = null as Map<string, number> | null;
+  const own = bendsOf(shown);
+  const lines = every !== null && state === 'kind-drawn' ? scene.network.lines : shown;
+  const bends = new Float64Array(
+    lines.map(
+      (l) =>
+        (state === 'kind-fan' && every !== null
+          ? every.get(l.id)
+          : (own.get(l.id) ?? every?.get(l.id))) ?? 0,
+    ),
+  );
   if (cache.scene !== scene) {
     cache.scene = scene;
     cache.lines.clear();
@@ -132,13 +179,14 @@ export const styledScene = ({
     const [a, b] = [point(l.source), point(l.target)];
     if (coincident(JSON.stringify([a, b, bend]))) continue;
     const lit = style.lit(l.id);
+    const wide = lit || style.wide(l.id);
     const r6 = expectLine({
       a,
       b,
       radius: radius(l.target),
       bend,
       dpr: ratio,
-      lineWidth: lit ? HIGHLIGHT_WIDTH : METRICS.lineWidth,
+      lineWidth: wide ? HIGHLIGHT_WIDTH : METRICS.lineWidth,
     });
     // A line whose hull, strike reach and head miss the canvas adds nothing to it.
     const [stroke, cap] = [r6.stroke as Prim, r6.head as Prim];
@@ -150,7 +198,7 @@ export const styledScene = ({
           : []),
       ...(cap.kind === 'polygon' ? cap.p : []),
     ];
-    const reach = (4 + (lit ? HIGHLIGHT_WIDTH : METRICS.lineWidth)) * ratio + 2;
+    const reach = (4 + (wide ? HIGHLIGHT_WIDTH : METRICS.lineWidth)) * ratio + 2;
     if (
       Math.max(...hull.map((q) => q.x)) < -reach ||
       Math.min(...hull.map((q) => q.x)) > W + reach ||
@@ -168,32 +216,42 @@ export const styledScene = ({
       radius(l.target),
       l.kind,
       l.superseded,
-      lit,
+      wide,
     ]);
     let entry = cache.lines.get(l.id);
     if (entry?.key !== key) {
+      const parts = styledLineParts(
+        {
+          a,
+          b,
+          radius: radius(l.target),
+          bend,
+          kind: l.kind,
+          superseded: l.superseded,
+          highlighted: wide,
+        },
+        ratio,
+        METRICS.lineWidth,
+        plant,
+      );
       entry = {
         key,
         at: a,
-        prims: styledLine(
-          {
-            a,
-            b,
-            radius: radius(l.target),
-            bend,
-            kind: l.kind,
-            superseded: l.superseded,
-            highlighted: lit,
-          },
-          ratio,
-          METRICS.lineWidth,
-        ),
+        prims: [...parts.shaft, ...parts.strike, parts.head],
+        strike: parts.strike.length,
       };
       cache.lines.set(l.id, entry);
     }
     const prims = movedBy(entry.prims, (a.x - entry.at.x) * ratio, (a.y - entry.at.y) * ratio);
     const head = prims.pop() ?? null;
-    drawn.push({ lit, prims, head, tip: r6.tip });
+    drawn.push({
+      lit,
+      prims,
+      strike: prims.slice(prims.length - entry.strike),
+      head,
+      tip: r6.tip,
+      path: stroke,
+    });
   }
   // Every fill the scene's classes name composites whether a dot carries it or not, and so does the
   // highlight group, so a frame's submission follows its instances alone (K3e's inventory).
@@ -218,15 +276,42 @@ export const styledScene = ({
   return { lines: drawn, dots, fills };
 };
 
-/** k3st order (`g4.md` `### Line styles`): the unhighlighted lines with their heads, the highlighted ones, then one group per dot fill. */
-export const paintGroups = (scene: ReturnType<typeof styledScene>, headless = false) => {
+/**
+ * k3st order (`g4.md` `### Line styles`): the unhighlighted lines with their heads, the highlighted ones, then one group per
+ * dot fill. A colour plant (`## Controls`) paints its pieces `nudge`d, 2 codes off the group's token: `hl-colour` the
+ * highlighted group; `head-colour` and `strike-colour` the heads or the strikes, each line group's own drawn after it.
+ */
+export const paintGroups = (
+  scene: ReturnType<typeof styledScene>,
+  headless = false,
+  plant: StylePlant | null = null,
+): { token: string; prims: Prim[]; nudge?: true }[] => {
+  const apart = plant === 'head-colour' || plant === 'strike-colour';
   const lineGroup = (lit: boolean): Prim[] =>
     scene.lines
       .filter((d) => d.lit === lit)
-      .flatMap((d) => (headless || d.head === null ? d.prims : [...d.prims, d.head]));
+      .flatMap((d) => {
+        const shaft =
+          plant === 'strike-colour' ? d.prims.filter((p) => !d.strike.includes(p)) : d.prims;
+        return headless || d.head === null || plant === 'head-colour' ? shaft : [...shaft, d.head];
+      });
+  const pieces = (lit: boolean): Prim[] =>
+    scene.lines
+      .filter((d) => d.lit === lit)
+      .flatMap((d) =>
+        plant === 'strike-colour' ? d.strike : headless || d.head === null ? [] : [d.head],
+      );
+  const line = (token: string, lit: boolean) => [
+    {
+      token,
+      prims: lineGroup(lit),
+      ...(plant === 'hl-colour' && lit ? { nudge: true as const } : {}),
+    },
+    ...(apart ? [{ token, prims: pieces(lit), nudge: true as const }] : []),
+  ];
   return [
-    { token: '--graph-edge', prims: lineGroup(false) },
-    { token: '--graph-highlight', prims: lineGroup(true) },
+    ...line('--graph-edge', false),
+    ...line('--graph-highlight', true),
     ...scene.fills.map((f) => ({ token: f, prims: scene.dots.get(f) ?? [] })),
   ];
 };

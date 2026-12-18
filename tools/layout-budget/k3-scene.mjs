@@ -924,7 +924,7 @@ export const expectScene = ({ nodes, lines, camera, dpr, style = null }) => {
 };
 
 /** How far camera `a` sits off `b`: the zoom relatively, the pan in CSS px. @param {Camera} a @param {Camera} b */
-const cameraGap = (a, b) =>
+export const cameraGap = (a, b) =>
   Math.max(
     Math.abs(a.zoom - b.zoom) / b.zoom,
     Math.abs(a.pan.x - b.pan.x),
@@ -1264,6 +1264,8 @@ const command = async (h, scene, view, film = false) => {
     canvas,
     commanded,
     camera,
+    // k3st part 4b: the view's fit, where `kind-refit` leaves the camera.
+    fit: model.camera,
     nodes: model.nodes,
     lineIds: model.lineIds,
     order: model.order,
@@ -1333,6 +1335,7 @@ export const sceneCase = async (
   const {
     box,
     camera,
+    fit,
     nodes,
     lineIds,
     order,
@@ -1993,6 +1996,18 @@ export const sceneCase = async (
     pose: pose === null ? null : { dots: pose.dots, sheet: pose.sheet, calls: pose.calls },
     exempted: exempt.reduce((n, v) => n + v, 0),
     unmeasured,
+    // k3st part 4b: what the state manifest rebuilds the view's gold from (`sceneGold`); callers strip it from records.
+    inputs: {
+      nodes,
+      order,
+      full: commanded.kind === 'full',
+      camera,
+      fit,
+      dpr,
+      lit: commandedStyle?.highlight ?? [],
+      kinds: commandedStyle?.kinds ?? null,
+      size: { width: image.width, height: image.height },
+    },
     faults: [
       ...(repeat !== 0 ? [`repeat: ${String(repeat)} bytes differ between two captures`] : []),
       ...(cameraOff > 1e-6
@@ -2339,3 +2354,201 @@ export const K3_SHEET_CONTROLS = Object.freeze({
   clearbuffer: { expect: WRITES_AFTER, views: ['fit'] },
   partial: { expect: NO_COMPOSITE, views: ['fit'] },
 });
+
+/**
+ * @typedef {{ nodes: readonly { id: string, x: number, y: number }[], order: readonly string[], full: boolean, camera: Camera, fit: Camera, dpr: number, lit: readonly string[], kinds: readonly string[] | null, size: { width: number, height: number } }} SceneInputs
+ *   a styled view's gold inputs, as `sceneCase` read them: its concepts, its lines in commanded order (before the kind
+ *   filter), the predicted camera and the view's fit, the commanded highlight and kinds, the capture's size
+ */
+
+/**
+ * k3st part 4b: a view's styled gold — U3's fans, the line groups (`lineGroups`), then one dot group per fill — as
+ * `sceneCase` reads it, and as glref draws it under one state plant (`glref-styles.ts` `STATE_PLANTS`): `kind-drawn`
+ * adds the switched-off lines at their slots among every line, `kind-fan` draws the shown lines at those slots,
+ * `kind-refit` reads the full view at its fit, `hl-drop-pan` and `hl-drop-kinds` drop the highlight, `hl-show` keeps
+ * `previous` lit. Device px, paint order.
+ *
+ * @param {NetworkScene} scene @param {SceneInputs} inputs @param {string | null} plant
+ * @param {{ edge: readonly number[], highlight: readonly number[], fill: (name: string) => number[] }} paint
+ * @param {readonly string[]} [previous]
+ */
+export const sceneGold = (scene, inputs, _plant, paint, previous = []) => {
+  const plant = null;
+  const { nodes, order, full, camera, fit, dpr, lit, kinds } = inputs;
+  const byId = new Map(scene.network.lines.map((l) => [l.id, l]));
+  const all = order.map((id) => {
+    const l = byId.get(id);
+    if (l === undefined) throw new Error(`k3st: unknown line ${id}`);
+    return l;
+  });
+  const shown = full && kinds !== null ? all.filter((l) => kinds.includes(l.kind)) : all;
+  const rank = new Map(scene.layout.nodes.map((n, i) => [n.id, i]));
+  const litSet = new Set(
+    plant === 'hl-drop-pan' || plant === 'hl-drop-kinds'
+      ? []
+      : plant === 'hl-show'
+        ? previous
+        : lit,
+  );
+  const at = plant === 'kind-refit' && full ? fit : camera;
+  /** @param {readonly (typeof all)[number][]} lines */
+  const place = (lines) => {
+    const e = expectScene({ nodes, lines, camera: at, dpr, style: { lit: litSet, rank } });
+    return new Map(
+      [...e.pairs.values()]
+        .flatMap((p) => e.placed(p, e.optionsOf(p)[0] ?? { forward: [], reverse: [] }))
+        .map((x) => [x.id, x]),
+    );
+  };
+  const every =
+    shown.length < all.length && (plant === 'kind-drawn' || plant === 'kind-fan')
+      ? place(all)
+      : null;
+  const own = place(shown);
+  /** @param {Map<string, ReturnType<typeof own.get>>} m @param {string} id */
+  const get = (m, id) => {
+    const x = m.get(id);
+    if (x === undefined) throw new Error(`k3st: line ${id} was never placed`);
+    return x;
+  };
+  const drawn =
+    every === null
+      ? [...own.values()]
+      : plant === 'kind-drawn'
+        ? all.map((l) => own.get(l.id) ?? get(every, l.id))
+        : shown.map((l) => get(every, l.id));
+  const classOf = new Map(scene.network.concepts.map((c) => [c.id, c.class]));
+  const filled = new Map(scene.network.classes.map((c) => [c.id, c.filled]));
+  /** @type {Map<string, Primitive[]>} */
+  const byFill = new Map();
+  /** @type {{ c: { x: number, y: number }, r: number, fill: string }[]} */
+  const dots = [];
+  for (const n of nodes) {
+    const cls = classOf.get(n.id) ?? null;
+    const fill = cls !== null && filled.get(cls) === true ? `--concept-${cls}` : '--concept-other';
+    const c = { x: (n.x * at.zoom + at.pan.x) * dpr, y: (n.y * at.zoom + at.pan.y) * dpr };
+    const r = ((anchors.has(n.id) ? METRICS.anchorDot : METRICS.dot) / 2) * dpr;
+    dots.push({ c, r, fill });
+    const prims = byFill.get(fill) ?? [];
+    prims.push({ kind: 'disk', c, r });
+    byFill.set(fill, prims);
+  }
+  return {
+    camera: at,
+    dots,
+    lines: drawn.map((x) => ({ id: x.id, lit: x.lit, tip: x.line.tip, stroke: x.line.stroke })),
+    groups: [
+      ...lineGroups(
+        drawn.map((x) => ({ prims: x.prims, highlighted: x.lit })),
+        paint,
+      ),
+      ...[...byFill].map(([name, prims]) => ({
+        name: `dots ${name.slice(2)}`,
+        colour: paint.fill(name),
+        prims,
+      })),
+    ],
+  };
+};
+
+/** The state manifest's crop, device px a side at most (k3st part 4b). */
+export const STATE_CROP = 400;
+
+/**
+ * k3st part 4b, the state manifest of one view, read before its plant runs: the primitives the plant moves, a crop round
+ * them (`STATE_CROP` a side at most), both golds' solid maps there, and the planted solids band-read against the clean
+ * gold — every graded pixel of the crop the planted solid colour where the plant leaves one, else the clean one. The
+ * footprint = the crop's pixels whose solid colour the plant changes (image indices); `fired` = the decided band faults
+ * matching `expect` that mark a footprint pixel; `vacuous` names a plant that moves nothing or that its witness never
+ * refuses there.
+ *
+ * @param {{ clean: readonly import('./fidelity.mjs').Group[], planted: readonly import('./fidelity.mjs').Group[], size: { width: number, height: number }, dots: readonly { c: { x: number, y: number }, r: number, fill: string }[], bg: readonly number[], expect: RegExp }} at
+ */
+export const stateManifest = ({ clean, planted, size, dots, bg, expect }) => {
+  if (clean !== null) return { region: null, footprint: [], fired: [], vacuous: [] };
+  /** @param {readonly import('./fidelity.mjs').Group[]} groups */
+  const keyed = (groups) =>
+    new Map(groups.flatMap((g) => g.prims.map((p) => [`${g.name ?? ''}|${JSON.stringify(p)}`, p])));
+  const [a, b] = [keyed(clean), keyed(planted)];
+  const moved = [...[...a].filter(([k]) => !b.has(k)), ...[...b].filter(([k]) => !a.has(k))].map(
+    ([, p]) => bounds(p),
+  );
+  if (moved.length === 0)
+    return { region: null, footprint: [], fired: [], vacuous: ['the plant moves no primitive'] };
+  const box = {
+    left: Math.max(0, Math.floor(Math.min(...moved.map((m) => m.left)) - 3)),
+    top: Math.max(0, Math.floor(Math.min(...moved.map((m) => m.top)) - 3)),
+    right: Math.min(size.width, Math.ceil(Math.max(...moved.map((m) => m.right)) + 3)),
+    bottom: Math.min(size.height, Math.ceil(Math.max(...moved.map((m) => m.bottom)) + 3)),
+  };
+  /** @param {number} lo @param {number} hi @param {number} limit */
+  const capped = (lo, hi, limit) => {
+    if (hi - lo <= STATE_CROP) return [lo, hi];
+    const from = Math.min(limit - STATE_CROP, Math.max(0, Math.round((lo + hi - STATE_CROP) / 2)));
+    return [from, from + STATE_CROP];
+  };
+  const [left, right] = capped(box.left, box.right, size.width);
+  const [top, bottom] = capped(box.top, box.bottom, size.height);
+  const [w, h] = [Math.max(0, (right ?? 0) - (left ?? 0)), Math.max(0, (bottom ?? 0) - (top ?? 0))];
+  const offset = { x: left ?? 0, y: top ?? 0 };
+  if (w === 0 || h === 0)
+    return {
+      region: null,
+      footprint: [],
+      fired: [],
+      vacuous: ['the plant moves nothing on the canvas'],
+    };
+  const cs = solidsOf(w, h, offset, clean);
+  const ps = solidsOf(w, h, offset, planted);
+  /** @param {readonly import('./fidelity.mjs').Group[]} groups @param {number} i */
+  const colourOf = (groups, i) => (i === 0 ? bg : (groups[i - 1]?.colour ?? bg));
+  const rgba = new Uint8Array(w * h * 4);
+  /** @type {number[]} */
+  const local = [];
+  for (let p = 0; p < w * h; p++) {
+    const [pi, ci] = [ps[p] ?? -1, cs[p] ?? -1];
+    const colour = pi >= 0 ? colourOf(planted, pi) : ci >= 0 ? colourOf(clean, ci) : bg;
+    for (let c = 0; c < 3; c++) rgba[4 * p + c] = colour[c] ?? 0;
+    rgba[4 * p + 3] = 255;
+    if (pi >= 0 && ci >= 0) {
+      const was = colourOf(clean, ci);
+      if ([0, 1, 2].some((c) => colour[c] !== was[c])) local.push(p);
+    }
+  }
+  const whole = exemptOf(null, size, dots).mask;
+  const exempt = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      exempt[y * w + x] = whole[(y + offset.y) * size.width + x + offset.x] ?? 0;
+  const inside = new Set(local);
+  const fired = [...bandFaults(bandCheck({ width: w, height: h, rgba }, offset, clean, bg, exempt))]
+    .filter(
+      ([f, keys]) =>
+        !f.startsWith('band unresolved: ') && expect.test(f) && keys.some((k) => inside.has(k)),
+    )
+    .map(([f]) => f);
+  const footprint = local.map(
+    (p) => (Math.floor(p / w) + offset.y) * size.width + (p % w) + offset.x,
+  );
+  return {
+    region: { left: offset.x, top: offset.y, width: w, height: h },
+    footprint,
+    fired,
+    vacuous: [
+      ...(footprint.length === 0 ? ['the plant changes no solid pixel'] : []),
+      ...(footprint.length > 0 && fired.length === 0
+        ? ['its witness never refuses it on the gold']
+        : []),
+    ],
+  };
+};
+
+/**
+ * k3st `## Controls` part 4b (tier W + matched frames): each state plant's families — the matched record it runs on
+ * (`clearVerdict`'s `strike-clear` or `strike-show`), or the views it runs on beside their clean twins — and the
+ * witnesses each case must show, decided and beyond its clean case (a list: every one, `+`). `previous` = the lines a
+ * view lit before its last `show` (`hl-show`'s gold).
+ *
+ * @type {Readonly<Record<string, readonly { label: string, matched?: 'strike-clear' | 'strike-show', views?: readonly string[], expect: readonly RegExp[], previous?: (s: ReturnType<typeof subjects>) => readonly string[] }[]>>}
+ */
+export const K3_STATE_CONTROLS = Object.freeze({});

@@ -187,7 +187,7 @@ describe('g4d K1 arm registry', () => {
 
   it("K1.11 (k3st 4a) glref's style controls run as a batch unit of their own per cell; --controls-only runs it alone", () => {
     expect(harness).toMatch(
-      /if \(!flag\('--controls-only'\)\) await coreCell\(vp, theme\);\n {2}if \(campaignArm === 'glref' && !flag\('--scenes-only'\)\) await styleCell\(vp, theme\);/u,
+      /if \(!flag\('--controls-only'\)\) await coreCell\(vp, theme\);\n {2}if \(campaignArm !== 'glref'\) return;\n {2}if \(!flag\('--scenes-only'\)\) await styleCell\(vp, theme\);/u,
     );
     expect(harness).toMatch(
       /`fidelity style controls \$\{campaignArm\} \$\{cell\}`,\n {4}vp,\n {4}1,/u,
@@ -198,8 +198,24 @@ describe('g4d K1 arm registry', () => {
     expect(harness).toMatch(
       /if \(unit\.controls\.length !== families\.length\) controlFailed = true;/u,
     );
-    expect(harness).toMatch(/--controls-only runs glref's style controls alone/u);
+    expect(harness).toMatch(/--controls-only runs glref's style and state controls alone/u);
     expect(harness).toMatch(/controlsOnly: flag\('--controls-only'\),/u);
+  });
+
+  it("K1.12 (k3st 4b) glref's state controls run as a batch unit of their own per cell, after the style controls", () => {
+    expect(harness).toMatch(
+      /if \(!flag\('--scenes-only'\)\) await styleCell\(vp, theme\);\n {2}await stateCell\(vp, theme\);\n\};/u,
+    );
+    expect(harness).toMatch(
+      /`fidelity state controls \$\{campaignArm\} \$\{cell\}`,\n {4}vp,\n {4}1,/u,
+    );
+    expect(harness).toMatch(/part: 'state controls',/u);
+    expect(harness).toMatch(
+      /if \(unit\.controls\.length !== Object\.values\(K3_STATE_CONTROLS\)\.flat\(\)\.length\) controlFailed = true;/u,
+    );
+    // Each control is graded beside the clean twins and matched records this unit captured.
+    expect(harness).toMatch(/const cleans = \[\.\.\.unit\.clean, \.\.\.unit\.matched/u);
+    expect(harness).toMatch(/gradeControl\(control, cleans\)/u);
   });
 
   it('K1.4 the harness names its timed arm through the registry, never a hard-coded Canvas default', () => {

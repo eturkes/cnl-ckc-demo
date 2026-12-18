@@ -22,7 +22,15 @@
 // (still views alone). `?fault=` plants one of `SHEET_FAULTS`.
 import type { NetworkCanvasView } from '../../src/network/canvas.ts';
 import { mountFault } from './arm-faults.ts';
-import { lineStyles, type P, type Prim } from './glref-styles.ts';
+import {
+  STATE_PLANTS,
+  STYLE_PLANTS,
+  type StatePlant,
+  type StylePlant,
+  lineStyles,
+  type P,
+  type Prim,
+} from './glref-styles.ts';
 import { bezier, blossom, meshOf } from './raster-prims.ts';
 import { paintGroups, styledCache, styledScene } from './styled-scene.ts';
 
@@ -384,13 +392,26 @@ const mountWith =
     if (raster === 'msaa' && named !== null)
       throw new Error(`arm glmsaa: takes no fault (${JSON.stringify(named)})`);
     const plant =
-      (sheet === null ? GL_FAULTS : SHEET_FAULTS).find((f: string) => f === named) ?? null;
+      (sheet === null ? [...GL_FAULTS, ...STYLE_PLANTS, ...STATE_PLANTS] : SHEET_FAULTS).find(
+        (f: string) => f === named,
+      ) ?? null;
     if (named !== null && plant === null)
       throw new Error(
         `arm ${sheet === null ? 'glref' : 'glsheet'}: unknown fault ${JSON.stringify(named)}`,
       );
     // The geometry's and the painter's plants are glref's; the sheet's are glsheet's.
-    const fault = sheet === null ? (plant as (typeof GL_FAULTS)[number] | null) : null;
+    const fault =
+      sheet === null
+        ? (plant as (typeof GL_FAULTS)[number] | StylePlant | StatePlant | null)
+        : null;
+    // k3st `## Controls`: the styled geometry's plants, built in glref's own styled lines (`glref-styles.ts`).
+    const stylePlant = (STYLE_PLANTS as readonly (string | null)[]).includes(fault)
+      ? (fault as StylePlant)
+      : null;
+    // k3st part 4b: the style state's plants (`glref-styles.ts` `STATE_PLANTS`).
+    const statePlant = (STATE_PLANTS as readonly (string | null)[]).includes(fault)
+      ? (fault as StatePlant)
+      : null;
     const sheetFault = sheet === null ? null : (plant as (typeof SHEET_FAULTS)[number] | null);
     host.style.position = 'relative';
     const geometryCanvas = document.createElement('canvas');
@@ -502,10 +523,20 @@ const mountWith =
       ];
     };
 
+    /** A colour plant: the red channel 2 codes off (down at the top of the range), as `arm-faults.ts`'s `twoCodes`. */
+    const twoCodes = ([r, g, b]: [number, number, number]): [number, number, number] => {
+      const red = Math.round(r * 255);
+      return [(red >= 254 ? red - 2 : red + 2) / 255, g, b];
+    };
+
     let view: NetworkCanvasView | null = null;
     let pending = false;
     /** Y3 + Y4: the highlighted lines (`show` clears them) and the kinds the full view draws, held across its `show`s. */
-    const lineStyle = lineStyles('glref');
+    const lineStyle = lineStyles('glref', statePlant);
+    // hl-drop-pan: a draw whose camera moved at an unchanged zoom drops the highlight until the next zoom, highlight
+    // or show.
+    let dropped = false;
+    let lastCamera: { zoom: number; pan: P } | null = null;
     /** Each line's styled primitives for one shape, and their scene. */
     const styled = styledCache();
     /** offscreen: the framebuffer the geometry is lost in. */
@@ -667,6 +698,15 @@ const mountWith =
       geometryCanvas.height = Math.round(height() * ratio);
       // The camera is the painter's own: one camera for both layers, graded against the harness's prediction.
       const camera = painter.camera();
+      if (statePlant === 'hl-drop-pan') {
+        if (lastCamera !== null && camera.zoom !== lastCamera.zoom) dropped = false;
+        else if (
+          lastCamera !== null &&
+          (camera.pan.x !== lastCamera.pan.x || camera.pan.y !== lastCamera.pan.y)
+        )
+          dropped = true;
+        lastCamera = { zoom: camera.zoom, pan: { x: camera.pan.x, y: camera.pan.y } };
+      }
       const background = token('--surface-sunken');
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, geometryCanvas.width, geometryCanvas.height);
@@ -683,6 +723,9 @@ const mountWith =
         cache: styled,
         reflect: fault === 'reflect',
         dedup: fault === 'dedup',
+        plant: stylePlant,
+        state: statePlant,
+        dropLit: dropped,
       });
       const W = geometryCanvas.width;
       const H = geometryCanvas.height;
@@ -711,8 +754,8 @@ const mountWith =
       }
       const target = fault === 'offscreen' && stray !== null ? stray.framebuffer : null;
       // k3st order (`g4.md` `### Line styles`): the unhighlighted lines, then the highlighted ones, then the dots.
-      const groups = paintGroups(scene, headless).map((g) => ({
-        colour: token(g.token),
+      const groups = paintGroups(scene, headless, stylePlant).map((g) => ({
+        colour: g.nudge === true ? twoCodes(token(g.token)) : token(g.token),
         prims: g.prims,
       }));
       if (raster === 'msaa') {
@@ -1092,6 +1135,7 @@ const mountWith =
     return {
       show: (next: NetworkCanvasView) => {
         shows += 1;
+        dropped = false;
         lineStyle.show();
         routed(() => {
           painter.show(next);
@@ -1108,6 +1152,7 @@ const mountWith =
       },
       /** Y3: ids validated as one array against the view's lines (the full view's whole set, `kinds` aside). */
       highlight: (ids: unknown) => {
+        dropped = false;
         lineStyle.highlight(
           ids,
           view === null
@@ -1121,6 +1166,13 @@ const mountWith =
       /** Y4: the kinds the full view draws; a focus view draws every line it names. */
       kinds: (on: unknown) => {
         lineStyle.kinds(on);
+        // kind-refit: `kinds` refits the painter's camera, the one both layers draw at.
+        if (statePlant === 'kind-refit' && view !== null) {
+          const shown = view;
+          routed(() => {
+            painter.show(shown);
+          });
+        }
         schedule();
       },
       destroy: () => {
