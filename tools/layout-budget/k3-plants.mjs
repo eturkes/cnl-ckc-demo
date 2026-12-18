@@ -3,7 +3,7 @@
 // that reads every binding on the CPU raster before any run — a family whose plant moves no pixel of its case, or whose
 // witness never refuses it there, reads VACUOUS. glref builds the same defects apart, from its own arc length
 // (`glref-styles.ts` `STYLE_PLANTS`), so the two constructions meet only in the grade.
-import { beyondClean, gridOf } from './fidelity.mjs';
+import { beyondClean, latticeCoverage } from './fidelity.mjs';
 import { CELL, cellGold, readCell, rosterScenes } from './k3-roster.mjs';
 import { arcLength, atLength, pointAt, runPrimitive, tangentAt } from './styles.mjs';
 
@@ -26,26 +26,6 @@ export const cellRegion = (cell, dpr) => ({
   right: (cell.origin.x + CELL.width) * dpr + 3,
   bottom: (cell.origin.y + CELL.height) * dpr + 3,
 });
-
-/**
- * Box-filter coverage on a 16 × 16 lattice — finer than, and offset from, the grader's.
- *
- * @param {readonly Primitive[]} prims @param {{ left: number, top: number, right: number, bottom: number }} r
- */
-const coverage = (prims, r) => {
-  const grid = gridOf(prims, 1, r);
-  /** @param {number} px @param {number} py */
-  return (px, py) => {
-    const d = grid.sdf(px + 0.5, py + 0.5);
-    if (d > 0.75) return 0;
-    if (d < -0.75) return 1;
-    let n = 0;
-    for (let i = 0; i < 16; i++)
-      for (let j = 0; j < 16; j++)
-        if (grid.sdf(px + (i + 0.5) / 16, py + (j + 0.5) / 16) <= 0) n += 1;
-    return n / 256;
-  };
-};
 
 /** A colour 2 codes off on its red channel (down at the top of the range), as glref's and `arm-faults.ts`' plants. @param {readonly number[]} c */
 export const twoCodes = ([r = 0, g = 0, b = 0]) => [r >= 254 ? r - 2 : r + 2, g, b];
@@ -108,7 +88,7 @@ export const cpuCapture = (canvas, cell, groups, paint) => {
     paint.surface.forEach((v, k) => (mixed[3 * i + k] = v));
   for (const g of groups) {
     if (g.prims.length === 0) continue;
-    const cover = coverage(g.prims, r);
+    const cover = latticeCoverage(g.prims, r);
     for (let y = y0; y < y1; y++)
       for (let x = x0; x < x1; x++) {
         const a = cover(x, y);

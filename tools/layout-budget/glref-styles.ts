@@ -82,7 +82,7 @@ export const lineStyles = (name: string, plant: StatePlant | null = null) => {
   return {
     show: () => {
       residue = null;
-      lit = null;
+      if (plant !== 'hl-show') lit = null;
     },
     /** `lines` = the ids the view can draw: the full view's whole set (`kinds` aside), a focus view's own. */
     highlight: (ids: unknown, lines: Iterable<string>) => {
@@ -96,7 +96,7 @@ export const lineStyles = (name: string, plant: StatePlant | null = null) => {
             `${name}: highlight names no line of the view: ${JSON.stringify(unknown)}`,
           );
       }
-      residue = null;
+      residue = plant === 'hl-residue' && ids === null ? ([...(lit ?? [])][0] ?? null) : null;
       lit = ids === null ? null : new Set(ids as string[]);
     },
     kinds: (next: unknown) => {
@@ -106,6 +106,7 @@ export const lineStyles = (name: string, plant: StatePlant | null = null) => {
       if (unknown !== undefined)
         throw new Error(`${name}: unknown line kind ${JSON.stringify(unknown)}`);
       on = new Set(next as string[]);
+      if (plant === 'hl-drop-kinds') lit = null;
     },
     /** Whether a line draws highlighted. */
     lit: (id: string) => lit?.has(id) === true,

@@ -24,6 +24,7 @@ import {
   bounds,
   curveSlabs,
   expectLine,
+  latticeCoverage,
   legalFans,
   massFaults,
   massOf,
@@ -48,7 +49,7 @@ import {
 } from './k3-labels.mjs';
 import { headReach, lengthOf, offNear } from './k3.mjs';
 import { decodePng } from './png.mjs';
-import { HIGHLIGHT_WIDTH, lineGroups, styledPrimitives } from './styles.mjs';
+import { HIGHLIGHT_WIDTH, lineGroups, pointAt, styledPrimitives } from './styles.mjs';
 
 /** @typedef {import('./fidelity.mjs').Primitive} Primitive */
 /** @typedef {import('../../src/network/asset.ts').NetworkScene} NetworkScene */
@@ -2381,8 +2382,32 @@ export const sceneGold = (scene, inputs, _plant, paint, previous = []) => {
     if (l === undefined) throw new Error(`k3st: unknown line ${id}`);
     return l;
   });
-  const shown = full && kinds !== null ? all.filter((l) => kinds.includes(l.kind)) : all;
   const rank = new Map(scene.layout.nodes.map((n, i) => [n.id, i]));
+  const at0 = plant === 'kind-refit' && full ? fit : camera;
+  // A pair whose whole fan misses the canvas draws nothing on it: dropped whole, so no slot among the rest moves. Its
+  // reach = the control point's offset at the widest slot (R6: 2 × bend × `R6.step`, |bend| ≤ (n − 1) / 2), the head,
+  // the strike and the highlight's width, CSS px.
+  const place0 = new Map(nodes.map((n) => [n.id, n]));
+  /** @type {Map<string, number>} */
+  const members = new Map();
+  const pairKey = (/** @type {{ source: string, target: string }} */ l) =>
+    [l.source, l.target].sort().join(' ');
+  for (const l of all) members.set(pairKey(l), (members.get(pairKey(l)) ?? 0) + 1);
+  const onCanvas = (/** @type {(typeof all)[number]} */ l) => {
+    const [p, q] = [place0.get(l.source), place0.get(l.target)];
+    if (p === undefined || q === undefined) return true;
+    const reach = ((members.get(pairKey(l)) ?? 1) * R6.step + 15) * dpr;
+    const [ax, ay] = [(p.x * at0.zoom + at0.pan.x) * dpr, (p.y * at0.zoom + at0.pan.y) * dpr];
+    const [bx, by] = [(q.x * at0.zoom + at0.pan.x) * dpr, (q.y * at0.zoom + at0.pan.y) * dpr];
+    return (
+      Math.max(ax, bx) + reach >= 0 &&
+      Math.min(ax, bx) - reach <= inputs.size.width &&
+      Math.max(ay, by) + reach >= 0 &&
+      Math.min(ay, by) - reach <= inputs.size.height
+    );
+  };
+  const near = all.filter(onCanvas);
+  const shown = full && kinds !== null ? near.filter((l) => kinds.includes(l.kind)) : near;
   const litSet = new Set(
     plant === 'hl-drop-pan' || plant === 'hl-drop-kinds'
       ? []
@@ -2390,7 +2415,7 @@ export const sceneGold = (scene, inputs, _plant, paint, previous = []) => {
         ? previous
         : lit,
   );
-  const at = plant === 'kind-refit' && full ? fit : camera;
+  const at = at0;
   /** @param {readonly (typeof all)[number][]} lines */
   const place = (lines) => {
     const e = expectScene({ nodes, lines, camera: at, dpr, style: { lit: litSet, rank } });
@@ -2401,8 +2426,8 @@ export const sceneGold = (scene, inputs, _plant, paint, previous = []) => {
     );
   };
   const every =
-    shown.length < all.length && (plant === 'kind-drawn' || plant === 'kind-fan')
-      ? place(all)
+    shown.length < near.length && (plant === 'kind-drawn' || plant === 'kind-fan')
+      ? place(near)
       : null;
   const own = place(shown);
   /** @param {Map<string, ReturnType<typeof own.get>>} m @param {string} id */
@@ -2415,7 +2440,7 @@ export const sceneGold = (scene, inputs, _plant, paint, previous = []) => {
     every === null
       ? [...own.values()]
       : plant === 'kind-drawn'
-        ? all.map((l) => own.get(l.id) ?? get(every, l.id))
+        ? near.map((l) => own.get(l.id) ?? get(every, l.id))
         : shown.map((l) => get(every, l.id));
   const classOf = new Map(scene.network.concepts.map((c) => [c.id, c.class]));
   const filled = new Map(scene.network.classes.map((c) => [c.id, c.filled]));
@@ -2451,95 +2476,155 @@ export const sceneGold = (scene, inputs, _plant, paint, previous = []) => {
   };
 };
 
-/** The state manifest's crop, device px a side at most (k3st part 4b). */
-export const STATE_CROP = 400;
+/**
+ * The state manifest's crops (k3st part 4b): a window `STATE_WINDOW` device px a side round a point of each moved piece
+ * (a stroke's or curve's middle, a run's middle, a disk's centre, a polygon's mean vertex), nearest the canvas centre
+ * first, at most `STATE_CROPS` of them.
+ */
+export const STATE_WINDOW = 40;
+export const STATE_CROPS = 6;
 
 /**
- * k3st part 4b, the state manifest of one view, read before its plant runs: the primitives the plant moves, a crop round
- * them (`STATE_CROP` a side at most), both golds' solid maps there, and the planted solids band-read against the clean
- * gold — every graded pixel of the crop the planted solid colour where the plant leaves one, else the clean one. The
- * footprint = the crop's pixels whose solid colour the plant changes (image indices); `fired` = the decided band faults
- * matching `expect` that mark a footprint pixel; `vacuous` names a plant that moves nothing or that its witness never
- * refuses there.
+ * k3st part 4b: a crop's CPU raster — the surface, then each group mixed over it in paint order (`latticeCoverage`),
+ * rounded to codes.
+ *
+ * @param {{ left: number, top: number, width: number, height: number }} crop
+ * @param {readonly import('./fidelity.mjs').Group[]} groups @param {readonly number[]} bg
+ */
+const cropRaster = (crop, groups, bg) => {
+  const { left, top, width: w, height: h } = crop;
+  const mixed = new Float64Array(w * h * 3);
+  for (let i = 0; i < w * h; i++) for (let k = 0; k < 3; k++) mixed[3 * i + k] = bg[k] ?? 0;
+  const r = { left, top, right: left + w, bottom: top + h };
+  for (const g of groups) {
+    if (g.prims.length === 0) continue;
+    const cover = latticeCoverage(g.prims, r);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const a = cover(x + left, y + top);
+        if (a === 0) continue;
+        const i = y * w + x;
+        for (let k = 0; k < 3; k++) {
+          const was = mixed[3 * i + k] ?? 0;
+          mixed[3 * i + k] = was + ((g.colour[k] ?? 0) - was) * a;
+        }
+      }
+  }
+  const rgba = new Uint8Array(w * h * 4);
+  for (let i = 0; i < w * h; i++) {
+    for (let k = 0; k < 3; k++) rgba[4 * i + k] = Math.round(mixed[3 * i + k] ?? 0);
+    rgba[4 * i + 3] = 255;
+  }
+  return { width: w, height: h, rgba };
+};
+
+/**
+ * k3st part 4b, the state manifest of one view, read before its plant runs: the primitives the plant moves, then a crop
+ * round each (`STATE_PAD` a side), nearest the canvas centre first, `STATE_CROPS` at most. In each, both golds' CPU rasters
+ * band-read against the clean gold: the crop's footprint = its pixels where the two rasters part by more than the band's
+ * tolerance; it fires where a decided band fault matching `expect` on the planted raster marks a footprint pixel the clean
+ * raster's own reading leaves alone. `footprint` = the footprints of the crops that fire (image indices); `vacuous` names a
+ * plant that moves nothing on the canvas or that its witness refuses in no crop.
  *
  * @param {{ clean: readonly import('./fidelity.mjs').Group[], planted: readonly import('./fidelity.mjs').Group[], size: { width: number, height: number }, dots: readonly { c: { x: number, y: number }, r: number, fill: string }[], bg: readonly number[], expect: RegExp }} at
  */
 export const stateManifest = ({ clean, planted, size, dots, bg, expect }) => {
-  if (clean !== null) return { region: null, footprint: [], fired: [], vacuous: [] };
   /** @param {readonly import('./fidelity.mjs').Group[]} groups */
   const keyed = (groups) =>
     new Map(groups.flatMap((g) => g.prims.map((p) => [`${g.name ?? ''}|${JSON.stringify(p)}`, p])));
   const [a, b] = [keyed(clean), keyed(planted)];
-  const moved = [...[...a].filter(([k]) => !b.has(k)), ...[...b].filter(([k]) => !a.has(k))].map(
-    ([, p]) => bounds(p),
-  );
+  const centre = { x: size.width / 2, y: size.height / 2 };
+  /** A point of a piece, device px. @param {Primitive} p */
+  const pointOf = (p) => {
+    if (p.kind === 'disk') return p.c;
+    if (p.kind === 'polygon')
+      return {
+        x: p.p.reduce((s, q) => s + q.x, 0) / p.p.length,
+        y: p.p.reduce((s, q) => s + q.y, 0) / p.p.length,
+      };
+    if (p.kind === 'stroke') return { x: (p.a.x + p.b.x) / 2, y: (p.a.y + p.b.y) / 2 };
+    const t = p.kind === 'sweep' ? (p.t0 + p.t1) / 2 : 0.5;
+    return pointAt(p, t);
+  };
+  const moved = [...[...a].filter(([k]) => !b.has(k)), ...[...b].filter(([k]) => !a.has(k))]
+    .map(([, p]) => pointOf(p))
+    .filter((m) => m.x >= 0 && m.y >= 0 && m.x < size.width && m.y < size.height)
+    .sort(
+      (p, q) =>
+        Math.hypot(p.x - centre.x, p.y - centre.y) - Math.hypot(q.x - centre.x, q.y - centre.y),
+    );
   if (moved.length === 0)
-    return { region: null, footprint: [], fired: [], vacuous: ['the plant moves no primitive'] };
-  const box = {
-    left: Math.max(0, Math.floor(Math.min(...moved.map((m) => m.left)) - 3)),
-    top: Math.max(0, Math.floor(Math.min(...moved.map((m) => m.top)) - 3)),
-    right: Math.min(size.width, Math.ceil(Math.max(...moved.map((m) => m.right)) + 3)),
-    bottom: Math.min(size.height, Math.ceil(Math.max(...moved.map((m) => m.bottom)) + 3)),
-  };
-  /** @param {number} lo @param {number} hi @param {number} limit */
-  const capped = (lo, hi, limit) => {
-    if (hi - lo <= STATE_CROP) return [lo, hi];
-    const from = Math.min(limit - STATE_CROP, Math.max(0, Math.round((lo + hi - STATE_CROP) / 2)));
-    return [from, from + STATE_CROP];
-  };
-  const [left, right] = capped(box.left, box.right, size.width);
-  const [top, bottom] = capped(box.top, box.bottom, size.height);
-  const [w, h] = [Math.max(0, (right ?? 0) - (left ?? 0)), Math.max(0, (bottom ?? 0) - (top ?? 0))];
-  const offset = { x: left ?? 0, y: top ?? 0 };
-  if (w === 0 || h === 0)
     return {
       region: null,
       footprint: [],
       fired: [],
       vacuous: ['the plant moves nothing on the canvas'],
     };
-  const cs = solidsOf(w, h, offset, clean);
-  const ps = solidsOf(w, h, offset, planted);
-  /** @param {readonly import('./fidelity.mjs').Group[]} groups @param {number} i */
-  const colourOf = (groups, i) => (i === 0 ? bg : (groups[i - 1]?.colour ?? bg));
-  const rgba = new Uint8Array(w * h * 4);
-  /** @type {number[]} */
-  const local = [];
-  for (let p = 0; p < w * h; p++) {
-    const [pi, ci] = [ps[p] ?? -1, cs[p] ?? -1];
-    const colour = pi >= 0 ? colourOf(planted, pi) : ci >= 0 ? colourOf(clean, ci) : bg;
-    for (let c = 0; c < 3; c++) rgba[4 * p + c] = colour[c] ?? 0;
-    rgba[4 * p + 3] = 255;
-    if (pi >= 0 && ci >= 0) {
-      const was = colourOf(clean, ci);
-      if ([0, 1, 2].some((c) => colour[c] !== was[c])) local.push(p);
-    }
+  const [w0, h0] = [Math.min(STATE_WINDOW, size.width), Math.min(STATE_WINDOW, size.height)];
+  /** @type {{ left: number, top: number, width: number, height: number }[]} */
+  const crops = [];
+  for (const m of moved) {
+    // A window already taken holds this point: the next must reach new pixels.
+    if (
+      crops.some(
+        (c) => m.x >= c.left && m.x < c.left + c.width && m.y >= c.top && m.y < c.top + c.height,
+      )
+    )
+      continue;
+    const left = Math.min(size.width - w0, Math.max(0, Math.round(m.x - w0 / 2)));
+    const top = Math.min(size.height - h0, Math.max(0, Math.round(m.y - h0 / 2)));
+    crops.push({ left, top, width: w0, height: h0 });
+    if (crops.length === STATE_CROPS) break;
   }
   const whole = exemptOf(null, size, dots).mask;
-  const exempt = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++)
-      exempt[y * w + x] = whole[(y + offset.y) * size.width + x + offset.x] ?? 0;
-  const inside = new Set(local);
-  const fired = [...bandFaults(bandCheck({ width: w, height: h, rgba }, offset, clean, bg, exempt))]
-    .filter(
-      ([f, keys]) =>
-        !f.startsWith('band unresolved: ') && expect.test(f) && keys.some((k) => inside.has(k)),
-    )
-    .map(([f]) => f);
-  const footprint = local.map(
-    (p) => (Math.floor(p / w) + offset.y) * size.width + (p % w) + offset.x,
-  );
+  /** @type {number[]} */
+  const footprint = [];
+  /** @type {string[]} */
+  const fired = [];
+  let changed = false;
+  for (const crop of crops) {
+    const { left, top, width: w, height: h } = crop;
+    const offset = { x: left, y: top };
+    const exempt = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) exempt[y * w + x] = whole[(y + top) * size.width + x + left] ?? 0;
+    const before = cropRaster(crop, clean, bg);
+    const after = cropRaster(crop, planted, bg);
+    /** @type {number[]} */
+    const local = [];
+    for (let p = 0; p < w * h; p++)
+      for (let k = 0; k < 3; k++)
+        if (Math.abs((after.rgba[4 * p + k] ?? 0) - (before.rgba[4 * p + k] ?? 0)) > BOUNDS.band) {
+          local.push(p);
+          break;
+        }
+    if (local.length > 0) changed = true;
+    const own = new Set(
+      [...bandFaults(bandCheck(before, offset, clean, bg, exempt))].flatMap(([, keys]) => keys),
+    );
+    const inside = new Set(local.filter((p) => !own.has(p)));
+    const here = [...bandFaults(bandCheck(after, offset, clean, bg, exempt))]
+      .filter(
+        ([f, keys]) =>
+          !f.startsWith('band unresolved: ') && expect.test(f) && keys.some((k) => inside.has(k)),
+      )
+      .map(([f]) => f);
+    if (here.length === 0) continue;
+    fired.push(...here);
+    for (const p of local) footprint.push((Math.floor(p / w) + top) * size.width + (p % w) + left);
+  }
   return {
-    region: { left: offset.x, top: offset.y, width: w, height: h },
+    region: crops[0] ?? null,
     footprint,
     fired,
-    vacuous: [
-      ...(footprint.length === 0 ? ['the plant changes no solid pixel'] : []),
-      ...(footprint.length > 0 && fired.length === 0
-        ? ['its witness never refuses it on the gold']
-        : []),
-    ],
+    vacuous:
+      fired.length > 0
+        ? []
+        : [
+            changed
+              ? 'its witness never refuses it on the gold'
+              : 'the plant changes no pixel past the band',
+          ],
   };
 };
 
@@ -2551,4 +2636,39 @@ export const stateManifest = ({ clean, planted, size, dots, bg, expect }) => {
  *
  * @type {Readonly<Record<string, readonly { label: string, matched?: 'strike-clear' | 'strike-show', views?: readonly string[], expect: readonly RegExp[], previous?: (s: ReturnType<typeof subjects>) => readonly string[] }[]>>}
  */
-export const K3_STATE_CONTROLS = Object.freeze({});
+export const K3_STATE_CONTROLS = Object.freeze({
+  'hl-residue': [{ label: 'matched', matched: 'strike-clear', expect: [/^hl clear: /u] }],
+  'hl-show': [
+    { label: 'matched', matched: 'strike-show', expect: [/^show: the highlight survived show/u] },
+    {
+      label: 'band',
+      views: ['seq-focus'],
+      expect: [/^band (?:edge|background): /u],
+      previous: (s) => s.seq.lit,
+    },
+  ],
+  'hl-drop-pan': [
+    { label: 'band', views: ['strike-lit', 'drag-lit-settled'], expect: [/^band highlight: /u] },
+  ],
+  'hl-drop-kinds': [{ label: 'band', views: ['seq-kind-off'], expect: [/^band highlight: /u] }],
+  'kind-drawn': [
+    { label: 'band', views: ['kinds-pan', 'seq-kind-off'], expect: [/^band background: /u] },
+  ],
+  'kind-refit': [
+    {
+      label: 'band + camera',
+      views: ['kinds-pan', 'seq-kind-off'],
+      expect: [
+        /^band (?:edge|background|highlight|dots [a-z-]+): /u,
+        /^camera: reported off the predicted camera/u,
+      ],
+    },
+  ],
+  'kind-fan': [
+    {
+      label: 'band',
+      views: ['kinds-pan', 'seq-kind-off'],
+      expect: [/^band (?:edge|background): /u],
+    },
+  ],
+});

@@ -145,17 +145,22 @@ export const c0Verdict = (cases, unmixed) => {
  * `landed` witness must see the plant in its capture. A refusal its plant does not explain beyond moving the
  * clean case's misses (`corroborated`) is named in `uncorroborated`, reported beside the verdict.
  *
- * @template {{ name: string, phase: number, faults: readonly string[], marks: ReadonlyMap<string, readonly number[]>, rest?: string }} C
+ * @template {{ name: string, phase: number, faults: readonly string[], marks: ReadonlyMap<string, readonly number[]>, rest?: string, instrument?: readonly string[] }} C
  * k3st `## Controls`: a control whose manifest reads it vacuous before any run (`manifest`, e.g. `k3-plants.mjs`
  * `controlManifest`) vouches for nothing, and neither does a case whose clean case's instrument read unstable (S6's
  * matched frames: `instrument`, unresolved) — a comparison against an unstable reference cannot refuse anything.
  *
- * @param {{ expect: string | null, cases: readonly C[], roster?: readonly string[], landed?: (c: object, clean: object) => boolean, manifest?: readonly string[] }} control  `expect` null = a legal positive
+ * @param {{ expect: string | readonly string[] | null, cases: readonly C[], roster?: readonly string[], landed?: (c: object, clean: object) => boolean, manifest?: readonly string[] }} control  `expect` null = a legal positive; a list = witnesses each required on the same case (k3st `## Controls` `+`)
  * @param {readonly { name: string, phase: number, faults: readonly string[], off: ReadonlySet<number>, rest?: string, instrument?: readonly string[] }[]} cleans
  * @returns {{ graded: { c: C, fired: string[] }[], missed: { c: C, fired: string[] }[], vacuous: string[], uncorroborated: string[] }}
  */
 export const gradeControl = (control, cleans) => {
-  const expect = control.expect === null ? null : new RegExp(control.expect, 'u');
+  const expects =
+    control.expect === null
+      ? null
+      : (typeof control.expect === 'string' ? [control.expect] : control.expect).map(
+          (e) => new RegExp(e, 'u'),
+        );
   const vacuous = [
     ...(control.cases.length === 0 ? ['no graded case'] : []),
     ...(control.manifest ?? []).map((m) => `manifest: ${m}`),
@@ -180,29 +185,37 @@ export const gradeControl = (control, cleans) => {
     const clean = matches.length === 1 ? matches[0] : undefined;
     if ((clean?.instrument?.length ?? 0) > 0)
       vacuous.push(`${at} has a clean case whose instrument read unstable`);
+    // k3st part 4b: a planted comparison whose own A/A or round trip read unstable refuses nothing either.
+    if ((c.instrument?.length ?? 0) > 0) vacuous.push(`${at} read its own instrument unstable`);
     if (
-      expect === null &&
+      expects === null &&
       clean !== undefined &&
       (clean.faults.length > 0 || clean.rest === 'capped')
     )
       vacuous.push(`${at} has a clean case off the ideal`);
-    if (expect === null && c.rest === 'capped') vacuous.push(`${at} never rests`);
+    if (expects === null && c.rest === 'capped') vacuous.push(`${at} never rests`);
     if (control.landed !== undefined && clean !== undefined && !control.landed(c, clean))
       vacuous.push(`${at}: the plant never landed`);
     const fired = beyondClean(c, clean);
-    if (expect !== null && clean !== undefined && fired.some((f) => expect.test(f)))
-      if (!corroborated(c, clean, expect)) uncorroborated.push(at);
+    if (
+      expects !== null &&
+      clean !== undefined &&
+      expects.some((e) => fired.some((f) => e.test(f)) && !corroborated(c, clean, e))
+    )
+      uncorroborated.push(at);
     return { c, fired };
   });
   // A legal positive may add no fault; a planted one must be refused by its predicate. A miss no gap
   // decision settles (`band unresolved`, k3u GI-10) decides neither: it never refuses, never fails a positive.
   const missed = graded.filter(({ fired }) => {
     const decided = fired.filter((f) => !f.startsWith('band unresolved: '));
-    return expect === null ? decided.length > 0 : !decided.some((f) => expect.test(f));
+    return expects === null
+      ? decided.length > 0
+      : !expects.every((e) => decided.some((f) => e.test(f)));
   });
   // A legal positive whose only addition is such a miss is no pass either (`g4d-appraisal.md` Q2: ambiguous
   // coverage is not a pass): it vouches for nothing.
-  if (expect === null)
+  if (expects === null)
     for (const { c, fired } of graded)
       if (fired.length > 0 && fired.every((f) => f.startsWith('band unresolved: ')))
         vacuous.push(`${c.name}@${String(c.phase)} adds only unresolved misses`);

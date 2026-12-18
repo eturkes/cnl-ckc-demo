@@ -5,16 +5,22 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+import { METRICS, focusSets } from '../src/network/geometry.ts';
 import { syntheticScene } from '../tools/layout-budget/fidelity.mjs';
+import { gestureCamera } from '../tools/layout-budget/k3-gesture.mjs';
 import { STATE_PLANTS, type StatePlant, lineStyles } from '../tools/layout-budget/glref-styles.ts';
 import { gradeControl } from '../tools/layout-budget/k3.mjs';
 import {
   K3_STATE_CONTROLS,
+  cameraGap,
   loadAssets,
   sceneGold,
+  sceneKinds,
   stateManifest,
   subjects,
+  viewModel,
   views,
+  zoomOf,
 } from '../tools/layout-budget/k3-scene.mjs';
 import { styledCache, styledScene } from '../tools/layout-budget/styled-scene.ts';
 import { lineGroups } from '../tools/layout-budget/styles.mjs';
@@ -170,6 +176,36 @@ describe('k3st part 4b state plants', () => {
     expect(sorted(gold('kind-drawn', { kinds: recOnly })).length).toBe(LINES.length);
     expect(sorted(gold('kind-fan', { kinds: recOnly }))).not.toEqual(base);
     expect(gold('hl-drop-pan', { lit: [REC] }).some((l) => l.lit)).toBe(false);
+    // Literal pins (R6: a slot's control point 2 × bend × 10 CSS px off the chord): the recommendation alone on a–b draws
+    // straight; under kind-fan it keeps slot 1 of 4 (bend −0.5), its control point 10 CSS px = 20 device px off the chord.
+    const recLine = (plant: StatePlant | null) => {
+      const g = sceneGold(
+        scene,
+        {
+          nodes: NODES,
+          order: ids,
+          full: true,
+          camera: CAMERA,
+          fit: FIT,
+          dpr: DPR,
+          lit: [],
+          kinds: recOnly,
+          size: SIZE,
+        },
+        plant,
+        PAINT,
+      );
+      const l = g.lines.find((x) => x.id === REC);
+      if (l === undefined) throw new Error('no recommendation line');
+      return l.stroke;
+    };
+    expect(recLine(null).kind).toBe('stroke');
+    const stale = recLine('kind-fan');
+    if (stale.kind !== 'curve') throw new Error('kind-fan drew the recommendation straight');
+    const [dx, dy] = [stale.b.x - stale.a.x, stale.b.y - stale.a.y];
+    const off =
+      Math.abs(dx * (stale.c.y - stale.a.y) - dy * (stale.c.x - stale.a.x)) / Math.hypot(dx, dy);
+    expect(Math.abs(off - 20)).toBeLessThan(1e-6);
     expect(gold('hl-show', { lit: [REC], show: true }).filter((l) => l.lit)).toHaveLength(1);
   });
 
@@ -225,7 +261,9 @@ describe('k3st part 4b state plants', () => {
     expect(live.vacuous).toEqual([]);
     expect(live.footprint.length).toBeGreaterThan(0);
     expect(live.fired[0]).toMatch(/^band background: /u);
-    expect(read(clean, /^band background: /u).vacuous).toEqual(['the plant moves no primitive']);
+    expect(read(clean, /^band background: /u).vacuous).toEqual([
+      'the plant moves nothing on the canvas',
+    ]);
     expect(read(at('kind-drawn', { kinds: recOnly }), /^band highlight: /u).vacuous).toEqual([
       'its witness never refuses it on the gold',
     ]);
@@ -307,4 +345,130 @@ describe('k3st part 4b state plants', () => {
     ]);
     expect(K3_STATE_CONTROLS['hl-show']?.[1]?.previous?.(named)).toEqual(named.seq.lit);
   });
+});
+
+describe('k3st part 4b state manifests on the shipped asset', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const shipped = loadAssets(root);
+  const named = subjects(shipped);
+  const byKey = new Map(views(named).map((v) => [v.key, v]));
+  const sets = new Map(focusSets(shipped.network).map((f) => [f.key, f]));
+  const every = sceneKinds(shipped);
+  type Canvas = { width: number; height: number; dpr: number };
+  const commandedOf = (show: 'full' | { focus: string }) =>
+    show === 'full'
+      ? ({ kind: 'full' } as const)
+      : ({
+          kind: 'focus',
+          subject: show.focus.startsWith('concept:') ? show.focus.slice('concept:'.length) : null,
+          nodes: shipped.layout.focus[show.focus] ?? [],
+          lines: (sets.get(show.focus)?.lines ?? []).map((l) => l.id),
+        } as const);
+  /** The page's log of a touch script delivered whole. */
+  const deliver = (steps: { type: string; points: { id: number; x: number; y: number }[] }[]) => {
+    const log: { type: 'down' | 'move' | 'up'; id: number; x: number; y: number }[] = [];
+    const down = new Map<number, { x: number; y: number }>();
+    for (const s of steps) {
+      if (s.type === 'touchEnd') {
+        for (const [id, p] of down) log.push({ type: 'up', id, ...p });
+        down.clear();
+        continue;
+      }
+      for (const p of s.points) {
+        log.push({ type: down.has(p.id) ? 'move' : 'down', id: p.id, x: p.x, y: p.y });
+        down.set(p.id, { x: p.x, y: p.y });
+      }
+    }
+    return log;
+  };
+  /** A view's inputs as `command` and `sceneCase` read them: the pose, the last `show`, the commanded style. */
+  const inputsOf = (key: string, canvas: Canvas) => {
+    const view = byKey.get(key);
+    if (view === undefined) throw new Error(`no view ${key}`);
+    let commanded = commandedOf(view.show);
+    let model = viewModel(shipped, commanded, canvas);
+    let camera = zoomOf(view, commanded.kind, canvas, model.camera)?.camera ?? model.camera;
+    let lit: string[] = [];
+    let kinds: string[] | null = null;
+    for (const step of view.pre ?? []) if ('highlight' in step) lit = [...(step.highlight ?? [])];
+    if (view.touch !== undefined)
+      camera = gestureCamera(
+        camera,
+        commanded.kind === 'full'
+          ? { minZoom: model.camera.zoom, maxZoom: METRICS.maxZoom }
+          : { minZoom: 1, maxZoom: 1 },
+        deliver(view.touch(canvas, camera)),
+      );
+    for (const step of view.then ?? []) {
+      if ('show' in step) {
+        commanded = commandedOf(step.show);
+        model = viewModel(shipped, commanded, canvas);
+        camera = model.camera;
+        lit = [];
+      } else if ('highlight' in step) lit = [...(step.highlight ?? [])];
+      else if ('kinds' in step) kinds = [...step.kinds];
+    }
+    return {
+      nodes: model.nodes,
+      order: model.order,
+      full: commanded.kind === 'full',
+      camera,
+      fit: model.camera,
+      dpr: canvas.dpr,
+      lit,
+      kinds,
+      size: {
+        width: Math.round(canvas.width * canvas.dpr),
+        height: Math.round(canvas.height * canvas.dpr),
+      },
+    };
+  };
+  const PAINT_SHIPPED = {
+    edge: [40, 90, 160],
+    highlight: [214, 120, 20],
+    fill: () => [200, 60, 50],
+  };
+  const CANVASES: readonly Canvas[] = [
+    { width: 288, height: 320, dpr: 2 },
+    { width: 343, height: 440, dpr: 3 },
+    { width: 1152, height: 660, dpr: 1 },
+  ];
+  for (const canvas of CANVASES)
+    for (const [plant, families] of Object.entries(K3_STATE_CONTROLS))
+      for (const f of families)
+        if (f.views !== undefined)
+          for (const key of f.views ?? [])
+            it(`S7 ${plant} (${f.label}) is live on ${key} at ${String(canvas.width)} × ${String(canvas.height)} @ ${String(canvas.dpr)}`, () => {
+              {
+                const inputs = inputsOf(key, canvas);
+                expect(
+                  inputs.kinds === null ||
+                    every.some((k) => !inputs.kinds?.includes(k)) ||
+                    key !== 'kinds-pan',
+                ).toBe(true);
+                const before = sceneGold(shipped, inputs, null, PAINT_SHIPPED);
+                const after = sceneGold(
+                  shipped,
+                  inputs,
+                  plant,
+                  PAINT_SHIPPED,
+                  f.previous?.(named) ?? [],
+                );
+                for (const e of f.expect) {
+                  if (e.source.startsWith('^camera')) {
+                    expect(cameraGap(after.camera, inputs.camera), key).toBeGreaterThan(1e-6);
+                    continue;
+                  }
+                  const m = stateManifest({
+                    clean: before.groups,
+                    planted: after.groups,
+                    size: inputs.size,
+                    dots: before.dots,
+                    bg: BG,
+                    expect: e,
+                  });
+                  expect(m.vacuous, `${key} /${e.source}/`).toEqual([]);
+                }
+              }
+            });
 });

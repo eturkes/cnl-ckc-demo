@@ -114,12 +114,16 @@ import {
   K3_LABEL_CONTROLS,
   K3_SHEET_CONTROLS,
   K3_SCENE_CONTROLS,
+  K3_STATE_CONTROLS,
+  cameraGap,
   clearVerdict,
   loadAssets,
   matchedFrame,
   matchedViews,
   sceneCase,
+  sceneGold,
   sheetOf,
+  stateManifest,
   subjects,
   views,
 } from './layout-budget/k3-scene.mjs';
@@ -335,10 +339,10 @@ if (rosterOnly && (flag('--scenes-only') || value('--views') !== undefined))
   fatal(
     `arm ${campaignArm} draws the isolated roster alone: --scenes-only and --views name no case of it`,
   );
-// k3st (4a): the style controls are glref's alone, and the scenes cut runs none.
+// k3st (4a, 4b): the style and state controls are glref's alone; the scenes cut drops the style controls.
 if (flag('--controls-only') && (campaignArm !== 'glref' || flag('--scenes-only')))
   fatal(
-    `--controls-only runs glref's style controls alone: ${campaignArm !== 'glref' ? `arm ${campaignArm} plants none` : '--scenes-only runs none'}`,
+    `--controls-only runs glref's style and state controls alone: ${campaignArm !== 'glref' ? `arm ${campaignArm} plants none` : '--scenes-only cuts the style controls'}`,
   );
 if (flag('--pilot') && campaignArm === 'cytoscape')
   fatal('--pilot times a renderer against the frozen Cytoscape adapter; --arm names that renderer');
@@ -2799,10 +2803,261 @@ const styleCell = async (vp, theme) => {
   if (unit.controls.length !== families.length) controlFailed = true;
 };
 
+/**
+ * k3st `## Controls` part 4b (tier W + matched frames), a unit of its own per cell under the untimed guard: the reference
+ * sheets and clean twins of the views the state controls name, the six clean matched frames, each view's state manifest
+ * read on its clean twin's inputs, then one page per plant (six per matched family) — each control graded beside the clean
+ * cases captured in this unit.
+ *
+ * @param {Viewport} vp @param {(typeof THEMES)[number]} theme
+ */
+const stateCell = async (vp, theme) => {
+  const cell = `${String(vp)} ${theme}${PARTIAL ? ' [development run]' : ''}`;
+  const gold = themeGold(theme);
+  const named = subjects(assets);
+  const wanted = new Set(
+    Object.values(K3_STATE_CONTROLS).flatMap((families) => families.flatMap((f) => f.views ?? [])),
+  );
+  const stateViews = views(named).filter((v) => wanted.has(v.key));
+  const roles = matchedViews(named);
+  const paint = {
+    edge: gold('--graph-edge'),
+    highlight: gold('--graph-highlight'),
+    fill: (/** @type {string} */ name) => gold(name),
+  };
+  const bg = gold('--surface-sunken');
+  const b = await batch(
+    `fidelity state controls ${campaignArm} ${cell}`,
+    vp,
+    1,
+    async (browser) => {
+      const cases = pageCases(browser, vp, theme, gold);
+      const sheets = await cases('faults', 'labels-only', async (h) => {
+        const out = [];
+        for (const v of stateViews) out.push(await sheetOf(h, assets, v));
+        return out;
+      });
+      /** @param {import('./layout-budget/k3.mjs').Harness} h @param {ReadonlySet<string>} keys */
+      const scenes = async (h, keys) => {
+        /** @type {Map<string, Set<string>>} */
+        const pinned = new Map();
+        const out = [];
+        for (const [i, v] of stateViews.entries())
+          if (keys.has(v.key))
+            out.push(
+              await sceneCase(h, assets, v, named, {
+                sheet: sheets[i] ?? null,
+                pinned,
+                labels: { calls: sheets[i]?.calls ?? [] },
+              }),
+            );
+        return out;
+      };
+      /** The six matched frames, each on a page of its own, under `plant`. @param {string | undefined} plant */
+      const frames = async (plant) => {
+        /** @param {import('./layout-budget/k3-scene.mjs').View} v */
+        const one = async (v) => {
+          const [f] = await cases('glref', plant, async (h) => [await matchedFrame(h, assets, v)]);
+          if (f === undefined) throw new Error(`k3st: no matched frame for ${v.key}`);
+          return f;
+        };
+        return {
+          a: await one(roles.a),
+          again: await one(roles.again),
+          noop: await one(roles.noop),
+          cleared: await one(roles.cleared),
+          sticky: await one(roles.sticky),
+          fresh: await one(roles.fresh),
+        };
+      };
+      const clean = await cases('glref', undefined, (h) => scenes(h, wanted));
+      const cleanFrames = await frames(undefined);
+      const matched = clearVerdict(cleanFrames);
+      /** @type {{ control: string, view: string, witness: string, region: unknown, footprint: number, fired: string[], vacuous: string[] }[]} */
+      const manifest = [];
+      /** @type {{ fault: string, expect: string[], roster: string[], landed: (c: object, clean: object) => boolean, manifest: string[], cases: { name: string, phase: number, faults: string[], marks: ReadonlyMap<string, readonly number[]>, rest?: string, instrument?: string[], landed?: boolean }[] }[]} */
+      const controls = [];
+      /** Whether two captures differ. @param {unknown} x @param {unknown} y */
+      const differs = (x, y) => {
+        const [p, q] = /** @type {{ rgba: ArrayLike<number> }[]} */ ([x, y]);
+        if (p === undefined || q === undefined || p.rgba.length !== q.rgba.length) return true;
+        for (let i = 0; i < p.rgba.length; i++) if (p.rgba[i] !== q.rgba[i]) return true;
+        return false;
+      };
+      for (const [plant, families] of Object.entries(K3_STATE_CONTROLS)) {
+        const keys = new Set(families.flatMap((f) => f.views ?? []));
+        const planted = keys.size === 0 ? [] : await cases('glref', plant, (h) => scenes(h, keys));
+        const plantedFrames = families.some((f) => f.matched !== undefined)
+          ? await frames(plant)
+          : null;
+        const records = plantedFrames === null ? [] : clearVerdict(plantedFrames);
+        for (const f of families) {
+          const fault = families.length > 1 ? `${plant} (${f.label})` : plant;
+          const expect = f.expect.map((e) => e.source);
+          if (f.matched !== undefined) {
+            const which = f.matched === 'strike-clear' ? 'cleared' : 'sticky';
+            const record = records.find((r) => r.name === f.matched);
+            // The planted frame off the clean one (composite or G): the plant reached the compared frame. Read here,
+            // while the frames are held: the batch's record keeps no capture.
+            const reached =
+              plantedFrames !== null &&
+              (differs(plantedFrames[which].composite, cleanFrames[which].composite) ||
+                differs(plantedFrames[which].geometry, cleanFrames[which].geometry));
+            controls.push({
+              fault,
+              expect,
+              roster: [`${f.matched}@0`],
+              landed: () => reached,
+              manifest: [],
+              cases: record === undefined ? [] : [record],
+            });
+            continue;
+          }
+          /** @type {Map<string, Set<number>>} */
+          const feet = new Map();
+          /** @type {string[]} */
+          const vacuous = [];
+          for (const key of f.views ?? []) {
+            const twin = clean.find((c) => c.key === key);
+            if (twin === undefined) {
+              vacuous.push(`${key}: no clean twin`);
+              continue;
+            }
+            const before = sceneGold(assets, twin.inputs, null, paint);
+            const after = sceneGold(assets, twin.inputs, plant, paint, f.previous?.(named) ?? []);
+            /** @type {Set<number>} */
+            const foot = new Set();
+            for (const e of f.expect) {
+              if (e.source.startsWith('^camera')) {
+                const moved = cameraGap(after.camera, twin.inputs.camera) > 1e-6;
+                manifest.push({
+                  control: fault,
+                  view: key,
+                  witness: e.source,
+                  region: null,
+                  footprint: 0,
+                  fired: moved ? ['camera'] : [],
+                  vacuous: moved ? [] : ['the plant leaves the camera where it was'],
+                });
+                if (!moved) vacuous.push(`${key}: the plant leaves the camera where it was`);
+                continue;
+              }
+              const m = stateManifest({
+                clean: before.groups,
+                planted: after.groups,
+                size: twin.inputs.size,
+                dots: before.dots,
+                bg,
+                expect: e,
+              });
+              for (const k of m.footprint) foot.add(k);
+              manifest.push({
+                control: fault,
+                view: key,
+                witness: e.source,
+                region: m.region,
+                footprint: m.footprint.length,
+                fired: m.fired,
+                vacuous: m.vacuous,
+              });
+              vacuous.push(...m.vacuous.map((v) => `${key}: ${v}`));
+            }
+            feet.set(key, foot);
+          }
+          const bands = f.expect.filter((e) => !e.source.startsWith('^camera'));
+          controls.push({
+            fault,
+            expect,
+            roster: (f.views ?? []).map((k) => `${k}@0`),
+            landed: (c) => /** @type {{ landed?: boolean }} */ (c).landed === true,
+            manifest: vacuous,
+            // Landed + localized, read while the captures are held: the capture moved off the clean twin's, and a band
+            // witness marks a footprint pixel.
+            cases: planted
+              .filter((c) => (f.views ?? []).includes(c.key))
+              .map((c) => {
+                const twin = clean.find((k) => k.key === c.key);
+                const foot = feet.get(c.key) ?? new Set();
+                return {
+                  name: c.key,
+                  phase: 0,
+                  faults: c.faults,
+                  marks: c.marks,
+                  rest: c.rest,
+                  landed:
+                    twin !== undefined &&
+                    differs(c.image, twin.image) &&
+                    [...c.marks].some(
+                      ([text, at]) =>
+                        bands.some((e) => e.test(text)) && at.some((k) => foot.has(k)),
+                    ),
+                };
+              }),
+          });
+        }
+      }
+      return {
+        clean: clean.map((c) => ({
+          name: c.key,
+          phase: 0,
+          faults: c.faults,
+          off: c.off,
+          marks: c.marks,
+          rest: c.rest,
+        })),
+        matched,
+        manifest,
+        controls,
+      };
+    },
+    { untimed: true },
+  );
+  const unit = b.units[0];
+  if (unit === undefined || isRefused(unit)) {
+    log(`fidelity state controls ${campaignArm} ${cell}: refused — ${JSON.stringify(unit)}`);
+    controlFailed = true;
+    return;
+  }
+  fidelityRecord.push({
+    arm: campaignArm,
+    viewport: vp,
+    theme,
+    part: 'state controls',
+    clean: unit.clean,
+    matched: unit.matched,
+    manifest: unit.manifest,
+    controls: unit.controls,
+  });
+  for (const c of unit.clean)
+    log(
+      `fidelity state ${cell} clean ${c.name}: ${c.rest === 'capped' ? 'rest: capped (unresolved)' : c.faults.length === 0 ? 'pass' : c.faults.slice(0, 4).join('; ')}`,
+    );
+  for (const m of unit.matched)
+    log(
+      `fidelity state ${cell} matched ${m.name}: ${m.instrument.length > 0 ? `instrument unresolved — ${m.instrument.join('; ')}` : m.faults.length === 0 ? 'pass' : m.faults.join('; ')}`,
+    );
+  for (const m of unit.manifest)
+    log(
+      `fidelity manifest ${cell} ${m.control} ${m.view} /${m.witness}/: ${m.vacuous.length > 0 ? `VACUOUS: ${m.vacuous.join('; ')}` : `footprint ${String(m.footprint)} px, gold refusal ${m.fired[0] ?? 'none'}`}`,
+    );
+  const cleans = [...unit.clean, ...unit.matched.map((m) => ({ ...m, off: m.off }))];
+  for (const control of unit.controls) {
+    const { graded, missed, vacuous, uncorroborated } = gradeControl(control, cleans);
+    log(
+      `fidelity control ${cell} ${control.fault}: ${String(graded.length - missed.length)}/${String(graded.length)} refused by ${control.expect.map((e) => `/${e}/`).join(' + ')} beyond the clean case${missed.length === 0 ? '' : ` — MISSED ${missed.map(({ c, fired }) => `${c.name}@${String(c.phase)} [${fired.slice(0, 4).join('; ') || 'nothing beyond the clean case'}]`).join(', ')}`}${vacuous.length === 0 ? '' : ` — VACUOUS: ${vacuous.join('; ')}`}${uncorroborated.length === 0 ? '' : ` — uncorroborated (reported; MAIN rules): ${uncorroborated.join(', ')}`}`,
+    );
+    if (missed.length > 0 || vacuous.length > 0) controlFailed = true;
+  }
+  // Every family of every state plant ran, one control each.
+  if (unit.controls.length !== Object.values(K3_STATE_CONTROLS).flat().length) controlFailed = true;
+};
+
 /** @param {Viewport} vp @param {(typeof THEMES)[number]} theme */
 const fidelityCell = async (vp, theme) => {
   if (!flag('--controls-only')) await coreCell(vp, theme);
-  if (campaignArm === 'glref' && !flag('--scenes-only')) await styleCell(vp, theme);
+  if (campaignArm !== 'glref') return;
+  if (!flag('--scenes-only')) await styleCell(vp, theme);
+  await stateCell(vp, theme);
 };
 
 /**
@@ -3158,12 +3413,14 @@ const coreCell = async (vp, theme) => {
         fanPositives,
         roster: roster.map(({ band: _band, ...c }) => ({ ...c, bandWorst: _band.worst })),
         inventory,
-        scenePositives: [...scenePositives, ...detached].map(({ image: _image, ...c }) => ({
-          ...c,
-          name: c.key,
-          phase: 0,
-          integrity: null,
-        })),
+        scenePositives: [...scenePositives, ...detached].map(
+          ({ image: _image, inputs: _inputs, ...c }) => ({
+            ...c,
+            name: c.key,
+            phase: 0,
+            integrity: null,
+          }),
+        ),
         controls,
         matched,
         ...tokens,

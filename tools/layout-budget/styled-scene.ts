@@ -150,7 +150,10 @@ export const styledScene = ({
   // k3st part 4b: `kind-drawn` draws the switched-off lines too, each at its slot among every line, the shown ones at
   // theirs among the shown; `kind-fan` draws the shown lines at their slots among every line.
   const filtering = view.kind === 'full' && shown.length < scene.network.lines.length;
-  const every = null as Map<string, number> | null;
+  const every =
+    filtering && (state === 'kind-drawn' || state === 'kind-fan')
+      ? bendsOf(scene.network.lines)
+      : null;
   const own = bendsOf(shown);
   const lines = every !== null && state === 'kind-drawn' ? scene.network.lines : shown;
   const bends = new Float64Array(
@@ -178,7 +181,7 @@ export const styledScene = ({
     const bend = bends[i] ?? 0;
     const [a, b] = [point(l.source), point(l.target)];
     if (coincident(JSON.stringify([a, b, bend]))) continue;
-    const lit = style.lit(l.id);
+    const lit = !dropLit && style.lit(l.id);
     const wide = lit || style.wide(l.id);
     const r6 = expectLine({
       a,
