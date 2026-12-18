@@ -735,8 +735,11 @@ variant alike.
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
   `pnpm ci:gate <unit>` decides a unit. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: part 1's
   code is committed (lanes (a)–(c) green: `layout:check` forced 2D, `webgl:check`, U1–U3 suites; `ci:gate g4d-p1` green), and
-  lane (d)'s `tools/layout-budget/closure.mjs` + its test. k3e (`.agent/contracts/k3e.md`) is committed (`ci:gate k3e` green at `1bedfaa`) — the seam waiver, red at `wip/k3e-red`, its Stryker survivors open as
-  review GI-13 (scientist-21 rules them, with its k3st S1–S10 re-review round). Lane (d) reruns on the Mac on `wip/k3e`
+  lane (d)'s `tools/layout-budget/closure.mjs` + its test. k3e (`.agent/contracts/k3e.md`) is committed (`ci:gate k3e` green at `1bedfaa`) — the seam waiver, red at `wip/k3e-red`; review
+  GI-13 closed (`9c010c9`, G1–G18; `ci:gate gi13` green at `a58426d`, with k3st's r2 residuals adopted). k3st part 1 = the
+  pure styled gold (`tools/layout-budget/styles.mjs`, red `wip/k3st-red`); next in k3st: the styled primitives in the band
+  rule's paint groups, the positives, the roster, the controls. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
+  re-review; its build follows part 2's R5 code. Lane (d) reruns on the Mac on `wip/k3e`
   `02d3c8f` (grader bytes equal to the k3e commit's; `.scratch/c2m/g4d-p2.sh`, records `.scratch/c2m/g4d/p2/`, ≈ 3 h from
   14:10Z): the requalification, then the production C0, then `g4d-closure.json`. Step 4's pilot of record ran: `stop: investigate — a 91.0 ms freeze`
   (record + scientist-22's reading: `g4.md` `### Results`); the B2 bound is asked of the user (12-18: keep 50 ms with a
