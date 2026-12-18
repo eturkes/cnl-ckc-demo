@@ -36,7 +36,7 @@ describe('m1u7 presentation contract', () => {
     const names = [...rootDeclarations().matchAll(/(--[\w-]+)\s*:/gu)].map((match) => match[1]);
     expect(names.length).toBeGreaterThan(0);
     const role =
-      /^--(?:surface(?:-raised|-sunken)?|text(?:-muted)?|border|action(?:-text)?|warn|focus-ring|font-(?:ui|prose|code)|graph-(?:label|document|entity|event|operator|value|edge|path)|concept-(?:condition|opioid|nonopioid|substance|weighing|safeguard|people|trait|care|access|guideline|measure|other))$/u;
+      /^--(?:surface(?:-raised|-sunken)?|text(?:-muted)?|border|action(?:-text)?|warn|focus-ring|font-(?:ui|prose|code)|graph-(?:label|document|entity|event|operator|value|edge|highlight|path)|concept-(?:condition|opioid|nonopioid|substance|weighing|safeguard|people|trait|care|access|guideline|measure|other))$/u;
     expect(names.filter((name) => name === undefined || !role.test(name))).toEqual([]);
   });
 
