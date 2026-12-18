@@ -113,7 +113,8 @@ repo's deltas.
   cited by `487e8f9`), `wip/k3e-red` `cbe0fca` (k3e's reds, `.agent/contracts/k3e.md`), `wip/k3st-red` `53a5142` + `7071826` +
   `d5a3f04` + `30451da` + `eef9221` + `ede565b` + `2561dd7` + `1e88892`
   (k3st's pure gold, glref-styles, scene-gold, roster, whole-scene and other-positive reds,
-  `.agent/contracts/k3st.md` `## Red witnesses`).
+  `.agent/contracts/k3st.md` `## Red witnesses`), `wip/cig2-red` `88c9c50` (cig2's reds on the unfixed
+  `tools/ci-gate.mjs`, cited by its landing commit).
 - MAIN's units landed from branches, each cited by its landing commit: `wip/n1-palette`
   `c774baf`, `wip/n2-replay` `60a74c4`, `wip/n3-mutate-timeout` `2235854`, `wip/n4-artifacts`
   `49b1143`, `wip/n5-inventory` `ee0f5b2`, `wip/n9-comparison` `3cf1d13`, `wip/n11-copy-sweep`

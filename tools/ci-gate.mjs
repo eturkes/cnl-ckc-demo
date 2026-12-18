@@ -72,6 +72,14 @@ const listRuns = () => {
 // A rerun of an unchanged commit lists its earlier runs too, and GitHub lists a push's run a few
 // seconds late, so the run this push started is the first one absent before it.
 const before = new Set(recorded('run list failed', listRuns));
+// A push that leaves the branch where it stands is no push event, so GitHub starts no run: a rerun
+// of the commit the kept branch already holds deletes the branch first.
+const kept = recorded('ls-remote failed', () =>
+  run('git', 'ls-remote', 'origin', `refs/heads/${branch}`),
+);
+if (kept.split('\t')[0] === sha) {
+  recorded('kept branch delete failed', () => run('git', 'push', 'origin', '--delete', branch));
+}
 recorded('push failed', () => run('git', 'push', '-f', 'origin', `HEAD:refs/heads/${branch}`));
 
 /** @returns {number | undefined} */

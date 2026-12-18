@@ -265,7 +265,8 @@ graded by `tests/mutant-anchors.test.ts`, a survivor ruled specified behaviour a
   <unit>` on its commit, run in the background (`tools/ci-gate.mjs`). It pushes the committed
   HEAD to `ci/<unit>`, watches the fan-out run that push starts, and on green deletes the branch; on red it
   names every red step and keeps the branch, so the fix is amended and the command run again.
-  Green needs a watch that ran to its end, a `completed` run record and every job green; anything
+  A rerun of the commit the kept branch already holds deletes the branch before its push: a push
+  that leaves a branch where it stands starts no run. Green needs a watch that ran to its end, a `completed` run record and every job green; anything
   else keeps the branch (`tests/ci-gate.test.ts`). It refuses a dirty tree, because the run grades
   the pushed commit alone.
 
