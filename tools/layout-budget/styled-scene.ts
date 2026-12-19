@@ -220,6 +220,8 @@ export const styledScene = ({
       l.kind,
       l.superseded,
       wide,
+      // `phase-tile` restarts where P crosses the screen's tiles: its parts follow the screen place, never a pan.
+      plant === 'phase-tile' ? a : null,
     ]);
     let entry = cache.lines.get(l.id);
     if (entry?.key !== key) {
@@ -236,6 +238,7 @@ export const styledScene = ({
         ratio,
         METRICS.lineWidth,
         plant,
+        camera.zoom,
       );
       entry = {
         key,
@@ -282,7 +285,8 @@ export const styledScene = ({
 /**
  * k3st order (`g4.md` `### Line styles`): the unhighlighted lines with their heads, the highlighted ones, then one group per
  * dot fill. A colour plant (`## Controls`) paints its pieces `nudge`d, 2 codes off the group's token: `hl-colour` the
- * highlighted group; `head-colour` and `strike-colour` the heads or the strikes, each line group's own drawn after it.
+ * highlighted group; `head-colour` and `strike-colour` the heads or the strikes, each line group's own drawn after it;
+ * `hl-under` paints the highlighted group first.
  */
 export const paintGroups = (
   scene: ReturnType<typeof styledScene>,
@@ -312,9 +316,10 @@ export const paintGroups = (
     },
     ...(apart ? [{ token, prims: pieces(lit), nudge: true as const }] : []),
   ];
-  return [
-    ...line('--graph-edge', false),
-    ...line('--graph-highlight', true),
-    ...scene.fills.map((f) => ({ token: f, prims: scene.dots.get(f) ?? [] })),
-  ];
+  // `hl-under` (k3st part 4b2): the highlighted lines drawn before the rest.
+  const lines =
+    plant === 'hl-under'
+      ? [...line('--graph-highlight', true), ...line('--graph-edge', false)]
+      : [...line('--graph-edge', false), ...line('--graph-highlight', true)];
+  return [...lines, ...scene.fills.map((f) => ({ token: f, prims: scene.dots.get(f) ?? [] }))];
 };

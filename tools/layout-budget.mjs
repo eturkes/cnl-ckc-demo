@@ -128,7 +128,7 @@ import {
   views,
 } from './layout-budget/k3-scene.mjs';
 import { CONTROL_PHASES, controlManifest, styleControlsAt } from './layout-budget/k3-plants.mjs';
-import { ROSTER_PHASES, rosterCases } from './layout-budget/k3-roster.mjs';
+import { ROSTER_PHASES, ZOOMED, rosterCases } from './layout-budget/k3-roster.mjs';
 import { gestureWindows } from './layout-budget/windows.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -2733,8 +2733,23 @@ const styleCell = async (vp, theme) => {
     1,
     async (browser) => {
       const cases = pageCases(browser, vp, theme, gold);
-      const all = new Set(families.flatMap((f) => f.cases));
-      const clean = await cases('glref', undefined, (h) => rosterCases(h, CONTROL_PHASES, all));
+      // k3st part 4b2: a family names its staging — the zoom-1 fit, or `ZOOMED` (the phase plants' cases).
+      /** @param {string | null} staging @param {Iterable<string>} names @param {string} [plant] */
+      const staged = async (staging, names, plant) => {
+        const only = new Set(names);
+        return only.size === 0
+          ? []
+          : cases('glref', plant, (h) =>
+              rosterCases(h, CONTROL_PHASES, only, staging === 'zoomed' ? ZOOMED : null),
+            );
+      };
+      /** @param {string | null} staging */
+      const namesOf = (staging) =>
+        families.filter((f) => f.staging === staging).flatMap((f) => f.cases);
+      const clean = [
+        ...(await staged(null, namesOf(null))),
+        ...(await staged('zoomed', namesOf('zoomed'))),
+      ];
       const at = clean.find((c) => c.canvas !== undefined)?.canvas;
       if (at === undefined) throw new Error('k3st: the clean control cases read no canvas');
       const manifest = controlManifest(
@@ -2750,10 +2765,16 @@ const styleCell = async (vp, theme) => {
       const controls = [];
       for (const plant of new Set(manifest.map((m) => m.plant))) {
         const families = manifest.filter((m) => m.plant === plant);
-        const names = new Set(families.flatMap((m) => m.cases.map((c) => c.name)));
-        const results = await cases('glref', plant, (h) => rosterCases(h, CONTROL_PHASES, names));
+        /** @param {string | null} staging */
+        const named = (staging) =>
+          families.filter((m) => m.staging === staging).flatMap((m) => m.cases.map((c) => c.name));
+        const results = [
+          ...(await staged(null, named(null), plant)),
+          ...(await staged('zoomed', named('zoomed'), plant)),
+        ];
         for (const m of families) {
-          const keys = [...new Set(m.cases.map((c) => `roster:${c.name}`))];
+          const prefix = m.staging === null ? 'roster' : `roster-${m.staging}`;
+          const keys = [...new Set(m.cases.map((c) => `${prefix}:${c.name}`))];
           const graded = CONTROL_PHASES.filter((p) => !m.blind.includes(p));
           controls.push({
             fault: m.name,
@@ -2775,6 +2796,7 @@ const styleCell = async (vp, theme) => {
           cases: m.cases,
           vacuous: m.vacuous,
           blind: m.blind,
+          staging: m.staging,
         })),
         controls,
       };
@@ -2790,7 +2812,7 @@ const styleCell = async (vp, theme) => {
   fidelityRecord.push({ arm: campaignArm, viewport: vp, theme, part: 'style controls', ...unit });
   for (const m of unit.manifest)
     log(
-      `fidelity manifest ${cell} ${m.name}: ${m.cases.map((c) => `${c.name}@${String(c.phase)}${c.blind ? ' unmeasured (no graded pixel; blind on the gold)' : ` footprint ${String(c.footprint)} px, gold refusal ${c.fired[0] ?? 'none'}`}`).join('; ')}${m.vacuous.length === 0 ? '' : ` — VACUOUS: ${m.vacuous.join('; ')}`}`,
+      `fidelity manifest ${cell} ${m.name}: ${m.cases.map((c) => `${m.staging === null ? '' : `${m.staging} `}${c.name}@${String(c.phase)}${c.blind ? ' unmeasured (no graded pixel; blind on the gold)' : ` footprint ${String(c.footprint)} px, gold refusal ${c.fired[0] ?? 'none'}`}`).join('; ')}${m.vacuous.length === 0 ? '' : ` — VACUOUS: ${m.vacuous.join('; ')}`}`,
     );
   for (const control of unit.controls) {
     const { graded, missed, vacuous, uncorroborated } = gradeControl(control, unit.clean);

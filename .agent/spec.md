@@ -232,6 +232,10 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
 - **The fidelity wiring pin admits the state unit** (`tests/layout-budget-arms.test.ts` K1.11), an approved edit (k3st 4b):
   glref's cell runs its state controls as a third unit, and `--controls-only` names both control units; its original firing
   = `expected '#!/usr/bin/env node …' to match /if \(!flag\('--controls-only'\)\) aw…/` on part 4b's tree.
+- **The plant pins admit part 4b2a's plants** (`tests/layout-budget-plants.test.ts` P2 + P3), an approved edit (k3st 4b2a):
+  P2's geometry plants 13 → 16 (`hl-under` paints, places nothing), P3's families 21 → 29 and `hl-under`'s blind cell; its
+  original firing = `expected [ 'dash-phase', 'dash-length', …(15) ] to have a length of 13 but got 17` and `expected [
+  Array(29) ] to have a length of 21 but got 29` on part 4b2a's tree.
 - **The controller API pin admits `scope`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an approved
   edit (n4, user 12-07): the chat's exclusion read under a turn's own date is the one member n4 declares.
 - **The read-only guard admits `clinical_record_text/3`**, its 32nd KB entry point, an approved edit (n4,
@@ -495,9 +499,15 @@ consultants' tables → `.agent/contracts/gi-orientation.md`.
 - **g4c's pilot and B1–B4 run on the closed-lid Mac, as C2 did; B3 splits** (user, 12-18). On that Mac's virtual display every
   recorded pan leg breached B2's 50 ms stall bound in all three arms, and the records cannot say whether the display causes it
   (scientist-19 D4–D6). The user first ruled a probe of the Mac's own screen in a lid-open session, then dropped every
-  lid-dependent design as too involved: a pan over 50 ms on the closed-lid Mac counts as a renderer failure, whatever its cause.
-  B3 times the first visible response to a selection against its 100 ms bound, and a separate bound times the
-  finished move into the focus view (the user's move ruling stands); a grader unit, appraised before any B3 or B4 run.
+  lid-dependent design as too involved. B3 times the first visible response to a selection against its 100 ms bound, and a
+  separate bound times the finished move into the focus view (the user's move ruling stands); a grader unit, appraised before
+  any B3 or B4 run.
+- **B2's touch delay is reported, never graded** (user, 12-18, replacing the clause of that day that a pan over 50 ms on the
+  closed-lid Mac counts as a renderer failure). Frame gaps and missed frames decide B2. The delay before a gesture's first
+  response and after its last touch (the recognition and final stalls) is reported and never fails a run; nothing then bounds
+  it, because the Mac is the only timing host. Asked once the pilot of record stopped `investigate` on a 91.0 ms final stall
+  while its longest frame gap was 33.3 ms and our renderer's own work took about 0.5 ms an update. Grader unit `b2r`, appraised
+  by a `scientist` before it grades; then the pilot of record runs again.
 
 **MAIN (IMPLEMENT orientation)**, the readings three independent navigators share, and the
 consultant-amended method:
@@ -755,13 +765,12 @@ variant alike.
   reads each piece on those arms; the whole scenes under styles (`kinds-pan`, `strike-*`, C5's `seq-*`, `*-lit-*`)
   and the matched clear (`clearVerdict`, a page per frame) grade on those arms; the other positives `glmsaa` (4× MSAA) and
   `styles2d` (Canvas 2D's CPU raster) grade the isolated roster alone (`raster-prims.ts`, one shared `styled-scene.ts`);
-  k3st part 4a = the tier I controls planted on glref (`k3-plants.mjs`: the gold's plants, the families, the manifest read before any run; `glref-styles.ts` `STYLE_PLANTS`); k3st part 4b1 = the state controls (`k3-scene.mjs` `K3_STATE_CONTROLS`, `stateManifest`, `sceneGold`; `glref-styles.ts` `STATE_PLANTS`; a third unit per cell, `stateCell`); next in k3st: part 4b2 (`hl-under` on the roster, `phase-piece`/`-tile`/`-clip`/`-zoom`, `fold-cut`: `k3st.md` part 4b ruling), then 4c, the forced-2D row on `styles2d` + the native `setLineDash` diagnostic. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
+  k3st part 4a = the tier I controls planted on glref (`k3-plants.mjs`: the gold's plants, the families, the manifest read before any run; `glref-styles.ts` `STYLE_PLANTS`); k3st part 4b1 = the state controls (`k3-scene.mjs` `K3_STATE_CONTROLS`, `stateManifest`, `sceneGold`; `glref-styles.ts` `STATE_PLANTS`; a third unit per cell, `stateCell`); k3st part 4b2a = `hl-under` + `phase-piece`/`-tile`/`-zoom` on the roster (`phase-plants.mjs`; the zoomed staging `ZOOMED`); next: `b2r` (the B2 ruling, so the pilot of record can rerun on the Mac), then k3st part 4b2b (`phase-clip`, `phase-zoom`'s band, `fold-cut`: `k3st.md` part 4b ruling), then 4c, the forced-2D row on `styles2d` + the native `setLineDash` diagnostic. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
   re-review; its build follows part 2's R5 code. Lane (d) passed on the Mac at k3e's bytes (`g4d.md` `## Lane (d) on the Mac`,
   `.agent/contracts/g4d-closure.json`, records `.scratch/g4d/mac-p2/`); `main`'s closure moved with k3st (`app.css`, grader) →
   the lane reruns at k3st's qualification of record. Step 4's pilot of record ran: `stop: investigate — a 91.0 ms freeze`
-  (record + scientist-22's reading: `g4.md` `### Results`); the B2 bound is asked of the user (12-18: keep 50 ms with a
-  same-harness diagnostic of a near-empty scene + the sigma spike | a new delay limit | the delay reported only) — no sigma or
-  grader work before the ruling. THEN: the g4d row's steps 5–7 under that ruling (turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
+  (record + scientist-22's reading: `g4.md` `### Results`); the user ruled B2's touch delay reported, never graded (12-18,
+  `Decisions`) → unit `b2r`, then the pilot of record again. THEN: the g4d row's steps 5–7 (turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
   `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` `8bd6097`, clean), its C0s + the C2 of record consumed by the ruling at
   those bytes. C2 host = the MacBook Air M3 (user 12-17, `Decisions`): clone at `8bd6097` (git bundle), M11 wrapper + probes
   in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/`. Records that stay: `.scratch/g4c/c2m/g8/` (dev C2, T8 + T8b, step6.md), `.scratch/g4c/c2m/mac-logs/chain5/`,
@@ -829,6 +838,11 @@ variant alike.
   pixels + state (red until part 2); the qualification of record on the Mac before production sees it. One re-review round
   of the rewritten contract (consultant-32, scientist-21, each against its own rows) before code. Then `b3s` (B3's split,
   appraised before any B3 or B4 run).
+- [ ] b2r `kernel` B2's touch delay reported (user 12-18, `Decisions`), a grader change in its own unit: `g4.md`'s B2 and the
+  pilot's freeze clause read frame gaps and missed frames alone, the recognition and final stalls `measured`; each B2 control
+  re-derived so a graded predicate still refuses it by B2's name; original firing = the pilot of record's `stop: investigate —
+  a 91.0 ms freeze` (`g4.md` `### Results`); the design appraised by a `scientist` before it grades; then step 4's pilot of
+  record again on the Mac.
 - [ ] g4d `kernel` WebGL geometry layer (user ruling; ruled 12-18, `.agent/contracts/g4d-ruling.md`: gl2 provisional, one
   adapter over a WebGL2 and a Canvas 2D geometry backend), in the ruling's order: (1) S6 step 1 on the Mac, a diagnosis; (2)
   grader unit: the production arm into `arms.mjs` + its unstyled fidelity roster; (3) part 1, unstyled: both backends + the
@@ -837,8 +851,8 @@ variant alike.
   gold + its controls + `layout:check`'s 2D R1–R3, B3/B4's split if R5's move exceeds B3; (6) part 2: R1–R5
   (`g4d-ruling.md` `## Part 2 rows`) on both backends, styled U7, the capacity sentinel; (7) g4c's B1–B4 on the shipped
   styled path.
-  - Steps 4 and 7 run on the closed-lid Mac, as C2 did (user 12-18, `Decisions`): a pan over 50 ms there is a renderer
-    failure, whatever its cause, and reopens the renderer under the g4d ruling (diagnosis first, then sigma).
+  - Steps 4 and 7 run on the closed-lid Mac, as C2 did (user 12-18, `Decisions`): frame gaps and missed frames decide B2
+    there, the touch delay reported (`b2r`); a failure reopens the renderer under the g4d ruling (diagnosis first, then sigma).
 - [x] 984a7bb n3 answer panel: page-wide date control; the exclusion line on every answer; the
   superseded group struck, or unstruck under its own heading when the date precedes it; the
   `Superseded <date> · <citation>` facts line; every new string in `en.ts` + `ja.ts`.

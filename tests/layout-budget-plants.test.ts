@@ -19,7 +19,7 @@ import {
   controlManifest,
   styleControlsAt,
 } from '../tools/layout-budget/k3-plants.mjs';
-import { ROSTER, rosterScenes } from '../tools/layout-budget/k3-roster.mjs';
+import { ROSTER, ZOOMED, rosterScenes } from '../tools/layout-budget/k3-roster.mjs';
 import { paintGroups, styledCache, styledScene } from '../tools/layout-budget/styled-scene.ts';
 import { arcLength, pointAt, styledPrimitives } from '../tools/layout-budget/styles.mjs';
 
@@ -125,11 +125,14 @@ describe('k3st control plants', () => {
         { a: { x: 0, y: 0 }, c: { x: 60 * d, y: 20 * d }, b: { x: 120 * d, y: 0 } },
         { a: { x: 5 * d, y: 9 * d }, c: { x: 90 * d, y: -70 * d }, b: { x: 260 * d, y: 31 * d } },
       ];
-      // hl-width moves the line's width (`styledLineParts`), the colour plants its paint: neither places a piece.
+      // hl-width moves the line's width (`styledLineParts`), the colour plants and hl-under its paint: none places a piece.
       const geometry = STYLE_PLANTS.filter(
-        (p) => p !== 'hl-width' && !(GOLD_PLANTS[p]?.colour !== undefined),
+        (p) =>
+          p !== 'hl-width' &&
+          !(GOLD_PLANTS[p]?.colour !== undefined) &&
+          GOLD_PLANTS[p]?.under !== true,
       );
-      expect(geometry).toHaveLength(13);
+      expect(geometry).toHaveLength(16);
       const bad: string[] = [];
       for (const [i, p] of shapes(d).entries())
         for (const kind of KINDS)
@@ -157,8 +160,10 @@ describe('k3st control plants', () => {
               lit: false,
             };
             for (const plant of geometry) {
-              const ours = styledParts(p, { kind, superseded, dpr: d, h, axis, plant });
-              const planted = (GOLD_PLANTS[plant]?.shaft?.(line as never, d, null as never) ??
+              // phase-zoom's pattern runs at the camera's zoom: the zoomed staging's (`ZOOMED`).
+              const zoom = ZOOMED.zoom;
+              const ours = styledParts(p, { kind, superseded, dpr: d, h, axis, plant, zoom });
+              const planted = (GOLD_PLANTS[plant]?.shaft?.(line as never, d, { zoom } as never) ??
                 prims) as typeof prims;
               const worst = worstMatch(
                 glrefPoints(ours.shaft, ours.strike),
@@ -190,8 +195,8 @@ describe('k3st control plants', () => {
     // the ordinary strike's colour plant binds the canvases whose strike shows a solid pixel (k3st `## Controls`)
     expect(styleControlsAt(1).map((c) => c.name)).not.toContain('strike-colour (ordinary)');
     expect(styleControlsAt(2).map((c) => c.name)).toContain('strike-colour (ordinary)');
-    expect(styleControlsAt(1)).toHaveLength(21);
-    expect(styleControlsAt(3)).toHaveLength(21);
+    expect(styleControlsAt(1)).toHaveLength(29);
+    expect(styleControlsAt(3)).toHaveLength(29);
     // the extra-ink families on dots read no graded gap pixel at DPR 1 on the integer grid
     expect(
       styleControlsAt(1)
@@ -200,7 +205,19 @@ describe('k3st control plants', () => {
     ).toEqual([
       ['solid (dots)', [0]],
       ['dot-extra (gap band)', [0]],
+      ['hl-under (crossing)', [0]],
     ]);
+    // part 4b2: the phase plants' families, each on the zoomed staging
+    expect(
+      styleControlsAt(2)
+        .filter((c) => c.staging !== null)
+        .map((c) => [c.name, c.staging]),
+    ).toEqual(
+      ['phase-piece', 'phase-tile', 'phase-zoom'].flatMap((p) => [
+        [`${p} (dashes)`, 'zoomed'],
+        [`${p} (dots)`, 'zoomed'],
+      ]),
+    );
     expect(styleControlsAt(2).filter((c) => c.blind.length > 0)).toEqual([]);
     expect(styleControlsAt(1).map((c) => c.name)).toContain('dot-extra (per-disk mass)');
     expect(styleControlsAt(2).map((c) => c.name)).not.toContain('dot-extra (per-disk mass)');
@@ -235,6 +252,11 @@ describe('k3st control plants', () => {
       const clean = groups(s, null);
       expect(clean.some((g) => g.nudge === true)).toBe(false);
       expect(shape(groups(s, 'dash-phase'))).toEqual(shape(clean));
+      // hl-under (part 4b2): the highlighted group first, every group's pieces kept
+      const under = groups(s, 'hl-under');
+      expect(under.map((g) => [g.token, g.prims.length])).toEqual(
+        [clean[1], clean[0], ...clean.slice(2)].map((g) => [g?.token, g?.prims.length]),
+      );
       const hl = groups(s, 'hl-colour');
       expect(hl.map((g) => [g.token, g.prims.length, g.nudge === true])).toEqual(
         clean.map((g) => [g.token, g.prims.length, g.token === '--graph-highlight']),
@@ -296,7 +318,7 @@ describe('k3st control plants', () => {
           }),
         };
       };
-      const both = (kind: Kind, superseded: boolean, plant: StylePlant) => {
+      const both = (kind: Kind, superseded: boolean, plant: StylePlant, zoom = 1) => {
         const prims = styledPrimitives(
           { stroke: { kind: 'stroke', a: p.a, b: p.b, h }, head: { kind: 'polygon', p: [] } },
           { kind, superseded, dpr: d, axis },
@@ -311,10 +333,10 @@ describe('k3st control plants', () => {
           spec: { kind, superseded },
           lit: false,
         };
-        const gold = (GOLD_PLANTS[plant]?.shaft?.(line as never, d, null as never) ?? prims).filter(
-          (q) => q !== head,
-        );
-        const ours = styledParts(p, { kind, superseded, dpr: d, h, axis, plant });
+        const gold = (
+          GOLD_PLANTS[plant]?.shaft?.(line as never, d, { zoom } as never) ?? prims
+        ).filter((q) => q !== head);
+        const ours = styledParts(p, { kind, superseded, dpr: d, h, axis, plant, zoom });
         const [g, o] = [read(gold), read([...ours.shaft, ...ours.strike])];
         expect(o, `${plant}: glref against the gold`).toEqual(g);
         return g;
@@ -358,6 +380,28 @@ describe('k3st control plants', () => {
         [52, 60],
         [52, 60],
       ]);
+      // part 4b2: the pattern restarting at P's 13-CSS pieces, at the 64-CSS tile edge, or at 0.8 of its size
+      expect(both('implementation', false, 'phase-piece').runs.slice(0, 5)).toEqual([
+        [0, 6],
+        [10, 13],
+        [13, 19],
+        [23, 26],
+        [26, 32],
+      ]);
+      expect(both('supporting', false, 'phase-piece').disks.slice(0, 6)).toEqual([
+        0, 4, 8, 12, 13, 17,
+      ]);
+      expect(both('implementation', false, 'phase-tile').runs.slice(6, 9)).toEqual([
+        [60, 64],
+        [64, 70],
+        [74, 80],
+      ]);
+      expect(both('implementation', false, 'phase-zoom', 0.8).runs.slice(0, 3)).toEqual([
+        [0, 4.8],
+        [8, 12.8],
+        [16, 20.8],
+      ]);
+      expect(both('supporting', false, 'phase-zoom', 0.8).disks.slice(0, 3)).toEqual([0, 3.2, 6.4]);
     },
   );
 });

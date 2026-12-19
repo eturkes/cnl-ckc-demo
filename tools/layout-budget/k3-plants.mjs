@@ -4,7 +4,8 @@
 // witness never refuses it there, reads VACUOUS. glref builds the same defects apart, from its own arc length
 // (`glref-styles.ts` `STYLE_PLANTS`), so the two constructions meet only in the grade.
 import { beyondClean, latticeCoverage } from './fidelity.mjs';
-import { CELL, cellGold, readCell, rosterScenes } from './k3-roster.mjs';
+import { CELL, ZOOMED, cellGold, readCell, rosterScenes } from './k3-roster.mjs';
+import { phasedShaft, restarts } from './phase-plants.mjs';
 import { arcLength, atLength, pointAt, runPrimitive, tangentAt } from './styles.mjs';
 
 /**
@@ -38,13 +39,13 @@ export const strikeOf = (l) => l.prims.filter((p) => p.kind === 'polygon' && p !
 /**
  * The cell's paint groups in k3st's order (edge, highlight, dots); `shaft` replaces a line's primitives (a geometry
  * plant); `colour` names a colour plant, whose pieces paint 2 codes off — the highlighted group, or each line group's
- * heads or strikes drawn after it.
+ * heads or strikes drawn after it; `under` paints the highlighted group first (`hl-under`).
  *
  * @param {Gold} gold @param {Paint} paint
- * @param {{ shaft?: (l: Line) => readonly Primitive[] | undefined, colour?: 'hl-colour' | 'head-colour' | 'strike-colour' }} [plant]
+ * @param {{ shaft?: (l: Line) => readonly Primitive[] | undefined, colour?: 'hl-colour' | 'head-colour' | 'strike-colour', under?: boolean }} [plant]
  * @returns {Group[]}
  */
-export const groupsOf = (gold, paint, { shaft = () => undefined, colour } = {}) => {
+export const groupsOf = (gold, paint, { shaft = () => undefined, colour, under = false } = {}) => {
   /** @param {Line} l @returns {readonly Primitive[]} */
   const apart = (l) =>
     colour === 'head-colour' ? headOf(l) : colour === 'strike-colour' ? strikeOf(l) : [];
@@ -64,7 +65,8 @@ export const groupsOf = (gold, paint, { shaft = () => undefined, colour } = {}) 
         : []),
     ];
   };
-  return [...line(false), ...line(true), { colour: paint.dot, prims: gold.nodeDisks }];
+  const lines = under ? [...line(true), ...line(false)] : [...line(false), ...line(true)];
+  return [...lines, { colour: paint.dot, prims: gold.nodeDisks }];
 };
 
 /**
@@ -168,6 +170,15 @@ export const strikeFrame = (gold) => {
 const PLANTED_DOT = 13;
 /** @param {Line} l */
 const unstruck = (l) => l.prims.filter((p) => !strikeOf(l).includes(p));
+/**
+ * A patterned line's shaft under a phase plant (`phase-plants.mjs`), its strike and head kept; a recommendation unchanged.
+ *
+ * @param {Line} l @param {number} dpr @param {readonly number[]} starts @param {number} [scale]
+ */
+const phased = (l, dpr, starts, scale = 1) =>
+  l.spec.kind === 'recommendation'
+    ? undefined
+    : [...phasedShaft(l.path, l.spec.kind, l.h, dpr, starts, scale), ...strikeOf(l), ...headOf(l)];
 /** The strike's frame `ds` device px along P past its midpoint (the gold's own arc length). @param {Line} l @param {number} ds */
 const strikeAt = (l, ds) => {
   const total = arcLength(l.path);
@@ -179,7 +190,7 @@ const strikeAt = (l, ds) => {
  * Each tier I plant on the gold's own pieces: a line → its planted primitives (`undefined` = unchanged), or a colour
  * plant. Built from the gold's decomposition (`runs`, `disks`, `bars`), never glref's.
  *
- * @type {Readonly<Record<string, { shaft?: (l: Line, dpr: number, gold: Gold) => readonly Primitive[] | undefined, colour?: 'hl-colour' | 'head-colour' | 'strike-colour' }>>}
+ * @type {Readonly<Record<string, { shaft?: (l: Line, dpr: number, gold: Gold) => readonly Primitive[] | undefined, colour?: 'hl-colour' | 'head-colour' | 'strike-colour', under?: true }>>}
  */
 export const GOLD_PLANTS = Object.freeze({
   'dash-phase': {
@@ -283,6 +294,10 @@ export const GOLD_PLANTS = Object.freeze({
   'hl-colour': { colour: 'hl-colour' },
   'head-colour': { colour: 'head-colour' },
   'strike-colour': { colour: 'strike-colour' },
+  'hl-under': { under: true },
+  'phase-piece': { shaft: (l, dpr) => phased(l, dpr, restarts(l.path, 'phase-piece', { dpr })) },
+  'phase-tile': { shaft: (l, dpr) => phased(l, dpr, restarts(l.path, 'phase-tile', { dpr })) },
+  'phase-zoom': { shaft: (l, dpr, gold) => phased(l, dpr, [0], gold.zoom) },
 });
 
 /**
@@ -291,10 +306,11 @@ export const GOLD_PLANTS = Object.freeze({
  * whose manifest shows its witness live (`head-colour` + `strike-colour`: a resolved solid pixel on the piece). The
  * `blind` declares the cells (DPR, origin) where a family's witness has no graded pixel, which read `unmeasured`
  * (`## Grading`: a case with no graded gap pixel reads unmeasured for extra-ink controls there); the manifest holds each
- * declaration to the gold. The whole-scene and state rows (`hl-under`, `hl-residue`, `hl-show`, `hl-drop`, `kind-*`, `phase-*`, `fold-cut`) and the
- * forced-2D row are graded elsewhere.
+ * declaration to the gold. `staging: 'zoomed'` stages a family's cases at `ZOOMED` (part 4b2: the phase plants). The state
+ * rows (`hl-residue`, `hl-show`, `hl-drop-*`, `kind-*`), the whole-scene style rows (`phase-clip`, `phase-zoom`'s band,
+ * `fold-cut`) and the forced-2D row are graded elsewhere.
  *
- * @type {Readonly<Record<string, readonly { label?: string, cases: readonly string[], expect: RegExp, dprs?: readonly number[], blind?: readonly { dpr: number, phase: number }[] }[]>>}
+ * @type {Readonly<Record<string, readonly { label?: string, cases: readonly string[], expect: RegExp, dprs?: readonly number[], blind?: readonly { dpr: number, phase: number }[], staging?: 'zoomed' }[]>>}
  */
 export const K3_STYLE_CONTROLS = Object.freeze({
   'dash-phase': [
@@ -354,6 +370,42 @@ export const K3_STYLE_CONTROLS = Object.freeze({
     { label: 'ordinary', cases: ['struck-rec'], expect: /^band edge: /u, dprs: [2, 3] },
     { label: 'highlighted', cases: ['hl-struck-cross'], expect: /^band highlight: /u },
   ],
+  // At DPR 1 on the integer grid the vertical line's 1 px covers two half columns, each inside its band: no graded pixel.
+  'hl-under': [
+    {
+      label: 'crossing',
+      cases: ['hl-cross'],
+      expect: /^band highlight: /u,
+      blind: [{ dpr: 1, phase: 0 }],
+    },
+    { label: 'struck crossing', cases: ['hl-struck-cross'], expect: /^band highlight: /u },
+  ],
+  // The dots' witness per plant, each live on every cell of the manifest: the harmonic reads phase-tile's restarts (the
+  // per-disk read misses them at DPR 1, origin +.5); the per-disk read phase-piece's and phase-zoom's (the harmonic reads
+  // phase-zoom's drifting phase near zero, and none at DPR 1 on the integer grid).
+  ...Object.fromEntries(
+    /** @type {const} */ ([
+      ['phase-piece', /^dot l\d+#dot\d+: (mass|centroid) off/u],
+      ['phase-tile', /^harmonic l\d+: phase sign/u],
+      ['phase-zoom', /^dot l\d+#dot\d+: (mass|centroid) off/u],
+    ]).map(([plant, dots]) => [
+      plant,
+      [
+        {
+          label: 'dashes',
+          cases: ['curved-imp'],
+          expect: /^dash l\d+#run\d+ (front|rear) edge off/u,
+          staging: /** @type {const} */ ('zoomed'),
+        },
+        {
+          label: 'dots',
+          cases: ['curved-sup'],
+          expect: dots,
+          staging: /** @type {const} */ ('zoomed'),
+        },
+      ],
+    ]),
+  ),
 });
 
 /** The origins the controls plant at: S3's +.5 device px, then the integer grid — the roster's graded origins. */
@@ -379,6 +431,7 @@ export const styleControlsAt = (dpr, table = K3_STYLE_CONTROLS) =>
         expect: f.expect,
         /** The origins where the witness reads no graded pixel on this canvas: `unmeasured`, never planted. */
         blind: (f.blind ?? []).filter((b) => b.dpr === dpr).map((b) => b.phase),
+        staging: f.staging ?? null,
       })),
   );
 
@@ -397,15 +450,26 @@ export const controlManifest = (
   { table = K3_STYLE_CONTROLS, plants = GOLD_PLANTS, phases = CONTROL_PHASES } = {},
 ) => {
   const { dpr } = canvas;
+  const bound = styleControlsAt(dpr, table);
   /** @type {Map<string, { scene: Scene, cell: Cell }>} */
   const cells = new Map();
-  for (const phase of phases)
-    for (const scene of rosterScenes(canvas, dpr, phase))
-      for (const cell of scene.cells)
-        cells.set(`${cell.case.name}@${String(phase)}`, { scene, cell });
+  for (const staging of new Set(bound.map((c) => c.staging)))
+    for (const phase of phases)
+      for (const scene of rosterScenes(
+        canvas,
+        dpr,
+        phase,
+        undefined,
+        staging === 'zoomed' ? ZOOMED : null,
+      ))
+        for (const cell of scene.cells)
+          cells.set(`${staging === null ? '' : `${staging} `}${cell.case.name}@${String(phase)}`, {
+            scene,
+            cell,
+          });
   /** @type {Map<string, { gold: Gold, image: ReturnType<typeof cpuCapture>, read: ReturnType<typeof readCell> }>} */
   const clean = new Map();
-  /** @param {string} at  `<case>@<phase>` */
+  /** @param {string} at  `[zoomed ]<case>@<phase>` */
   const cleanOf = (at) => {
     const found = cells.get(at);
     if (found === undefined) throw new Error(`manifest: no roster case ${at}`);
@@ -428,15 +492,16 @@ export const controlManifest = (
     }
     return { ...found, ...c };
   };
-  return styleControlsAt(dpr, table).map((control) => {
+  return bound.map((control) => {
     const plant = plants[control.plant];
     if (plant === undefined) throw new Error(`manifest: no gold plant for ${control.plant}`);
     const cases = control.cases.flatMap((name) =>
       phases.map((phase) => {
         const blind = control.blind.includes(phase);
-        const at = `${name}@${String(phase)}`;
+        const at = `${control.staging === null ? '' : `${control.staging} `}${name}@${String(phase)}`;
         const c = cleanOf(at);
         const groups = groupsOf(c.gold, paint, {
+          ...(plant.under === true ? { under: true } : {}),
           ...(plant.shaft === undefined
             ? {}
             : { shaft: (/** @type {Line} */ l) => plant.shaft?.(l, dpr, c.gold) }),
