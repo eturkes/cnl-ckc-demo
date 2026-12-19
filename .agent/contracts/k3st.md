@@ -214,11 +214,25 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     fault-free at the commanded camera; glref, glsheet, glmsaa and styles2d roster captures byte-identical to part 4b1's
     (32/32 each). Panel (Intel HD 530, `:7`, `--controls-only`) at 320 light, rc 0: the style unit's 29 families each
     refused at both origins beyond their clean cases (the 8 new ones among them), the state unit's 8 controls again.
-  - 4b2b (next): `phase-clip` (the pattern restarts where P enters the canvas) reassigned to the band on whole scenes (no
-    tier-I cell is ever clipped), `phase-zoom`'s band on
-    whole scenes with patterned lines (`kinds-pan` draws recommendations alone); `fold-cut` on `fit` at d2, its site
-    re-derived from the asset and refused by name if `line:298` moves, credited only where the site pixel is a resolved
-    `band edge` miss.
+  - 4b2b: `phase-clip` (glref-styles' `SCENE_PLANTS`; the gold's `restarts` given the canvas, device px) and
+    `phase-zoom`'s band run on whole scenes (`k3-scene.mjs` `K3_SCENE_STYLE_CONTROLS`, views `zoom1.6-off` + `seq-pose`,
+    where patterned lines run off the canvas at a zoom off 1; `kinds-pan` draws recommendations alone, `entering` and the
+    focus views sit at zoom 1) in the state unit (`STATE_UNIT_CONTROLS`): `sceneGold` routes each into `expectScene`, which
+    replaces each patterned shaft by `phase-plants.mjs`' `phasedShaft` (strike and head kept); glref's styled cache keys
+    `phase-clip`'s parts on the screen place and the canvas. An entry = a crossing whose point just past it lies inside the
+    canvas and just before it outside, in both constructions: read at the crossing itself, a bend's re-entry across an edge
+    reads outside by rounding (P6's red). Each family is live on the gold at all three canvases on both views (S8, read
+    crop by crop: a phase plant's whole manifest takes 2–9 s a view) and inert without its cause (S10).
+  - 4b2b ruling: `fold-cut` reads `unmeasured` (`k3.mjs` `K3_UNMEASURED`, on every C0 verdict line; `.agent/deferred.md`
+    row `fold-cut has no live witness`). On `fit` at d2 the plant at `line:298` moves 4 of the line's 61 runs and decides
+    no band miss (band unresolved at [131,159] and [130,158]); over every fold run at fit — d2 57 runs, 3 moved, 0 decided,
+    2 unresolved; d3 45/1/0/0; d1 19/6/0/2 — and no roster case folds a run within its own span (`retrace`, `curved-imp`,
+    `struck-curved`: footprint 0 on every canvas at origins 0.5 and 0). Under the `## Controls` rule a control no case can
+    show is reassigned or reads `VACUOUS`; no case shows the clipped fold as a resolved miss, and "resolved" stays as
+    written, so the row leaves the graded set with its reason named on every verdict.
+  - 4b2b development reads (never of record): `sceneGold(…, null, …)` byte-identical to `afb65a8`'s on every view at all
+    three canvases (123/123); glref, glsheet, glmsaa and styles2d roster captures on SwiftShader byte-identical to part
+    4b2a's (32/32 each). Panel (Intel HD 530, `:7`, `--controls-only`) at 320 light: rc 0 in 27.9 min (both units): the style unit's 29 families each refused at both origins beyond their clean cases, the state unit's 10 controls — the 8 state rows, `phase-clip` 2/2 and `phase-zoom` 2/2 on `zoom1.6-off` + `seq-pose` — each refused beyond its clean twin; the gold manifest read `phase-clip` 292 / 26 px and `phase-zoom` 37 / 2,366 px of footprint there.
 
 ## Appraisal rulings
 
@@ -383,12 +397,12 @@ same case; a required witness that cannot fire on its case is a manifest defect,
 | `kind-drawn` | a switched-off kind drawn | band | all |
 | `kind-refit` | `kinds` refits the camera | band + the commanded camera | all |
 | `kind-fan` | fans keep the hidden lines' slots | band | all |
-| `phase-restart` | the pattern restarts at each tessellated piece, tile and clip on a bent many-period path, across a two-zoom pan | edge witness; harmonic | all |
-| `phase-zoom` | the pattern in model px (scales with zoom) | harmonic; band | all |
+| `phase-restart` | the pattern restarts at each tessellated piece, tile and clip on a bent many-period path, across a two-zoom pan | edge witness; harmonic (the clip: band on whole scenes, part 4b2b) | all |
+| `phase-zoom` | the pattern in model px (scales with zoom) | harmonic; band (on whole scenes, part 4b2b) | all |
 | `dot-missing` | one disk omitted mid-train | per-disk mass | all |
 | `dot-extra` | one extra disk displaced half a step mid-train | gap band; per-disk mass | all |
 | `head-colour`, `strike-colour` | +2 codes on the head, the strike alone | band, on cells whose manifest shows a resolved solid pixel on that piece (d1 ordinary dotted shows none on the strike: a highlighted or solid case there) | all |
-| `fold-cut` | a folded run's ink clipped by both of its own sub-run's end planes (the known defect) | band, a localized refusal at the registered site in the plant's direction | d2 |
+| `fold-cut` | a folded run's ink clipped by both of its own sub-run's end planes (the known defect) | `unmeasured` (part 4b2b ruling: no case resolves it) | none |
 
 Before any grading, the manifest binds each control to its case, phase, planted footprint, expected localized refusal and
 observed landed delta; tile, tessellation, clip and switch faults plant apart, so one cannot qualify another. Same-colour
@@ -435,6 +449,11 @@ lands red on the unstyled renderer, by name; `release:check` reads them red unti
   `expected [ 'dash-phase', 'dash-length', …(15) ] to have a length of 13 but got 17` and `expected [ Array(29) ] to have a
   length of 21 but got 29` on part 4b2a's tree. Roster T5 splits one family a case (the assertions kept): a third of the
   table timed out at DPR 3 on that tree (5031–5576 ms, vitest's 5 s default).
+- `tests/layout-budget-arms.test.ts` K1.12 pins the state unit's count line on `STATE_UNIT_CONTROLS` (part 4b2b's whole-scene style
+  rows run in that unit): it fired `expected '#!/usr/bin/env node …' to match /if \(unit\.controls\.length !==
+  Obje…/u` on part 4b2b's harness. `tests/layout-budget-fidelity.test.ts`'s C0 summary case pins `K3_UNMEASURED` at five
+  (`fold-cut` added): it fired `expected '2/4 cases within K3\'s bounds; failin…' to be '2/4 cases within K3\'s bounds;
+  failin…'` on part 4b2b's `k3.mjs`.
 
 ## Red witnesses
 
@@ -474,5 +493,8 @@ blind to its plant: S2, S3, S4, S7 ×30). Part 4b2a's controls (`tests/layout-bu
 families + T7, `tests/layout-budget-arms.test.ts` K1.13) at `dfa1d13` (58 red on stubs: the gold's phase plants planting
 nothing, glref's phase branch off, `groupsOf` + `paintGroups` ignoring `hl-under`, `rosterScenes` ignoring its staging,
 `c6354f0`'s harness: T5 ×47, T7 ×6, P5 ×3, P4, K1.13; P2 green — both constructions plant nothing alike). K1.11's old text fires on this tree's harness (`expected '#!/usr/bin/env node …' to match /if \(!flag\('--controls-only'\)\)
-aw…/`). Controls: each refused on the Mac's qualification of record (`canvas`,
+aw…/`). Part 4b2b's whole-scene style rows (`tests/layout-budget-plants.test.ts` P6 + P7, `tests/layout-budget-state.test.ts`
+S8–S10, K1.12) at `d781c42` (30 red on stubs: `sceneGold` blind to a scene plant, glref's `phase-clip` never restarting,
+`afb65a8`'s harness: K1.12, P6 ×3, P7, S10, S8 ×24; S9 green, the table sitting in the stub: it awaits Stryker at part (6)) and `bb97137` (both
+constructions reading the entry at the crossing itself: P6 ×3 red). Controls: each refused on the Mac's qualification of record (`canvas`,
 `glref`, `glsheet`, `styles2d`, `glmsaa`).

@@ -211,7 +211,7 @@ describe('g4d K1 arm registry', () => {
     );
     expect(harness).toMatch(/part: 'state controls',/u);
     expect(harness).toMatch(
-      /if \(unit\.controls\.length !== Object\.values\(STATE_UNIT_CONTROLS\)\.flat\(\)\.length\) controlFailed = true;/u,
+      /if \(unit\.controls\.length !== Object\.values\(STATE_UNIT_CONTROLS\)\.flat\(\)\.length\)\n {4}controlFailed = true;/u,
     );
     // Each control is graded beside the clean twins and matched records this unit captured.
     expect(harness).toMatch(/const cleans = \[\.\.\.unit\.clean, \.\.\.unit\.matched/u);

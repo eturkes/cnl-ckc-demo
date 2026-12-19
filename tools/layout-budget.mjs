@@ -2717,7 +2717,9 @@ const stateCell = async (vp, theme) => {
   const gold = themeGold(theme);
   const named = subjects(assets);
   const wanted = new Set(
-    Object.values(STATE_UNIT_CONTROLS).flatMap((families) => families.flatMap((f) => f.views ?? [])),
+    Object.values(STATE_UNIT_CONTROLS).flatMap((families) =>
+      families.flatMap((f) => f.views ?? []),
+    ),
   );
   const stateViews = views(named).filter((v) => wanted.has(v.key));
   const roles = matchedViews(named);
@@ -2950,7 +2952,8 @@ const stateCell = async (vp, theme) => {
     if (missed.length > 0 || vacuous.length > 0) controlFailed = true;
   }
   // Every family of every state and whole-scene style plant ran, one control each.
-  if (unit.controls.length !== Object.values(STATE_UNIT_CONTROLS).flat().length) controlFailed = true;
+  if (unit.controls.length !== Object.values(STATE_UNIT_CONTROLS).flat().length)
+    controlFailed = true;
 };
 
 /** @param {Viewport} vp @param {(typeof THEMES)[number]} theme */

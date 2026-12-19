@@ -278,7 +278,7 @@ const phaseStarts = (
         if (
           t > 0 &&
           t < 1 &&
-          within(at(p, t)) &&
+          within(at(p, Math.min(1, t + 1e-9))) &&
           !within(at(p, Math.max(0, t - 1e-9)))
         )
           ts.push(t);

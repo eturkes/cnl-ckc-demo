@@ -223,7 +223,7 @@ export const styledScene = ({
       wide,
       // `phase-tile` and `phase-clip` restart where P crosses the screen's tiles or enters the canvas: their parts follow
       // the screen place, never a pan.
-      plant === 'phase-clip' ? [a, W, H] : plant === 'phase-tile' ? a : null,
+      plant === 'phase-tile' ? a : null,
     ]);
     let entry = cache.lines.get(l.id);
     if (entry?.key !== key) {

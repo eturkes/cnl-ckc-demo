@@ -397,9 +397,7 @@ const mountWith =
       (sheet === null
         ? [...GL_FAULTS, ...STYLE_PLANTS, ...STATE_PLANTS, ...SCENE_PLANTS]
         : SHEET_FAULTS
-      ).find(
-        (f: string) => f === named,
-      ) ?? null;
+      ).find((f: string) => f === named) ?? null;
     if (named !== null && plant === null)
       throw new Error(
         `arm ${sheet === null ? 'glref' : 'glsheet'}: unknown fault ${JSON.stringify(named)}`,

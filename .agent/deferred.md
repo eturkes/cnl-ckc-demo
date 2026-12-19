@@ -331,6 +331,14 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   holds 0 draws from an even spread (integers scaled, or a shared arbitrary in `tests/support/property.ts`), a gate check
   refuses a bare `fc.double` over such a range, and each rewritten property is seen red on a planted defect its old draws
   missed. `pri` med.
+- **`fold-cut` has no live witness** — k3st's `## Controls` plants a folded run's ink clipped by both of its own sub-run's
+  end planes (`.agent/contracts/k3st.md` part 4b2b ruling), and no case grades it: on `fit` at d2 the plant at `line:298`
+  moves 4 of 61 runs and decides no band miss (band unresolved), every fold run at fit decides none on any canvas, and no
+  roster case folds a run within its own span. Until then `K3_UNMEASURED` names it on every C0 verdict line and the
+  styled gold's fold-membership rule stands unwitnessed on the GPU arms. Accept: a roster case whose run folds within its
+  own span away from other ink, the clipped fold read as a decided band miss on the gold's CPU raster at every canvas
+  (`controlManifest` live, never `VACUOUS`); then glref's `fold-cut` plant (a sweep clipped by both end planes) refused
+  beyond its clean case on the panel and `fold-cut` gone from `K3_UNMEASURED`. `pri` med.
 
 ## Index — one line per `high` + `med` row
 
@@ -349,6 +357,7 @@ first sentence; `claims:check` refuses a stale index. The `low` rows are prose o
 | The gate grades each mutant's code anchor but never the test name its check selects | a `tests/mutant-anchors.test.ts` case refuses, by label, a vitest check whose name matches no title its suite can produce (`it`/`test`/`describe` titles with `.each` placeholders `%s`, `$name` read as wildcards, describe + case joined), seen red on a planted renamed title, green over the real table |
 | `presentedDraws` never proves that the presented reporter carries its draw's main frame | `presentedDraws` refuses a draw whose selected reporter does not hold, inside its `Commit` stage (both ends), the flow-linked commit of the draw's own main frame — planted wrong-commit, reused-sequence and missing-commit traces each seen red — while the g4c suite's synthetic reporters and `trace-200-trimmed.json` gain the stage and flow events real traces hold, every assertion unchanged; a census over the kept traces names each newly refused draw |
 | Property tests draw fast-check doubles that cluster at zero | every property whose generator range holds 0 draws from an even spread (integers scaled, or a shared arbitrary in `tests/support/property.ts`), a gate check refuses a bare `fc.double` over such a range, and each rewritten property is seen red on a planted defect its old draws missed |
+| `fold-cut` has no live witness | a roster case whose run folds within its own span away from other ink, the clipped fold read as a decided band miss on the gold's CPU raster at every canvas (`controlManifest` live, never `VACUOUS`); then glref's `fold-cut` plant (a sweep clipped by both end planes) refused beyond its clean case on the panel and `fold-cut` gone from `K3_UNMEASURED` |
 
 ## Accepted-open
 
