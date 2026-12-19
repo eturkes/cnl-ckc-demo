@@ -506,8 +506,10 @@ consultants' tables → `.agent/contracts/gi-orientation.md`.
   closed-lid Mac counts as a renderer failure). Frame gaps and missed frames decide B2. The delay before a gesture's first
   response and after its last touch (the recognition and final stalls) is reported and never fails a run; nothing then bounds
   it, because the Mac is the only timing host. Asked once the pilot of record stopped `investigate` on a 91.0 ms final stall
-  while its longest frame gap was 33.3 ms and our renderer's own work took about 0.5 ms an update. Grader unit `b2r`, appraised
-  by a `scientist` before it grades; then the pilot of record runs again.
+  while its longest frame gap was 33.3 ms and P1's frame callback took a median 3.9 ms (p95 4.6 ms) over its 1,912 owned WebGL
+  zoom draws at 4× CPU. Grader unit `b2r` (`.agent/contracts/b2r.md`, appraised by scientist-24): frozen legs fail by their own
+  count, each B2 control fails by a named clause with a per-leg witness, the first-draw span became a reporting control; then
+  the pilot of record runs again under a plan fixed before its data (`g4.md` `### Results`).
 
 **MAIN (IMPLEMENT orientation)**, the readings three independent navigators share, and the
 consultant-amended method:
@@ -765,12 +767,12 @@ variant alike.
   reads each piece on those arms; the whole scenes under styles (`kinds-pan`, `strike-*`, C5's `seq-*`, `*-lit-*`)
   and the matched clear (`clearVerdict`, a page per frame) grade on those arms; the other positives `glmsaa` (4× MSAA) and
   `styles2d` (Canvas 2D's CPU raster) grade the isolated roster alone (`raster-prims.ts`, one shared `styled-scene.ts`);
-  k3st part 4a = the tier I controls planted on glref (`k3-plants.mjs`: the gold's plants, the families, the manifest read before any run; `glref-styles.ts` `STYLE_PLANTS`); k3st part 4b1 = the state controls (`k3-scene.mjs` `K3_STATE_CONTROLS`, `stateManifest`, `sceneGold`; `glref-styles.ts` `STATE_PLANTS`; a third unit per cell, `stateCell`); k3st part 4b2a = `hl-under` + `phase-piece`/`-tile`/`-zoom` on the roster (`phase-plants.mjs`; the zoomed staging `ZOOMED`); next: `b2r` (the B2 ruling, so the pilot of record can rerun on the Mac), then k3st part 4b2b (`phase-clip`, `phase-zoom`'s band, `fold-cut`: `k3st.md` part 4b ruling), then 4c, the forced-2D row on `styles2d` + the native `setLineDash` diagnostic. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
+  k3st part 4a = the tier I controls planted on glref (`k3-plants.mjs`: the gold's plants, the families, the manifest read before any run; `glref-styles.ts` `STYLE_PLANTS`); k3st part 4b1 = the state controls (`k3-scene.mjs` `K3_STATE_CONTROLS`, `stateManifest`, `sceneGold`; `glref-styles.ts` `STATE_PLANTS`; a third unit per cell, `stateCell`); k3st part 4b2a = `hl-under` + `phase-piece`/`-tile`/`-zoom` on the roster (`phase-plants.mjs`; the zoomed staging `ZOOMED`); next: the pilot of record 2 on the closed-lid Mac (`b2r` landed; its plan fixed in `g4.md` `### Results` before any data: freeze the digests there first, read the `pilot stop rule:` line), then k3st part 4b2b (`phase-clip`, `phase-zoom`'s band, `fold-cut`: `k3st.md` part 4b ruling), then 4c, the forced-2D row on `styles2d` + the native `setLineDash` diagnostic. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
   re-review; its build follows part 2's R5 code. Lane (d) passed on the Mac at k3e's bytes (`g4d.md` `## Lane (d) on the Mac`,
   `.agent/contracts/g4d-closure.json`, records `.scratch/g4d/mac-p2/`); `main`'s closure moved with k3st (`app.css`, grader) →
   the lane reruns at k3st's qualification of record. Step 4's pilot of record ran: `stop: investigate — a 91.0 ms freeze`
   (record + scientist-22's reading: `g4.md` `### Results`); the user ruled B2's touch delay reported, never graded (12-18,
-  `Decisions`) → unit `b2r`, then the pilot of record again. THEN: the g4d row's steps 5–7 (turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
+  `Decisions`) → unit `b2r` (`.agent/contracts/b2r.md`, landed), then the pilot of record 2. THEN: the g4d row's steps 5–7 (turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
   `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` `8bd6097`, clean), its C0s + the C2 of record consumed by the ruling at
   those bytes. C2 host = the MacBook Air M3 (user 12-17, `Decisions`): clone at `8bd6097` (git bundle), M11 wrapper + probes
   in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/`. Records that stay: `.scratch/g4c/c2m/g8/` (dev C2, T8 + T8b, step6.md), `.scratch/g4c/c2m/mac-logs/chain5/`,
@@ -831,7 +833,7 @@ variant alike.
   by the code, `no run listed` once the find window passes — was not observed).
   Fix: a push that would leave the branch where it stands deletes it first. Accept: a `tests/ci-gate.test.ts` case, seen
   red, holding that a rerun of an unchanged commit starts a fresh run.
-- [ ] scf gate defect: `shell:check` fetched the pinned ShellCheck once, so one connect timeout to github.com
+- [x] bf0a891 scf gate defect: `shell:check` fetched the pinned ShellCheck once, so one connect timeout to github.com
   reddened CI (run 50425513350, `UND_ERR_CONNECT_TIMEOUT`, classified flake). Fix: `tools/fetch-retry.mjs` retries a
   network error or a transient status (4 attempts, waits 2/4/8 s), and `fanout.yml` + `ci.yml` cache the binary keyed on
   `tools/shell-check.mjs`. Accept: `tests/fetch-retry.test.ts` F1, F2, F4 seen red (`wip/scf-red` `be0dfec`).

@@ -116,7 +116,8 @@ repo's deltas.
   control-plant, state-plant and phase-plant reds,
   `.agent/contracts/k3st.md` `## Red witnesses`), `wip/cig2-red` `88c9c50` (cig2's reds on the unfixed
   `tools/ci-gate.mjs`, cited by its landing commit), `wip/scf-red` `be0dfec` (scf's reds on a single-fetch stub, cited by
-  its landing commit).
+  its landing commit), `wip/b2r-red` `fbc5b02` + `c2278e7` (b2r's reds on the old-grade stubs, then on rev 2's checks;
+  `.agent/contracts/b2r.md`).
 - MAIN's units landed from branches, each cited by its landing commit: `wip/n1-palette`
   `c774baf`, `wip/n2-replay` `60a74c4`, `wip/n3-mutate-timeout` `2235854`, `wip/n4-artifacts`
   `49b1143`, `wip/n5-inventory` `ee0f5b2`, `wip/n9-comparison` `3cf1d13`, `wip/n11-copy-sweep`

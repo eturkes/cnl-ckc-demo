@@ -54,6 +54,8 @@ declare global {
      * control): never an identical redraw, such as Cytoscape's at touch-down.
      */
     __budgetDrawBusyOnce: number;
+    /** P1 lets this many owned draws pass before the once-only span lands (b2r R3: 1 = the second-draw span). */
+    __budgetDrawBusySkip: number;
     /** Called by P1 at each graph draw, with that draw's `seq`: whether the open leg owns it. */
     __budgetOnDraw?: (seq: number) => boolean;
     /** P1's read of g4i W4's per-run premises (absent without P1). */
@@ -85,6 +87,7 @@ host.style.width = `${params.get('w') ?? '343'}px`;
 host.style.height = `${params.get('h') ?? '440'}px`;
 window.__budgetGen = 0;
 window.__budgetDrawBusyOnce = 0;
+window.__budgetDrawBusySkip = 0;
 
 /**
  * g4d K3c (`?record=labels`, fidelity pages alone): the text calls of the last frame that drew text on
@@ -789,6 +792,7 @@ const control = {
   earlyPaint: 0,
   layoutHold: 0,
   firstLate: 0,
+  secondLate: 0,
   finalLate: 0,
   phantom: 0,
 };
@@ -1406,6 +1410,10 @@ const api = {
     leg = i;
     legStart = camera()?.zoom ?? null;
     if (control.firstLate > 0) window.__budgetDrawBusyOnce = control.firstLate;
+    if (control.secondLate > 0) {
+      window.__budgetDrawBusyOnce = control.secondLate;
+      window.__budgetDrawBusySkip = 1;
+    }
     return camera();
   },
   endLeg: (i: number) => {
@@ -1429,6 +1437,8 @@ const api = {
     owners: [...owners],
     unobserved: [...unobserved],
     revisions: revisions.length,
+    /** Each camera revision's owning leg, by index (b2r R2: a final whose leg's last revision never presented). */
+    revisionLegs: revisions.map((r) => r.leg),
     late: [...lateUpdates],
   }),
   /** Closes the gesture: the late-final control's draw belongs to its last leg until here. */

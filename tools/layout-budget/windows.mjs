@@ -95,10 +95,10 @@ export const gestureWindows = (events, legs, { owners, period, effective = [] })
         firstFrame === undefined || firstMove === undefined
           ? null
           : (firstFrame - firstMove.begin) / 1000,
-      /** Recognized input → the first presented frame (ms), graded against the freeze bound. */
+      /** The first camera-changing input → the first presented frame (ms): reported, never graded (b2r R2). */
       recognition:
         firstFrame === undefined || recognized === null ? null : (firstFrame - recognized) / 1000,
-      /** The final effective input → the window's last frame (ms), graded against the freeze bound. */
+      /** The last camera-changing input → the window's last frame (ms): reported, never graded (b2r R2). */
       final: lastFrame === undefined || settled === null ? null : (lastFrame - settled) / 1000,
       /**
        * A leg whose moves presented fewer than two frames froze: one failure span from its first

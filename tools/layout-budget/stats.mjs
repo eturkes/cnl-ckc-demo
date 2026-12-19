@@ -236,4 +236,15 @@ export const combine = (verdicts) =>
       ? 'pass'
       : 'inconclusive';
 
+/**
+ * Fixed n (D8): a claim short of its planned valid samples cannot pass; it may still fail.
+ *
+ * @param {number} got
+ * @param {number} planned
+ * @param {Verdict} verdict
+ * @returns {Verdict}
+ */
+export const nVerdict = (got, planned, verdict) =>
+  verdict === 'pass' && got < planned ? 'inconclusive' : verdict;
+
 export { verdictOf };
