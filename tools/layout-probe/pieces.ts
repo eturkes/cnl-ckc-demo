@@ -19,10 +19,43 @@ export interface Ink {
  */
 export const dashInk = (
   length: number,
-  _dash: readonly number[],
-  _offset: number,
+  dash: readonly number[],
+  offset: number,
   cap: CanvasLineCap,
-): Ink[] => (length > 0 ? [{ from: 0, to: length, cap }] : []);
+): Ink[] => {
+  const keep = (ink: Ink[]) => ink.filter((i) => i.to > i.from || cap !== 'butt');
+  const total = dash.reduce((sum, d) => sum + d, 0);
+  if (dash.length === 0 || !(total > 0)) return keep([{ from: 0, to: length, cap }]);
+  let o = offset % total;
+  if (o < 0) o += total;
+  const ink: Ink[] = [];
+  let p = 0 - o;
+  for (let i = 0; p <= length; i++) {
+    const seg = dash[i % dash.length] ?? 0;
+    if (i % 2 === 0) {
+      if (seg === 0) {
+        if (p >= 0) ink.push({ from: p, to: p, cap });
+      } else {
+        const from = Math.max(p, 0);
+        const to = Math.min(p + seg, length);
+        if (to > from) ink.push({ from, to, cap });
+      }
+    }
+    p += seg;
+  }
+  return keep(ink);
+};
 
 /** A filled subpath's polygon read as a disk: every vertex within [r, r / cos(π / n)] of the centroid. */
-export const ringDisk = (_vertices: readonly Point[]): { c: Point; r: number } | null => null;
+export const ringDisk = (vertices: readonly Point[]): { c: Point; r: number } | null => {
+  const n = vertices.length;
+  if (n < 8) return null;
+  const c = {
+    x: vertices.reduce((s, v) => s + v.x, 0) / n,
+    y: vertices.reduce((s, v) => s + v.y, 0) / n,
+  };
+  const d = vertices.map((v) => Math.hypot(v.x - c.x, v.y - c.y));
+  const r = Math.min(...d);
+  if (!(r > 0) || Math.max(...d) > r / Math.cos(Math.PI / n) + 1e-9) return null;
+  return { c, r };
+};

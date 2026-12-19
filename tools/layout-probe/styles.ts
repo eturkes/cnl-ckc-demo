@@ -261,6 +261,172 @@ export const gradeStyles = (input: {
   firstDot: number;
   req: Req;
 }): { explained: Set<unknown>; matched: Map<Bundle, LineIn> } => {
-  void input;
-  return { explained: new Set<unknown>(), matched: new Map<Bundle, LineIn>() };
+  const { classified, lines, lit, screen, colours, req } = input;
+  const pool = classified.pool;
+  /** Every clause a path breaks against a line (pattern Y1, strike Y2, look Y3); none = it paints that line. */
+  const fault = (b: Bundle, l: LineIn): { faults: Fault[]; needs: number[][] } => {
+    const isLit = lit.has(l.id);
+    const w = isLit ? HIGHLIGHT_WIDTH : LINE_WIDTH;
+    const here = pool.flatMap((item, k) => {
+      const ink = item.inks.get(b.cand.key);
+      return ink ? [{ k, ink }] : [];
+    });
+    const pattern = patternFault(
+      b,
+      l.kind ?? 'recommendation',
+      w,
+      screen,
+      here.map((x) => x.ink),
+    );
+    const faults: Fault[] = [];
+    if (pattern.why) faults.push({ rule: 'Y1', why: pattern.why });
+    const strike = strikeFault(b, l.superseded ?? false, w);
+    if (strike) faults.push({ rule: 'Y2', why: strike });
+    const look = lookFault(b, isLit, colours);
+    if (look) faults.push({ rule: 'Y3', why: look });
+    return { faults, needs: pattern.needs.map((opts) => opts.map((j) => here[j]?.k ?? -1)) };
+  };
+  // One to one per direction: a path takes a line whose kind, strike and look it paints (augmenting paths).
+  const byDirection = new Map<string, { bundles: Bundle[]; lines: LineIn[] }>();
+  const slot = (s: string, t: string) => {
+    const k = `${s}\0${t}`;
+    let d = byDirection.get(k);
+    if (!d) byDirection.set(k, (d = { bundles: [], lines: [] }));
+    return d;
+  };
+  for (const l of lines) slot(l.source, l.target).lines.push(l);
+  for (const b of classified.bundles.values()) slot(b.cand.source, b.cand.target).bundles.push(b);
+  const matched = new Map<Bundle, LineIn>();
+  const needs: { opts: number[]; line: LineIn }[] = [];
+  for (const { bundles, lines: ls } of byDirection.values()) {
+    if (!bundles.length || !ls.length) continue;
+    const faults = bundles.map((b) => ls.map((l) => fault(b, l)));
+    const owner = new Map<number, number>();
+    const tryAssign = (i: number, seen: Set<number>): boolean => {
+      for (const [j] of ls.entries()) {
+        if (seen.has(j) || (faults[i]?.[j]?.faults.length ?? 1) > 0) continue;
+        seen.add(j);
+        const prior = owner.get(j);
+        if (prior === undefined || tryAssign(prior, seen)) {
+          owner.set(j, i);
+          return true;
+        }
+      }
+      return false;
+    };
+    for (const [i] of bundles.entries()) tryAssign(i, new Set());
+    for (const [j, i] of owner) {
+      const b = bundles[i] as Bundle;
+      const l = ls[j] as LineIn;
+      matched.set(b, l);
+      for (const opts of faults[i]?.[j]?.needs ?? []) needs.push({ opts, line: l });
+    }
+    const taken = new Set(owner.values());
+    for (const [i, b] of bundles.entries()) {
+      if (taken.has(i)) continue;
+      // The nearest free line: the fewest broken clauses, each reported under its own row.
+      const row = faults[i] ?? [];
+      const free = [...ls.keys()].filter((j) => !owner.has(j));
+      const best = free.sort(
+        (u, v) =>
+          (row[u]?.faults.length ?? 9) - (row[v]?.faults.length ?? 9) ||
+          RANK[row[v]?.faults[0]?.rule ?? 'Y1'] - RANK[row[u]?.faults[0]?.rule ?? 'Y1'],
+      )[0];
+      const l = best === undefined ? undefined : ls[best];
+      const found = best === undefined ? undefined : row[best];
+      if (l && found?.faults.length)
+        for (const f of found.faults)
+          req(
+            false,
+            f.rule,
+            `${l.id} ${l.kind ?? 'recommendation'}${l.superseded ? ' superseded' : ''}${lit.has(l.id) ? ' lit' : ''} (${b.cand.source} → ${b.cand.target}): ${f.why}`,
+          );
+      else
+        req(
+          false,
+          'Y1',
+          `${b.cand.source} → ${b.cand.target}: a drawn path beyond the lines of its direction`,
+        );
+    }
+  }
+  // Each shared piece serves one need (augmenting paths): a need left unserved lacks its piece.
+  const owner = new Map<number, number>();
+  const serve = (n: number, seen: Set<number>): boolean => {
+    for (const k of needs[n]?.opts ?? []) {
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const prior = owner.get(k);
+      if (prior === undefined || serve(prior, seen)) {
+        owner.set(k, n);
+        return true;
+      }
+    }
+    return false;
+  };
+  for (const [n, { line }] of needs.entries())
+    if (!serve(n, new Set()))
+      req(
+        false,
+        'Y1',
+        `${line.id}: a piece of a stretch it shares with a collinear line is drawn once for both`,
+      );
+  const spare = pool.findIndex((_, k) => !owner.has(k));
+  if (spare >= 0)
+    req(
+      false,
+      'Y1',
+      `ink on several collinear lines' common stretch belongs to no line's pattern (${[...(pool[spare]?.inks.keys() ?? [])].map((k) => k.replaceAll('\0', ' ')).join(' | ')})`,
+    );
+  // Y3 order: every unlit line, then every lit one, then the concept dots.
+  const orders = (b: Bundle) => [...b.ink, ...b.bars, ...b.heads].map((p) => p.order);
+  let lastUnlit = -Infinity;
+  let firstLit = Infinity;
+  let lastLine = -Infinity;
+  for (const [b, l] of matched) {
+    const o = orders(b);
+    if (lit.has(l.id)) firstLit = Math.min(firstLit, ...o);
+    else lastUnlit = Math.max(lastUnlit, ...o);
+    lastLine = Math.max(lastLine, ...o);
+  }
+  req(lastUnlit < firstLit, 'Y3', 'a lit line draws before an unlit one');
+  req(lastLine < input.firstDot, 'Y3', 'a line draws after the concept dots');
+  // Y1 halo: a label halo strokes solid whatever the lines left in the dash state.
+  for (const t of input.texts)
+    if (t.state.dash.some((d) => d > 0))
+      req(
+        false,
+        'Y1',
+        `halo ${JSON.stringify(t.args[0])} stroked under dash [${t.state.dash.join(', ')}]`,
+      );
+  // Y4: ink on a centreline only the unfiltered fan holds = a hidden kind drawn, or the fan not re-spread.
+  const explained = new Set<unknown>();
+  if (input.hidden.length && classified.stray.length) {
+    const full = candidatesOf([...lines, ...input.hidden], input.points, input.rimOf);
+    const strays = classified.stray;
+    const again = classify(
+      {
+        subs: strays.filter((s) => 'state' in s.piece).map((s) => s.piece as Sub),
+        polys: strays.filter((s) => 'v' in s.piece).map((s) => s.piece as Poly),
+        disks: strays
+          .filter((s) => !('state' in s.piece) && !('v' in s.piece))
+          .map((s) => s.piece as Disk),
+      },
+      full,
+    );
+    const hiddenDirections = new Set(input.hidden.map((l) => `${l.source}\0${l.target}`));
+    const back = new Map(strays.map((s) => [s.piece, s]));
+    for (const b of again.bundles.values()) {
+      const name = pairKey(b.cand.source, b.cand.target).replace('\0', '/');
+      req(
+        false,
+        'Y4',
+        hiddenDirections.has(`${b.cand.source}\0${b.cand.target}`)
+          ? `${name}: ink on the unfiltered fan's slot ${fmt(b.cand.o)} (a switched-off kind drawn, or its slot kept)`
+          : `${name}: ink on the unfiltered fan's slot ${fmt(b.cand.o)} (the fan not re-spread over the drawn lines)`,
+      );
+    }
+    const left = new Set<unknown>([...again.stray.map((s) => s.piece)]);
+    for (const s of strays) if (!left.has(s.piece) && back.has(s.piece)) explained.add(s.piece);
+  }
+  return { explained, matched };
 };

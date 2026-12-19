@@ -269,23 +269,14 @@ const blossom = (p: Path & { c: Point }, t0: number, t1: number): Point => ({
  * itself only with P's control (every path of one direction shares both ends; at a contact zoom a fan's paths are
  * retraces along one ray); a shorter one must hold P's points and, curved, P's blossom.
  */
-/** A subpath that IS P: its two ends (either way round) and its control P's. */
-export const wholeOn = (p: Path, s: Path): { t0: number; t1: number } | null => {
+export const subOn = (p: Path, s: Path): { t0: number; t1: number } | null => {
   const forward = dist(s.a, p.a) <= ON_TOL && dist(s.b, p.b) <= ON_TOL;
   const backward = dist(s.a, p.b) <= ON_TOL && dist(s.b, p.a) <= ON_TOL;
-  const same = p.c === null ? s.c === null : s.c !== null && dist(s.c, p.c) <= ON_TOL;
-  if (!same || !(forward || backward)) return null;
-  return forward ? { t0: 0, t1: 1 } : { t0: 1, t1: 0 };
-};
-
-export const subOn = (p: Path, s: Path): { t0: number; t1: number } | null => {
-  const whole = wholeOn(p, s);
-  if (whole) return whole;
-  // A span of P's two ends with another control is another path of this direction; at a contact zoom P is a point.
-  const spans =
-    (dist(s.a, p.a) <= ON_TOL && dist(s.b, p.b) <= ON_TOL) ||
-    (dist(s.a, p.b) <= ON_TOL && dist(s.b, p.a) <= ON_TOL);
-  if (spans && dist(p.a, p.b) <= ON_TOL) return null;
+  if (forward || backward) {
+    const same = p.c === null ? s.c === null : s.c !== null && dist(s.c, p.c) <= ON_TOL;
+    if (same) return forward ? { t0: 0, t1: 1 } : { t0: 1, t1: 0 };
+    if (dist(p.a, p.b) <= ON_TOL) return null;
+  }
   const t0 = onPath(p, s.a);
   const t1 = onPath(p, s.b);
   if (t0 === null || t1 === null) return null;
@@ -317,11 +308,7 @@ const sameSet = (u: readonly Point[], v: readonly Point[], tol: number) =>
 export const classify = (
   input: { subs: readonly Sub[]; polys: readonly Poly[]; disks: readonly Disk[] },
   cands: readonly Candidate[],
-  /**
-   * Read arc lengths and admit pieces (the style rows). Without it the frame reads as R3 + R6 read an unstyled one: a
-   * path is one whole stroke of its centreline, and a fragment, a bar or a line disk is a stray (g4d part 2 amends R6
-   * for the pieces a styled product draws).
-   */
+  /** Read arc lengths (the style rows); without it each piece keeps its look alone, as R3 + R6 read it. */
   measure = true,
 ): Classified => {
   let index: ((q: Point) => Candidate[]) | undefined;
@@ -412,7 +399,7 @@ export const classify = (
   };
   for (const s of input.subs) {
     const ons = along(s.p.a, s.p.b).flatMap((c) => {
-      const on = measure ? subOn(c.p, s.p) : wholeOn(c.p, s.p);
+      const on = subOn(c.p, s.p);
       if (!on) return [];
       if (!measure)
         return [
@@ -464,7 +451,7 @@ export const classify = (
       continue;
     }
     const straight = s.p.c === null ? dist(s.p.a, s.p.b) : NaN;
-    if (measure && straight >= 6 && straight <= 10) {
+    if (straight >= 6 && straight <= 10) {
       const centre = { x: (s.p.a.x + s.p.b.x) / 2, y: (s.p.a.y + s.p.b.y) / 2 };
       const c = strikeOwner(
         centre,
@@ -498,7 +485,7 @@ export const classify = (
       continue;
     }
     // A strike bar fills as one quad or as two triangles: a 3- or 4-corner fill near P's middle, graded by Y2.
-    if (measure && (poly.v.length === 3 || poly.v.length === 4)) {
+    if (poly.v.length === 3 || poly.v.length === 4) {
       const centre = {
         x: poly.v.reduce((s, v) => s + v.x, 0) / poly.v.length,
         y: poly.v.reduce((s, v) => s + v.y, 0) / poly.v.length,
@@ -523,7 +510,7 @@ export const classify = (
       stray.push({ what: 'arrowhead off R6', at: tip, order: poly.order, piece: poly });
       continue;
     }
-    const ring = measure ? ringDisk(poly.v) : null;
+    const ring = ringDisk(poly.v);
     if (ring && ring.r < LINE_DISK_MAX) {
       placeDisk({ c: ring.c, r: ring.r, colour: poly.colour, order: poly.order });
       continue;

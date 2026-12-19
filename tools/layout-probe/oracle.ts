@@ -268,8 +268,7 @@ export const grade = (input: {
         const p = transform(arc.state, { x: Number(arc.args[0]), y: Number(arc.args[1]) }, dpr);
         const r = (Number(arc.args[2]) * Math.hypot(m[0] ?? 0, m[1] ?? 0)) / dpr;
         const whole = Math.abs(Number(arc.args[4]) - Number(arc.args[3])) >= 2 * Math.PI - TOL;
-        // A line disk is a style (Y1's dots): the unstyled reading files every arc as a concept's dot (R3).
-        if (input.styles && r < LINE_DISK_MAX) {
+        if (r < LINE_DISK_MAX) {
           req(whole, 'R6', `line disk at ${JSON.stringify(p)} is not a whole circle`);
           disks.push({ c: p, r, colour: call.state.fill, order });
           continue;
