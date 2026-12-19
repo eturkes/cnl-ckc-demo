@@ -350,6 +350,26 @@ describe('g4i P1 layer gate', () => {
     expect([third >= 3 && third < 1000, fourth >= 2 && fourth < 1000]).toEqual([true, true]);
   });
 
+  it('L9b past one skipped owned draw, the once-only span lands on the second owned draw (b2r R3)', () => {
+    type Spans = Probe & {
+      __budgetDrawBusyOnce: number;
+      __budgetDrawBusySkip: number;
+      __budgetOnDraw?: (seq: number) => boolean;
+      __budgetBusyApplied: [number, number, boolean][];
+    };
+    const p = probe() as Spans;
+    p.__budgetOnDraw = (seq) => seq !== 2;
+    p.__budgetDrawBusyOnce = 3;
+    p.__budgetDrawBusySkip = 1;
+    const { labels } = mount(['labels']);
+    frame(() => labels?.['clearRect']?.()); // seq 1: owned draw 1 → skipped
+    frame(() => labels?.['clearRect']?.()); // seq 2: not owned → nothing
+    frame(() => labels?.['clearRect']?.()); // seq 3: owned draw 2 → the span
+    frame(() => labels?.['clearRect']?.()); // seq 4: owned draw 3 → nothing
+    expect([p.__budgetDrawBusyOnce, p.__budgetDrawBusySkip]).toEqual([0, 0]);
+    expect(p.__budgetBusyApplied.map(([seq, , once]) => [seq, once])).toEqual([[3, true]]);
+    expect(p.__budgetBusyApplied[0]?.[1] ?? 0).toBeGreaterThanOrEqual(3);
+  });
   it('L7 over any callback sequence, a graph draw = both layers in one callback', () => {
     const pick = fc.subarray(['geometry', 'labels', 'tick', 'stray'] as const);
     holds(
