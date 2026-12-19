@@ -27,7 +27,7 @@ let browser;
 let server;
 let phase = 'startup';
 let timedOut = false;
-const PREDICATES = new Set(['R1', 'R2', 'R3', 'R3PX', 'R4', 'R5', 'R6']);
+const PREDICATES = new Set(['R1', 'R2', 'R3', 'R3PX', 'R4', 'R5', 'R6', 'Y1', 'Y2', 'Y3', 'Y4']);
 const cleanup = async () => {
   const b = browser;
   const s = server;
@@ -66,13 +66,21 @@ const collect = (result, at) => {
 const args = process.argv.slice(2);
 let failFast = false;
 let shotArgument;
+/** @type {'geometry' | 'styles' | undefined} */
+let leg;
 const usage = () => {
-  console.error('usage: node tools/layout-check.mjs [--shots <dir>] [--fail-fast]');
+  console.error(
+    'usage: node tools/layout-check.mjs [--shots <dir>] [--fail-fast] [--leg geometry|styles]',
+  );
   process.exit(2);
 };
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--fail-fast' && !failFast) failFast = true;
-  else if (args[i] === '--shots' && shotArgument === undefined) {
+  else if (args[i] === '--leg' && leg === undefined) {
+    const value = args[++i];
+    if (value !== 'geometry' && value !== 'styles') usage();
+    leg = /** @type {'geometry' | 'styles'} */ (value);
+  } else if (args[i] === '--shots' && shotArgument === undefined) {
     const path = args[++i];
     if (path === undefined || path.startsWith('--')) usage();
     shotArgument = path;
@@ -139,6 +147,208 @@ const control = async () => {
 };
 /** @type {Record<string, number>} */
 const totals = {};
+/**
+ * k3st Y leg controls (`.agent/contracts/k3st.md` `## layout:check`): the restyled positive (`restyle.ts`) in both forms
+ * must read clean on every canvas; each plant, run on the first canvas (`2d-clip`, refused by pixels alone, on all
+ * three), must be refused by its predicate — else exit 3, before the product's reading counts.
+ * @type {readonly (readonly [string, 'native' | 'explicit', string])[]}
+ */
+const STYLE_CONTROLS = [
+  ['2d-offset', 'native', 'Y1'],
+  ['2d-rec-dash', 'native', 'Y1'],
+  ['2d-cap-round', 'native', 'Y1'],
+  ['2d-cap-butt', 'native', 'Y1'],
+  ['2d-reverse', 'native', 'Y1'],
+  ['2d-clip', 'native', 'Y1'],
+  ['halo-dash', 'native', 'Y1'],
+  ['2d-strike-dash', 'native', 'Y2'],
+  ['dash-phase', 'explicit', 'Y1'],
+  ['dash-length', 'explicit', 'Y1'],
+  ['dots-dashed', 'explicit', 'Y1'],
+  ['kind-swap', 'explicit', 'Y1'],
+  ['solid', 'explicit', 'Y1'],
+  ['dot-missing', 'explicit', 'Y1'],
+  ['dot-extra', 'explicit', 'Y1'],
+  ['strike-none', 'explicit', 'Y2'],
+  ['strike-shift', 'explicit', 'Y2'],
+  ['strike-angle', 'explicit', 'Y2'],
+  ['strike-all', 'explicit', 'Y2'],
+  ['hl-width', 'explicit', 'Y3'],
+  ['hl-under', 'explicit', 'Y3'],
+  ['hl-residue', 'native', 'Y3'],
+  ['hl-show', 'native', 'Y3'],
+  ['hl-drop-pan', 'native', 'Y3'],
+  ['hl-drop-kinds', 'native', 'Y3'],
+  ['kind-drawn', 'native', 'Y4'],
+  ['kind-refit', 'native', 'Y4'],
+  ['kind-fan', 'native', 'Y4'],
+];
+/** Plants a pixel reading alone refuses: run on every canvas. */
+const PIXEL_PLANTS = new Set(['2d-clip']);
+const KINDS = ['recommendation', 'implementation', 'supporting'];
+/**
+ * One Y-leg sequence on its own page: the views, the highlight's set, clear, show and refusal at a fixed pose, then
+ * kinds, zoom, a pointer pan and show at a non-fit full pose.
+ * @param {string} url @param {{ width: number, height: number, dpr: number }} viewport
+ * @param {'product' | 'native' | 'explicit'} form @param {string | null} plant
+ * @returns {Promise<import('./layout-probe/probe.js').Result>}
+ */
+const styleRun = async (url, viewport, form, plant) => {
+  if (!browser) throw new Error('no browser');
+  const page = await browser.newPage({
+    viewport: { width: viewport.width, height: viewport.height },
+    deviceScaleFactor: viewport.dpr,
+  });
+  /** @type {string[]} */
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  try {
+    await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
+    await page.waitForFunction('window.layoutProbe !== undefined');
+    await run(page, '(input) => window.layoutProbe.boot(input)', {
+      ...payload,
+      failFast: false,
+      canvas: viewport,
+      form,
+      plant,
+    });
+    const plan = /** @type {{ views: string[], strike: string, lit: string[] }} */ (
+      await run(page, 'window.layoutProbe.styleViews()')
+    );
+    for (const key of plan.views) await run(page, '(k) => window.layoutProbe.styleShow(k)', key);
+    await run(page, '(k) => window.layoutProbe.styleShow(k)', plan.strike);
+    await run(page, 'window.layoutProbe.styleMark()');
+    await run(page, '(a) => window.layoutProbe.styleHighlight(a, "lit")', plan.lit);
+    await run(page, '(k) => window.layoutProbe.styleShow(k)', plan.strike);
+    await run(page, '(a) => window.layoutProbe.styleHighlight(a, "again")', plan.lit);
+    await run(page, 'window.layoutProbe.styleHighlight(null, "cleared")');
+    await run(page, 'window.layoutProbe.styleCleared()');
+    await run(
+      page,
+      'window.layoutProbe.styleRefused("highlight", ["no-such-line"], "no-such-line")',
+    );
+    const lit = /** @type {string[]} */ (await run(page, 'window.layoutProbe.stylePose()'));
+    await run(page, '(a) => window.layoutProbe.styleHighlight(a, "full")', lit);
+    await run(page, 'window.layoutProbe.styleKinds(["recommendation"], "rec")');
+    await run(page, 'window.layoutProbe.styleRefused("kinds", ["no-such-kind"], "no-such-kind")');
+    await run(page, '(k) => window.layoutProbe.styleKinds(k, "all")', KINDS);
+    await run(page, 'window.layoutProbe.styleZoom(1.5)');
+    await page.mouse.move(viewport.width * 0.5, viewport.height * 0.5);
+    await page.mouse.down();
+    await page.mouse.move(viewport.width * 0.5 + 30, viewport.height * 0.5 + 20, { steps: 6 });
+    await page.mouse.up();
+    await run(page, 'window.layoutProbe.paint()');
+    await run(page, 'window.layoutProbe.styleRead("style/pan")');
+    await run(page, 'window.layoutProbe.styleKinds(["recommendation"], "rec-again")');
+    await run(page, 'window.layoutProbe.styleFull()');
+    await run(page, '(k) => window.layoutProbe.styleShow(k)', plan.views[0]);
+    await run(page, '(k) => window.layoutProbe.styleKinds(k, "restore")', KINDS);
+    const result = await resultOf(page);
+    for (const e of errors) (result.errors['PAGE'] ??= []).push(e);
+    return result;
+  } finally {
+    await page.close();
+  }
+};
+/** @param {string} url */
+const styleLeg = async (url) => {
+  /** @param {import('./layout-probe/probe.js').Result} r */
+  const named = (r) =>
+    Object.keys(r.errors).filter((k) => k !== 'PAGE' || (r.errors[k]?.length ?? 0) > 0);
+  for (const viewport of CANVASES) {
+    const at = `${String(viewport.width)}x${String(viewport.height)}@${String(viewport.dpr)}`;
+    let fired = 0;
+    for (const form of /** @type {const} */ (['native', 'explicit'])) {
+      phase = `${at}/styles/clean-${form}`;
+      const r = await styleRun(url, viewport, form, null);
+      const rules = named(r);
+      if (rules.length)
+        throw new Error(
+          `control: the restyled positive (${form}) read ${rules.join(', ')} at ${at}: ${JSON.stringify(r.errors).slice(0, 1500)}`,
+        );
+      fired++;
+    }
+    // Three pages at a time: each plant's sequence runs on its own page and renderer.
+    const plants = STYLE_CONTROLS.filter(
+      ([plant]) => viewport === CANVASES[0] || PIXEL_PLANTS.has(plant),
+    );
+    phase = `${at}/styles/plants`;
+    for (let i = 0; i < plants.length; i += 3)
+      await Promise.all(
+        plants.slice(i, i + 3).map(async ([plant, form, rule]) => {
+          const r = await styleRun(url, viewport, form, plant);
+          if (!r.errors[rule]?.length)
+            throw new Error(
+              `control: plant ${plant} (${form}) not refused by ${rule} at ${at}: read ${JSON.stringify(r.errors).slice(0, 800)}`,
+            );
+          fired++;
+        }),
+      );
+    // The controls due here: both clean forms, every plant on the first canvas, the pixel plants on each.
+    const due = 2 + (viewport === CANVASES[0] ? STYLE_CONTROLS.length : PIXEL_PLANTS.size);
+    if (fired !== due || plants.length + 2 !== due)
+      throw new Error(`control: ${String(fired)} style controls ran at ${at}, ${String(due)} due`);
+    totals['styleControls'] = (totals['styleControls'] ?? 0) + fired;
+    phase = `${at}/styles/product`;
+    const product = await styleRun(url, viewport, 'product', null);
+    collect(product, `${at}/styles`);
+    totals['styleFrames'] = (totals['styleFrames'] ?? 0) + (product.counts['styleFrames'] ?? 0);
+    console.log(
+      `layout-check: ${at}: styles ${named(product).join(', ') || 'hold'}; ${String(fired)} style controls (2 clean forms, ${String(plants.length)} plants refused by their rows)`,
+    );
+  }
+};
+/** R3PX: an independent second mount, sentinel label/block ink absent from every other element. @param {string} url */
+const sentinelLeg = async (url) => {
+  if (!browser) throw new Error('no browser');
+  phase = 'R3PX/open';
+  const page = await browser.newPage({
+    viewport: { width: 1152, height: 660 },
+    deviceScaleFactor: 1,
+  });
+  await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
+  await page.waitForFunction('window.layoutProbe !== undefined');
+  await run(page, '(input) => window.layoutProbe.boot(input)', {
+    ...payload,
+    sentinel: true,
+    canvas: { width: 1152, height: 660, dpr: 1 },
+  });
+  const cases = /** @type {{ labels: string[], boundaries: { id: string, reveal: number }[] }} */ (
+    await run(page, 'window.layoutProbe.pixelCases()')
+  );
+  /** @param {string} id @param {number} z @param {boolean} block @param {boolean} expected */
+  const pixel = async (id, z, block, expected) => {
+    phase = `R3PX/${id}/${String(z)}`;
+    await run(page, '(a) => window.layoutProbe.pixelPrepare(a.id, a.z, a.block)', { id, z, block });
+    const row = /** @type {{ inside: number, outside: number, layers: number }} */ (
+      await run(page, '(a) => window.layoutProbe.pixelRead(a.id, a.block)', { id, block })
+    );
+    require_(
+      row.layers > 0 && (expected ? row.inside > 0 : row.inside === 0) && row.outside === 0,
+      'R3PX',
+      `${id}@${String(z)} expected=${String(expected)} sentinel ink inside=${String(row.inside)} outside=${String(row.outside)} layers=${String(row.layers)}`,
+    );
+    totals['pixelReads'] = (totals['pixelReads'] ?? 0) + 1;
+  };
+  for (const id of cases.labels) await pixel(id, 1, false, true);
+  await run(page, 'window.layoutProbe.pixelMode("block")');
+  await pixel('opioid-therapy', 1, true, true);
+  await run(page, 'window.layoutProbe.pixelMode("label")');
+  for (const { id, reveal } of cases.boundaries) {
+    await pixel(id, reveal - 1e-9 * reveal, false, false);
+    await pixel(id, reveal, false, true);
+  }
+  collect(await resultOf(page), 'sentinel');
+  await run(page, 'window.layoutProbe.reset()');
+  await page.close();
+  require_(totals['pixelReads'] === 13, 'R3PX', 'pixel inventory did not run all 13 readings');
+  require_(
+    shots === undefined || totals['shots'] === 6,
+    'R4',
+    'screenshot inventory did not produce six states',
+  );
+};
+
 try {
   phase = 'geometry-regressions';
   assertGeometryRegressions();
@@ -170,7 +380,7 @@ try {
     await run(page, 'new Promise(() => undefined)');
     throw new Error('timeout control returned');
   }
-  for (const viewport of CANVASES) {
+  for (const viewport of leg === 'styles' ? [] : CANVASES) {
     const at = `${String(viewport.width)}x${String(viewport.height)}@${String(viewport.dpr)}`;
     phase = `${at}/open`;
     const page = await browser.newPage({
@@ -287,53 +497,8 @@ try {
       `layout-check: ${at}: ${String(result.counts['shownSets'] ?? 0)} shown sets; ${String(result.counts['focusViews'] ?? 0)} focus views; ${viable ? 'exhausted' : 'early rejection'}`,
     );
   }
-  // Independent second mount: sentinel label/block ink is absent from every other element.
-  phase = 'R3PX/open';
-  const page = await browser.newPage({
-    viewport: { width: 1152, height: 660 },
-    deviceScaleFactor: 1,
-  });
-  await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
-  await page.waitForFunction('window.layoutProbe !== undefined');
-  await run(page, '(input) => window.layoutProbe.boot(input)', {
-    ...payload,
-    sentinel: true,
-    canvas: { width: 1152, height: 660, dpr: 1 },
-  });
-  const cases = /** @type {{ labels: string[], boundaries: { id: string, reveal: number }[] }} */ (
-    await run(page, 'window.layoutProbe.pixelCases()')
-  );
-  /** @param {string} id @param {number} z @param {boolean} block @param {boolean} expected */
-  const pixel = async (id, z, block, expected) => {
-    phase = `R3PX/${id}/${String(z)}`;
-    await run(page, '(a) => window.layoutProbe.pixelPrepare(a.id, a.z, a.block)', { id, z, block });
-    const row = /** @type {{ inside: number, outside: number, layers: number }} */ (
-      await run(page, '(a) => window.layoutProbe.pixelRead(a.id, a.block)', { id, block })
-    );
-    require_(
-      row.layers > 0 && (expected ? row.inside > 0 : row.inside === 0) && row.outside === 0,
-      'R3PX',
-      `${id}@${String(z)} expected=${String(expected)} sentinel ink inside=${String(row.inside)} outside=${String(row.outside)} layers=${String(row.layers)}`,
-    );
-    totals['pixelReads'] = (totals['pixelReads'] ?? 0) + 1;
-  };
-  for (const id of cases.labels) await pixel(id, 1, false, true);
-  await run(page, 'window.layoutProbe.pixelMode("block")');
-  await pixel('opioid-therapy', 1, true, true);
-  await run(page, 'window.layoutProbe.pixelMode("label")');
-  for (const { id, reveal } of cases.boundaries) {
-    await pixel(id, reveal - 1e-9 * reveal, false, false);
-    await pixel(id, reveal, false, true);
-  }
-  collect(await resultOf(page), 'sentinel');
-  await run(page, 'window.layoutProbe.reset()');
-  await page.close();
-  require_(totals['pixelReads'] === 13, 'R3PX', 'pixel inventory did not run all 13 readings');
-  require_(
-    shots === undefined || totals['shots'] === 6,
-    'R4',
-    'screenshot inventory did not produce six states',
-  );
+  if (leg !== 'styles') await sentinelLeg(url);
+  if (leg !== 'geometry') await styleLeg(url);
 } catch (cause) {
   const predicate = failedPredicate(cause);
   if (predicate) {
@@ -362,7 +527,7 @@ if (failures.size > 0) {
 } else if (timedOut) process.exitCode = 3;
 else
   console.log(
-    `layout-check: R1-R3/R5-R6 hold; wall=${((performance.now() - started) / 1000).toFixed(3)}s; ${JSON.stringify(totals)}; timeout control refused control/hang; ${shots === undefined ? 'R4 captures not requested' : 'six R4 captures written (inspection required)'}`,
+    `layout-check: ${leg === 'styles' ? 'geometry leg not run' : 'R1-R3/R5-R6 hold'}; ${leg === 'geometry' ? 'styles leg not run' : 'Y1-Y4 hold, every style control refused'}; wall=${((performance.now() - started) / 1000).toFixed(3)}s; ${JSON.stringify(totals)}; timeout control refused control/hang; ${shots === undefined || leg === 'styles' ? 'R4 captures not requested' : 'six R4 captures written (inspection required)'}`,
   );
 const exitGuard = setTimeout(() => {
   console.error(`layout-check: EXIT: event loop live ${String(GRACE)} ms after teardown`);

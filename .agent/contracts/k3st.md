@@ -277,6 +277,71 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     families refused beyond the native clean case 21/21 cells — and 1152 rc 0 — 120/124, the 10 families bound there 19/19
     — about 6 min both. Inertness: tier I's manifest (`controlManifest`'s own table) hashes equal to `921a748`'s on all three canvases;
     glref, glsheet, glmsaa and styles2d roster captures on SwiftShader byte-identical to part 4b2b's (32/32 each).
+- **Part 5 = `layout:check`'s Y1–Y4 on the forced 2D route** (`## layout:check`; consultant-32 C7: paint semantics and
+  corroborating pixels, never the use of setLineDash; the advisor's plan review: one classification for R and Y, the Y
+  leg on its own pages, a probe-side positive, `--leg` for the mutants).
+  - One classification (`tools/layout-probe/bundles.ts` `classify`) feeds R3 + R6 and Y: every stroked subpath, filled
+    polygon and line disk goes to the centreline it lies on — a candidate = a line direction × a slot magnitude of its
+    pair (over the DRAWN lines: Y4's re-spread) × a side, R6 leaving the side open — whole paths and heads by their exact
+    ends, a renderer's own pieces by a grid; a strike piece (a 6–10 px straight stroke, a 3- or 4-corner fill) by its
+    exact gold bars, else the nearest middle within 5 px (a fit view's short lines crowd their middles). R6 keeps its
+    clauses on the bundles: one path a slot, direction counts, culling by `canCullAll`, a head each, the edge colour; R3
+    admits 2.5 px only on a frame graded under a highlight. **Without a style state (the geometry leg, the mutants) the
+    reading is the unstyled one**: a path is one whole stroke of its centreline — both ends and the control P's — and a
+    fragment, a bar-like piece or a line disk is a stray (R6), an arc of any size a concept's dot (R3); g4d part 2's R6
+    amendment decides what those frames admit once the product draws pieces (the advisor's pre-commit find: the first
+    build admitted all three there). Arc length is read only for the style rows: the geometry
+    leg's frames cost what they did (48 reveal frames 2.4 s against 2.6 s on `f6336a1`, 288 × 320 @ 2).
+  - **Collinear lines share ink**: the shipped layout holds exact columns (four concepts at x = −4901; `line:705` and
+    `line:793` overlap head to head), and two lines of one source and direction share their first pieces. A piece on
+    several centrelines goes to the one whose pattern it fits (a 10k + [0, 6] run, a 4k dot, the whole span); one that
+    fits several is shared, and grading serves each line's need from the shared pieces one to one (augmenting paths): a
+    stretch drawn once for two lines reads Y1.
+  - Paint semantics (`tools/layout-probe/pieces.ts` `dashInk`): the HTML spec's dash trace — the phase restarting on every
+    subpath, the offset, a zero-length "on" dash kept as a point the cap paints (round = a disk of the line's width, butt
+    = nothing), the end inclusive as the spec places its point (Chrome drops that end point: it lies under the head). A
+    cap is ink: a round-capped dash reads as a run with round ends, never a "must be butt" rule.
+  - The rows (`tools/layout-probe/styles.ts` `gradeStyles`): per direction a one-to-one matching of drawn paths to lines
+    whose kind's pattern (Y1), strike (Y2) and look (Y3: highlight colour + 2.5 px, else edge + 1.5 px) each path paints,
+    every broken clause reported under its own row against the nearest free line; run ends, dot centres and bar ends
+    within 0.01 CSS px of the gold (`RUN_TOL`: a renderer's own arc length); a missing piece only where its ink lies off
+    the canvas; Y3's order (every unlit line, then every lit one, then the concept dots); Y1's halo (every `strokeText`
+    solid); Y4 = ink on the unfiltered fan's slots (a switched-off kind drawn, or its slot kept).
+  - Pixels (`tools/layout-probe/pixels.ts` `gradePixels`): each matched path's gold (`styles.mjs` `styledPrimitives` over
+    R6) read at witness pixels — run middles + the width either side, gap middles, dot centres, both bars' outer tenths —
+    kept only where nothing else drawn (another path's gold, a dot, a label region) lies within 1.5 device px; gold
+    coverage ≥ 0.9 must read ≥ gold − 0.3, gold 0 at ≥ 1.2 device px from its own ink must read ≤ 0.25; a lit path read in
+    the edge colour is Y3. Expectations come from the gold's coverage, so d1's dots read only where a dot centres on a
+    pixel; the rest are state-graded.
+  - The leg (`--leg geometry|styles`, default both; the styles leg after the geometry legs, on pages of its own): per
+    canvas the restyled positive (`tools/layout-probe/restyle.ts`: the shipped forced-2D adapter with its lines' stroke and
+    heads' fill replaced by glref's own styled geometry — `glref-styles.ts`, its own arc length — natively through
+    `nativeCalls` or as explicit pieces through `pathsOf`, armed at the leg's first step) must read clean in both forms;
+    28 plants (`layout-check.mjs` `STYLE_CONTROLS`: the seven forced-2D plants, `halo-dash`, glref's style plants
+    `dash-phase`, `dash-length`, `dots-dashed`, `kind-swap`, `solid`, `dot-missing`, `dot-extra`, `strike-none`,
+    `strike-shift`, `strike-angle`, `strike-all`, `hl-width`, `hl-under`, and the state plants `hl-residue`, `hl-show`,
+    `hl-drop-pan`, `hl-drop-kinds`, `kind-drawn`, `kind-refit`, `kind-fan`) each refused by its row on 288 × 320 @ 2,
+    `2d-clip` — right calls, a wrong raster — by its pixels on all three canvases, else exit 3; then the product, whose
+    reds exit 1. A sequence: the two focus views (the smallest holding every kind with both patterned kinds curved; the
+    smallest holding a struck line and every kind), on the struck view's fixed pose a highlight, `show` clearing it, a
+    `null` clear equal to the never-lit frame in calls and pixels, an unknown id refused by name with the frame unchanged;
+    at a full pose 20 × the fit about a concept starting a recommendation line and a supporting one, a highlight of both,
+    `kinds(['recommendation'])` with the camera kept (the adapter's, and the one the concept dots read by least squares
+    where two or more show), every dot and label call unchanged, an unknown kind refused by name, every kind back, a zoom
+    and a pointer pan the highlight survives, `show` of the full view keeping the filter and clearing the highlight, a
+    focus view drawing all its lines under it.
+  - The product today reads Y1 (patterned lines drawn solid), Y2 (no strike) and Y3 + Y4 (no `highlight` or `kinds`:
+    refused by name, exit 1, never a harness error) on every canvas; `release:check` reads `layout:check` red on them until
+    part 2 (`Tasks` g4d row).
+  - Part 2 owes: `g4.md` R3 + R6 amended (the lit width, the strike, the pieces); `restyle.ts` keys on today's frame (the first
+    stroke after the background = the lines, the next fill = the heads), so the positive breaks once the product draws
+    styles and is rebuilt then; the positive's cost is glref's 1e4-piece arc length (about 10 ms a line), so the leg's full
+    pose stays zoomed in.
+  - Development reads (never of record; this host, headless shell): `pnpm layout:check` rc 1 in 917.9 s (the final tree) — R1–R6 exhausted on
+    all three canvases (8311 / 8302 / 8241 shown sets, 2939 focus views each), R3PX green, the positive clean in both forms
+    on all three canvases (per sequence 4.0–10.1 k ink and 1.8–8.0 k gap witness pixels for each kind), 36 style controls
+    (30 on 288 × 320 @ 2, 3 on each other canvas) each as due, the product Y1–Y4 red on every canvas. Before the fixes above the first run read two of them
+    false: a dash of `line:793` filed on `line:705` (the column) and four retraces at `contact/line:7` read as two.
 
 ## Appraisal rulings
 
@@ -481,6 +546,7 @@ arcs — and reads the dash, offset and cap state at each strike, the next line 
 halo leak, a raster wrong under the right reported dash state, refused by its pixels, and the dashes' `lineCap` read at
 every patterned stroke (d1's round-cap leak has no K3 witness: part 4c). Each predicate
 lands red on the unstyled renderer, by name; `release:check` reads them red until part 2 (`Tasks` row names it).
+Landed at part 5 (MAIN's rulings, `Part 5`).
 
 ## Part 2 obligations (stated here, graded in part 2)
 
@@ -514,6 +580,11 @@ lands red on the unstyled renderer, by name; `release:check` reads them red unti
 - `tests/layout-budget-arms.test.ts` K1.11 pins `fidelityCell`'s text and the `--controls-only` refusal; both admit part 4c's
   forced-2D unit (`if (campaignArm === 'styles2d') await forced2dCell(vp, theme);`, `CONTROL_ARMS`): its old text fired
   `expected '#!/usr/bin/env node …' to match /if \(!flag\('--controls-only'\)\) aw…/u` on part 4c's harness.
+- `tools/mutants.mjs`' fifteen mutants that run `layout:check` (the eleven `inv layout:check`, the four `g4b`) run `--leg
+  geometry` (part 5): `pnpm mutate` kills a mutant only
+  after its check passed on the pristine tree, which the style rows' ruled red on the unstyled product now prevents —
+  the lane whole read Y1–Y4 red on this tree (first `Y1: 288x320@2/styles/…/line:599 supporting …: painted a butt run [0.000,
+  110.288] where dots belong`); the geometry leg is the lane every one of those mutants plants into.
 - `tests/layout-budget-arms.test.ts` K1.12 pins the state unit's count line on `STATE_UNIT_CONTROLS` (part 4b2b's whole-scene style
   rows run in that unit): it fired `expected '#!/usr/bin/env node …' to match /if \(unit\.controls\.length !==
   Obje…/u` on part 4b2b's harness. `tests/layout-budget-fidelity.test.ts`'s C0 summary case pins `K3_UNMEASURED` at five
@@ -566,5 +637,11 @@ like any other plant: P7 red at its kept-cache assertion). Part 4c's forced-2D u
 F1–F6, `tests/layout-budget-arms.test.ts` K1.11 + K1.14) at `40232bb` (45 of 59 red on stubs: `nativeCalls` ignoring its plant
 and dotting supporting lines [6, 4], `FORCED_2D_GOLD` planting nothing, `dashSpans`/`dotSpots`/`barAxes` empty,
 `LEAKED_OFFSET` 0, `nativeDiagnostic` empty, `921a748`'s harness: F1, F2 ×7, F3, F4, F5 ×32, F6, K1.11, K1.14) and `7850465`
-(F3's literal table-shape pins on a table one family short: red). Controls: each refused on the Mac's qualification of record (`canvas`,
+(F3's literal table-shape pins on a table one family short: red). Part 5's style rows (`tests/layout-probe-styles.test.ts`
+S1–S3, Y0, Y0k, Y1u, Y ×20, Y3w, C1, C2, X1, X2 ×3, G0–G4) at `5e99711` (33 red on stubs: `dashInk` ignoring the dash list,
+offset and zero-length dashes, `ringDisk` reading no ring, `gradeStyles` grading nothing, `gradePixels` reading no pixel; G0–G4
+read R alone, green there), `076a3f3` (G1–G3 red on the classifier before the strict geometry reading: a fragment, a bar and a
+line disk admitted) and `3867bb4` (G4 red on `1cbd512`'s classifier: four retraces along one ray read as two; `1cbd512` = the
+first stub red, superseded by `5e99711`'s final suite);
+the lane's rows red on the unstyled product by name, its 28 plants and two clean forms its in-lane controls. Controls: each refused on the Mac's qualification of record (`canvas`,
 `glref`, `glsheet`, `styles2d`, `glmsaa`).

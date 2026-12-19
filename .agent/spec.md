@@ -241,6 +241,12 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   `STATE_UNIT_CONTROLS` (its whole-scene style rows beside the state rows), and `K3_UNMEASURED` names `fold-cut` (4 → 5),
   whose control no case can show; their original firing = `expected '#!/usr/bin/env node …' to match /if
   \(unit\.controls\.length !== Obje…/u` and `expected '2/4 cases within K3\'s bounds; failin…' to be …` on part 4b2b's tree.
+- **The mutants that run `layout:check` run its geometry leg** (`tools/mutants.mjs`: the eleven `inv layout:check`, the four
+  `g4b`, each `--fail-fast --leg geometry`), an
+  approved edit (k3st part 5): `pnpm mutate` kills a mutant only after its check passed on the pristine tree, and the style rows
+  read red on the unstyled product until g4d part 2; its original firing = the lane whole (`pnpm layout:check`, which the old
+  check runs with `--fail-fast`) red on part 5's tree, first `Y1: 288x320@2/styles/…/line:599 supporting (opioid-use-disorder →
+  evidence-based-medication-treatment): painted a butt run [0.000, 110.288] where dots belong`.
 - **The fidelity wiring pin admits styles2d's forced-2D unit** (`tests/layout-budget-arms.test.ts` K1.11), an approved edit
   (k3st 4c): `fidelityCell` runs it on `--arm styles2d`, and `--controls-only` names it beside glref's two units; its original
   firing = `expected '#!/usr/bin/env node …' to match /if \(!flag\('--controls-only'\)\) aw…/u` on part 4c's tree.
@@ -775,7 +781,7 @@ variant alike.
   reads each piece on those arms; the whole scenes under styles (`kinds-pan`, `strike-*`, C5's `seq-*`, `*-lit-*`)
   and the matched clear (`clearVerdict`, a page per frame) grade on those arms; the other positives `glmsaa` (4× MSAA) and
   `styles2d` (Canvas 2D's CPU raster) grade the isolated roster alone (`raster-prims.ts`, one shared `styled-scene.ts`);
-  k3st part 4a = the tier I controls planted on glref (`k3-plants.mjs`: the gold's plants, the families, the manifest read before any run; `glref-styles.ts` `STYLE_PLANTS`); k3st part 4b1 = the state controls (`k3-scene.mjs` `K3_STATE_CONTROLS`, `stateManifest`, `sceneGold`; `glref-styles.ts` `STATE_PLANTS`; a third unit per cell, `stateCell`); k3st part 4b2a = `hl-under` + `phase-piece`/`-tile`/`-zoom` on the roster (`phase-plants.mjs`; the zoomed staging `ZOOMED`); the pilot of record 2 read `proceed` (`g4.md` `### Results`, records `.scratch/g4d/mac-pilot-rec2/`: g4d step 4 done); k3st part 4b2b = `phase-clip` + `phase-zoom`'s band on whole scenes (`K3_SCENE_STYLE_CONTROLS`, the state unit), `fold-cut` `unmeasured` (queue row); k3st part 4c = the forced-2D row's pixel half on `styles2d`'s native route (`k3-forced2d.mjs`, `forced2dCell`) + the native `setLineDash` diagnostic; NOW: k3st's `layout:check` Y rows (`## layout:check`, with the forced-2D row's state half and the dashes' `lineCap` at every patterned stroke), then Stryker part (6), on the panel before the Mac: the 1152 cells of glref's control units and one dark + one 375 cell of `--arm styles2d --controls-only`, then the Mac qualification of record (ask first). b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
+  k3st part 4a = the tier I controls planted on glref (`k3-plants.mjs`: the gold's plants, the families, the manifest read before any run; `glref-styles.ts` `STYLE_PLANTS`); k3st part 4b1 = the state controls (`k3-scene.mjs` `K3_STATE_CONTROLS`, `stateManifest`, `sceneGold`; `glref-styles.ts` `STATE_PLANTS`; a third unit per cell, `stateCell`); k3st part 4b2a = `hl-under` + `phase-piece`/`-tile`/`-zoom` on the roster (`phase-plants.mjs`; the zoomed staging `ZOOMED`); the pilot of record 2 read `proceed` (`g4.md` `### Results`, records `.scratch/g4d/mac-pilot-rec2/`: g4d step 4 done); k3st part 4b2b = `phase-clip` + `phase-zoom`'s band on whole scenes (`K3_SCENE_STYLE_CONTROLS`, the state unit), `fold-cut` `unmeasured` (queue row); k3st part 4c = the forced-2D row's pixel half on `styles2d`'s native route (`k3-forced2d.mjs`, `forced2dCell`) + the native `setLineDash` diagnostic; k3st part 5 = `layout:check`'s Y1–Y4 on the forced 2D route (`tools/layout-probe/{pieces,bundles,styles,pixels,restyle}.ts`, its styles leg: red on the unstyled product by name until part 2); NOW: Stryker part (6) (its scope adds `tools/layout-probe/{pieces,bundles,styles,pixels}.ts`), on the panel before the Mac: the 1152 cells of glref's control units and one dark + one 375 cell of `--arm styles2d --controls-only`, then the Mac qualification of record (ask first). b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
   re-review; its build follows part 2's R5 code. Lane (d) passed on the Mac at k3e's bytes (`g4d.md` `## Lane (d) on the Mac`,
   `.agent/contracts/g4d-closure.json`, records `.scratch/g4d/mac-p2/`); `main`'s closure moved with k3st (`app.css`, grader) →
   the lane reruns at k3st's qualification of record. Step 4's pilot of record ran: `stop: investigate — a 91.0 ms freeze`
@@ -863,7 +869,8 @@ variant alike.
   lifecycle, `g4.md` `## Canvas adapter` amended, U1–U6, a `tester` blind lane, the SwiftShader smoke, `layout:check` on the
   forced 2D backend, the requalification + the production C0; (4) g4c's feature-matched pilot; (5) grader units: styled K3
   gold + its controls + `layout:check`'s 2D R1–R3, B3/B4's split if R5's move exceeds B3; (6) part 2: R1–R5
-  (`g4d-ruling.md` `## Part 2 rows`) on both backends, styled U7, the capacity sentinel; (7) g4c's B1–B4 on the shipped
+  (`g4d-ruling.md` `## Part 2 rows`) on both backends, styled U7, the capacity sentinel, `layout:check`'s Y1–Y4 green (red on the
+  unstyled product since k3st part 5: `release:check` stops at that lane until then); (7) g4c's B1–B4 on the shipped
   styled path.
   - Steps 4 and 7 run on the closed-lid Mac, as C2 did (user 12-18, `Decisions`): frame gaps and missed frames decide B2
     there, the touch delay reported (`b2r`); a failure reopens the renderer under the g4d ruling (diagnosis first, then sigma).
