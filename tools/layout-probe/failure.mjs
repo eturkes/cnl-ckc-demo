@@ -1,7 +1,7 @@
 /** @param {string} rule @param {string} detail */
 export const predicateFailure = (rule, detail) => new Error(`LAYOUT_PREDICATE:${rule}:${detail}`);
 
-const RULES = new Set(['R1', 'R2', 'R3', 'R3PX', 'R4', 'R5', 'R6']);
+const RULES = new Set(['R1', 'R2', 'R3', 'R3PX', 'R4', 'R5', 'R6', 'Y1', 'Y2', 'Y3', 'Y4']);
 /** @param {unknown} cause @returns {{rule:string,detail:string}|null} */
 export const failedPredicate = (cause) => {
   let text = cause instanceof Error ? cause.message : String(cause);

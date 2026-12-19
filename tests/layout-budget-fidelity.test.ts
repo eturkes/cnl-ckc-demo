@@ -1970,6 +1970,9 @@ const recorded = (dpr: number, width: number) => {
     stroke: EDGE_TOKEN,
     alpha: 1,
     join: 'miter',
+    dash: [],
+    offset: 0,
+    cap: 'butt',
   };
   const dot: State = { ...state, fill: DOT_TOKEN };
   const css = (p: Point) => [p.x / dpr, p.y / dpr];

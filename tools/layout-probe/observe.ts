@@ -10,6 +10,10 @@ export interface State {
   stroke: string;
   alpha: number;
   join: CanvasLineJoin;
+  /** k3st Y1: the dash list, offset and cap a stroke paints under (`getLineDash` doubles an odd list). */
+  dash: number[];
+  offset: number;
+  cap: CanvasLineCap;
 }
 export interface Call {
   name: string;
@@ -66,6 +70,8 @@ for (const property of [
   'strokeStyle',
   'globalAlpha',
   'lineJoin',
+  'lineDashOffset',
+  'lineCap',
 ]) {
   const descriptor = Object.getOwnPropertyDescriptor(prototype, property);
   // eslint-disable-next-line @typescript-eslint/unbound-method -- native setter receives its original context through Reflect.apply
@@ -121,12 +127,28 @@ const snapshot = (ctx: CanvasRenderingContext2D): State => {
         : (old?.stroke ?? ''),
       alpha: changed('globalAlpha') ? ctx.globalAlpha : (old?.alpha ?? 0),
       join: changed('lineJoin') ? ctx.lineJoin : (old?.join ?? 'miter'),
+      dash: changed('dash') ? ctx.getLineDash() : (old?.dash ?? []),
+      offset: changed('lineDashOffset') ? ctx.lineDashOffset : (old?.offset ?? 0),
+      cap: changed('lineCap') ? ctx.lineCap : (old?.cap ?? 'butt'),
     };
     c.dirty.clear();
     cache.set(ctx, c);
   }
   return c.state;
 };
+{
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- native context preserved through Reflect.apply
+  const original = prototype.setLineDash as unknown as (...args: unknown[]) => unknown;
+  Object.defineProperty(prototype, 'setLineDash', {
+    configurable: true,
+    writable: true,
+    value: function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+      const result: unknown = Reflect.apply(original, this, args);
+      invalidate(this, 'dash');
+      return result;
+    },
+  });
+}
 for (const name of [
   'fillText',
   'strokeText',

@@ -2224,7 +2224,7 @@ export const MUTANTS = [
         new: '      if (!forced && (m.reveal[i] as number) >= zoom) continue;\n      const id = m.ids[i] as string;\n      const label = m.sizes.get(id) as Size;',
       },
     ],
-    check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
+    check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
   },
   {
     // At a focus view's fixed zoom 1 every label has revealed, so dropping `forced` alone is an
@@ -2237,7 +2237,7 @@ export const MUTANTS = [
         new: '      if (forced ? i !== subject : (m.reveal[i] as number) > zoom) continue;\n      const id = m.ids[i] as string;\n      const label = m.sizes.get(id) as Size;',
       },
     ],
-    check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
+    check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
   },
   {
     label: 'inv layout:check: the label size scales with the zoom',
@@ -2248,7 +2248,7 @@ export const MUTANTS = [
         new: '    ctx.font = `${String(font.weight)} ${String(font.size * zoom)}px "${font.family}"`;',
       },
     ],
-    check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
+    check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
   },
   {
     label: 'inv layout:check: the loop block drops its label gap',
@@ -2259,7 +2259,7 @@ export const MUTANTS = [
         new: '          py + radius + labelGap + label.H + outline,',
       },
     ],
-    check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
+    check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
   },
   {
     label: 'inv layout:check: the page lacks the shipped latin face',
@@ -2270,7 +2270,7 @@ export const MUTANTS = [
         new: "  font-family: 'Atkinson Hyperlegible Next Control';\n  font-style: normal;\n  font-weight: 200 800;\n  font-display: swap;\n  src: url('@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2')",
       },
     ],
-    check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
+    check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
   },
   {
     label: 'inv layout:check: the loop block keeps its first three lines',
@@ -2281,7 +2281,7 @@ export const MUTANTS = [
         new: 'lines: b.readings.flat().slice(0, 3) }',
       },
     ],
-    check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
+    check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
   },
   {
     label: 'inv layout:check: labels draw in the canvas colour',
@@ -2292,7 +2292,7 @@ export const MUTANTS = [
         new: "text(m.labels[i] ?? [], px, py + radius + labelGap + outline, base['--surface-sunken']);",
       },
     ],
-    check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
+    check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
   },
   {
     label: 'inv layout:check: the frame drops the device pixel ratio',
@@ -2303,7 +2303,7 @@ export const MUTANTS = [
         new: "    ctx.setTransform(1, 0, 0, 1, 0, 0);\n    ctx.fillStyle = base['--surface-sunken'];",
       },
     ],
-    check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
+    check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
   },
   {
     label: 'inv layout:check: parallel lines draw straight',
@@ -2314,7 +2314,7 @@ export const MUTANTS = [
         new: '      ctx.lineTo(shape[2] as number, shape[3] as number);',
       },
     ],
-    check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
+    check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
   },
   {
     label: 'inv layout:check: arrowheads are never filled',
@@ -2325,7 +2325,7 @@ export const MUTANTS = [
         new: '      ctx.lineTo(heads[k + 4] as number, heads[k + 5] as number);\n    }',
       },
     ],
-    check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
+    check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
   },
   {
     label: 'inv layout:check: labels draw with hinted advances',
@@ -2336,7 +2336,7 @@ export const MUTANTS = [
         new: '',
       },
     ],
-    check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
+    check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
   },
   {
     label: "g4b a curve bends off the points' centres and ends along its tangent",
@@ -2352,7 +2352,7 @@ export const MUTANTS = [
         new: '  const cx = (ax + bx) / 2 - ((by - ay) / length) * offset;\n  const cy = (ay + by) / 2 + ((bx - ax) / length) * offset;\n  const pl = Math.hypot(bx - cx, by - cy) || 1;\n  const ex = bx - ((bx - cx) / pl) * rim;\n  const ey = by - ((by - cy) / pl) * rim;',
       },
     ],
-    check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
+    check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
   },
   {
     label: 'g4b a focus view counts parallel lines over the whole network',
@@ -2363,7 +2363,7 @@ export const MUTANTS = [
         new: '  const all = bendsOf(model, model.lines.map((_, i) => i));\n  const bend = Float64Array.from(lines, (i) => all[i] as number);\n  return { view, model, x, y, nodes, drawn, lines, bend, forced: true, subject };',
       },
     ],
-    check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
+    check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
   },
   {
     label: 'g4b a dot touching the canvas edge is culled',
@@ -2374,7 +2374,7 @@ export const MUTANTS = [
         new: '      px > -pad && py > -pad && px < width + pad && py < height + pad;',
       },
     ],
-    check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
+    check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
   },
   {
     label: "g4b a zero-length line's arrowhead follows its collapsed curve",
@@ -2385,7 +2385,7 @@ export const MUTANTS = [
         new: '  const tl = Math.hypot(ex - cx, ey - cy);\n  const ux = (ex - cx) / tl;\n  const uy = (ey - cy) / tl;',
       },
     ],
-    check: ['node', 'tools/layout-check.mjs', '--fail-fast'],
+    check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
   },
   {
     label: 'inv network-codebook: an uncoded concept passes classify',

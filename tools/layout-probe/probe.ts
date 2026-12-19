@@ -20,6 +20,8 @@ import type { NetworkScene } from '../../src/network/asset.js';
 import { mountNetworkCanvas, type NetworkCanvas } from '../../src/network/canvas.js';
 import { frameFocus } from '../../src/network/focus.js';
 import { ANCHORS, boxOf, frameFull, METRICS } from '../../src/network/geometry.js';
+import { PLANTS, restyle, type Plant, type Styled } from './restyle.js';
+import { gradePixels } from './pixels.js';
 export type { Result } from './oracle.js';
 interface FocusSet {
   key: string;
@@ -166,7 +168,10 @@ const readColours = () => {
     return c.fillStyle;
   };
   colours = Object.fromEntries(
-    ['--text', '--text-muted', '--surface-sunken', '--graph-edge'].map((k) => [k, normal(k)]),
+    ['--text', '--text-muted', '--surface-sunken', '--graph-edge', '--graph-highlight'].map((k) => [
+      k,
+      normal(k),
+    ]),
   );
   for (const n of scene.network.concepts)
     colours[n.id] = normal(
@@ -181,6 +186,9 @@ const boot = async (input: {
   sentinel?: boolean;
   failFast?: boolean;
   canvas: { width: number; height: number; dpr: number };
+  /** k3st Y leg: the product as shipped, or restyled by the positive (`restyle.ts`) in one form, with a plant. */
+  form?: 'product' | 'native' | 'explicit';
+  plant?: string | null;
 }) => {
   failFast = input.failFast ?? false;
   if (
@@ -226,6 +234,14 @@ const boot = async (input: {
   } catch (cause) {
     throw predicateFailure('R2', `mount failed: ${String(cause)}`);
   }
+  const form = input.form ?? 'product';
+  if (form !== 'product') {
+    const plant = input.plant ?? null;
+    if (plant !== null && !PLANTS.includes(plant))
+      throw new Error(`unknown restyle plant ${plant}`);
+    adapter = restyle(adapter, host, scene, form, plant as Plant | null);
+  }
+  styles = { lit: null, on: null };
   full();
   canvas = host.querySelector('canvas') as HTMLCanvasElement;
   await document.fonts.ready;
@@ -705,6 +721,292 @@ const reset = () => {
   flush();
   req(host.querySelector('canvas') === null, 'EXIT', 'destroy left its canvas');
 };
+
+// k3st Y leg (`.agent/contracts/k3st.md` `## layout:check`): Y1–Y4 graded beside R1–R6 on each read, under the
+// style state the leg commanded. The product's missing `highlight` / `kinds` is refused by its predicate, by name.
+let styles: { lit: string[] | null; on: string[] | null } = { lit: null, on: null };
+const styled = () => adapter as NetworkCanvas & Partial<Pick<Styled, 'highlight' | 'kinds'>>;
+const KINDS = ['recommendation', 'implementation', 'supporting'];
+const drawnLines = () =>
+  styles.on !== null && subject === null && nodes === scene.layout.nodes
+    ? viewLines.filter((l) => styles.on?.includes(l.kind) ?? true)
+    : viewLines;
+const hiddenLines = () =>
+  styles.on !== null && subject === null && nodes === scene.layout.nodes
+    ? viewLines.filter((l) => !(styles.on?.includes(l.kind) ?? true))
+    : [];
+const styleRead = (at: string) => {
+  draw();
+  const reading = grade({
+    calls: frame(),
+    nodes,
+    lines: drawnLines(),
+    subject,
+    blocks: scene.layout.blocks,
+    camera: camera(),
+    ...size(),
+    dpr: devicePixelRatio,
+    font,
+    colours,
+    ink,
+    at,
+    failFast,
+    styles: { lit: styles.lit, hidden: hiddenLines() },
+  });
+  collect(reading);
+  count('styleFrames');
+  const rgbOf = (css: string | undefined) => {
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/iu.exec(css ?? '');
+    if (!m) throw new Error(`colour ${String(css)} is no #rrggbb`);
+    return [m[1], m[2], m[3]].map((h) => parseInt(h ?? '0', 16));
+  };
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('pixel context absent');
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  gradePixels(
+    {
+      image: { width: pixels.width, height: pixels.height, rgba: pixels.data },
+      dpr: devicePixelRatio,
+      matched: reading.matched,
+      lit: new Set(styles.lit ?? []),
+      rgb: {
+        edge: rgbOf(colours['--graph-edge']),
+        highlight: rgbOf(colours['--graph-highlight']),
+        ground: rgbOf(colours['--surface-sunken']),
+      },
+      dots: [...reading.dots].map(([id, c]) => ({ c, r: ANCHORS.some((a) => a === id) ? 9 : 5 })),
+      labels: [
+        ...new Map(
+          reading.texts.map((t) => [`${t.unit.id}:${t.unit.part}`, t.unit.region]),
+        ).values(),
+      ],
+    },
+    (ok, rule, detail) => {
+      req(ok, rule, `${at}/${detail}`);
+    },
+    (k) => {
+      count(k);
+    },
+  );
+  return reading;
+};
+const frameKey = () => JSON.stringify(frame().map((c) => [c.name, c.args, c.state.dash]));
+const bitmap = () => {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('bitmap context absent');
+  return ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+};
+/** The Y leg's views: focus views holding every kind straight and curved, the struck line's, one fixed pose. */
+const styleViews = () => {
+  const kindOf = new Map(scene.network.lines.map((l) => [l.id, l]));
+  const scored = sets
+    .filter((s) => s.subject !== null)
+    .map((s) => {
+      const ls = s.lines.map((l) => kindOf.get(l.id)).filter((l) => l !== undefined);
+      const pairs = new Map<string, number>();
+      for (const l of ls) {
+        const k = [l.source, l.target].sort().join(' ');
+        pairs.set(k, (pairs.get(k) ?? 0) + 1);
+      }
+      const curved = ls.filter((l) => (pairs.get([l.source, l.target].sort().join(' ')) ?? 0) > 1);
+      return {
+        key: s.key,
+        size: ls.length,
+        kinds: new Set(ls.map((l) => l.kind)).size,
+        curvedKinds: new Set(curved.filter((l) => l.kind !== 'recommendation').map((l) => l.kind))
+          .size,
+        struck: ls.filter((l) => l.superseded).map((l) => l.id),
+        ids: ls.map((l) => ({ id: l.id, kind: l.kind })),
+      };
+    });
+  const mixed = scored
+    .filter((s) => s.kinds === 3 && s.curvedKinds === 2)
+    .sort((a, b) => a.size - b.size || a.key.localeCompare(b.key))[0];
+  const struck = scored
+    .filter((s) => s.struck.length > 0 && s.kinds === 3)
+    .sort((a, b) => a.size - b.size || a.key.localeCompare(b.key))[0];
+  if (!mixed || !struck)
+    throw new Error('style views: no focus view holds every kind or a struck line');
+  const first = (k: string) => struck.ids.find((l) => l.kind === k)?.id;
+  const lit = [first('recommendation'), first('supporting'), struck.struck[0]].filter(
+    (id): id is string => id !== undefined,
+  );
+  return { views: [mixed.key, struck.key], strike: struck.key, lit };
+};
+let reference: { key: string; pixels: Uint8ClampedArray } | null = null;
+const styleShow = async (key: string) => {
+  (adapter as { arm?: () => void }).arm?.();
+  if (key === 'full') full();
+  else {
+    const set = sets.find((s) => s.key === key);
+    if (!set) throw new Error(`unknown ${key}`);
+    focus(set);
+  }
+  styles.lit = null;
+  await paint();
+  styleRead(`style/show/${key}`);
+};
+/** The never-lit frame at the current pose, which a cleared highlight must equal. */
+const styleMark = () => {
+  reference = { key: frameKey(), pixels: bitmap() };
+};
+const missing = (method: 'highlight' | 'kinds') => {
+  const has = typeof styled()[method] === 'function';
+  req(
+    has,
+    method === 'highlight' ? 'Y3' : 'Y4',
+    `the adapter has no ${method}(${method === 'highlight' ? 'ids' : 'on'})`,
+  );
+  return !has;
+};
+const styleHighlight = async (ids: string[] | null, at: string) => {
+  if (missing('highlight')) return;
+  styled().highlight?.(ids);
+  styles.lit = ids;
+  await paint();
+  styleRead(`style/highlight/${at}`);
+};
+/** Y3 clear: the frame after a null clear equals the frame never lit at that pose, calls and pixels alike. */
+const styleCleared = () => {
+  if (reference === null) throw new Error('no never-lit reference frame');
+  const key = frameKey();
+  const pixels = bitmap();
+  let first = -1;
+  for (let i = 0; i < pixels.length; i++)
+    if (pixels[i] !== reference.pixels[i]) {
+      first = i;
+      break;
+    }
+  req(
+    key === reference.key && first < 0 && pixels.length === reference.pixels.length,
+    'Y3',
+    `a cleared highlight leaves the frame unlike the never-lit one (${key === reference.key ? 'calls equal' : 'calls differ'}; first pixel byte off ${String(first)})`,
+  );
+};
+/** An invalid input is refused by name and leaves the frame as it was. */
+const styleRefused = async (method: 'highlight' | 'kinds', value: unknown, name: string) => {
+  if (missing(method)) return;
+  const before = frameKey();
+  let named = false;
+  try {
+    if (method === 'highlight') styled().highlight?.(value as string[]);
+    else styled().kinds?.(value as string[]);
+  } catch (error) {
+    named = error instanceof Error && error.message.includes(name);
+  }
+  await paint();
+  draw();
+  req(
+    named && frameKey() === before,
+    method === 'highlight' ? 'Y3' : 'Y4',
+    `${method}(${JSON.stringify(value)}) ${named ? 'changed the frame' : 'was not refused by name'}`,
+  );
+};
+const inferredCamera = (dots: Map<string, { x: number; y: number }>) => {
+  const pairs = nodes.flatMap((n) => {
+    const p = dots.get(n.id);
+    return p ? [{ m: n, p }] : [];
+  });
+  const k = pairs.length;
+  const mx = pairs.reduce((s, q) => s + q.m.x, 0) / k;
+  const px = pairs.reduce((s, q) => s + q.p.x, 0) / k;
+  const my = pairs.reduce((s, q) => s + q.m.y, 0) / k;
+  const py = pairs.reduce((s, q) => s + q.p.y, 0) / k;
+  let num = 0;
+  let den = 0;
+  for (const q of pairs) {
+    num += (q.m.x - mx) * (q.p.x - px) + (q.m.y - my) * (q.p.y - py);
+    den += (q.m.x - mx) ** 2 + (q.m.y - my) ** 2;
+  }
+  const zoom = num / den;
+  return { zoom, pan: { x: px - zoom * mx, y: py - zoom * my }, dots: k };
+};
+const kept = () => {
+  const r = styleRead('style/kinds/before');
+  return {
+    camera: camera(),
+    inferred: inferredCamera(r.dots),
+    marks: JSON.stringify(
+      frame()
+        .filter((c) => c.name === 'arc' || c.name === 'fillText' || c.name === 'strokeText')
+        .filter(
+          (c) => c.name !== 'arc' || Number(c.args[2]) * devicePixelRatio >= 3 * devicePixelRatio,
+        )
+        .map((c) => [c.name, c.args]),
+    ),
+  };
+};
+/** Y4 at a known non-fit pose: the drawn set follows `kinds`; the camera, every dot and every label stay. */
+const styleKinds = async (on: string[], at: string) => {
+  if (missing('kinds')) return;
+  const before = kept();
+  styled().kinds?.(on);
+  styles.on = on.length === KINDS.length ? null : on;
+  await paint();
+  const r = styleRead(`style/kinds/${at}`);
+  const after = camera();
+  const inferred = inferredCamera(r.dots);
+  const marks = JSON.stringify(
+    frame()
+      .filter((c) => c.name === 'arc' || c.name === 'fillText' || c.name === 'strokeText')
+      .filter(
+        (c) => c.name !== 'arc' || Number(c.args[2]) * devicePixelRatio >= 3 * devicePixelRatio,
+      )
+      .map((c) => [c.name, c.args]),
+  );
+  req(
+    near(after.zoom, before.camera.zoom) &&
+      near(after.pan.x, before.camera.pan.x) &&
+      near(after.pan.y, before.camera.pan.y),
+    'Y4',
+    `kinds(${JSON.stringify(on)}) moved the camera ${JSON.stringify(before.camera)} → ${JSON.stringify(after)}`,
+  );
+  // A focus view shows few dots on a phone canvas; the camera reads off them where two or more show.
+  if (inferred.dots >= 2 || before.inferred.dots >= 2) count('inferredCameras');
+  req(
+    (inferred.dots < 2 && before.inferred.dots < 2) ||
+      (inferred.dots === before.inferred.dots &&
+        Math.abs(inferred.zoom - before.inferred.zoom) <= 1e-6 &&
+        Math.abs(inferred.pan.x - before.inferred.pan.x) <= 1e-4 &&
+        Math.abs(inferred.pan.y - before.inferred.pan.y) <= 1e-4),
+    'Y4',
+    `kinds(${JSON.stringify(on)}): the dots read a camera ${JSON.stringify(inferred)} after ${JSON.stringify(before.inferred)}`,
+  );
+  req(marks === before.marks, 'Y4', `kinds(${JSON.stringify(on)}) changed the dots or labels`);
+};
+/** A non-fit full pose: 20 × the fit about a concept that starts both a recommendation line and a supporting one. */
+const stylePose = async () => {
+  full();
+  styles = { lit: null, on: null };
+  const fit = fullFrame();
+  const starts = (k: string) => new Set(viewLines.filter((l) => l.kind === k).map((l) => l.source));
+  const sup = starts('supporting');
+  const hub = scene.layout.nodes.find((n) => starts('recommendation').has(n.id) && sup.has(n.id));
+  if (!hub)
+    throw new Error('style pose: no concept starts both a recommendation and a supporting line');
+  adapter.zoomTo(Math.min(1, fit.zoom * 20), {
+    x: hub.x * fit.zoom + fit.pan.x,
+    y: hub.y * fit.zoom + fit.pan.y,
+  });
+  await paint();
+  styleRead('style/pose');
+  const pick = (k: string) => viewLines.find((l) => l.kind === k && l.source === hub.id)?.id;
+  return [pick('recommendation'), pick('supporting')].filter(
+    (id): id is string => id !== undefined,
+  );
+};
+const styleZoom = async (factor: number) => {
+  const c = camera();
+  adapter.zoomTo(c.zoom * factor, { x: host.clientWidth / 2, y: host.clientHeight / 2 });
+  await paint();
+  styleRead(`style/zoom/${String(factor)}`);
+};
+const styleFull = async () => {
+  full();
+  styles.lit = null;
+  await paint();
+  styleRead('style/show-full');
+};
 const status = () => result;
 declare global {
   interface Window {
@@ -728,6 +1030,17 @@ declare global {
       reset: typeof reset;
       result: typeof status;
       paint: typeof paint;
+      styleViews: typeof styleViews;
+      styleShow: typeof styleShow;
+      styleHighlight: typeof styleHighlight;
+      styleCleared: typeof styleCleared;
+      styleMark: typeof styleMark;
+      styleRefused: typeof styleRefused;
+      styleKinds: typeof styleKinds;
+      stylePose: typeof stylePose;
+      styleZoom: typeof styleZoom;
+      styleFull: typeof styleFull;
+      styleRead: (at: string) => Result;
     };
   }
 }
@@ -751,4 +1064,18 @@ window.layoutProbe = {
   reset,
   result: status,
   paint,
+  styleViews,
+  styleShow,
+  styleHighlight,
+  styleCleared,
+  styleMark,
+  styleRefused,
+  styleKinds,
+  stylePose,
+  styleZoom,
+  styleFull,
+  styleRead: (at: string) => {
+    styleRead(at);
+    return result;
+  },
 };

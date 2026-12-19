@@ -212,6 +212,15 @@ export const K3_FORCED_2D_CONTROLS = Object.freeze({
   // under its sibling's head, so on the integer grid at DPR 1 and 2 the bulge's outer half-width alone moves, no solid pixel.
   '2d-clip': [
     { label: 'axis-aligned', cases: ['straight-rec'], expect: /^band edge: /u },
+    {
+      label: 'curved',
+      cases: ['curved-rec'],
+      expect: /^band edge: /u,
+      blind: [
+        { dpr: 1, phase: 0 },
+        { dpr: 2, phase: 0 },
+      ],
+    },
   ],
   '2d-reverse': [
     {

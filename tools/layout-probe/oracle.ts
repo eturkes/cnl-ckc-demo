@@ -1,5 +1,20 @@
 import type { Call, State } from './observe.js';
 import { canCullAll } from './path.js';
+import {
+  candidatesOf,
+  classify,
+  LINE_DISK_MAX,
+  pairKey,
+  slots,
+  type Bundle,
+  type Classified,
+  type Disk,
+  type LineIn,
+  type Poly,
+  type Sub,
+} from './bundles.js';
+import { gradeStyles } from './styles.js';
+import { arcLength } from '../layout-budget/styles.mjs';
 import { normalizePath, type Segment } from './shape.js';
 import { predicateFailure } from './failure.mjs';
 
@@ -26,10 +41,11 @@ export interface Block {
   H: number;
   readings: readonly (readonly string[])[];
 }
-export interface Line {
-  id: string;
-  source: string;
-  target: string;
+export type Line = LineIn;
+/** k3st Y3–Y4 state a frame is graded under: the lit ids, and the view's lines the kinds filter hides. */
+export interface StyleState {
+  lit: readonly string[] | null;
+  hidden: readonly LineIn[];
 }
 export interface Camera {
   zoom: number;
@@ -83,7 +99,6 @@ export const blockRegion = (n: NodeModel, b: Block, p: Point): Rect => ({
 });
 const radius = (id: string) =>
   ['acute-pain', 'subacute-pain', 'chronic-pain'].includes(id) ? 9 : 5;
-const pair = (a: string, b: string) => [a, b].sort().join('\0');
 const key = (p: Point) => `${p.x.toFixed(3)}:${p.y.toFixed(3)}`;
 const transform = (s: State, p: Point, dpr: number): Point => {
   const [a = 0, b = 0, c = 0, d = 0, e = 0, f = 0] = s.transform;
@@ -153,7 +168,15 @@ export const grade = (input: {
   at: string;
   overlap?: boolean;
   failFast?: boolean;
-}): Result & { texts: TextReading[]; dots: Map<string, Point> } => {
+  /** k3st: grade Y1–Y4 beside R1–R6; without it the lines read as R6 alone. */
+  styles?: StyleState;
+}): Result & {
+  texts: TextReading[];
+  dots: Map<string, Point>;
+  classified: Classified;
+  firstDot: number;
+  matched: Map<Bundle, LineIn>;
+} => {
   const {
     calls,
     nodes,
@@ -195,11 +218,14 @@ export const grade = (input: {
     return local.length ? local : proposals.filter((q) => near(q.p.x, p.x) && near(q.p.y, p.y));
   };
   const dots = new Map<string, Point>();
-  const arrows: { vertices: Point[]; state: State }[] = [];
-  const paths: { start: Point; end: Point; control: Point | null; state: State }[] = [];
+  const subs: Sub[] = [];
+  const polys: Poly[] = [];
+  const disks: Disk[] = [];
+  /** The first concept-dot fill's call index: Y3's lines draw before it. */
+  let firstDot = Infinity;
   let path: Call[] = [];
   const transforms = new Set<readonly number[]>();
-  for (const call of calls) {
+  for (const [order, call] of calls.entries()) {
     const m = call.state.transform;
     if (
       [
@@ -240,21 +266,21 @@ export const grade = (input: {
     if (call.name === 'fill') {
       for (const arc of path.filter((p) => p.name === 'arc')) {
         const p = transform(arc.state, { x: Number(arc.args[0]), y: Number(arc.args[1]) }, dpr);
+        const r = (Number(arc.args[2]) * Math.hypot(m[0] ?? 0, m[1] ?? 0)) / dpr;
+        const whole = Math.abs(Number(arc.args[4]) - Number(arc.args[3])) >= 2 * Math.PI - TOL;
+        if (r < LINE_DISK_MAX) {
+          req(whole, 'R6', `line disk at ${JSON.stringify(p)} is not a whole circle`);
+          disks.push({ c: p, r, colour: call.state.fill, order });
+          continue;
+        }
+        firstDot = Math.min(firstDot, order);
         const matches = matchPoint(p);
         req(matches.length === 1, 'R3', `unidentified/ambiguous dot at ${JSON.stringify(p)}`);
         const found = matches[0];
         if (!found) continue;
-        req(
-          Math.abs(Number(arc.args[4]) - Number(arc.args[3])) >= 2 * Math.PI - TOL,
-          'R3',
-          `${found.n.id}: dot arc is not a whole circle`,
-        );
+        req(whole, 'R3', `${found.n.id}: dot arc is not a whole circle`);
         dots.set(found.n.id, p);
-        req(
-          near((Number(arc.args[2]) * Math.hypot(m[0] ?? 0, m[1] ?? 0)) / dpr, radius(found.n.id)),
-          'R3',
-          `${found.n.id}: dot radius not screen-fixed`,
-        );
+        req(near(r, radius(found.n.id)), 'R3', `${found.n.id}: dot radius not screen-fixed`);
         req(
           call.state.fill === colours[found.n.id],
           'R3',
@@ -266,7 +292,7 @@ export const grade = (input: {
         let vertices: Point[] = [];
         for (const segment of [...path, { ...call, name: 'moveTo', args: [] }]) {
           if (segment.name === 'moveTo' && vertices.length) {
-            if (vertices.length === 3) arrows.push({ vertices, state: call.state });
+            if (vertices.length >= 3) polys.push({ v: vertices, colour: call.state.fill, order });
             vertices = [];
           }
           if ((segment.name === 'moveTo' || segment.name === 'lineTo') && segment.args.length >= 2)
@@ -283,6 +309,7 @@ export const grade = (input: {
     if (call.name === 'stroke') {
       let start: Point | undefined;
       let segments: Segment[] = [];
+      const width = (call.state.width * Math.hypot(m[0] ?? 0, m[1] ?? 0)) / dpr;
       const finish = () => {
         if (start && segments.length) {
           const shape = normalizePath(start, segments);
@@ -291,7 +318,17 @@ export const grade = (input: {
             'R6',
             'stroked subpath is neither the declared straight line nor a quadratic',
           );
-          paths.push({ start, end: shape.end, control: shape.control, state: call.state });
+          if (shape.valid) {
+            const p = { a: start, c: shape.control, b: shape.end };
+            subs.push({
+              p,
+              // The dash trace reads the subpath's length; a solid stroke's ink is its whole span.
+              length: call.state.dash.length && input.styles ? arcLength(p) : NaN,
+              state: call.state,
+              width,
+              order,
+            });
+          }
         }
         start = undefined;
         segments = [];
@@ -493,142 +530,80 @@ export const grade = (input: {
     }
     add('overlapFrames');
   }
+  // Lines: every piece on the centreline it lies on (`bundles.ts`), then R6's fan + head + R3's width per path.
+  const lit = new Set(input.styles?.lit ?? []);
+  const points = new Map(proposals.map(({ n, p }) => [n.id, p]));
+  const cands = candidatesOf(lines, points, (id) => radius(id) + 1);
+  const classified = classify({ subs, polys, disks }, cands, input.styles !== undefined);
+  const styled = input.styles
+    ? gradeStyles({
+        classified,
+        lines,
+        hidden: input.styles.hidden,
+        lit,
+        points,
+        rimOf: (id: string) => radius(id) + 1,
+        screen,
+        colours,
+        texts: calls.filter((c) => c.name === 'strokeText'),
+        firstDot,
+        req,
+      })
+    : { explained: new Set<unknown>(), matched: new Map<Bundle, LineIn>() };
+  for (const s of classified.stray)
+    if (!styled.explained.has(s.piece))
+      req(false, 'R6', `${s.what} on no drawn line's centreline at ${JSON.stringify(s.at)}`);
+  const looks = [
+    { width: 1.5, colour: colours['--graph-edge'] },
+    ...(lit.size ? [{ width: 2.5, colour: colours['--graph-highlight'] }] : []),
+  ];
+  const byPair = new Map<string, Bundle[]>();
+  for (const b of classified.bundles.values()) {
+    const name = `${b.cand.source}/${b.cand.target}`;
+    const widths = [
+      ...b.ink.map((i) => i.width),
+      ...b.bars.filter((x) => x.ink !== null).map((x) => x.width),
+    ];
+    const look = looks.find((l) => widths.every((w) => near(w, l.width))) ?? looks[0];
+    req(
+      looks.some((l) => widths.every((w) => near(w, l.width))),
+      'R3',
+      `${name}: line width differs`,
+    );
+    req(
+      [...b.ink, ...b.bars].every((x) => x.colour === look?.colour),
+      'R6',
+      `${name}: line colour differs from token`,
+    );
+    req(b.heads.length > 0, 'R6', `${name}: arrowhead missing`);
+    for (const h of b.heads)
+      req(h.colour === look?.colour, 'R6', `${name}: arrow colour differs from token`);
+    const group = byPair.get(b.cand.pair) ?? [];
+    group.push(b);
+    byPair.set(b.cand.pair, group);
+    add('paths');
+  }
   const groups = new Map<string, Line[]>();
-  const outgoing = new Map<string, Line[]>();
   for (const line of lines) {
-    const k = pair(line.source, line.target);
+    const k = pairKey(line.source, line.target);
     const group = groups.get(k) ?? [];
     group.push(line);
     groups.set(k, group);
-    const incident = outgoing.get(line.source) ?? [];
-    incident.push(line);
-    outgoing.set(line.source, incident);
   }
-  const observed = new Map<string, typeof paths>();
-  const usedArrows = new Set<number>();
-  const arrowTips = new Map<string, number[]>();
-  arrows.forEach((arrow, index) => {
-    for (const vertex of arrow.vertices) {
-      const k = key(vertex);
-      const ids = arrowTips.get(k) ?? [];
-      ids.push(index);
-      arrowTips.set(k, ids);
-    }
-  });
-  for (const path of paths) {
-    const source = matchPoint(path.start);
-    const s = source[0];
-    req(source.length === 1, 'R6', `path source not a concept ${JSON.stringify(path.start)}`);
-    if (!s) continue;
-    const possible = (outgoing.get(s.n.id) ?? []).filter((l) => {
-      const target = proposalMap.get(l.target);
-      return (
-        target &&
-        near(Math.hypot(path.end.x - target.p.x, path.end.y - target.p.y), radius(l.target) + 1)
-      );
-    });
-    const targets = [...new Set(possible.map((l) => l.target))];
-    req(targets.length === 1, 'R6', `path from ${s.n.id}: end is not one target rim`);
-    const target = targets[0];
-    if (!target) continue;
-    const k = pair(s.n.id, target);
-    const group = observed.get(k) ?? [];
-    group.push(path);
-    observed.set(k, group);
-    req(
-      near(
-        (path.state.width *
-          Math.hypot(path.state.transform[0] ?? 0, path.state.transform[1] ?? 0)) /
-          dpr,
-        1.5,
-      ),
-      'R3',
-      `${s.n.id}/${target}: line width differs`,
-    );
-    const matching = (arrowTips.get(key(path.end)) ?? []).filter((index) =>
-      arrows[index]?.vertices.some((v) => near(v.x, path.end.x) && near(v.y, path.end.y)),
-    );
-    req(matching.length > 0, 'R6', `${s.n.id}/${target}: arrowhead missing`);
-    for (const index of matching) {
-      usedArrows.add(index);
-      const arrow = arrows[index];
-      if (!arrow) continue;
-      const rest = arrow.vertices.filter((v) => !(near(v.x, path.end.x) && near(v.y, path.end.y)));
-      const a = rest[0];
-      const b = rest[1];
-      if (a && b) {
-        const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-        req(
-          near(Math.hypot(a.x - b.x, a.y - b.y), 6) &&
-            near(Math.hypot(mid.x - path.end.x, mid.y - path.end.y), 7) &&
-            near((a.x - b.x) * (mid.x - path.end.x) + (a.y - b.y) * (mid.y - path.end.y), 0),
-          'R6',
-          `${s.n.id}/${target}: arrow dimensions differ`,
-        );
-      } else req(false, 'R6', `${s.n.id}/${target}: arrow is not a triangle`);
-      req(
-        arrow.state.fill === colours['--graph-edge'],
-        'R6',
-        `${s.n.id}/${target}: arrow colour differs from token`,
-      );
-    }
-    req(
-      path.state.stroke === colours['--graph-edge'],
-      'R6',
-      `${s.n.id}/${target}: line colour differs from token`,
-    );
-    add('paths');
-  }
-  req(usedArrows.size === arrows.length, 'R6', 'unexpected/unassigned arrowhead');
   for (const [k, group] of groups) {
-    const first = group[0];
-    if (!first) continue;
-    const a = proposalMap.get(first.source)?.p;
-    const b = proposalMap.get(first.target)?.p;
-    if (!a || !b) continue;
-    const drawnPaths: typeof paths = [];
-    const samePoint = (a: Point, b: Point) => near(a.x, b.x) && near(a.y, b.y);
-    for (const path of observed.get(k) ?? [])
-      if (
-        !drawnPaths.some(
-          (p) =>
-            samePoint(p.start, path.start) &&
-            samePoint(p.end, path.end) &&
-            (p.control === null
-              ? path.control === null
-              : path.control !== null && samePoint(p.control, path.control)),
-        )
-      )
-        drawnPaths.push(path);
-    req(drawnPaths.length <= group.length, 'R6', `${k.replaceAll('\0', '/')}: extra path`);
-    const expectedOffsets = group.map((_, i) => Math.abs((i - (group.length - 1) / 2) * 10));
-    const actualOffsets: number[] = [];
-    for (const path of drawnPaths) {
-      const dx = path.end.x - path.start.x;
-      const dy = path.end.y - path.start.y;
-      const len = Math.hypot(dx, dy);
-      const middle = path.control
-        ? {
-            x: (path.start.x + 2 * path.control.x + path.end.x) / 4,
-            y: (path.start.y + 2 * path.control.y + path.end.y) / 4,
-          }
-        : { x: (path.start.x + path.end.x) / 2, y: (path.start.y + path.end.y) / 2 };
-      const offset =
-        len <= TOL
-          ? Math.hypot(middle.x - path.start.x, middle.y - path.start.y)
-          : Math.abs(((middle.x - path.start.x) * dy - (middle.y - path.start.y) * dx) / len);
-      actualOffsets.push(offset);
-    }
-    for (const value of actualOffsets) {
-      const i = expectedOffsets.findIndex((v) => near(v, value));
-      req(i >= 0, 'R6', `${k.replaceAll('\0', '/')}: unexpected midpoint offset ${String(value)}`);
+    const name = k.replaceAll('\0', '/');
+    const drawnPaths = byPair.get(k) ?? [];
+    req(drawnPaths.length <= group.length, 'R6', `${name}: extra path`);
+    const expectedOffsets = slots(group.length);
+    for (const b of drawnPaths) {
+      const i = expectedOffsets.findIndex((v) => near(v, Math.abs(b.cand.o)));
+      req(i >= 0, 'R6', `${name}: unexpected midpoint offset ${String(Math.abs(b.cand.o))}`);
       if (i >= 0) expectedOffsets.splice(i, 1);
     }
     const remaining = [...group];
-    for (const path of drawnPaths) {
-      const source = matchPoint(path.start)[0]?.n.id;
-      const i = remaining.findIndex((line) => line.source === source);
-      req(i >= 0, 'R6', `${k.replaceAll('\0', '/')}: unexpected direction count`);
+    for (const b of drawnPaths) {
+      const i = remaining.findIndex((line) => line.source === b.cand.source);
+      req(i >= 0, 'R6', `${name}: unexpected direction count`);
       if (i >= 0) remaining.splice(i, 1);
     }
     const directions = remaining.map((line) => ({
@@ -642,5 +617,5 @@ export const grade = (input: {
       `${k.replace('\0', '/')}: missing path must cross canvas in every legal placement`,
     );
   }
-  return { ...result, texts, dots };
+  return { ...result, texts, dots, classified, firstDot, matched: styled.matched };
 };
