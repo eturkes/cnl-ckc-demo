@@ -9,6 +9,7 @@ import {
   type lineStyles,
   type P,
   type Prim,
+  type ScenePlant,
   type StatePlant,
   type StylePlant,
   styledLineParts,
@@ -82,7 +83,7 @@ export const styledScene = ({
   cache: StyledCache;
   reflect?: boolean;
   dedup?: boolean;
-  plant?: StylePlant | null;
+  plant?: StylePlant | ScenePlant | null;
   state?: StatePlant | null;
   dropLit?: boolean;
 }) => {
@@ -220,8 +221,9 @@ export const styledScene = ({
       l.kind,
       l.superseded,
       wide,
-      // `phase-tile` restarts where P crosses the screen's tiles: its parts follow the screen place, never a pan.
-      plant === 'phase-tile' ? a : null,
+      // `phase-tile` and `phase-clip` restart where P crosses the screen's tiles or enters the canvas: their parts follow
+      // the screen place, never a pan.
+      plant === 'phase-clip' ? [a, W, H] : plant === 'phase-tile' ? a : null,
     ]);
     let entry = cache.lines.get(l.id);
     if (entry?.key !== key) {
@@ -239,6 +241,7 @@ export const styledScene = ({
         METRICS.lineWidth,
         plant,
         camera.zoom,
+        { W, H },
       );
       entry = {
         key,
@@ -291,7 +294,7 @@ export const styledScene = ({
 export const paintGroups = (
   scene: ReturnType<typeof styledScene>,
   headless = false,
-  plant: StylePlant | null = null,
+  plant: StylePlant | ScenePlant | null = null,
 ): { token: string; prims: Prim[]; nudge?: true }[] => {
   const apart = plant === 'head-colour' || plant === 'strike-colour';
   const lineGroup = (lit: boolean): Prim[] =>

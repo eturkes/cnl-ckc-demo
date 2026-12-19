@@ -49,6 +49,7 @@ import {
 } from './k3-labels.mjs';
 import { headReach, lengthOf, offNear } from './k3.mjs';
 import { decodePng } from './png.mjs';
+import { phasedShaft, restarts } from './phase-plants.mjs';
 import { HIGHLIGHT_WIDTH, lineGroups, pointAt, styledPrimitives } from './styles.mjs';
 
 /** @typedef {import('./fidelity.mjs').Primitive} Primitive */
@@ -822,14 +823,17 @@ export const zoomOf = (view, kind, canvas, fit) => {
  * (a reverse line's bend is its pair-frame offset, negated), searched only where a pair runs both ways.
  * Styled (k3st `## Gold`): `lines` in commanded order after the kind filter, a pair's k-th of n at U3's
  * k − (n − 1)/2 signed by the pair's layout order — or the whole fan mirrored, R6's one legal alternative,
- * never a style moved into another line's slot — each line's styled primitives at its own width (Y3).
+ * never a style moved into another line's slot — each line's styled primitives at its own width (Y3). A whole-scene
+ * style plant (k3st part 4b2b, `K3_SCENE_STYLE_CONTROLS`) replaces each patterned shaft by `phase-plants.mjs`' own:
+ * `phase-clip` restarts the pattern where P enters the canvas (`size`, device px), `phase-zoom` runs it at the
+ * camera's zoom; the strike and head stay.
  *
  * @param {{
  *   nodes: readonly { id: string, x: number, y: number }[],
  *   lines: readonly { id: string, source: string, target: string, kind: string, superseded: boolean }[],
  *   camera: Camera,
  *   dpr: number,
- *   style?: { lit: ReadonlySet<string>, rank: ReadonlyMap<string, number> } | null,
+ *   style?: { lit: ReadonlySet<string>, rank: ReadonlyMap<string, number>, plant?: 'phase-clip' | 'phase-zoom' | null, size?: { width: number, height: number } } | null,
  * }} view
  */
 export const expectScene = ({ nodes, lines, camera, dpr, style = null }) => {
@@ -859,12 +863,31 @@ export const expectScene = ({ nodes, lines, camera, dpr, style = null }) => {
     if (style === null) return { id, line, lit, prims: [line.stroke, line.head] };
     const length = Math.hypot(b.x - a.x, b.y - a.y);
     const axis = length > 0 ? { x: (b.x - a.x) / length, y: (b.y - a.y) / length } : { x: 1, y: 0 };
-    return {
-      id,
-      line,
-      lit,
-      prims: styledPrimitives(line, { kind: l.kind, superseded: l.superseded, dpr, axis }),
-    };
+    const prims = styledPrimitives(line, { kind: l.kind, superseded: l.superseded, dpr, axis });
+    const plant = style.plant ?? null;
+    if (plant === null || l.kind === 'recommendation') return { id, line, lit, prims };
+    const { stroke } = line;
+    if (stroke.kind !== 'stroke' && stroke.kind !== 'curve')
+      throw new TypeError(`k3st: a shaft is a stroke or a curve, not a ${stroke.kind}`);
+    const p = { a: stroke.a, c: stroke.kind === 'curve' ? stroke.c : null, b: stroke.b };
+    const starts =
+      plant === 'phase-clip'
+        ? restarts(p, plant, {
+            dpr,
+            ...(style.size === undefined ? {} : { canvas: style.size }),
+          })
+        : [0];
+    const shaft = phasedShaft(
+      p,
+      /** @type {'implementation' | 'supporting'} */ (l.kind),
+      stroke.h,
+      dpr,
+      starts,
+      plant === 'phase-zoom' ? camera.zoom : 1,
+    );
+    // The strike's bars and the head stay: the polygons `styledPrimitives` adds after the shaft.
+    const kept = prims.filter((q) => q.kind === 'polygon');
+    return { id, line, lit, prims: [...shaft, ...kept] };
   };
   /** @param {Pair} p @param {Fan} fan */
   const placed = (p, fan) => [
@@ -2367,7 +2390,8 @@ export const K3_SHEET_CONTROLS = Object.freeze({
  * `sceneCase` reads it, and as glref draws it under one state plant (`glref-styles.ts` `STATE_PLANTS`): `kind-drawn`
  * adds the switched-off lines at their slots among every line, `kind-fan` draws the shown lines at those slots,
  * `kind-refit` reads the full view at its fit, `hl-drop-pan` and `hl-drop-kinds` drop the highlight, `hl-show` keeps
- * `previous` lit. Device px, paint order.
+ * `previous` lit; or under one whole-scene style plant (`K3_SCENE_STYLE_CONTROLS`, part 4b2b): `phase-clip`,
+ * `phase-zoom` (`expectScene`). Device px, paint order.
  *
  * @param {NetworkScene} scene @param {SceneInputs} inputs @param {string | null} plant
  * @param {{ edge: readonly number[], highlight: readonly number[], fill: (name: string) => number[] }} paint
@@ -2415,9 +2439,16 @@ export const sceneGold = (scene, inputs, plant, paint, previous = []) => {
         : lit,
   );
   const at = at0;
+  const stylePlant = plant === 'phase-clip' || plant === 'phase-zoom' ? plant : null;
   /** @param {readonly (typeof all)[number][]} lines */
   const place = (lines) => {
-    const e = expectScene({ nodes, lines, camera: at, dpr, style: { lit: litSet, rank } });
+    const e = expectScene({
+      nodes,
+      lines,
+      camera: at,
+      dpr,
+      style: { lit: litSet, rank, plant: stylePlant, size: inputs.size },
+    });
     return new Map(
       [...e.pairs.values()]
         .flatMap((p) => e.placed(p, e.optionsOf(p)[0] ?? { forward: [], reverse: [] }))
@@ -2519,15 +2550,16 @@ const cropRaster = (crop, groups, bg) => {
 
 /**
  * k3st part 4b, the state manifest of one view, read before its plant runs: the primitives the plant moves, then a crop
- * round each (`STATE_PAD` a side), nearest the canvas centre first, `STATE_CROPS` at most. In each, both golds' CPU rasters
+ * round each (`STATE_WINDOW` a side), nearest the canvas centre first, `STATE_CROPS` at most. In each, both golds' CPU rasters
  * band-read against the clean gold: the crop's footprint = its pixels where the two rasters part by more than the band's
  * tolerance; it fires where a decided band fault matching `expect` on the planted raster marks a footprint pixel the clean
  * raster's own reading leaves alone. `footprint` = the footprints of the crops that fire (image indices); `vacuous` names a
  * plant that moves nothing on the canvas or that its witness refuses in no crop.
  *
- * @param {{ clean: readonly import('./fidelity.mjs').Group[], planted: readonly import('./fidelity.mjs').Group[], size: { width: number, height: number }, dots: readonly { c: { x: number, y: number }, r: number, fill: string }[], bg: readonly number[], expect: RegExp }} at
+ * @param {{ clean: readonly import('./fidelity.mjs').Group[], planted: readonly import('./fidelity.mjs').Group[], size: { width: number, height: number }, dots: readonly { c: { x: number, y: number }, r: number, fill: string }[], bg: readonly number[], expect: RegExp, only?: number | null }} at  `only`: the one crop read (0-based), the
+ *   crop list unchanged — a reading split by crop, each crop's verdict its own
  */
-export const stateManifest = ({ clean, planted, size, dots, bg, expect }) => {
+export const stateManifest = ({ clean, planted, size, dots, bg, expect, only = null }) => {
   /** @param {readonly import('./fidelity.mjs').Group[]} groups */
   const keyed = (groups) =>
     new Map(groups.flatMap((g) => g.prims.map((p) => [`${g.name ?? ''}|${JSON.stringify(p)}`, p])));
@@ -2599,7 +2631,8 @@ export const stateManifest = ({ clean, planted, size, dots, bg, expect }) => {
         );
       }),
     }));
-  for (const crop of crops) {
+  for (const [k, crop] of crops.entries()) {
+    if (only !== null && k !== only) continue;
     const { left, top, width: w, height: h } = crop;
     const offset = { x: left, y: top };
     const [cleanHere, plantedHere] = [near(clean, crop), near(planted, crop)];

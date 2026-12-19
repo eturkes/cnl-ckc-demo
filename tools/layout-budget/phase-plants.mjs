@@ -63,7 +63,8 @@ export const restarts = (p, plant, { dpr, canvas }) => {
       ['y', canvas.height],
     ]))
       for (const t of meets(p.a[axis], p.c?.[axis] ?? null, p.b[axis], v))
-        if (t > 0 && t < 1 && inside(t) && !inside(Math.max(0, t - 1e-9))) ts.push(t);
+        if (t > 0 && t < 1 && inside(t) && !inside(Math.max(0, t - 1e-9)))
+          ts.push(t);
   }
   const total = arcLength(p);
   const inner = ts

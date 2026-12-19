@@ -69,6 +69,12 @@ export const STATE_PLANTS = [
   'kind-fan',
 ] as const;
 export type StatePlant = (typeof STATE_PLANTS)[number];
+/**
+ * k3st part 4b2b (tier W, `k3-scene.mjs` `K3_SCENE_STYLE_CONTROLS`): the style plants graded on whole scenes alone —
+ * `phase-clip`, the pattern restarting where P enters the canvas, which no tier I cell can show (none is clipped).
+ */
+export const SCENE_PLANTS = ['phase-clip'] as const;
+export type ScenePlant = (typeof SCENE_PLANTS)[number];
 /** The disk `dot-missing` leaves out and `dot-extra` adds half a step past (k3st T5: mid-train on |P| = 104). */
 const PLANTED_DOT = 13;
 
@@ -239,13 +245,15 @@ const crossings = (a: number, c: number | null, b: number, v: number): number[] 
 
 /**
  * k3st part 4b2: the arc lengths, device px of glref's own table, where a phase plant restarts P's pattern — 0, then each
- * of P's 8 equal-parameter piece starts (`phase-piece`) or each crossing of the 64-CSS-px screen-tile grid (`phase-tile`).
+ * of P's 8 equal-parameter piece starts (`phase-piece`), each crossing of the 64-CSS-px screen-tile grid (`phase-tile`)
+ * or each place P passes from outside the W × H device-px canvas to inside it (`phase-clip`, part 4b2b).
  */
 const phaseStarts = (
   p: Path,
   len: ReturnType<typeof reader>,
-  plant: StylePlant | null,
+  plant: StylePlant | ScenePlant | null,
   dpr: number,
+  canvas: { W: number; H: number } | null,
 ) => {
   const ts: number[] = [];
   if (plant === 'phase-piece') for (let k = 1; k < 8; k++) ts.push(k / 8);
@@ -257,6 +265,24 @@ const phaseStarts = (
       for (let k = Math.ceil(Math.min(...vs) / step); k * step <= Math.max(...vs); k++)
         ts.push(...crossings(a, c, b, k * step));
     }
+  if (plant === 'phase-clip') {
+    if (canvas === null) throw new Error('glref: phase-clip needs the canvas');
+    const within = (q: P) => q.x >= 0 && q.y >= 0 && q.x <= canvas.W && q.y <= canvas.H;
+    for (const [axis, v] of [
+      ['x', 0],
+      ['x', canvas.W],
+      ['y', 0],
+      ['y', canvas.H],
+    ] as const)
+      for (const t of crossings(p.a[axis], p.c === null ? null : p.c[axis], p.b[axis], v))
+        if (
+          t > 0 &&
+          t < 1 &&
+          within(at(p, t)) &&
+          !within(at(p, Math.max(0, t - 1e-9)))
+        )
+          ts.push(t);
+  }
   const s = ts
     .filter((t) => t > 0 && t < 1)
     .map((t) => len.arc(t))
@@ -289,15 +315,18 @@ export const styledParts = (
     axis,
     plant = null,
     zoom = 1,
+    canvas = null,
   }: {
     kind: Kind;
     superseded: boolean;
     dpr: number;
     h: number;
     axis: P;
-    plant?: StylePlant | null;
+    plant?: StylePlant | ScenePlant | null;
     /** The camera's zoom (`phase-zoom`'s pattern scale). */
     zoom?: number;
+    /** The canvas, device px (`phase-clip`'s entries). */
+    canvas?: { W: number; H: number } | null;
   },
 ): { shaft: Prim[]; strike: Prim[] } => {
   const len = reader(p);
@@ -321,8 +350,14 @@ export const styledParts = (
     );
   };
   const phased =
-    plant === 'phase-piece' || plant === 'phase-tile' || plant === 'phase-zoom'
-      ? { starts: phaseStarts(p, len, plant, dpr), scale: plant === 'phase-zoom' ? zoom : 1 }
+    plant === 'phase-piece' ||
+    plant === 'phase-tile' ||
+    plant === 'phase-zoom' ||
+    plant === 'phase-clip'
+      ? {
+          starts: phaseStarts(p, len, plant, dpr, canvas),
+          scale: plant === 'phase-zoom' ? zoom : 1,
+        }
       : null;
   if (kind === 'recommendation')
     shaft.push(
@@ -407,8 +442,9 @@ export const styledLineParts = (
   line: LineInput,
   dpr: number,
   lineWidth: number,
-  plant: StylePlant | null = null,
+  plant: StylePlant | ScenePlant | null = null,
   zoom = 1,
+  canvas: { W: number; H: number } | null = null,
 ): { shaft: Prim[]; strike: Prim[]; head: Prim } => {
   const w = line.highlighted ? (plant === 'hl-width' ? 2 : HIGHLIGHT_WIDTH) : lineWidth;
   const r6 = expectLine({
@@ -426,7 +462,16 @@ export const styledLineParts = (
   const axis = { x: (line.b.x - line.a.x) / axisLength, y: (line.b.y - line.a.y) / axisLength };
   const { shaft, strike } = styledParts(
     { a: stroke.a, c: stroke.kind === 'curve' ? stroke.c : null, b: stroke.b },
-    { kind: line.kind, superseded: line.superseded, dpr, h: (w / 2) * dpr, axis, plant, zoom },
+    {
+      kind: line.kind,
+      superseded: line.superseded,
+      dpr,
+      h: (w / 2) * dpr,
+      axis,
+      plant,
+      zoom,
+      canvas,
+    },
   );
   return { shaft, strike, head: r6.head };
 };
@@ -436,5 +481,3 @@ export const styledLine = (line: LineInput, dpr: number, lineWidth: number): Pri
   const { shaft, strike, head } = styledLineParts(line, dpr, lineWidth);
   return [...shaft, ...strike, head];
 };
-export const SCENE_PLANTS = ['phase-clip'] as const;
-export type ScenePlant = (typeof SCENE_PLANTS)[number];
