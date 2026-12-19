@@ -2373,8 +2373,7 @@ export const K3_SHEET_CONTROLS = Object.freeze({
  * @param {{ edge: readonly number[], highlight: readonly number[], fill: (name: string) => number[] }} paint
  * @param {readonly string[]} [previous]
  */
-export const sceneGold = (scene, inputs, _plant, paint, previous = []) => {
-  const plant = null;
+export const sceneGold = (scene, inputs, plant, paint, previous = []) => {
   const { nodes, order, full, camera, fit, dpr, lit, kinds } = inputs;
   const byId = new Map(scene.network.lines.map((l) => [l.id, l]));
   const all = order.map((id) => {
@@ -2543,8 +2542,7 @@ export const stateManifest = ({ clean, planted, size, dots, bg, expect }) => {
         y: p.p.reduce((s, q) => s + q.y, 0) / p.p.length,
       };
     if (p.kind === 'stroke') return { x: (p.a.x + p.b.x) / 2, y: (p.a.y + p.b.y) / 2 };
-    const t = p.kind === 'sweep' ? (p.t0 + p.t1) / 2 : 0.5;
-    return pointAt(p, t);
+    return pointAt(p, 0.5);
   };
   const moved = [...[...a].filter(([k]) => !b.has(k)), ...[...b].filter(([k]) => !a.has(k))]
     .map(([, p]) => pointOf(p))
@@ -2582,14 +2580,34 @@ export const stateManifest = ({ clean, planted, size, dots, bg, expect }) => {
   /** @type {string[]} */
   const fired = [];
   let changed = false;
+  /**
+   * A window's groups: each group's pieces that reach it (3 device px of margin), the groups and their order kept — a
+   * raster and a band read there see nothing else.
+   *
+   * @param {readonly import('./fidelity.mjs').Group[]} groups @param {{ left: number, top: number, width: number, height: number }} c
+   */
+  const near = (groups, c) =>
+    groups.map((g) => ({
+      ...g,
+      prims: g.prims.filter((p) => {
+        const m = bounds(p);
+        return (
+          m.right >= c.left - 3 &&
+          m.left <= c.left + c.width + 3 &&
+          m.bottom >= c.top - 3 &&
+          m.top <= c.top + c.height + 3
+        );
+      }),
+    }));
   for (const crop of crops) {
     const { left, top, width: w, height: h } = crop;
     const offset = { x: left, y: top };
+    const [cleanHere, plantedHere] = [near(clean, crop), near(planted, crop)];
     const exempt = new Uint8Array(w * h);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) exempt[y * w + x] = whole[(y + top) * size.width + x + left] ?? 0;
-    const before = cropRaster(crop, clean, bg);
-    const after = cropRaster(crop, planted, bg);
+    const before = cropRaster(crop, cleanHere, bg);
+    const after = cropRaster(crop, plantedHere, bg);
     /** @type {number[]} */
     const local = [];
     for (let p = 0; p < w * h; p++)
@@ -2600,10 +2618,10 @@ export const stateManifest = ({ clean, planted, size, dots, bg, expect }) => {
         }
     if (local.length > 0) changed = true;
     const own = new Set(
-      [...bandFaults(bandCheck(before, offset, clean, bg, exempt))].flatMap(([, keys]) => keys),
+      [...bandFaults(bandCheck(before, offset, cleanHere, bg, exempt))].flatMap(([, keys]) => keys),
     );
     const inside = new Set(local.filter((p) => !own.has(p)));
-    const here = [...bandFaults(bandCheck(after, offset, clean, bg, exempt))]
+    const here = [...bandFaults(bandCheck(after, offset, cleanHere, bg, exempt))]
       .filter(
         ([f, keys]) =>
           !f.startsWith('band unresolved: ') && expect.test(f) && keys.some((k) => inside.has(k)),

@@ -161,15 +161,31 @@ export const END_BOUND = 0.5;
 const HIDDEN = new Set(['node', 'head']);
 
 /**
+ * k3st part 4b2, the zoomed staging (the phase plants' cases, `k3-plants.mjs` `K3_STYLE_CONTROLS` `staging`): the corners
+ * `spread` × the canvas apart, so the full view's fit sits near 1 / `spread`; then `zoomTo(zoom)` about the canvas
+ * point at fractions `at` — the roster reached through two zooms and the pan the second makes, each cell at its zoom-1
+ * screen place. A pattern in model px or one rebuilt at the first zoom and reused at the second shows there; at zoom 1
+ * neither can.
+ */
+export const ZOOMED = Object.freeze({
+  spread: 2,
+  zoom: 0.8,
+  at: Object.freeze({ x: 0.3, y: 0.4 }),
+});
+
+/**
  * The roster packed into scenes for one canvas and origin: two corner concepts fix a zoom-1 fit (pan = the canvas
  * centre), the cells fill rows below the first corner, each cell's points at its integer origin + `phase` device px.
+ * Under `staging` (`ZOOMED`) the corners fix the staging's fit and the camera is the one its `zoomTo` reaches, as the
+ * adapter computes it (`src/network/canvas.ts` `zoomAt`); the cells keep their screen places.
  *
  * @param {{ width: number, height: number }} canvas CSS px
  * @param {number} dpr
  * @param {number} phase
  * @param {readonly RosterCase[]} [cases]
+ * @param {typeof ZOOMED | null} [staging]
  */
-export const rosterScenes = (canvas, dpr, phase, cases = ROSTER) => {
+export const rosterScenes = (canvas, dpr, phase, cases = ROSTER, staging = null) => {
   const xs = cases.flatMap((c) => c.nodes.map((n) => n.x));
   const ys = cases.flatMap((c) => c.nodes.map((n) => n.y));
   const [minX, maxX, minY, maxY] = [
@@ -180,7 +196,7 @@ export const rosterScenes = (canvas, dpr, phase, cases = ROSTER) => {
   ];
   if (minX - R < 0 || maxX + R > CELL.width || minY - R < 0 || maxY + R > CELL.height)
     throw new RangeError('roster: a case leaves its cell');
-  const pan = { x: canvas.width / 2, y: canvas.height / 2 };
+  const centre = { x: canvas.width / 2, y: canvas.height / 2 };
   const top = INSET + R + CELL.gap;
   /** @type {Point[]} */
   const slots = [];
@@ -192,10 +208,31 @@ export const rosterScenes = (canvas, dpr, phase, cases = ROSTER) => {
     for (let x = INSET - minX; x + maxX <= canvas.width - INSET; x += CELL.width + CELL.gap)
       slots.push({ x, y });
   if (slots.length === 0) throw new RangeError('roster: the canvas holds no cell');
-  const corners = [
-    { id: 'roster:c1', x: INSET - pan.x, y: INSET - pan.y },
-    { id: 'roster:c2', x: canvas.width - INSET - pan.x, y: canvas.height - INSET - pan.y },
+  /** @type {{ zoom: number, pan: Point }} */
+  let camera = { zoom: 1, pan: centre };
+  /** @type {{ zoom: number, pan: Point } | null} */
+  let fit = null;
+  let corners = [
+    { id: 'roster:c1', x: INSET - centre.x, y: INSET - centre.y },
+    { id: 'roster:c2', x: canvas.width - INSET - centre.x, y: canvas.height - INSET - centre.y },
   ];
+  if (staging === undefined) {
+    corners = corners.map((c) => ({ ...c, x: c.x * staging.spread, y: c.y * staging.spread }));
+    fit = frameFull(syntheticScene(corners, []).layout, canvas);
+    const at = { x: staging.at.x * canvas.width, y: staging.at.y * canvas.height };
+    const zoom = Math.min(METRICS.maxZoom, Math.max(fit.zoom, staging.zoom));
+    camera = {
+      zoom,
+      pan: {
+        x: at.x - ((at.x - fit.pan.x) * zoom) / fit.zoom,
+        y: at.y - ((at.y - fit.pan.y) * zoom) / fit.zoom,
+      },
+    };
+  }
+  const { zoom, pan } = camera;
+  /** A screen place, CSS px, as a model point at the camera. @param {number} x @param {number} y */
+  const model = (x, y) =>
+    staging === null ? { x: x - pan.x, y: y - pan.y } : { x: (x - pan.x) / zoom, y: (y - pan.y) / zoom };
   const scenes = [];
   for (let i = 0; i < cases.length; i += slots.length) {
     const nodes = [...corners];
@@ -207,8 +244,7 @@ export const rosterScenes = (canvas, dpr, phase, cases = ROSTER) => {
       for (const n of c.nodes)
         nodes.push({
           id: /** @type {string} */ (ids.get(n.id)),
-          x: origin.x + n.x + phase / dpr - pan.x,
-          y: origin.y + n.y + phase / dpr - pan.y,
+          ...model(origin.x + n.x + phase / dpr, origin.y + n.y + phase / dpr),
         });
       const first = lines.length;
       for (const l of c.lines)
@@ -226,7 +262,7 @@ export const rosterScenes = (canvas, dpr, phase, cases = ROSTER) => {
         lit: lineIds.filter((_, k) => c.lines[k]?.lit === true),
       };
     });
-    scenes.push({ scene: syntheticScene(nodes, lines), camera: { zoom: 1, pan }, cells });
+    scenes.push({ scene: syntheticScene(nodes, lines), camera, fit, cells });
   }
   return scenes;
 };
@@ -470,6 +506,7 @@ export const cellGold = (layout, cell, { dpr, camera, option, paint }) => {
   return {
     option,
     dpr,
+    zoom: camera.zoom,
     placed,
     lines,
     pieces,
@@ -846,11 +883,15 @@ const cellDigest = (image, cell, dpr) => {
  * them, and reads those cells; each result carries its cell's crop digest, the landed delta a control compares with its
  * clean case's.
  *
+ * k3st part 4b2: `staging` (`ZOOMED`) stages the scenes at the zoomed staging — shown, then zoomed through `zoomTo` — its
+ * cases named `roster-zoomed:<case>`.
+ *
  * @param {import('./k3.mjs').Harness} h
  * @param {readonly number[]} phases
  * @param {ReadonlySet<string> | null} [only]
+ * @param {typeof ZOOMED | null} [staging]
  */
-export const rosterCases = async (h, phases, only = null) => {
+export const rosterCases = async (h, phases, only = null, staging = null) => {
   const { page, dpr } = h;
   const box = await page.evaluate(() => window.budget.hostBox());
   if (!Number.isInteger(box.x * dpr) || !Number.isInteger(box.y * dpr))
@@ -866,18 +907,32 @@ export const rosterCases = async (h, phases, only = null) => {
   const clip = { x: box.x, y: box.y, width: box.width, height: box.height };
   const results = [];
   for (const phase of phases)
-    for (const [k, s] of rosterScenes(canvas, dpr, phase).entries()) {
+    for (const [k, s] of rosterScenes(canvas, dpr, phase, ROSTER, staging).entries()) {
       if (only !== null && !s.cells.some((c) => only.has(c.case.name))) continue;
       const fit = frameFull(s.scene.layout, canvas);
+      const want = s.fit ?? s.camera;
       if (
-        fit.zoom !== 1 ||
-        Math.abs(fit.pan.x - s.camera.pan.x) > 1e-9 ||
-        Math.abs(fit.pan.y - s.camera.pan.y) > 1e-9
+        fit.zoom !== want.zoom ||
+        (s.fit === null && fit.zoom !== 1) ||
+        Math.abs(fit.pan.x - want.pan.x) > 1e-9 ||
+        Math.abs(fit.pan.y - want.pan.y) > 1e-9
       )
-        h.refuse("content: the roster scene is not the corners' zoom-1 fit");
+        h.refuse(
+          s.fit === null
+            ? "content: the roster scene is not the corners' zoom-1 fit"
+            : "content: the zoomed roster scene is not its corners' fit",
+        );
       const lit = s.cells.flatMap((c) => c.lit);
       const shot = async () => {
         await h.show(s.scene);
+        if (staging !== null) {
+          const at = [s.camera.zoom, staging.at.x * box.width, staging.at.y * box.height];
+          const before = await page.evaluate(
+            ([z, x, y]) => window.budget.zoomTo(z, x, y),
+            /** @type {[number, number, number]} */ (at),
+          );
+          await page.waitForFunction((n) => window.budget.drawMarks() > n, before);
+        }
         if (styled && lit.length > 0) {
           const before = await page.evaluate((ids) => window.budget.highlight(ids), lit);
           await page.waitForFunction((n) => window.budget.drawMarks() > n, before);
@@ -886,7 +941,7 @@ export const rosterCases = async (h, phases, only = null) => {
         return page.screenshot({ type: 'png', scale: 'device', clip });
       };
       const png = await shot();
-      h.save(`roster-${String(phase)}-${String(k)}`, png);
+      h.save(`roster${staging === null ? '' : '-zoomed'}-${String(phase)}-${String(k)}`, png);
       const image = decodePng(png);
       if (
         image.width !== Math.round(box.width * dpr) ||
@@ -904,7 +959,7 @@ export const rosterCases = async (h, phases, only = null) => {
         reported === null
           ? Infinity
           : Math.max(
-              Math.abs(reported.zoom - 1) * 1000,
+              Math.abs(reported.zoom - s.camera.zoom) * 1000,
               Math.abs(reported.pan.x - s.camera.pan.x),
               Math.abs(reported.pan.y - s.camera.pan.y),
             );
@@ -936,7 +991,7 @@ export const rosterCases = async (h, phases, only = null) => {
         ];
         results.push({
           ...r,
-          name: `roster:${cell.case.name}`,
+          name: `roster${staging === null ? '' : '-zoomed'}:${cell.case.name}`,
           phase,
           heldOut: cell.case.heldOut === true || phase === 0.25 || phase === 0.75,
           styled,

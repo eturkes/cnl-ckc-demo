@@ -1,6 +1,6 @@
-// k3st tier I (\`.agent/contracts/k3st.md\` \`## Grading\` tier I, \`## Cases\`): the isolated roster's packing, its mask
+// k3st tier I (`.agent/contracts/k3st.md` `## Grading` tier I, `## Cases`): the isolated roster's packing, its mask
 // manifest and its per-piece witnesses, graded on CPU rasters of the styled gold — clean, then each planted defect the
-// contract's \`## Controls\` binds to a tier I witness.
+// contract's `## Controls` binds to a tier I witness.
 import { describe, expect, it } from 'vitest';
 
 import { METRICS, frameFull } from '../src/network/geometry.ts';
@@ -8,6 +8,7 @@ import {
   CELL,
   ROSTER,
   ROSTER_PHASES,
+  ZOOMED,
   cellGold,
   maskPieces,
   readCell,
@@ -36,6 +37,7 @@ type Cell = Scene['cells'][number];
 type Gold = ReturnType<typeof cellGold>;
 type Line = Gold['lines'][number];
 type Region = { left: number; top: number; right: number; bottom: number };
+type Point = { x: number; y: number };
 
 const CANVASES = [
   { width: 288, height: 320, dpr: 2 },
@@ -65,7 +67,7 @@ const goldOf = (scene: Scene, cell: Cell, dpr: number, option: 'u3' | 'mirror' =
 
 /**
  * A whole-canvas capture holding one cell: the surface, then each paint group mixed over it in order (edge,
- * highlight, dots), rounded to codes. \`shaft\` replaces a line's primitives — the planted defect.
+ * highlight, dots), rounded to codes. `shaft` replaces a line's primitives — the planted defect.
  */
 const capture = (
   canvas: (typeof CANVASES)[number],
@@ -74,7 +76,7 @@ const capture = (
   shaft: (l: Line) => readonly Primitive[] | undefined = () => undefined,
 ) => cpuCapture(canvas, cell, groupsOf(gold, PAINT, { shaft }), PAINT);
 
-/** The cell graded as \`rosterCases\` reads it, under each fan option it admits. */
+/** The cell graded as `rosterCases` reads it, under each fan option it admits. */
 const read = (
   canvas: (typeof CANVASES)[number],
   scene: Scene,
@@ -87,7 +89,7 @@ const read = (
     paint: PAINT,
   });
 
-/** The one cell named \`name\` on a canvas at S3's origin (+.5 device px). */
+/** The one cell named `name` on a canvas at S3's origin (+.5 device px). */
 const named = (canvas: (typeof CANVASES)[number], name: string) => {
   const found = cellsOf(canvas, 0.5).find(({ cell }) => cell.case.name === name);
   if (found === undefined) throw new Error(`no roster case ${name}`);
@@ -280,22 +282,28 @@ describe('k3st tier I roster', () => {
 
   /**
    * Each tier I control (`k3-plants.mjs` `K3_STYLE_CONTROLS`), planted on the gold at each graded origin: the manifest must read
-   * every family's plant as moving its case and its named witness as refusing it there. A third of the table a case keeps
-   * each well inside vitest's default timeout at DPR 3.
+   * every family's plant as moving its case and its named witness as refusing it there. One family a case (each bound on
+   * its canvas) keeps each well inside vitest's default timeout at DPR 3, the zoomed staging's included.
    */
   it.each(
     CANVASES.flatMap((c) =>
-      [0, 1, 2].flatMap((part) => CONTROL_PHASES.map((phase) => ({ ...c, part, phase }))),
+      Object.entries(K3_STYLE_CONTROLS).flatMap(([plant, families]) =>
+        families.flatMap((f, family) =>
+          f.dprs === undefined || f.dprs.includes(c.dpr)
+            ? CONTROL_PHASES.map((phase) => ({ ...c, plant, family, label: f.label ?? '', phase }))
+            : [],
+        ),
+      ),
     ),
   )(
-    'T5 the planted defects fire their named witnesses ($width×$height @ $dpr, part $part, origin $phase)',
+    'T5 the planted defects fire their named witnesses ($width×$height @ $dpr, $plant $label, origin $phase)',
     (canvas) => {
-      const table = Object.fromEntries(
-        Object.entries(K3_STYLE_CONTROLS).filter((_, i) => i % 3 === canvas.part),
-      ) as typeof K3_STYLE_CONTROLS;
+      const family = K3_STYLE_CONTROLS[canvas.plant]?.[canvas.family];
+      if (family === undefined) throw new Error(`no family ${canvas.plant} #${String(canvas.family)}`);
+      const table = { [canvas.plant]: [family] } as typeof K3_STYLE_CONTROLS;
       const m = controlManifest(canvas, PAINT, { table, phases: [canvas.phase] });
       expect(m.map((c) => c.name)).toEqual(styleControlsAt(canvas.dpr, table).map((c) => c.name));
-      expect(m.length).toBeGreaterThan(5);
+      expect(m.length).toBeGreaterThan(0);
       expect(m.flatMap((c) => c.vacuous)).toEqual([]);
       for (const c of m)
         for (const k of c.cases.filter((x) => !x.blind))
@@ -330,6 +338,57 @@ describe('k3st tier I roster', () => {
           capture(canvas, gold, cell, (l) => shaft(l, gold)),
         );
         expect(r.faults, name).toEqual([]);
+      }
+    },
+  );
+
+  /**
+   * k3st part 4b2, the zoomed staging (`ZOOMED`): the corners' fit below the staging's zoom, the camera the adapter's
+   * `zoomAt` reaches from that fit, and every cell's points and pieces where the zoom-1 staging puts them.
+   */
+  it.each(CANVASES.flatMap((c) => CONTROL_PHASES.map((phase) => ({ ...c, phase }))))(
+    'T7 the zoomed staging keeps each cell at its zoom-1 screen place ($width×$height @ $dpr, origin $phase)',
+    (canvas) => {
+      const { dpr, phase } = canvas;
+      const plain = rosterScenes(canvas, dpr, phase, ROSTER);
+      const zoomed = rosterScenes(canvas, dpr, phase, ROSTER, ZOOMED);
+      expect(zoomed.map((s) => s.cells.map((c) => c.case.name))).toEqual(
+        plain.map((s) => s.cells.map((c) => c.case.name)),
+      );
+      for (const [k, s] of zoomed.entries()) {
+        const fit = frameFull(s.scene.layout, canvas);
+        expect(s.fit).toEqual(fit);
+        expect(fit.zoom).toBeLessThan(ZOOMED.zoom);
+        const at = { x: ZOOMED.at.x * canvas.width, y: ZOOMED.at.y * canvas.height };
+        expect(s.camera).toEqual({
+          zoom: ZOOMED.zoom,
+          pan: {
+            x: at.x - ((at.x - fit.pan.x) * ZOOMED.zoom) / fit.zoom,
+            y: at.y - ((at.y - fit.pan.y) * ZOOMED.zoom) / fit.zoom,
+          },
+        });
+        const twin = plain[k] as Scene;
+        const place = (sc: Scene, id: string) => {
+          const n = sc.scene.layout.nodes.find((m: { id: string }) => m.id === id) as Point;
+          return { x: n.x * sc.camera.zoom + sc.camera.pan.x, y: n.y * sc.camera.zoom + sc.camera.pan.y };
+        };
+        for (const [j, cell] of s.cells.entries()) {
+          for (const id of cell.ids.values()) {
+            const [a, b] = [place(s, id), place(twin, id)];
+            expect(Math.hypot(a.x - b.x, a.y - b.y), id).toBeLessThan(1e-9);
+          }
+          const [g, h] = [goldOf(s, cell, dpr), goldOf(twin, twin.cells[j] as Cell, dpr)];
+          expect(g.zoom).toBe(ZOOMED.zoom);
+          for (const [i, l] of g.lines.entries()) {
+            const m = h.lines[i] as Line;
+            const ends = [l.path.a, l.path.b, ...(l.path.c === null ? [] : [l.path.c])];
+            const twins = [m.path.a, m.path.b, ...(m.path.c === null ? [] : [m.path.c])];
+            for (const [e, p] of ends.entries()) {
+              const q = twins[e] as Point;
+              expect(Math.hypot(p.x - q.x, p.y - q.y), `${cell.case.name} ${l.id}`).toBeLessThan(1e-6);
+            }
+          }
+        }
       }
     },
   );

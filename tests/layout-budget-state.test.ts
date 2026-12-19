@@ -61,7 +61,7 @@ const glref = (plant: StatePlant | null, s: Setup) => {
   if (s.kinds !== undefined && s.kinds !== null) style.kinds(s.kinds);
   if (s.show === true) style.show();
   return styledScene({
-    view: { kind: 'full', scene } as Parameters<typeof styledScene>[0]['view'],
+    view: { kind: 'full', scene },
     camera: CAMERA,
     ratio: DPR,
     W: SIZE.width * DPR,

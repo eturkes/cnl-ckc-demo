@@ -218,6 +218,19 @@ describe('g4d K1 arm registry', () => {
     expect(harness).toMatch(/gradeControl\(control, cleans\)/u);
   });
 
+  it("K1.13 (k3st 4b2) the style unit stages each family's clean and planted cases at its own staging", () => {
+    expect(harness).toMatch(
+      /rosterCases\(h, CONTROL_PHASES, only, staging === 'zoomed' \? ZOOMED : null\)/u,
+    );
+    expect(harness).toMatch(
+      /\.\.\.\(await staged\(null, namesOf\(null\)\)\),\n {8}\.\.\.\(await staged\('zoomed', namesOf\('zoomed'\)\)\),/u,
+    );
+    expect(harness).toMatch(
+      /\.\.\.\(await staged\(null, named\(null\), plant\)\),\n {10}\.\.\.\(await staged\('zoomed', named\('zoomed'\), plant\)\),/u,
+    );
+    expect(harness).toMatch(/const prefix = m\.staging === null \? 'roster' : `roster-\$\{m\.staging\}`;/u);
+  });
+
   it('K1.4 the harness names its timed arm through the registry, never a hard-coded Canvas default', () => {
     expect(harness).toMatch(/resolveArm\(value\('--arm'\) \?\? 'canvas'\)/u);
     expect(harness).not.toMatch(/arm = 'canvas'/u);

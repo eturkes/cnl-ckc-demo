@@ -154,6 +154,54 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
   - Development reads (never of record): SwiftShader probe, glref, every family case landed and refused beyond its clean
     case at 288 × 320 @ 2 (21/21) and 1152 × 660 @ 1 (20/20); 343 × 440 @ 3 lies past SwiftShader's 8192 texture limit
     (glref's 7× sample mask needs 7203 × 9240) → the panel.
+- **Controls, tier W + matched frames = part 4b** (4b1: the state rows; 4b2: the rest, below): a third batch unit per cell
+  on glref (`tools/layout-budget.mjs` `stateCell`, `fidelity state controls`): the reference sheets and clean twins of the
+  views its controls name, the six clean matched frames, each view's manifest, then one page per plant (six per matched
+  family), each control graded beside the clean cases of that unit. State plants (`glref-styles.ts` `STATE_PLANTS`, in
+  glref's style state, `styled-scene.ts` or the painter's camera): `hl-residue` (a `null` clear leaves the first lit line
+  at 2.5 CSS in the edge group), `hl-show` (`show` keeps the highlight), `hl-drop` as two plants apart — `hl-drop-pan` (a
+  draw whose camera moved at an unchanged zoom drops every lit line to ordinary until the next zoom, highlight or `show`)
+  and `hl-drop-kinds` (`kinds` clears the highlight) —, `kind-drawn` (the full view also draws the switched-off lines,
+  each at its slot among every line, the shown ones at theirs among the shown), `kind-refit` (`kinds` re-shows the full
+  view, refitting the painter's camera, the one both layers draw at), `kind-fan` (the shown lines at their slots among
+  every line).
+  - Families (`k3-scene.mjs` `K3_STATE_CONTROLS`): `hl-residue` matched `strike-clear`; `hl-show` matched `strike-show` +
+    band on `seq-focus` (the pair's two lit lines in the focus view after `show`); `hl-drop-pan` band highlight on
+    `strike-lit` + `drag-lit-settled`; `hl-drop-kinds` band highlight on `seq-kind-off`; `kind-drawn` band background and
+    `kind-fan` band on `kinds-pan` + `seq-kind-off`; `kind-refit` band + the commanded camera (`camera: reported off the
+    predicted camera`) on the same two.
+  - Manifest (`stateManifest`, read on each clean twin's own inputs — concepts, commanded order, predicted camera and fit,
+    commanded style — before its plant runs): the gold of U3's fans and the gold under the plant (`sceneGold`, which
+    models each plant as glref draws it — `tests/layout-budget-state.test.ts` S2 holds them line for line, beside a literal
+    pin: `kind-fan`'s stale slot 20 device px off the chord — and drops a pair whose whole fan misses the canvas), both
+    golds' CPU rasters (`fidelity.mjs` `latticeCoverage`, as tier I's) in a window `STATE_WINDOW` = 40 device px a side
+    round a point of each moved piece, nearest the canvas centre first, `STATE_CROPS` = 6 at most, each planted raster
+    band-read against the clean gold: footprint = the windows' pixels where the rasters part past the band's tolerance;
+    its witness must refuse a footprint pixel the clean raster's own reading leaves alone, else `VACUOUS` before any run.
+    `kind-refit`'s camera witness: the planted camera off the commanded one. S7 reads every state view live on all three
+    canvases from the pose the harness predicts. Matched rows read no gold: their witness compares captures. A solid-map
+    manifest (no raster) read `hl-drop-pan` blind at d1 — a 2.5 px highlight dropped to 1 px leaves no solid pixel on
+    either side — where a raster refuses it; a 400-px crop centred on all moved pieces missed every one at d3.
+  - Development reads (never of record): the panel (Intel HD 530, `:7`, `--controls-only`) at 320 light and 375 light: every
+    state control refused beyond its clean twin (8 of 8 controls, 12 of 12 view manifests live, every refusal on its
+    manifest's footprint), the 5 clean twins and both matched records pass; the unit ≈ 6.5 min a cell. SwiftShader probe:
+    glref, glsheet, glmsaa and styles2d roster captures byte-identical to part 4a's (32 of 32 each) after the shared-scene
+    change.
+  - Landed + localized: a planted view counts once its capture differs from its clean twin's and a band witness marks a
+    footprint pixel; a matched plant once its `cleared`/`sticky` frame differs from the clean one. A planted matched record
+    whose own A/A or round trip reads unstable reads `VACUOUS`, as its clean twin does (`gradeControl`).
+  - `gradeControl` `+` (a grader change): `expect` may be a list, every witness required decided and beyond the clean case on
+    the same case, each corroborated apart; the one-witness path reads as before.
+  - Wiring pins moved (pin edits): K1.11's `fidelityCell` text (glref alone past the core cell; the style unit outside
+    `--scenes-only`) and the `--controls-only` refusal now naming both units; K1.12 pins the state unit.
+  - 4b2 (next): `hl-under` on the roster (`hl-cross`, `hl-struck-cross`; band highlight at the crossing, tier I); the
+    phase rows as plants apart — `phase-piece` (the pattern restarts at each of P's 8 equal-parameter pieces), `phase-tile`
+    (at each 64-CSS-px screen-tile edge P crosses), `phase-clip` (where P enters the canvas) — and `phase-zoom`; piece, tile
+    and zoom on roster cells staged under a two-zoom pan at a non-unit zoom (edge witness on the dashes, harmonic on the
+    dots), `phase-clip` reassigned to the band on whole scenes (no tier-I cell is ever clipped), `phase-zoom`'s band on
+    whole scenes with patterned lines (`kinds-pan` draws recommendations alone); `fold-cut` on `fit` at d2, its site
+    re-derived from the asset and refused by name if `line:298` moves, credited only where the site pixel is a resolved
+    `band edge` miss.
 
 ## Appraisal rulings
 
@@ -396,5 +444,10 @@ P3, P4, P5 ×3, T5 ×18, M1 on a `k3-plants.mjs` painting no plant, its pattern 
 line group; `d5debde`'s `k3.mjs`) and `d3603a5` (the tree's own plants with `dash-end+` +2 on both sides alone: P5 ×3 red,
 P2 green — the literal pins see what the two constructions' agreement cannot) and `0438c48` (`tests/layout-budget-arms.test.ts`
 K1.11, fidelity P11's controls-only case and `k3st M1` on `d5debde`'s harness and `k3.mjs`: 3 red); T6 stays the roster suite's
-in-suite control. Controls: each refused on the Mac's qualification of record (`canvas`,
+in-suite control. The state plants (`tests/layout-budget-state.test.ts` S1–S6, `tests/layout-budget-arms.test.ts` K1.11 +
+K1.12) at `9fbbbcd` (8 red on stubs: `lineStyles` ignoring its plant, `styledScene` ignoring `state` and `dropLit`,
+`sceneGold` ignoring its plant, `stateManifest` firing nothing, `K3_STATE_CONTROLS` empty, `9848907`'s `k3.mjs` and harness);
+S7 (every state view live on all three canvases) and S2's literal pin at `61ea8c8` (33 red on a `sceneGold`
+blind to its plant: S2, S3, S4, S7 ×30). K1.11's old text fires on this tree's harness (`expected '#!/usr/bin/env node …' to match /if \(!flag\('--controls-only'\)\)
+aw…/`). Controls: each refused on the Mac's qualification of record (`canvas`,
 `glref`, `glsheet`, `styles2d`, `glmsaa`).

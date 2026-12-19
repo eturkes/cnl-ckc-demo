@@ -24,8 +24,10 @@ export const HIGHLIGHT_WIDTH = 2.5;
  * k3st `## Controls` (tier I, planted on glref at part 4): each defect built from glref's own arc length — every pattern
  * 2 CSS px later, runs 7 on / 3 off, each run's rear end ±1 device px, dots drawn as round 1.5 / 3.5 dashes, the two
  * patterned kinds swapped, every pattern dropped, no strike, the strike 2 CSS px along P or at ±45°, a strike on every
- * line, the highlight 2 CSS px wide, the 14th disk left out, an extra disk half a step past it. The colour plants
- * (`hl-colour`, `head-colour`, `strike-colour`) act on the paint groups (`styled-scene.ts` `paintGroups`).
+ * line, the highlight 2 CSS px wide, the 14th disk left out, an extra disk half a step past it; part 4b2: the pattern
+ * restarting at each of P's 8 equal-parameter pieces or at each 64-CSS-px screen-tile edge P crosses, or running in model
+ * px (scaled by the zoom). The colour plants (`hl-colour`, `head-colour`, `strike-colour`) and `hl-under` (the
+ * highlighted lines drawn first) act on the paint groups (`styled-scene.ts` `paintGroups`).
  */
 export const STYLE_PLANTS = [
   'dash-phase',
@@ -45,6 +47,10 @@ export const STYLE_PLANTS = [
   'hl-colour',
   'head-colour',
   'strike-colour',
+  'hl-under',
+  'phase-piece',
+  'phase-tile',
+  'phase-zoom',
 ] as const;
 export type StylePlant = (typeof STYLE_PLANTS)[number];
 /**
@@ -172,6 +178,12 @@ export const reader = (p: Path) => {
     holds: (x: number) => x <= coarse - 1e-4 || x <= total() + TIE,
     /** The end, refined when x sits near it. */
     end: (x: number) => (Math.abs(x - coarse) < 1e-4 ? total() : coarse),
+    /** The arc length at parameter t (linear within a piece). */
+    arc: (t: number) => {
+      const x = Math.min(N, Math.max(0, t * N));
+      const i = Math.min(N - 1, Math.floor(x));
+      return (s[i] ?? 0) + ((s[i + 1] ?? 0) - (s[i] ?? 0)) * (x - i);
+    },
     param: (x: number) => {
       if (x <= 0) return 0;
       if (x >= coarse) return 1;
@@ -216,6 +228,38 @@ const bar = (c: P, u: P, l: number, w: number): Prim[] => {
   ];
 };
 
+/** The parameters in (0, 1) where one coordinate of P meets v (k3st part 4b2's tile edges). */
+const crossings = (a: number, c: number | null, b: number, v: number): number[] => {
+  if (c === null) return b === a ? [] : [(v - a) / (b - a)];
+  const [A, B, C] = [a - 2 * c + b, 2 * (c - a), a - v];
+  if (Math.abs(A) < 1e-12) return B === 0 ? [] : [-C / B];
+  const d = B * B - 4 * A * C;
+  return d < 0 ? [] : [(-B - Math.sqrt(d)) / (2 * A), (-B + Math.sqrt(d)) / (2 * A)];
+};
+
+/**
+ * k3st part 4b2: the arc lengths, device px of glref's own table, where a phase plant restarts P's pattern — 0, then each
+ * of P's 8 equal-parameter piece starts (`phase-piece`) or each crossing of the 64-CSS-px screen-tile grid (`phase-tile`).
+ */
+const phaseStarts = (p: Path, len: ReturnType<typeof reader>, plant: StylePlant | null, dpr: number) => {
+  const ts: number[] = [];
+  if (plant === 'phase-piece') for (let k = 1; k < 8; k++) ts.push(k / 8);
+  if (plant === 'phase-tile')
+    for (const axis of ['x', 'y'] as const) {
+      const [a, b, c] = [p.a[axis], p.b[axis], p.c === null ? null : p.c[axis]];
+      const vs = c === null ? [a, b] : [a, b, c];
+      const step = 64 * dpr;
+      for (let k = Math.ceil(Math.min(...vs) / step); k * step <= Math.max(...vs); k++)
+        ts.push(...crossings(a, c, b, k * step));
+    }
+  const s = ts
+    .filter((t) => t > 0 && t < 1)
+    .map((t) => len.arc(t))
+    .filter((x) => x > 0 && x < len.length)
+    .sort((m, n) => m - n);
+  return [0, ...s.filter((x, i) => i === 0 || x - (s[i - 1] ?? 0) > 1e-9)];
+};
+
 export type LineInput = {
   a: P;
   b: P;
@@ -239,6 +283,7 @@ export const styledParts = (
     h,
     axis,
     plant = null,
+    zoom = 1,
   }: {
     kind: Kind;
     superseded: boolean;
@@ -246,6 +291,8 @@ export const styledParts = (
     h: number;
     axis: P;
     plant?: StylePlant | null;
+    /** The camera's zoom (`phase-zoom`'s pattern scale). */
+    zoom?: number;
   },
 ): { shaft: Prim[]; strike: Prim[] } => {
   const len = reader(p);
@@ -268,12 +315,32 @@ export const styledParts = (
         : { kind: 'sweep', a: p.a, c: p.c, b: p.b, h, t0, t1 },
     );
   };
+  const phased = (plant === null && zoom < 0 ? { starts: phaseStarts(p, len, plant, dpr), scale: 1 } : null) as { starts: number[]; scale: number } | null;
   if (kind === 'recommendation')
     shaft.push(
       p.c === null
         ? { kind: 'stroke', a: p.a, b: p.b, h }
         : { kind: 'curve', a: p.a, c: p.c, b: p.b, h },
     );
+  else if (phased !== null)
+    // k3st part 4b2: each piece's pattern from its own start, its runs cut and its disks stopped at the next start.
+    for (const [j, r] of phased.starts.entries()) {
+      const next = phased.starts[j + 1];
+      const step = (kind === 'implementation' ? 10 : 4) * phased.scale * dpr;
+      for (let k = 0; ; k++) {
+        const s0 = r + k * step;
+        if (next === undefined ? !len.holds(s0) : s0 >= next - 1e-9 * step) break;
+        if (kind === 'supporting') {
+          shaft.push({ kind: 'disk', c: at(p, len.param(s0)), r: h });
+          continue;
+        }
+        const s1 = Math.min(
+          s0 + 6 * phased.scale * dpr,
+          next ?? len.end(s0 + 6 * phased.scale * dpr),
+        );
+        if (s1 - s0 > TIE) run(s0, s1);
+      }
+    }
   else if (kind === 'implementation') {
     const on = plant === 'dash-length' ? 7 : 6;
     const rear = plant === 'dash-end+' ? 1 : plant === 'dash-end-' ? -1 : 0;
@@ -333,6 +400,7 @@ export const styledLineParts = (
   dpr: number,
   lineWidth: number,
   plant: StylePlant | null = null,
+  zoom = 1,
 ): { shaft: Prim[]; strike: Prim[]; head: Prim } => {
   const w = line.highlighted ? (plant === 'hl-width' ? 2 : HIGHLIGHT_WIDTH) : lineWidth;
   const r6 = expectLine({
@@ -350,7 +418,7 @@ export const styledLineParts = (
   const axis = { x: (line.b.x - line.a.x) / axisLength, y: (line.b.y - line.a.y) / axisLength };
   const { shaft, strike } = styledParts(
     { a: stroke.a, c: stroke.kind === 'curve' ? stroke.c : null, b: stroke.b },
-    { kind: line.kind, superseded: line.superseded, dpr, h: (w / 2) * dpr, axis, plant },
+    { kind: line.kind, superseded: line.superseded, dpr, h: (w / 2) * dpr, axis, plant, zoom },
   );
   return { shaft, strike, head: r6.head };
 };
