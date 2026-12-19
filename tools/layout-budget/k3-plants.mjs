@@ -3,7 +3,7 @@
 // that reads every binding on the CPU raster before any run — a family whose plant moves no pixel of its case, or whose
 // witness never refuses it there, reads VACUOUS. glref builds the same defects apart, from its own arc length
 // (`glref-styles.ts` `STYLE_PLANTS`), so the two constructions meet only in the grade.
-import { beyondClean, latticeCoverage } from './fidelity.mjs';
+import { beyondClean, gridOf, latticeCoverage } from './fidelity.mjs';
 import { CELL, ZOOMED, cellGold, readCell, rosterScenes } from './k3-roster.mjs';
 import { phasedShaft, restarts } from './phase-plants.mjs';
 import { arcLength, atLength, pointAt, runPrimitive, tangentAt } from './styles.mjs';
@@ -17,7 +17,8 @@ import { arcLength, atLength, pointAt, runPrimitive, tangentAt } from './styles.
  * @typedef {ReturnType<typeof cellGold>} Gold
  * @typedef {Gold['lines'][number]} Line
  * @typedef {{ edge: readonly number[], highlight: readonly number[], dot: readonly number[], surface: readonly number[] }} Paint
- * @typedef {{ colour: readonly number[], prims: readonly Primitive[] }} Group
+ * @typedef {{ x0: number, y0: number, x1: number, y1: number }} Clip  device px
+ * @typedef {{ colour: readonly number[], prims: readonly Primitive[], clip?: Clip }} Group
  */
 
 /** A cell's grading region, device px (`readCell`'s crop). @param {Cell} cell @param {number} dpr */
@@ -39,13 +40,31 @@ export const strikeOf = (l) => l.prims.filter((p) => p.kind === 'polygon' && p !
 /**
  * The cell's paint groups in k3st's order (edge, highlight, dots); `shaft` replaces a line's primitives (a geometry
  * plant); `colour` names a colour plant, whose pieces paint 2 codes off — the highlighted group, or each line group's
- * heads or strikes drawn after it; `under` paints the highlighted group first (`hl-under`).
+ * heads or strikes drawn after it; `under` paints the highlighted group first (`hl-under`); `clip` draws each line as a
+ * group of its own under its clip (part 4c's `2d-clip`).
  *
  * @param {Gold} gold @param {Paint} paint
- * @param {{ shaft?: (l: Line) => readonly Primitive[] | undefined, colour?: 'hl-colour' | 'head-colour' | 'strike-colour', under?: boolean }} [plant]
+ * @param {{ shaft?: (l: Line) => readonly Primitive[] | undefined, colour?: 'hl-colour' | 'head-colour' | 'strike-colour', under?: boolean, clip?: (l: Line) => Clip }} [plant]
  * @returns {Group[]}
  */
-export const groupsOf = (gold, paint, { shaft = () => undefined, colour, under = false } = {}) => {
+export const groupsOf = (
+  gold,
+  paint,
+  { shaft = () => undefined, colour, under = false, clip } = {},
+) => {
+  if (clip !== undefined)
+    return [
+      ...[false, true].flatMap((lit) =>
+        gold.lines
+          .filter((l) => l.lit === lit)
+          .map((l) => ({
+            colour: lit ? paint.highlight : paint.edge,
+            prims: shaft(l) ?? l.prims,
+            clip: clip(l),
+          })),
+      ),
+      { colour: paint.dot, prims: gold.nodeDisks },
+    ];
   /** @param {Line} l @returns {readonly Primitive[]} */
   const apart = (l) =>
     colour === 'head-colour' ? headOf(l) : colour === 'strike-colour' ? strikeOf(l) : [];
@@ -70,6 +89,31 @@ export const groupsOf = (gold, paint, { shaft = () => undefined, colour, under =
 };
 
 /**
+ * `latticeCoverage` under a clip rectangle: a pixel the clip leaves whole keeps its coverage, one it cuts counts the
+ * lattice samples inside both the union and the clip, one outside it reads 0.
+ *
+ * @param {readonly Primitive[]} prims @param {{ left: number, top: number, right: number, bottom: number }} r @param {Clip} clip
+ */
+const clippedCoverage = (prims, r, clip) => {
+  const whole = latticeCoverage(prims, r);
+  const grid = gridOf(prims, 1, r);
+  /** @param {number} px @param {number} py */
+  return (px, py) => {
+    if (px + 1 <= clip.x0 || px >= clip.x1 || py + 1 <= clip.y0 || py >= clip.y1) return 0;
+    if (px >= clip.x0 && px + 1 <= clip.x1 && py >= clip.y0 && py + 1 <= clip.y1)
+      return whole(px, py);
+    let n = 0;
+    for (let i = 0; i < 16; i++)
+      for (let j = 0; j < 16; j++) {
+        const [x, y] = [px + (i + 0.5) / 16, py + (j + 0.5) / 16];
+        if (x >= clip.x0 && x <= clip.x1 && y >= clip.y0 && y <= clip.y1 && grid.sdf(x, y) <= 0)
+          n += 1;
+      }
+    return n / 256;
+  };
+};
+
+/**
  * A whole-canvas capture holding one cell: the surface, then each paint group mixed over it in order, rounded to codes.
  *
  * @param {Canvas} canvas @param {Cell} cell @param {readonly Group[]} groups @param {Paint} paint
@@ -90,7 +134,8 @@ export const cpuCapture = (canvas, cell, groups, paint) => {
     paint.surface.forEach((v, k) => (mixed[3 * i + k] = v));
   for (const g of groups) {
     if (g.prims.length === 0) continue;
-    const cover = latticeCoverage(g.prims, r);
+    const cover =
+      g.clip === undefined ? latticeCoverage(g.prims, r) : clippedCoverage(g.prims, r, g.clip);
     for (let y = y0; y < y1; y++)
       for (let x = x0; x < x1; x++) {
         const a = cover(x, y);
@@ -168,6 +213,12 @@ export const strikeFrame = (gold) => {
 
 /** The disk `dot-missing` leaves out and `dot-extra` adds half a step past (glref-styles' `PLANTED_DOT`). */
 const PLANTED_DOT = 13;
+/**
+ * A plant on the gold's pieces: `shaft` replaces a line's primitives, `colour` paints pieces 2 codes off, `under` paints
+ * the highlighted group first, `clip` clips each line apart (part 4c).
+ *
+ * @typedef {{ shaft?: (l: Line, dpr: number, gold: Gold) => readonly Primitive[] | undefined, colour?: 'hl-colour' | 'head-colour' | 'strike-colour', under?: true, clip?: (l: Line) => Clip }} GoldPlant
+ */
 /** @param {Line} l */
 const unstruck = (l) => l.prims.filter((p) => !strikeOf(l).includes(p));
 /**
@@ -190,7 +241,7 @@ const strikeAt = (l, ds) => {
  * Each tier I plant on the gold's own pieces: a line → its planted primitives (`undefined` = unchanged), or a colour
  * plant. Built from the gold's decomposition (`runs`, `disks`, `bars`), never glref's.
  *
- * @type {Readonly<Record<string, { shaft?: (l: Line, dpr: number, gold: Gold) => readonly Primitive[] | undefined, colour?: 'hl-colour' | 'head-colour' | 'strike-colour', under?: true }>>}
+ * @type {Readonly<Record<string, GoldPlant>>}
  */
 export const GOLD_PLANTS = Object.freeze({
   'dash-phase': {
@@ -301,6 +352,12 @@ export const GOLD_PLANTS = Object.freeze({
 });
 
 /**
+ * A control table: each plant → its case families (`K3_STYLE_CONTROLS`, part 4c's `K3_FORCED_2D_CONTROLS`).
+ *
+ * @typedef {Readonly<Record<string, readonly { label?: string, cases: readonly string[], expect: RegExp, dprs?: readonly number[], blind?: readonly { dpr: number, phase: number }[], staging?: 'zoomed' }[]>>} StyleControlTable
+ */
+
+/**
  * k3st `## Controls`, tier I: each glref plant → its case families, each family its roster cases at both graded origins and the
  * witness that must refuse the plant there beyond the clean case (`gradeControl`). `dprs` binds a family to the canvases
  * whose manifest shows its witness live (`head-colour` + `strike-colour`: a resolved solid pixel on the piece). The
@@ -310,7 +367,7 @@ export const GOLD_PLANTS = Object.freeze({
  * rows (`hl-residue`, `hl-show`, `hl-drop-*`, `kind-*`), the whole-scene style rows (`phase-clip`, `phase-zoom`'s band,
  * `fold-cut`) and the forced-2D row are graded elsewhere.
  *
- * @type {Readonly<Record<string, readonly { label?: string, cases: readonly string[], expect: RegExp, dprs?: readonly number[], blind?: readonly { dpr: number, phase: number }[], staging?: 'zoomed' }[]>>}
+ * @type {StyleControlTable}
  */
 export const K3_STYLE_CONTROLS = Object.freeze({
   'dash-phase': [
@@ -506,6 +563,7 @@ export const controlManifest = (
             ? {}
             : { shaft: (/** @type {Line} */ l) => plant.shaft?.(l, dpr, c.gold) }),
           ...(plant.colour === undefined ? {} : { colour: plant.colour }),
+          ...(plant.clip === undefined ? {} : { clip: plant.clip }),
         });
         const image = cpuCapture(canvas, c.cell, groups, paint);
         const r = cellRegion(c.cell, dpr);

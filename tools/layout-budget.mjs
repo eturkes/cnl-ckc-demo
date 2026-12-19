@@ -129,6 +129,11 @@ import {
   views,
 } from './layout-budget/k3-scene.mjs';
 import { CONTROL_PHASES, controlManifest, styleControlsAt } from './layout-budget/k3-plants.mjs';
+import {
+  FORCED_2D_GOLD,
+  K3_FORCED_2D_CONTROLS,
+  nativeDiagnostic,
+} from './layout-budget/k3-forced2d.mjs';
 import { ROSTER_PHASES, ZOOMED, rosterCases } from './layout-budget/k3-roster.mjs';
 import { gestureWindows } from './layout-budget/windows.mjs';
 import {
@@ -354,10 +359,12 @@ if (rosterOnly && (flag('--scenes-only') || value('--views') !== undefined))
   fatal(
     `arm ${campaignArm} draws the isolated roster alone: --scenes-only and --views name no case of it`,
   );
-// k3st (4a, 4b): the style and state controls are glref's alone; the scenes cut drops the style controls.
-if (flag('--controls-only') && (campaignArm !== 'glref' || flag('--scenes-only')))
+// k3st (4a, 4b, 4c): the control units are glref's style and state controls and styles2d's forced-2D controls; the
+// scenes cut drops the style controls.
+const CONTROL_ARMS = ['glref', 'styles2d'];
+if (flag('--controls-only') && (!CONTROL_ARMS.includes(campaignArm) || flag('--scenes-only')))
   fatal(
-    `--controls-only runs glref's style and state controls alone: ${campaignArm !== 'glref' ? `arm ${campaignArm} plants none` : '--scenes-only cuts the style controls'}`,
+    `--controls-only runs the control units alone (glref's style and state controls, styles2d's forced-2D controls): ${!CONTROL_ARMS.includes(campaignArm) ? `arm ${campaignArm} plants none` : '--scenes-only cuts the style controls'}`,
   );
 if (flag('--pilot') && campaignArm === 'cytoscape')
   fatal('--pilot times a renderer against the frozen Cytoscape adapter; --arm names that renderer');
@@ -498,15 +505,24 @@ const serve = () =>
 /**
  * @param {Browser} browser
  * @param {Viewport} vp
- * @param {{ arm?: string, cold?: boolean, fault?: string, throttle?: boolean, theme?: string, record?: boolean, sheet?: string }} [options]
+ * @param {{ arm?: string, cold?: boolean, fault?: string, throttle?: boolean, theme?: string, record?: boolean, sheet?: string, dash?: string }} [options]
  *   `throttle` false = an untimed page (K3) at host CPU speed; `theme` = the shipped theme the page
  *   opens in (K3: before any token is read); `record` = the page keeps each frame's text calls (K3c);
- *   `sheet` = glsheet's sheet placement (k3s: `detached`)
+ *   `sheet` = glsheet's sheet placement (k3s: `detached`); `dash` = styles2d's dash route (k3st part 4c: `native`)
  */
 const newPage = async (
   browser,
   vp,
-  { arm = campaignArm, cold = false, fault, throttle = true, theme, record = false, sheet } = {},
+  {
+    arm = campaignArm,
+    cold = false,
+    fault,
+    throttle = true,
+    theme,
+    record = false,
+    sheet,
+    dash,
+  } = {},
 ) => {
   const v = VIEWPORTS[vp];
   const context = await browser.newContext({
@@ -526,7 +542,7 @@ const newPage = async (
   }
   armOfPage.set(page, arm);
   await page.goto(
-    `${origin}/index.html?arm=${arm}&w=${String(v.canvas.w)}&h=${String(v.canvas.h)}${fault === undefined ? '' : `&fault=${encodeURIComponent(fault)}`}${theme === undefined ? '' : `&theme=${theme}`}${record ? '&record=labels' : ''}${sheet === undefined ? '' : `&sheet=${encodeURIComponent(sheet)}`}`,
+    `${origin}/index.html?arm=${arm}&w=${String(v.canvas.w)}&h=${String(v.canvas.h)}${fault === undefined ? '' : `&fault=${encodeURIComponent(fault)}`}${theme === undefined ? '' : `&theme=${theme}`}${record ? '&record=labels' : ''}${sheet === undefined ? '' : `&sheet=${encodeURIComponent(sheet)}`}${dash === undefined ? '' : `&dash=${encodeURIComponent(dash)}`}`,
   );
   // A hidden page is throttled whatever the switches say (researcher-6 T8).
   if ((await page.evaluate(() => document.visibilityState)) !== 'visible')
@@ -2956,9 +2972,109 @@ const stateCell = async (vp, theme) => {
     controlFailed = true;
 };
 
+/**
+ * k3st part 4c (`## Controls` forced 2D), styles2d's unit of its own per cell under the untimed guard: the native route's
+ * whole roster (`?dash=native`) at every graded origin — the diagnostic cross-check, a `measured` line never in the exit
+ * status, and the clean twin of every control — then the forced-2D manifest read on the gold's CPU raster, then each plant
+ * on its families' cases, every control graded beside the native case this unit read.
+ *
+ * @param {Viewport} vp @param {(typeof THEMES)[number]} theme
+ */
+const forced2dCell = async (vp, theme) => {
+  const cell = `${String(vp)} ${theme}${PARTIAL ? ' [development run]' : ''}`;
+  const gold = themeGold(theme);
+  const { dpr } = VIEWPORTS[vp];
+  const families = styleControlsAt(dpr, K3_FORCED_2D_CONTROLS);
+  const b = await batch(
+    `fidelity forced-2D controls ${campaignArm} ${cell}`,
+    vp,
+    1,
+    async (browser) => {
+      const cases = pageCases(browser, vp, theme, gold);
+      const native = await cases(
+        campaignArm,
+        undefined,
+        (h) => rosterCases(h, ROSTER_PHASES),
+        undefined,
+        'native',
+      );
+      const at = native.find((c) => c.canvas !== undefined)?.canvas;
+      if (at === undefined) throw new Error('k3st: the native roster read no canvas');
+      const manifest = controlManifest(
+        { ...at, dpr },
+        {
+          edge: gold('--graph-edge'),
+          highlight: gold('--graph-highlight'),
+          dot: gold('--concept-other'),
+          surface: gold('--surface-sunken'),
+        },
+        { table: K3_FORCED_2D_CONTROLS, plants: FORCED_2D_GOLD },
+      );
+      /** @type {{ fault: string, expect: string, roster: string[], landed: (c: object, clean: object) => boolean, manifest: string[], cases: Awaited<ReturnType<typeof rosterCases>> }[]} */
+      const controls = [];
+      for (const plant of new Set(manifest.map((m) => m.plant))) {
+        const bound = manifest.filter((m) => m.plant === plant);
+        const only = new Set(bound.flatMap((m) => m.cases.map((c) => c.name)));
+        const results = await cases(campaignArm, plant, (h) =>
+          rosterCases(h, CONTROL_PHASES, only),
+        );
+        for (const m of bound) {
+          const keys = [...new Set(m.cases.map((c) => `roster:${c.name}`))];
+          const graded = CONTROL_PHASES.filter((p) => !m.blind.includes(p));
+          controls.push({
+            fault: m.name,
+            expect: m.expect.source,
+            roster: keys.flatMap((n) => graded.map((p) => `${n}@${String(p)}`)),
+            landed: (c, clean) =>
+              /** @type {{ digest?: string }} */ (c).digest !==
+              /** @type {{ digest?: string }} */ (clean).digest,
+            manifest: m.vacuous,
+            cases: results.filter((r) => keys.includes(r.name) && graded.includes(r.phase)),
+          });
+        }
+      }
+      return {
+        native: native.map(({ band: _band, ...c }) => c),
+        manifest: manifest.map((m) => ({ name: m.name, cases: m.cases, vacuous: m.vacuous })),
+        controls,
+      };
+    },
+    { untimed: true },
+  );
+  const unit = b.units[0];
+  if (unit === undefined || isRefused(unit)) {
+    log(`fidelity forced-2D controls ${campaignArm} ${cell}: refused — ${JSON.stringify(unit)}`);
+    controlFailed = true;
+    return;
+  }
+  fidelityRecord.push({
+    arm: campaignArm,
+    viewport: vp,
+    theme,
+    part: 'forced-2D controls',
+    ...unit,
+  });
+  // The native route's roster is a diagnostic: never graded, never in the exit status.
+  log(`fidelity forced-2D ${cell} native roster: ${nativeDiagnostic(unit.native)}`);
+  for (const m of unit.manifest)
+    log(
+      `fidelity manifest ${cell} ${m.name}: ${m.cases.map((c) => `${c.name}@${String(c.phase)}${c.blind ? ' unmeasured (no graded pixel; blind on the gold)' : ` footprint ${String(c.footprint)} px, gold refusal ${c.fired[0] ?? 'none'}`}`).join('; ')}${m.vacuous.length === 0 ? '' : ` — VACUOUS: ${m.vacuous.join('; ')}`}`,
+    );
+  for (const control of unit.controls) {
+    const { graded, missed, vacuous, uncorroborated } = gradeControl(control, unit.native);
+    log(
+      `fidelity control ${cell} ${control.fault}: ${String(graded.length - missed.length)}/${String(graded.length)} refused by /${control.expect}/ beyond the native clean case${missed.length === 0 ? '' : ` — MISSED ${missed.map(({ c, fired }) => `${c.name}@${String(c.phase)} [${fired.slice(0, 4).join('; ') || 'nothing beyond the clean case'}]`).join(', ')}`}${vacuous.length === 0 ? '' : ` — VACUOUS: ${vacuous.join('; ')}`}${uncorroborated.length === 0 ? '' : ` — uncorroborated (reported; MAIN rules): ${uncorroborated.join(', ')}`}`,
+    );
+    if (missed.length > 0 || vacuous.length > 0) controlFailed = true;
+  }
+  // Every family bound at this canvas ran, one control each.
+  if (unit.controls.length !== families.length) controlFailed = true;
+};
+
 /** @param {Viewport} vp @param {(typeof THEMES)[number]} theme */
 const fidelityCell = async (vp, theme) => {
   if (!flag('--controls-only')) await coreCell(vp, theme);
+  if (campaignArm === 'styles2d') await forced2dCell(vp, theme);
   if (campaignArm !== 'glref') return;
   if (!flag('--scenes-only')) await styleCell(vp, theme);
   await stateCell(vp, theme);
@@ -3023,9 +3139,10 @@ const pageCases = (browser, vp, theme, gold) => {
    * @param {string | undefined} fault
    * @param {(h: import('./layout-budget/k3.mjs').Harness) => Promise<T[]>} run
    * @param {string} [sheet] glsheet's sheet placement (k3s)
+   * @param {string} [dash] styles2d's dash route (k3st part 4c: `native`)
    * @returns {Promise<T[]>}
    */
-  const cases = async (arm, fault, run, sheet) => {
+  const cases = async (arm, fault, run, sheet, dash) => {
     const { context, page, cdp } = await newPage(
       browser,
       vp,
@@ -3037,6 +3154,7 @@ const pageCases = (browser, vp, theme, gold) => {
         record: true,
         ...(fault === undefined ? {} : { fault }),
         ...(sheet === undefined ? {} : { sheet }),
+        ...(dash === undefined ? {} : { dash }),
       },
     );
     try {

@@ -239,3 +239,127 @@ export const pathsOf = (prims: readonly Prim[]) => {
     }
   return { fill, strokes };
 };
+
+/**
+ * k3st `## Controls` forced 2D (part 4c): Canvas 2D state defects planted on styles2d's native route, each fixed per line
+ * so a cell's ink never depends on the line drawn before it — every patterned line inheriting a 2 CSS px
+ * `lineDashOffset` set once for the frame; each strike bar stroked under its line's dash list and cap; every
+ * recommendation stroked under the implementation dash list; every dash keeping the dots' round cap; every dotted line
+ * keeping the dashes' butt cap (its zero-length dashes draw nothing); each line clipped to its centreline's bounding box
+ * (a culling clip without the stroke's reach); every patterned path laid tip → source (the dash list, offset and cap read
+ * right at the stroke, the raster wrong).
+ */
+export const FORCED_2D_PLANTS = [
+  '2d-offset',
+  '2d-strike-dash',
+  '2d-rec-dash',
+  '2d-cap-round',
+  '2d-cap-butt',
+  '2d-clip',
+  '2d-reverse',
+] as const;
+export type Forced2dPlant = (typeof FORCED_2D_PLANTS)[number];
+
+/** One Canvas 2D call of the native route, its state explicit (device px). `clip` saves, then clips; `restore` restores. */
+export type NativeCall =
+  | {
+      call: 'stroke';
+      ops: Op[];
+      width: number;
+      dash: number[];
+      offset: number;
+      cap: 'butt' | 'round';
+      token: string;
+    }
+  | { call: 'fill'; ops: Op[]; token: string }
+  | { call: 'clip'; rect: [number, number, number, number] }
+  | { call: 'restore' };
+
+/** A line as the native route draws it: R6's path (a `stroke` or `curve` prim, its `h` the line's), its strike's bar axes, its head. */
+export type NativeLine = {
+  kind: 'recommendation' | 'implementation' | 'supporting';
+  lit: boolean;
+  path: Prim;
+  bars: readonly { a: P; b: P; h: number }[];
+  head: Prim | null;
+};
+
+/** The centreline's bounding box [x0, y0, x1, y1], a quadratic's extremes included. */
+const bounds = (p: Prim): [number, number, number, number] => {
+  if (p.kind !== 'stroke' && p.kind !== 'curve')
+    throw new Error('native: a shaft is a stroke or a curve');
+  const xs = [p.a.x, p.b.x];
+  const ys = [p.a.y, p.b.y];
+  if (p.kind === 'curve')
+    for (const [v, a, c, b] of [
+      [xs, p.a.x, p.c.x, p.b.x],
+      [ys, p.a.y, p.c.y, p.b.y],
+    ] as const) {
+      const d = a - 2 * c + b;
+      const t = d === 0 ? -1 : (a - c) / d;
+      if (t > 0 && t < 1) v.push((1 - t) * (1 - t) * a + 2 * (1 - t) * t * c + t * t * b);
+    }
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+};
+
+/**
+ * styles2d's native route (k3st `## Positives`: a diagnostic cross-check, never a positive), in k3st's order — the
+ * unhighlighted lines, then the highlighted, each as shaft → strike → head: each shaft ONE stroke of R6's path from the
+ * source's point under the browser's own dashing (Y1: implementation [6, 4] CSS butt, supporting [0, 4] CSS round, width
+ * w; recommendation solid; offset 0), each strike bar a butt stroke of its axis with no dash, each head a fill. `plant` =
+ * one of `FORCED_2D_PLANTS`. The dots follow as the explicit route draws them.
+ */
+export const nativeCalls = (
+  lines: readonly NativeLine[],
+  ratio: number,
+  plant: Forced2dPlant | null = null,
+): NativeCall[] => {
+  const out: NativeCall[] = [];
+  const IMPLEMENTATION = [6 * ratio, 4 * ratio];
+  for (const lit of [false, true])
+    for (const l of lines) {
+      if (l.lit !== lit) continue;
+      const p = l.path;
+      if (p.kind !== 'stroke' && p.kind !== 'curve')
+        throw new Error('native: a shaft is a stroke or a curve');
+      const token = lit ? '--graph-highlight' : '--graph-edge';
+      const patterned = l.kind !== 'recommendation';
+      let dash =
+        l.kind === 'implementation'
+          ? IMPLEMENTATION
+          : l.kind === 'supporting'
+            ? [0, 4 * ratio]
+            : [];
+      let cap: 'butt' | 'round' = l.kind === 'supporting' ? 'round' : 'butt';
+      if (plant === '2d-rec-dash' && !patterned) dash = IMPLEMENTATION;
+      if (plant === '2d-cap-round' && l.kind === 'implementation') cap = 'round';
+      if (plant === '2d-cap-butt' && l.kind === 'supporting') cap = 'butt';
+      const offset = plant === '2d-offset' && patterned ? 2 * ratio : 0;
+      const [from, to] = plant === '2d-reverse' && patterned ? [p.b, p.a] : [p.a, p.b];
+      const ops: Op[] = [{ op: 'moveTo', args: [from.x, from.y] }];
+      ops.push(
+        p.kind === 'curve'
+          ? { op: 'quadraticCurveTo', args: [p.c.x, p.c.y, to.x, to.y] }
+          : { op: 'lineTo', args: [to.x, to.y] },
+      );
+      if (plant === '2d-clip') out.push({ call: 'clip', rect: bounds(p) });
+      out.push({ call: 'stroke', ops, width: 2 * p.h, dash: [...dash], offset, cap, token });
+      const leak = plant === '2d-strike-dash';
+      for (const b of l.bars)
+        out.push({
+          call: 'stroke',
+          ops: [
+            { op: 'moveTo', args: [b.a.x, b.a.y] },
+            { op: 'lineTo', args: [b.b.x, b.b.y] },
+          ],
+          width: 2 * b.h,
+          dash: leak ? [...dash] : [],
+          offset: 0,
+          cap: leak ? cap : 'butt',
+          token,
+        });
+      if (l.head !== null) out.push({ call: 'fill', ops: pathsOf([l.head]).fill, token });
+      if (plant === '2d-clip') out.push({ call: 'restore' });
+    }
+  return out;
+};

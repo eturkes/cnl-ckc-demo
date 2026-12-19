@@ -5,7 +5,9 @@ import type { NetworkCanvasView } from '../../src/network/canvas.ts';
 import { ANCHORS, METRICS } from '../../src/network/geometry.ts';
 import { expectLine } from './fidelity.mjs';
 import {
+  type Bar,
   HIGHLIGHT_WIDTH,
+  type Kind,
   type lineStyles,
   type P,
   type Prim,
@@ -17,9 +19,12 @@ import {
 
 /**
  * One drawn line: its styled primitives (shaft, then strike), its strike's primitives among them (a colour plant paints
- * them apart), its head apart (glref's controls drop or withhold it), its tip.
+ * them apart), its head apart (glref's controls drop or withhold it), its tip; its document kind and its strike's bar axes
+ * (a Canvas 2D route strokes R6's path and the bars itself, `raster-prims.ts` `nativeCalls`).
  */
 export type StyledLine = {
+  kind: Kind;
+  bars: Bar[];
   lit: boolean;
   prims: Prim[];
   strike: Prim[];
@@ -31,7 +36,7 @@ export type StyledLine = {
 /** Each line's parts for one shape (ends, zoom, DPR, slot, kind, highlight), and the scene they belong to. */
 export type StyledCache = {
   scene: unknown;
-  lines: Map<string, { key: string; at: P; prims: Prim[]; strike: number }>;
+  lines: Map<string, { key: string; at: P; prims: Prim[]; strike: number; bars: Bar[] }>;
 };
 export const styledCache = (): StyledCache => ({ scene: null, lines: new Map() });
 
@@ -248,12 +253,17 @@ export const styledScene = ({
         at: a,
         prims: [...parts.shaft, ...parts.strike, parts.head],
         strike: parts.strike.length,
+        bars: parts.bars,
       };
       cache.lines.set(l.id, entry);
     }
-    const prims = movedBy(entry.prims, (a.x - entry.at.x) * ratio, (a.y - entry.at.y) * ratio);
+    const [dx, dy] = [(a.x - entry.at.x) * ratio, (a.y - entry.at.y) * ratio];
+    const prims = movedBy(entry.prims, dx, dy);
     const head = prims.pop() ?? null;
+    const move = (q: P): P => ({ x: q.x + dx, y: q.y + dy });
     drawn.push({
+      kind: l.kind,
+      bars: entry.bars.map((b) => ({ a: move(b.a), b: move(b.b), h: b.h })),
       lit,
       prims,
       strike: prims.slice(prims.length - entry.strike),

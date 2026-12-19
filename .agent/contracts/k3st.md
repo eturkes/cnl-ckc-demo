@@ -107,8 +107,8 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     overlapping subpaths of opposite winding cancel under the nonzero rule, which left the roster's `retrace` head empty
     where its strike crossed it (16 → 4 → 0 failing cells at 288: the rings, then the winding; a straight-line stroke
     split tried between them changed no pixel and was withdrawn).
-  - Native `setLineDash` (`## Positives + qualification`: a diagnostic cross-check, never a positive) is not built yet:
-    owed at part 4 beside the forced-2D controls, which plant dash state on the same arm.
+  - Native `setLineDash` (`## Positives + qualification`: a diagnostic cross-check, never a positive) = styles2d's native
+    route, built at part 4c beside the forced-2D controls, which plant dash state on it (below).
   - Development reads (never of record): SwiftShader probe 124/124 roster cells on both arms at 288 × 320 DPR 2 and
     1152 × 660 DPR 1; the panel (Intel HD 530, `:7`) `C0 glmsaa roster 320 light` and `C0 styles2d roster 320 light`
     124/124 each (1,574 pieces measured, 353 predeclared hidden, 5 unresolved); `styles2d` again 124/124 on the final code.
@@ -142,8 +142,8 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
   - `gradeControl` reads a control its manifest reads vacuous, or one beside a clean case whose instrument read unstable
     (the matched frames' `instrument`), as `VACUOUS`: the rule owed at (4), general.
   - Whole-scene rows → part 4b: `fold-cut` (its registered site is S10's `line:298` on the full view at 288 × 320),
-    `hl-under`/`-residue`/`-show`/`-drop`, `kind-drawn`/`-refit`/`-fan`, `phase-restart`/`-zoom`; part 4c: the forced-2D
-    row on `styles2d` and the native `setLineDash` diagnostic.
+    `hl-under`/`-residue`/`-show`/`-drop`, `kind-drawn`/`-refit`/`-fan`, `phase-restart`/`-zoom`; part 4c (below): the forced-2D
+    row's pixel half on `styles2d` and the native `setLineDash` diagnostic.
   - Roster T5 now reads the manifest (its 13 test-local plants → the module's 20 families, each canvas in three parts); P2
     found three gold-plant defects before the red, none on a bound case: pattern plants dropping a struck line's strike,
     `solid` drawing a curve as its chord, `strike-shift` moving along a straight tangent rather than P.
@@ -235,6 +235,48 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     three canvases (123/123); glref, glsheet, glmsaa and styles2d roster captures on SwiftShader byte-identical to part
     4b2a's (32/32 each). Panel (Intel HD 530, `:7`, `--controls-only`) at 320 light, on this tree before `fold-cut` joined `K3_UNMEASURED` and
     before prettier rewrapped two lines of `layout-budget.mjs` and `arm-glref.ts` (verdict text + whitespace alone): rc 0 in 27.9 min (both units): the style unit's 29 families each refused at both origins beyond their clean cases, the state unit's 10 controls — the 8 state rows, `phase-clip` 2/2 and `phase-zoom` 2/2 on `zoom1.6-off` + `seq-pose` — each refused beyond its clean twin; the gold manifest read `phase-clip` 292 / 26 px and `phase-zoom` 37 / 2,366 px of footprint there.
+- **Part 4c = the forced-2D row's pixel half on `styles2d` + the native `setLineDash` diagnostic** (`## Controls` forced 2D).
+  - Native route (`?dash=native`, `raster-prims.ts` `nativeCalls`): per line in k3st's order (unlit, then lit; shaft →
+    strike → head), the shaft ONE stroke of R6's P from the source's point under the browser's own dashing — implementation
+    `setLineDash([6r, 4r])` butt, supporting `([0, 4r])` round, width w, offset 0, recommendation solid —, each strike bar a
+    butt stroke of its axis with no dash (`glref-styles.ts` `Bar`: the explicit polygon's ink), each head a fill; the dots
+    as the explicit route draws them. A diagnostic, never a positive: styles2d's forced-2D unit, a batch unit of its own per
+    cell (`tools/layout-budget.mjs` `forced2dCell`), reads the route's whole roster at every graded origin into one
+    `measured` line (`k3-forced2d.mjs` `nativeDiagnostic`), never a verdict or the exit status; `C0 styles2d roster` stays the
+    explicit route's, its unit untouched.
+  - Controls (`raster-prims.ts` `FORCED_2D_PLANTS`, each fixed per line, so a cell's ink never depends on the line drawn
+    before it): `2d-offset` (every patterned line inherits a 2 CSS px `lineDashOffset` set once for the frame: half the dots'
+    step, where their phase witness reads strongest), `2d-strike-dash` (each bar stroked under its line's dash list and cap),
+    `2d-rec-dash` (every recommendation under the implementation dash list), `2d-cap-round` (dashes keep the dots' round
+    cap), `2d-cap-butt` (dots keep the dashes' butt cap: none drawn), `2d-clip` (each line clipped to its centreline's
+    bounding box: a culling clip without the stroke's reach), `2d-reverse` (each patterned path laid tip → source, its dash
+    list, offset and cap right at the stroke). The gold models each apart (`k3-forced2d.mjs` `FORCED_2D_GOLD`, its own
+    `dashSpans`, `dotSpots` and `barAxes`; `k3-plants.mjs` `groupsOf` + `cpuCapture` clip each line apart), `controlManifest`
+    reads each family live on the gold before any run, and each control is graded beyond the NATIVE route's clean case read
+    in the same unit (`beyondClean` keeps the route's own misses out of a refusal). The legal positive stays R6's mirror.
+  - Bindings (`K3_FORCED_2D_CONTROLS`), each read off the native clean roster first (no dash-edge, dot or lobe miss there):
+    `2d-rec-dash` on `hl-core`'s core slabs (a 1.5 CSS px line holds no solid pixel on the integer grid at d1 and d2, where
+    the band on `straight-rec` read the plant VACUOUS); `2d-clip` on `straight-rec` (an axis-aligned box has no height: the
+    clip takes the whole line) and `curved-rec`, declared blind at d1 and d2 on the integer grid (each head's clipped wing
+    lies under its sibling's head, so the bulge's outer half-width alone moves, no solid pixel); `2d-cap-round` at d2 + d3
+    alone: at d1 the 0.75 px cap sits at the edge witness's 0.5 px bound (0.52–0.58 on the gold) and Chrome's CPU raster
+    read it under the bound at origin +.5, so d1 reads it unmeasured.
+  - The row's other half is `## layout:check`'s: styles2d draws no labels (the halo leak), and K3 reads pixels alone, so
+    `2d-reverse` here is a pixel plant, never the "right reported dash state" clause, which needs a grader reading the state.
+    `layout:check` also carries the round cap on dashes at d1, which no K3 witness reads (above).
+  - The gold's plant and the arm's meet only in the witness: no differential ties `FORCED_2D_GOLD` to `nativeCalls` as tier
+    I's P2 ties glref's plants to the gold's, so a gold plant wrong in the same direction as the arm's (an offset's sign)
+    passes every check here; F2 holds the arm to each plant's declared state, F4 pins the gold's spans literally.
+  - F3 pins the table's shape literally (11 / 11 / 10 families on d2 / d3 / d1, the blind cells, the `dprs` list), since
+    `dprs` is the one exclusion the manifest cannot hold to the gold.
+  - Development reads (never of record): SwiftShader headless, the native roster within K3's bounds on d2 96/124, d1
+    120/124 and d3 81/124 cases — the misses are the tip dot native dashing leaves out at an exact multiple (`|P|` ≡ 0 mod 4
+    supporting lines, 85–118 codes) and 2-code edges at stroked strikes and overlapping curves; the plants refused beyond
+    the native clean case on every graded cell — d2 21/21, d3 22/22, d1 20/21 before `2d-cap-round` left d1 (the miss
+    above). Panel (Intel HD 530, `:7`, `--arm styles2d --controls-only`), light: 320 rc 0 — the native roster 96/124, the 11
+    families refused beyond the native clean case 21/21 cells — and 1152 rc 0 — 120/124, the 10 families bound there 19/19
+    — about 6 min both. Inertness: tier I's manifest (`controlManifest`'s own table) hashes equal to `921a748`'s on all three canvases;
+    glref, glsheet, glmsaa and styles2d roster captures on SwiftShader byte-identical to part 4b2b's (32/32 each).
 
 ## Appraisal rulings
 
@@ -413,7 +455,21 @@ planted (C6 r2).
 
 Forced 2D (`styles2d` + `layout:check`): an inherited nonzero `lineDashOffset`; dash or cap state leaking into the strike,
 the next recommendation and the label halo; a wrong clip; a wrong raster under the right reported dash state. The legal
-positive stays R6's mirror alone.
+positive stays R6's mirror alone. On `styles2d`'s native route (part 4c, `k3-forced2d.mjs` `K3_FORCED_2D_CONTROLS`), each
+graded beyond the native route's clean case:
+
+| control | defect | witness | canvases |
+|---|---|---|---|
+| `2d-offset` | every patterned line inheriting a 2 CSS px `lineDashOffset` | dash edge witness; dots: harmonic | all |
+| `2d-strike-dash` | each strike bar stroked under its line's dash list and cap | lobe mass or centroid (`struck-imp`, `struck-sup`) | all |
+| `2d-rec-dash` | every recommendation under the implementation dash list | core width (`hl-core`) | all |
+| `2d-cap-round` | dashes keeping the dots' round cap | edge witness | d2, d3 (d1 unmeasured) |
+| `2d-cap-butt` | dots keeping the dashes' butt cap | per-disk mass | all |
+| `2d-clip` | each line clipped to its centreline's bounding box | band edge (`straight-rec`; `curved-rec`, blind at d1 + d2 on the integer grid) | all |
+| `2d-reverse` | each patterned path laid tip → source | edge witness; dots: harmonic (`terminal-sup-106`) | all |
+
+The label halo and a raster wrong under the right reported state are `## layout:check`'s: `styles2d` draws no labels, and
+K3 reads pixels alone.
 
 ## `layout:check` (lands here, red on today's renderer = part 2's witness)
 
@@ -421,7 +477,9 @@ Y1–Y4 on the forced 2D route, graded on pixels and state, never on a call alon
 gold; the strike's two bars; the highlight's colour, width and order; `kinds` → the drawn set, the camera kept — uniquely placed concept coordinates and the inferred camera read before and
 after at a known non-fit pose, the DPR transform a separate invariant (C7 r2). The
 oracle (`tools/layout-probe/oracle.ts`) matches one to one — shafts, heads, slots, X arms, and dot fills apart from node
-arcs — and reads the dash, offset and cap state at each strike, the next line and each halo `strokeText`. Each predicate
+arcs — and reads the dash, offset and cap state at each strike, the next line and each halo `strokeText`. It carries the forced-2D row's state half (part 4c's split): the
+halo leak, a raster wrong under the right reported dash state, refused by its pixels, and the dashes' `lineCap` read at
+every patterned stroke (d1's round-cap leak has no K3 witness: part 4c). Each predicate
 lands red on the unstyled renderer, by name; `release:check` reads them red until part 2 (`Tasks` row names it).
 
 ## Part 2 obligations (stated here, graded in part 2)
@@ -453,6 +511,9 @@ lands red on the unstyled renderer, by name; `release:check` reads them red unti
   table timed out at DPR 3 on that tree (5031–5576 ms, vitest's 5 s default). Part 4b2b reads S7's manifests crop by crop,
   as S8's (`stateManifest` `only`; the assertions kept, a view live iff one crop fires): `hl-drop-pan` on `drag-lit-settled`
   timed out at 288 and 1152 under `pnpm gate:fast` on this tree (5099 / 5626 ms; 3.5–4.2 s alone).
+- `tests/layout-budget-arms.test.ts` K1.11 pins `fidelityCell`'s text and the `--controls-only` refusal; both admit part 4c's
+  forced-2D unit (`if (campaignArm === 'styles2d') await forced2dCell(vp, theme);`, `CONTROL_ARMS`): its old text fired
+  `expected '#!/usr/bin/env node …' to match /if \(!flag\('--controls-only'\)\) aw…/u` on part 4c's harness.
 - `tests/layout-budget-arms.test.ts` K1.12 pins the state unit's count line on `STATE_UNIT_CONTROLS` (part 4b2b's whole-scene style
   rows run in that unit): it fired `expected '#!/usr/bin/env node …' to match /if \(unit\.controls\.length !==
   Obje…/u` on part 4b2b's harness. `tests/layout-budget-fidelity.test.ts`'s C0 summary case pins `K3_UNMEASURED` at five
@@ -501,5 +562,9 @@ aw…/`). Part 4b2b's whole-scene style rows (`tests/layout-budget-plants.test.t
 S8–S10, K1.12) at `d781c42` (30 red on stubs: `sceneGold` blind to a scene plant, glref's `phase-clip` never restarting,
 `afb65a8`'s harness: K1.12, P6 ×3, P7, S10, S8 ×24; S9 green, the table sitting in the stub: it awaits Stryker at part (6)) and `bb97137` (both
 constructions reading the entry at the crossing itself: P6 ×3 red) and `4141277` (glref's styled cache keying `phase-clip`
-like any other plant: P7 red at its kept-cache assertion). Controls: each refused on the Mac's qualification of record (`canvas`,
+like any other plant: P7 red at its kept-cache assertion). Part 4c's forced-2D unit (`tests/layout-budget-forced2d.test.ts`
+F1–F6, `tests/layout-budget-arms.test.ts` K1.11 + K1.14) at `40232bb` (45 of 59 red on stubs: `nativeCalls` ignoring its plant
+and dotting supporting lines [6, 4], `FORCED_2D_GOLD` planting nothing, `dashSpans`/`dotSpots`/`barAxes` empty,
+`LEAKED_OFFSET` 0, `nativeDiagnostic` empty, `921a748`'s harness: F1, F2 ×7, F3, F4, F5 ×32, F6, K1.11, K1.14) and `7850465`
+(F3's literal table-shape pins on a table one family short: red). Controls: each refused on the Mac's qualification of record (`canvas`,
 `glref`, `glsheet`, `styles2d`, `glmsaa`).
