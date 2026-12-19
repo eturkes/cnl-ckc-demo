@@ -800,4 +800,92 @@ describe('k3st styled gold (part 6)', () => {
       ['highlight', [A]],
     ]);
   });
+
+  it('S24 the dot harmonic (d = 2): dots at s = 8k read +1, at 8k + 4 read −1, at 8k + 1 read cos 45°; only feet in [from, to] within h + 1 of P count, h + 1 itself included', () => {
+    const W = 40;
+    const img = (inked: (x: number, y: number) => boolean) => {
+      const rgba = new Uint8ClampedArray(W * 6 * 4);
+      for (let y = 0; y < 6; y++)
+        for (let x = 0; x < W; x++) rgba.set([...(inked(x, y) ? fg : bg), 255], 4 * (y * W + x));
+      return { width: W, height: 6, rgba };
+    };
+    // At offset −0.5 pixel (x, y) reads at (x, y): on row 3 its foot sits at s = x.
+    const off = { x: -0.5, y: -0.5 };
+    const P: Path = { a: { x: 0, y: 3 }, c: null, b: { x: 40, y: 3 } };
+    const at = (from: number, to: number, h = 1) => ({ fg, bg, dpr: 2, from, to, h });
+    const phase = (k: number) => (x: number, y: number) => y === 3 && x % 8 === k;
+    expect(harmonic(img(phase(0)), off, P, at(0, 40))).toBeCloseTo(1, 12);
+    expect(harmonic(img(phase(4)), off, P, at(0, 40))).toBeCloseTo(-1, 12);
+    expect(harmonic(img(phase(1)), off, P, at(0, 40))).toBeCloseTo(Math.SQRT1_2, 12);
+    const window = (x: number, y: number) => y === 3 && [0, 12, 20, 28, 32].includes(x);
+    expect(harmonic(img(window), off, P, at(10, 30))).toBeCloseTo(-1, 12);
+    const rim = (x: number, y: number) => (y === 3 && x % 8 === 0) || (y === 1 && x % 8 === 4);
+    expect(harmonic(img(rim), off, P, at(0, 40))).toBeCloseTo(0, 12);
+  });
+
+  it('S25 dot inventory: ink beyond r + 1.5 of every disk is left out; a disk with mass 10 % off fails, within passes; a disk at the image edge reads no pixel past it', () => {
+    const W = 24;
+    const paint = (
+      disk: { c: Point; r: number },
+      cell: { c: Point; r: number },
+      extra = (_x: number, _y: number) => false,
+    ) => {
+      const rgba = new Uint8ClampedArray(W * W * 4);
+      let mass = 0;
+      for (let y = 0; y < W; y++)
+        for (let x = 0; x < W; x++) {
+          let n = 0;
+          for (let i = 0; i < 8; i++)
+            for (let j = 0; j < 8; j++)
+              if (Math.hypot(x + (i + 0.5) / 8 - disk.c.x, y + (j + 0.5) / 8 - disk.c.y) <= disk.r)
+                n++;
+          const a = extra(x, y) ? 1 : n / 64;
+          if (Math.hypot(x + 0.5 - cell.c.x, y + 0.5 - cell.c.y) <= cell.r + 1.5) mass += a;
+          rgba.set([...fg.map((f, k) => f * a + (bg[k] ?? 0) * (1 - a)), 255], 4 * (y * W + x));
+        }
+      return { image: { width: W, height: W, rgba }, mass };
+    };
+    const read = (
+      disk: { c: Point; r: number },
+      cell = disk,
+      extra?: (x: number, y: number) => boolean,
+    ) => {
+      const { image, mass } = paint(disk, cell, extra);
+      const [got] = diskInventory(image, { x: 0, y: 0 }, [cell], { fg, bg });
+      return { got, mass };
+    };
+    const c = { x: 10, y: 10 };
+    const block = read({ c, r: 3 }, { c, r: 3 }, (x, y) => x >= 16 && x <= 18 && y >= 9 && y <= 11);
+    expect(block.got?.ok).toBe(true);
+    expect(block.got?.mass).toBeCloseTo(9 * Math.PI, 0);
+    expect(read({ c, r: 3.3 }, { c, r: 3 }).got?.ok).toBe(false);
+    expect(read({ c, r: 3.1 }, { c, r: 3 }).got?.ok).toBe(true);
+    const corner = { c: { x: 22, y: 22 }, r: 3 };
+    const edge = read(corner);
+    expect(edge.got?.mass).toBeCloseTo(edge.mass, 1);
+  });
+
+  it('S26 lobe windows at a step of 1 read pixel centres, the band edge h + 1 itself left out', () => {
+    const w = lobes((x, y) => (x > 10 && y > 10 ? 1 : 0), {
+      centre: { x: 10, y: 10 },
+      tangent: { x: 1, y: 0 },
+      dpr: 2,
+      h: 1.5,
+    });
+    expect(w[0]).toEqual({ mass: 70, x: 5, y: 6.5 });
+    expect(w.slice(1).map((m) => m.mass)).toEqual([0, 0, 0]);
+  });
+
+  it("S27 a curved run's primitive is P over [t0, t1]: its control is P's blossom there, so the quadratic it spans meets P at every parameter; no piece carries a cut", () => {
+    const P: Path = { a: { x: 0, y: 0 }, c: { x: 40, y: 30 }, b: { x: 90, y: 0 } };
+    const prim = runPrimitive(P, { t0: 0.2, t1: 0.7 }, 0.75);
+    if (prim.kind !== 'curve') throw new Error('a curved run is a curve');
+    for (const u of [0, 0.25, 0.5, 0.75, 1]) {
+      const q = pointAt({ a: prim.a, c: prim.c, b: prim.b }, u);
+      const r = pointAt(P, 0.2 + 0.5 * u);
+      expect(q.x).toBeCloseTo(r.x, 9);
+      expect(q.y).toBeCloseTo(r.y, 9);
+    }
+    expect(prim.pieces.every((x) => x.cuts.length === 0)).toBe(true);
+  });
 });

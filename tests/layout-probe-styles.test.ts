@@ -809,6 +809,104 @@ describe('k3st layout:check R3 + R6 without a style state (the geometry leg): on
       }
     }
   });
+
+  it('G5 a head left out, a head or a shaft in another colour are each refused by name (R6)', () => {
+    const block = (calls: Call[], name: string) => {
+      const end = calls.findIndex((c) => c.name === name);
+      return [
+        calls
+          .slice(0, end)
+          .map((c) => c.name)
+          .lastIndexOf('beginPath'),
+        end,
+      ] as const;
+    };
+    const headless = plain();
+    const [h0, h1] = block(headless, 'fill');
+    headless.splice(h0, h1 - h0 + 1);
+    expect(geometry(headless)['R6']).toContain('T/a/b: arrowhead missing');
+    const recolour = (name: string, key: 'fill' | 'stroke') => {
+      const calls = plain();
+      const [u, v] = block(calls, name);
+      for (let k = u; k <= v; k++) {
+        const c = calls[k] as Call;
+        calls[k] = { ...c, state: { ...c.state, [key]: '#ff0000' } };
+      }
+      return geometry(calls)['R6'] ?? [];
+    };
+    expect(recolour('fill', 'fill')).toContain('T/a/b: arrow colour differs from token');
+    expect(recolour('stroke', 'stroke')).toContain('T/a/b: line colour differs from token');
+  });
+
+  it("G6 the concept dots: an arc short of a whole circle and a fill off the token are refused by node (R3); firstDot is the dots' fill call", () => {
+    const calls = plain();
+    expect(grade({ ...gradeArgs(calls), lines: LINES }).firstDot).toBe(calls.length - 1);
+    const half = plain();
+    const k = half.findIndex((c) => c.name === 'arc');
+    const arc = half[k] as Call;
+    half[k] = { ...arc, args: [arc.args[0], arc.args[1], 5, 0, Math.PI] };
+    expect(geometry(half)['R3']).toContain('T/a: dot arc is not a whole circle');
+    const tinted = plain();
+    const last = tinted.at(-1) as Call;
+    tinted[tinted.length - 1] = { ...last, state: { ...last.state, fill: '#ff0000' } };
+    expect(geometry(tinted)['R3']).toContain('T/a: dot fill differs from token');
+  });
+
+  it('G7 under a style state, a line disk filled as half an arc is refused (R6) and stays a line disk, never a concept dot (R3)', () => {
+    const calls = frameOf({ form: 'native' });
+    const s = { ...base, fill: EDGE };
+    calls.splice(
+      -NODES.length - 2,
+      0,
+      { name: 'beginPath', args: [], state: s },
+      { name: 'arc', args: [5, 5, 0.75, 0, Math.PI], state: s },
+      { name: 'fill', args: [], state: s },
+    );
+    const r = grade({ ...gradeArgs(calls), styles: { lit: null, hidden: [] } });
+    expect(r.errors['R6']).toContain('T/line disk at {"x":5,"y":5} is not a whole circle');
+    expect(r.errors['R3']).toBeUndefined();
+  });
+
+  it('G8 subpaths that paint nothing read nothing — a fill of two corners, a lone moveTo before a shaft — and a bent polyline is refused once (R6)', () => {
+    const calls = plain();
+    const s = { ...base, fill: EDGE };
+    calls.splice(
+      -NODES.length - 2,
+      0,
+      { name: 'beginPath', args: [], state: s },
+      { name: 'moveTo', args: [5, 5], state: s },
+      { name: 'lineTo', args: [9, 5], state: s },
+      { name: 'fill', args: [], state: s },
+    );
+    const m = calls.findIndex((c) => c.name === 'moveTo');
+    calls.splice(m, 0, { ...(calls[m] as Call), args: [1, 1] });
+    expect(geometry(calls)).toEqual({});
+    const bent = plain();
+    const t = { ...base, stroke: EDGE };
+    bent.splice(
+      -NODES.length - 2,
+      0,
+      { name: 'beginPath', args: [], state: t },
+      { name: 'moveTo', args: [5, 5], state: t },
+      { name: 'lineTo', args: [10, 5], state: t },
+      { name: 'lineTo', args: [10, 10], state: t },
+      { name: 'stroke', args: [], state: t },
+    );
+    expect(geometry(bent)).toEqual({
+      R6: ['T/stroked subpath is neither the declared straight line nor a quadratic'],
+    });
+  });
+
+  it('G9 a line drawn neither as shaft nor as head, crossing the canvas, is refused as missing (R6)', () => {
+    const calls = plain();
+    // Seven lines of nine calls each after setTransform and fillRect: l3 (c → d) is the fourth.
+    const from = 2 + 9 * 3;
+    expect([calls[from]?.name, calls[from + 8]?.name]).toEqual(['beginPath', 'fill']);
+    calls.splice(from, 9);
+    expect(geometry(calls)['R6']).toContain(
+      'T/c/d: missing path must cross canvas in every legal placement (drawn 0 of 1; offsets left [0])',
+    );
+  });
 });
 
 describe('k3st part (6) paint semantics, edges (pieces.ts)', () => {
@@ -978,30 +1076,34 @@ describe('k3st part (6) classify (bundles.ts)', () => {
     order,
   });
   const at = (s: number) => ({ x: s, y: 0 });
-  const [g0, g1] = goldBars(S0, 1.5);
-  if (!g0 || !g1) throw new Error('no gold bars');
   const shift = (q: Point, dx: number) => ({ x: q.x + dx, y: q.y });
-  const pieces = {
-    subs: [
-      sub(A, at(95), 7, { dash: [6, 4] }),
-      sub(at(95), A, 8, { dash: [6, 4] }),
-      sub(at(10), at(16), 5),
-      sub(g0.a, g0.b, 9),
-      sub(shift(g1.a, 3), shift(g1.b, 3), 10),
-      sub(shift(g1.a, 6), shift(g1.b, 6), 11),
-    ],
-    polys: [
-      { v: g0.corners, colour: EDGE, order: 12 },
-      { v: g1.corners.slice(0, 3), colour: EDGE, order: 13 },
-      { v: [...S0.head], colour: EDGE, order: 14 },
-      { v: [at(95), { x: 88, y: 4 }, { x: 88, y: -3 }], colour: EDGE, order: 15 },
-      { v: ringOf(at(20), 0.75), colour: EDGE, order: 16 },
-      { v: ringOf(at(30), 3.5), colour: EDGE, order: 17 },
-    ],
-    disks: [
-      { c: at(40), r: 0.75, colour: EDGE, order: 18 },
-      { c: { x: 50, y: 10 }, r: 0.75, colour: EDGE, order: 19 },
-    ],
+  // Built per case, never at collection: a candidateOf mutant then reddens a case (`pnpm stryker` credits no collection
+  // failure).
+  const pieces = () => {
+    const [g0, g1] = goldBars(S0, 1.5);
+    if (!g0 || !g1) throw new Error('no gold bars');
+    return {
+      subs: [
+        sub(A, at(95), 7, { dash: [6, 4] }),
+        sub(at(95), A, 8, { dash: [6, 4] }),
+        sub(at(10), at(16), 5),
+        sub(g0.a, g0.b, 9),
+        sub(shift(g1.a, 3), shift(g1.b, 3), 10),
+        sub(shift(g1.a, 6), shift(g1.b, 6), 11),
+      ],
+      polys: [
+        { v: g0.corners, colour: EDGE, order: 12 },
+        { v: g1.corners.slice(0, 3), colour: EDGE, order: 13 },
+        { v: [...S0.head], colour: EDGE, order: 14 },
+        { v: [at(95), { x: 88, y: 4 }, { x: 88, y: -3 }], colour: EDGE, order: 15 },
+        { v: ringOf(at(20), 0.75), colour: EDGE, order: 16 },
+        { v: ringOf(at(30), 3.5), colour: EDGE, order: 17 },
+      ],
+      disks: [
+        { c: at(40), r: 0.75, colour: EDGE, order: 18 },
+        { c: { x: 50, y: 10 }, r: 0.75, colour: EDGE, order: 19 },
+      ],
+    };
   };
   const span = (i: { s0: number; s1: number }) => [
     Number(i.s0.toFixed(9)),
@@ -1009,7 +1111,7 @@ describe('k3st part (6) classify (bundles.ts)', () => {
   ];
 
   it('B5 measured: a dashed stroke either way round, a run, stroked and filled strike bars, a head, a ring and an arc each land on their path; a bar 6 px off the middle, a misshapen head, a dot-sized ring and an off-path disk are strays, each named', () => {
-    const r = classify(pieces, [S0]);
+    const r = classify(pieces(), [S0]);
     expect([...r.bundles.keys()]).toEqual([S0.key]);
     const b = r.bundles.get(S0.key);
     if (!b) throw new Error('no bundle');
@@ -1063,7 +1165,7 @@ describe('k3st part (6) classify (bundles.ts)', () => {
   });
 
   it('B6 unmeasured (the geometry leg): a whole stroke is the path, a disk on it joins it unmeasured; a fragment, a bar, a ring and an off-path disk are strays', () => {
-    const r = classify(pieces, [S0], false);
+    const r = classify(pieces(), [S0], false);
     const b = r.bundles.get(S0.key);
     if (!b) throw new Error('no bundle');
     expect(
@@ -1120,6 +1222,190 @@ describe('k3st part (6) classify (bundles.ts)', () => {
     expect(r.bundles.get(L1.key)?.ink.map((i) => [i.order, ...span(i)])).toEqual([[4, 96, 100]]);
     expect(r.stray).toEqual([]);
   });
+
+  it('B8 collinear paths listed long first: a run over all of P read through the grid, a dashed stroke whose last run ends at the tip and a tip disk each go to the path they fit; a dot stroke and runs both patterns fit are pooled; a run no pattern fits goes to the first listed', () => {
+    const L1 = candidateOf('s', 'w', A, { x: 200, y: 0 }, 5, 0) as Candidate;
+    // 0.002 px off P's start: inside RUN_TOL, past the 1e-3 whole-path lookup, so the grid finds both paths.
+    const off = { x: 0.002, y: 0 };
+    const r = classify(
+      {
+        subs: [
+          sub(off, at(95), 1),
+          sub(off, at(95), 2, { dash: [6, 4] }),
+          sub(at(90), at(95), 3),
+          sub(A, at(40), 4, { dash: [0, 4], cap: 'round' }),
+          sub(at(1), at(6), 5),
+          sub(at(20), at(26), 6),
+          sub(A, at(6), 7),
+        ],
+        polys: [],
+        disks: [{ c: at(95), r: 0.75, colour: EDGE, order: 8 }],
+      },
+      [L1, S0],
+    );
+    expect(r.stray).toEqual([]);
+    const s0 = r.bundles.get(S0.key)?.ink ?? [];
+    expect([...new Set(s0.map((i) => i.order))]).toEqual([1, 2, 3, 8]);
+    expect(s0.filter((i) => i.order === 1).map(span)).toEqual([[0.002, 95]]);
+    expect(s0.filter((i) => i.order === 2).map(span)).toEqual(
+      [0, 10, 20, 30, 40, 50, 60, 70, 80, 90].map((k) => [k + 0.002, Math.min(k + 6.002, 95)]),
+    );
+    expect(s0.filter((i) => i.order === 8).map(span)).toEqual([[95, 95]]);
+    expect(r.bundles.get(L1.key)?.ink.map((i) => [i.order, ...span(i)])).toEqual([[5, 1, 6]]);
+    expect(
+      r.pool.map((p) => [
+        [...p.inks.keys()],
+        p.inks.get(S0.key)?.map((i) => [i.order, i.cap, ...span(i)]),
+      ]),
+    ).toEqual([
+      [[L1.key, S0.key], [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40].map((s) => [4, 'round', s, s])],
+      [[L1.key, S0.key], [[6, 'butt', 20, 26]]],
+      [[L1.key, S0.key], [[7, 'butt', 0, 6]]],
+    ]);
+  });
+
+  it('B9 a whole stroke, either way round, goes to its own path by its ends where a longer collinear path would take it as a dash; a fragment is placed where it lies, never on another path whose ends share its x', () => {
+    const L1 = candidateOf('s', 'w', A, { x: 200, y: 0 }, 5, 0) as Candidate;
+    const S6 = candidateOf('s', 'x', A, { x: 11, y: 0 }, 5, 0) as Candidate;
+    const r = classify({ subs: [sub(A, at(6), 1), sub(at(6), A, 2)], polys: [], disks: [] }, [
+      L1,
+      S6,
+    ]);
+    expect(r.pool).toEqual([]);
+    expect([...r.bundles.keys()]).toEqual([S6.key]);
+    expect(r.bundles.get(S6.key)?.ink.map((i) => [i.order, ...span(i)])).toEqual([
+      [1, 0, 6],
+      [2, 0, 6],
+    ]);
+    const C1 = candidateOf('p', 'q', A, { x: 100, y: 100 }, 0, 0) as Candidate;
+    const C2 = candidateOf('m', 'n', { x: 20, y: 200 }, { x: 60, y: 300 }, 0, 0) as Candidate;
+    const f = classify(
+      { subs: [sub({ x: 20, y: 20 }, { x: 60, y: 60 }, 3)], polys: [], disks: [] },
+      [C2, C1],
+    );
+    expect(f.stray).toEqual([]);
+    expect([...f.bundles.keys()]).toEqual([C1.key]);
+    const [i] = f.bundles.get(C1.key)?.ink ?? [];
+    expect(i?.s0).toBeCloseTo(20 * Math.SQRT2, 9);
+    expect(i?.s1).toBeCloseTo(60 * Math.SQRT2, 9);
+  });
+
+  it('B10 two paths sharing a middle: a strike piece goes to the path whose gold bars it matches exactly — stroked either way at 1.5, filled at 2.5 — and a piece matching one end or one corner alone goes to the nearest middle, the first listed on a tie', () => {
+    const V = candidateOf('u', 'v', { x: 47.5, y: -47.5 }, { x: 47.5, y: 52.5 }, 5, 0) as Candidate;
+    const [v0, v1] = goldBars(V, 1.5);
+    const [w0] = goldBars(V, 2.5);
+    if (!v0 || !v1 || !w0) throw new Error('no gold bars');
+    const nudge = (q: Point) => shift(q, 0.5);
+    const r = classify(
+      {
+        subs: [
+          sub(v0.a, v0.b, 1),
+          sub(v1.b, v1.a, 2),
+          sub(v0.a, nudge(v0.b), 3),
+          sub(nudge(v1.b), v1.a, 4),
+        ],
+        polys: [
+          { v: w0.corners, colour: EDGE, order: 5 },
+          {
+            v: [v1.corners[0] as Point, ...v1.corners.slice(1).map(nudge)],
+            colour: EDGE,
+            order: 6,
+          },
+        ],
+        disks: [],
+      },
+      [S0, V],
+    );
+    expect(r.stray).toEqual([]);
+    expect(r.bundles.get(V.key)?.bars.map((b) => b.order)).toEqual([1, 2, 5]);
+    expect(r.bundles.get(S0.key)?.bars.map((b) => b.order)).toEqual([3, 4, 6]);
+  });
+
+  it('B11 a strike piece matching no gold bar goes to the path whose middle lies nearest, whatever the listing order', () => {
+    const V = candidateOf('u', 'v', { x: 47.5, y: -45.5 }, { x: 47.5, y: 54.5 }, 5, 0) as Candidate;
+    const r = classify(
+      { subs: [sub({ x: 43.5, y: 1.6 }, { x: 51.5, y: 1.6 }, 1)], polys: [], disks: [] },
+      [S0, V],
+    );
+    expect(r.stray).toEqual([]);
+    expect([...r.bundles.keys()]).toEqual([V.key]);
+    expect(r.bundles.get(V.key)?.bars.map((b) => b.order)).toEqual([1]);
+  });
+
+  it("B12 strays, each named where it starts: a straight subpath 12 or 4 px long and a curved one with an 8 px chord at P's middle, a 4-corner fill touching a head's tip, an empty fill and a disk far from every path", () => {
+    const r = classify(
+      {
+        subs: [
+          sub({ x: 47.5, y: -6 }, { x: 47.5, y: 6 }, 1),
+          sub({ x: 47.5, y: -2 }, { x: 47.5, y: 2 }, 2),
+          {
+            p: { a: { x: 43.5, y: -3 }, c: { x: 47.5, y: -6 }, b: { x: 51.5, y: -3 } },
+            length: NaN,
+            state: st(),
+            width: 1.5,
+            order: 3,
+          },
+        ],
+        polys: [
+          { v: [at(95), { x: 95, y: 4 }, { x: 90, y: 5 }, at(91)], colour: EDGE, order: 4 },
+          { v: [], colour: EDGE, order: 5 },
+        ],
+        disks: [{ c: { x: 1000, y: 1000 }, r: 0.75, colour: EDGE, order: 6 }],
+      },
+      [S0],
+    );
+    expect(r.bundles.size).toBe(0);
+    expect(r.stray.map((s) => [s.what, s.order, s.at])).toEqual([
+      ['stroked subpath', 1, { x: 47.5, y: -6 }],
+      ['stroked subpath', 2, { x: 47.5, y: -2 }],
+      ['stroked subpath', 3, { x: 43.5, y: -3 }],
+      ['filled shape', 4, at(95)],
+      ['filled shape', 5, { x: NaN, y: NaN }],
+      ['line disk', 6, { x: 1000, y: 1000 }],
+    ]);
+  });
+
+  it('B13 a head two paths share joins the drawn one, else the first listed alone', () => {
+    const H = candidateOf('r', 't', { x: -50, y: 0 }, { x: 100, y: 0 }, 5, 0) as Candidate;
+    const head = { v: [...S0.head], colour: EDGE, order: 2 };
+    const lone = classify({ subs: [], polys: [head], disks: [] }, [S0, H]);
+    expect([...lone.bundles.keys()]).toEqual([S0.key]);
+    expect(lone.bundles.get(S0.key)?.heads).toEqual([head]);
+    const drawn = classify(
+      { subs: [sub({ x: -40, y: 0 }, { x: -20, y: 0 }, 1)], polys: [head], disks: [] },
+      [S0, H],
+    );
+    expect([...drawn.bundles.keys()]).toEqual([H.key]);
+    expect(drawn.bundles.get(H.key)?.heads).toEqual([head]);
+  });
+
+  it("B14 lying on P: a curved subpath whose control sits on a straight P, a fragment of a contact-zoom path's retrace and a disk at a bent path's apex are on it; a stroke overshooting P's start by 1 px is a stray", () => {
+    const flat: Sub = {
+      p: { a: at(10), c: at(20), b: at(30) },
+      length: NaN,
+      state: st(),
+      width: 1.5,
+      order: 1,
+    };
+    const bent = candidateOf('u', 'v', A, { x: 0, y: 100 }, 5, 20) as Candidate;
+    // Nodes in contact: the chord equals the rim, so P runs out along its control and back.
+    const contact = candidateOf('s', 'k', A, { x: 5, y: 0 }, 5, 10) as Candidate;
+    expect(contact.p.b).toEqual(A);
+    const r = classify(
+      {
+        subs: [flat, sub(at(-1), at(94), 2), sub(A, { x: 0, y: 5 }, 3)],
+        polys: [],
+        disks: [{ c: { x: -20, y: 47.5 }, r: 0.75, colour: EDGE, order: 4 }],
+      },
+      [S0, bent, contact],
+    );
+    expect(r.stray.map((s) => [s.what, s.order])).toEqual([['stroked subpath', 2]]);
+    expect(r.bundles.get(S0.key)?.ink.map((i) => [i.order, ...span(i)])).toEqual([[1, 10, 30]]);
+    expect(r.bundles.get(contact.key)?.ink.map((i) => i.order)).toEqual([3]);
+    const [d] = r.bundles.get(bent.key)?.ink ?? [];
+    expect(d?.cap).toBe('disk');
+    expect(d?.s0).toBeCloseTo(bent.length / 2, 6);
+  });
 });
 
 describe('k3st part (6) the style faults (styles.ts)', () => {
@@ -1165,8 +1451,6 @@ describe('k3st part (6) the style faults (styles.ts)', () => {
   });
   const IMP = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90].map((k) => run(k, Math.min(k + 6, 95)));
   const SUP = Array.from({ length: 24 }, (_, k) => dot(4 * k));
-  const [g0, g1] = goldBars(S0, 1.5);
-  if (!g0 || !g1) throw new Error('no gold bars');
   const shift = (q: Point, dx: number) => ({ x: q.x + dx, y: q.y });
   const barOf = (a: Point, b: Point, over: Partial<Bar> = {}): Bar => ({
     a,
@@ -1188,7 +1472,12 @@ describe('k3st part (6) the style faults (styles.ts)', () => {
     order: 1,
     ...over,
   });
-  const BOTH = [barOf(g0.a, g0.b), barOf(g1.b, g1.a)];
+  // Built per case, never at collection: a candidateOf mutant then reddens a case.
+  const goldOf = () => {
+    const [g0, g1] = goldBars(S0, 1.5);
+    if (!g0 || !g1) throw new Error('no gold bars');
+    return { g0, g1, BOTH: [barOf(g0.a, g0.b), barOf(g1.b, g1.a)] };
+  };
   const colours = { '--graph-edge': EDGE, '--graph-highlight': HL };
   const why = (b: Bundle, kind: string, w = 1.5, screen = W1, shared: PathInk[][] = []) =>
     patternFault(b, kind, w, screen, shared).why;
@@ -1344,6 +1633,7 @@ describe('k3st part (6) the style faults (styles.ts)', () => {
   });
 
   it('Z4 strikeFault (Y2): two bars of 8 px at ±60° across the middle, either way round, stroked as one butt run at the width or filled as quads or triangles covering each; none on another line', () => {
+    const { g0, g1, BOTH } = goldOf();
     expect(strikeFault(bundleOf(S0, [], BOTH), true, 1.5)).toBeNull();
     expect(strikeFault(bundleOf(S0, []), false, 1.5)).toBeNull();
     expect(strikeFault(bundleOf(S0, [], BOTH), false, 1.5)).toBe(
@@ -1425,6 +1715,7 @@ describe('k3st part (6) the style faults (styles.ts)', () => {
   });
 
   it('Z5 lookFault (Y3): every piece in the look colour, every stroke at the look width; a filled bar has no stroke width', () => {
+    const { g0, BOTH } = goldOf();
     const head: Poly = { v: [...S0.head], colour: EDGE, order: 1 };
     expect(lookFault(bundleOf(S0, [run(0, 95)], BOTH, [head]), false, colours)).toBeNull();
     expect(
@@ -1504,6 +1795,7 @@ describe('k3st part (6) the style faults (styles.ts)', () => {
   });
 
   it('Z6 gradeStyles matching: one path to one line per direction, an earlier match moved to make room; an unmatched path reported against its nearest free line under each broken row, or as a path beyond its lines', () => {
+    const { g0 } = goldOf();
     const imp = bundleOf(S0, IMP);
     const two = graded([imp, { ...imp }], [ln('a', 'implementation'), ln('b', 'implementation')]);
     expect(two.errs).toEqual([]);
@@ -1622,6 +1914,154 @@ describe('k3st part (6) the style faults (styles.ts)', () => {
       ],
     ]);
   });
+
+  it('Z9 patternFault edges: no shared list given; a shared piece serves only if all of it fits; a full count of misplaced runs; three painted runs listed whole; a shared run fits by both ends; recommendation gaps filled by shared butt runs alone, in order; supporting dots taken from shared disks at their place', () => {
+    const W80: Rect = { left: -10, right: 80, top: -10, bottom: 10 };
+    expect(patternFault(bundleOf(S0, [run(0, 95)]), 'recommendation', 1.5, W1)).toEqual({
+      why: null,
+      needs: [],
+    });
+    expect(patternFault(bundleOf(S0, IMP.slice(0, 9)), 'implementation', 1.5, W80)).toEqual({
+      why: null,
+      needs: [],
+    });
+    const gap = IMP.filter((_, i) => i !== 4);
+    expect(why(bundleOf(S0, gap), 'implementation', 1.5, W1, [[run(40, 46), run(3, 9)]])).toMatch(
+      /^run \[40\.000, 46\.000\] of 10 unpainted/u,
+    );
+    expect(why(bundleOf(S0, gap), 'implementation', 1.5, W1, [[run(41, 46)]])).toMatch(
+      /^run \[40\.000, 46\.000\] of 10 unpainted/u,
+    );
+    expect(
+      why(
+        bundleOf(
+          S0,
+          IMP.map((i) => ({ ...i, s0: i.s0 + 2, s1: Math.min(i.s1 + 2, 95) })),
+        ),
+        'implementation',
+      ),
+    ).toBe(
+      'run [0.000, 6.000] of 10 unpainted (painted [2.000, 8.000] [12.000, 18.000] [22.000, 28.000] …)',
+    );
+    expect(why(bundleOf(S0, IMP.slice(0, 3)), 'implementation')).toBe(
+      'run [30.000, 36.000] of 10 unpainted (painted [0.000, 6.000] [10.000, 16.000] [20.000, 26.000])',
+    );
+    expect(
+      patternFault(bundleOf(S0, [run(0, 40)]), 'recommendation', 1.5, W1, [[run(40, 60)]]),
+    ).toEqual({
+      why: 'unpainted [60.000, 95.000] of a solid line [0, 95.000]',
+      needs: [[0]],
+    });
+    expect(
+      patternFault(bundleOf(S0, [run(60, 95)]), 'recommendation', 1.5, W1, [[run(0, 60)]]),
+    ).toEqual({
+      why: null,
+      needs: [[0]],
+    });
+    expect(
+      patternFault(bundleOf(S0, [run(0, 40), run(60, 95)]), 'recommendation', 1.5, W1, [
+        [run(40, 60), run(70, 70, 'round')],
+      ]),
+    ).toEqual({ why: 'unpainted [40.000, 60.000] of a solid line [0, 95.000]', needs: [] });
+    const lack = SUP.filter((_, k) => k !== 10);
+    expect(patternFault(bundleOf(S0, lack), 'supporting', 1.5, W1, [[dot(40)]])).toEqual({
+      why: null,
+      needs: [[0]],
+    });
+    for (const shared of [[run(40, 42, 'round')], [dot(41)]])
+      expect(why(bundleOf(S0, lack), 'supporting', 1.5, W1, [shared])).toBe(
+        'dot 10 at s = 40.000 unpainted',
+      );
+  });
+
+  it('Z10 strikeFault: a stroked bar matching a gold bar at one end alone, either way round, and a filled piece matching one of its corners are off ±60°', () => {
+    const { g0, BOTH } = goldOf();
+    for (const bar of [
+      barOf(shift(g0.a, 3), g0.b),
+      barOf(g0.a, shift(g0.b, 3)),
+      barOf(g0.b, shift(g0.a, 3)),
+      barOf(shift(g0.b, 3), g0.a),
+    ])
+      expect(strikeFault(bundleOf(S0, [], [bar, BOTH[1] as Bar]), true, 1.5)).toMatch(
+        /^a strike bar off ±60° to P at its middle/u,
+      );
+    const [c0, ...rest] = g0.corners;
+    expect(
+      strikeFault(
+        bundleOf(S0, [], [quad([c0 as Point, ...rest.map((q) => shift(q, 3))]), BOTH[1] as Bar]),
+        true,
+        1.5,
+      ),
+    ).toMatch(/^a filled strike piece off ±60° to P at its middle/u);
+  });
+
+  it('Z11 gradeStyles: a line without a kind reads as a recommendation; a path whose only fitting line is taken stays matched while another path fitting both moves; an unmatched path names its nearest free line, superseded and lit, under every broken row, the gentlest first on a tie; a lone spare shared piece is refused', () => {
+    expect(
+      graded([bundleOf(S0, [run(0, 95)])], [{ id: 'a', source: 's', target: 't' }]).errs,
+    ).toEqual([]);
+    const Sm = candidateOf('s', 't', A, { x: 100, y: 0 }, 5, -5) as Candidate;
+    const L = Sm.length;
+    const dashes = Array.from({ length: Math.ceil(L / 10) }, (_, k) =>
+      run(10 * k, Math.min(10 * k + 6, L)),
+    );
+    const fills = dashes
+      .map((d, k) => [d.s1, Math.min(10 * (k + 1), L)] as const)
+      .filter(([u, v]) => v > u)
+      .map(([u, v]) => ({ inks: new Map([[Sm.key, [run(u, v)]]]) }));
+    const both = graded([], [ln('a', 'implementation'), ln('b', 'recommendation')], {
+      classified: {
+        bundles: new Map([
+          ['x', bundleOf(S0, IMP)],
+          ['y', bundleOf(Sm, dashes)],
+        ]),
+        stray: [],
+        pool: fills,
+      },
+    });
+    expect(both.errs).toEqual([]);
+    expect([...both.out.matched].map(([b, l]) => [b.cand.key, l.id])).toEqual([
+      [S0.key, 'a'],
+      [Sm.key, 'b'],
+    ]);
+    const imp = bundleOf(S0, IMP);
+    expect(
+      graded([imp, { ...imp }], [ln('a', 'implementation'), ln('b', 'recommendation', true)], {
+        lit: new Set(['b']),
+      }).errs,
+    ).toEqual([
+      [
+        'Y1',
+        'b recommendation superseded lit (s → t): unpainted [6.000, 10.000] of a solid line [0, 95.000]',
+      ],
+      ['Y2', 'b recommendation superseded lit (s → t): 2 of 2 strike bars missing'],
+      ['Y3', `b recommendation superseded lit (s → t): drawn in ${EDGE}, expected ${HL} (lit)`],
+    ]);
+    expect(
+      graded([imp], [ln('a', 'recommendation'), ln('b', 'implementation')], { lit: new Set(['b']) })
+        .errs,
+    ).toEqual([['Y3', `b implementation lit (s → t): drawn in ${EDGE}, expected ${HL} (lit)`]]);
+    expect(
+      graded([], [ln('a', 'implementation')], {
+        classified: {
+          bundles: new Map([['x', imp]]),
+          stray: [],
+          pool: [
+            {
+              inks: new Map([
+                [S0.key, [run(3, 9)]],
+                [L1.key, [run(3, 9)]],
+              ]),
+            },
+          ],
+        },
+      }).errs,
+    ).toEqual([
+      [
+        'Y1',
+        "ink on several collinear lines' common stretch belongs to no line's pattern (s t 0 | s w 0)",
+      ],
+    ]);
+  });
 });
 
 describe('k3st part (6) Y4 (styles.ts)', () => {
@@ -1696,5 +2136,198 @@ describe('k3st part (6) Y4 (styles.ts)', () => {
       explained: [s1.piece],
     });
     expect(run([])).toEqual({ errs: [], explained: [] });
+    const disk = { c: pointAt(unfiltered.p, 0.5), r: 0.75, colour: EDGE, order: 10 };
+    const errs: [string, string][] = [];
+    const out = gradeStyles({
+      classified: {
+        bundles: new Map([['x', { cand: S0, ink: IMP, bars: [], heads: [], order: 1 }]]),
+        stray: [{ what: 'line disk', at: disk.c, order: 10, piece: disk }],
+        pool: [],
+      },
+      lines: [{ id: 'a', source: 's', target: 't', kind: 'implementation' }],
+      hidden: [{ id: 'h', source: 's', target: 't', kind: 'supporting' }],
+      lit: new Set(),
+      points,
+      rimOf: () => 5,
+      screen: { left: -10, right: 110, top: -10, bottom: 50 },
+      colours: { '--graph-edge': EDGE, '--graph-highlight': HL },
+      texts: [],
+      firstDot: 1e9,
+      req: (ok, rule, detail) => {
+        if (!ok) errs.push([rule, detail]);
+      },
+    });
+    expect(errs.map(([r]) => r)).toEqual(['Y4']);
+    expect([...out.explained]).toEqual([disk]);
+  });
+});
+
+describe('k3st part (6) the pixel witnesses (pixels.ts)', () => {
+  const D = 2;
+  const bundle = (cand: Candidate): Bundle => ({ cand, ink: [], bars: [], heads: [], order: 0 });
+  const ln = (over: Partial<LineIn> = {}): LineIn => ({
+    id: 'a',
+    source: 's',
+    target: 't',
+    kind: 'recommendation',
+    ...over,
+  });
+  const cand = (a: Point, b: Point) => candidateOf('s', 't', a, b, 5, 0) as Candidate;
+  /** A raster painted pixel by pixel: `at` gives each pixel centre's colour. */
+  const image = (w: number, h: number, at: (x: number, y: number) => readonly number[]) => {
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) rgba.set([...at(x + 0.5, y + 0.5), 255], 4 * (y * w + x));
+    return { width: w, height: h, rgba };
+  };
+  const ground = () => rgb(GROUND);
+  /** A butt stroke from a to b (device px) at half-width hw in colour fg, 4 × 4 samples a pixel, over the ground. */
+  const stroke = (a: Point, b: Point, hw: number, fg: string) => (x: number, y: number) => {
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const [ux, uy] = [(b.x - a.x) / len, (b.y - a.y) / len];
+    let n = 0;
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 4; j++) {
+        const px = x - 0.5 + (i + 0.5) / 4 - a.x;
+        const py = y - 0.5 + (j + 0.5) / 4 - a.y;
+        const along = px * ux + py * uy;
+        if (along >= 0 && along <= len && Math.abs(px * uy - py * ux) <= hw) n++;
+      }
+    const g = ground();
+    return rgb(fg).map((c, k) => Math.round(c * (n / 16) + (g[k] ?? 0) * (1 - n / 16)));
+  };
+  const grade = (
+    img: ReturnType<typeof image>,
+    lines: (readonly [Candidate, LineIn])[],
+    over: { lit?: string[]; dots?: { c: Point; r: number }[]; labels?: Rect[] } = {},
+  ) => {
+    const errs: [string, string][] = [];
+    gradePixels(
+      {
+        image: img,
+        dpr: D,
+        matched: new Map(lines.map(([c, l]) => [bundle(c), l])),
+        lit: new Set(over.lit ?? []),
+        rgb: { edge: rgb(EDGE), highlight: rgb(HL), ground: rgb(GROUND) },
+        dots: over.dots ?? [],
+        labels: over.labels ?? [],
+      },
+      (ok, rule, detail) => {
+        if (!ok) errs.push([rule, detail]);
+      },
+      () => undefined,
+    );
+    return errs;
+  };
+  const pixel = (detail: string) =>
+    /pixel \((-?\d+), (-?\d+)\)/u.exec(detail)?.slice(1).map(Number) ?? [NaN, NaN];
+
+  it('X6 the image bounds: witnesses past any edge read nothing, those in the first and last columns and rows read', () => {
+    const blank = image(140, 40, ground);
+    // Each line's witness at s = 22.5 (or 62.5, 17.5) lands half a device px inside column 0, column 140, row 0, row 40.
+    const errs = grade(blank, [
+      [cand({ x: -22.25, y: 10 }, { x: 60, y: 10 }), ln({ id: 'h1' })],
+      [cand({ x: 7.75, y: 5 }, { x: 90, y: 5 }), ln({ id: 'h2' })],
+      [cand({ x: 30, y: -22.25 }, { x: 30, y: 18 }), ln({ id: 'v1' })],
+      [cand({ x: 50, y: 2.75 }, { x: 50, y: 60 }), ln({ id: 'v2' })],
+    ]);
+    const at = errs.map(([, d]) => pixel(d));
+    expect(at.every(([x = NaN, y = NaN]) => x >= 0 && x < 140 && y >= 0 && y < 40)).toBe(true);
+    expect(at.some(([x]) => x === 0)).toBe(true);
+    expect(at.some(([, y]) => y === 0)).toBe(true);
+  });
+
+  it('X7 messages: an unpainted core and an inked gap named by line, kind, lit state, pixel, s and reading; a line without a kind or strike reads as an unstruck recommendation; a strike bar is read at s = L / 2', () => {
+    const L45 = cand({ x: 10, y: 10 }, { x: 60, y: 10 });
+    const blank = image(140, 40, ground);
+    const flood = image(140, 40, () => rgb(EDGE));
+    expect(grade(blank, [[L45, ln({ kind: 'implementation' })]])[0]).toEqual([
+      'Y1',
+      'a implementation: pixel (26, 20) at s = 3.00 reads 0.00 where the gold paints 1.00 (core)',
+    ]);
+    expect(grade(flood, [[L45, ln({ kind: 'implementation' })]])[0]).toEqual([
+      'Y1',
+      'a implementation: pixel (36, 20) at s = 8.00 reads 1.00 where the gold leaves a gap (gap)',
+    ]);
+    expect(
+      grade(flood, [[L45, ln({ kind: 'implementation' })]], { lit: ['a'] }).find(([, d]) =>
+        d.endsWith('(gap)'),
+      )?.[1],
+    ).toMatch(
+      /^a implementation lit: pixel \(36, 20\) at s = 8\.00 reads \d\.\d\d where the gold leaves a gap \(gap\)$/u,
+    );
+    const bare = grade(blank, [[L45, { id: 'a', source: 's', target: 't' }]]);
+    expect(bare.length).toBeGreaterThan(0);
+    expect(bare.every(([r, d]) => r === 'Y1' && d.startsWith('a recommendation: pixel'))).toBe(
+      true,
+    );
+    const struck = grade(blank, [[L45, ln({ superseded: true })]]).filter(([r]) => r === 'Y2');
+    expect(struck.length).toBe(4);
+    expect(
+      struck.every(([, d]) =>
+        / at s = 22\.50 reads 0\.00 where the gold paints \d\.\d\d \(strike bar\)$/u.test(d),
+      ),
+    ).toBe(true);
+  });
+
+  it("X8 a lit line's width: drawn 1.5 px wide on a slant, or 1 device px off its centreline, it is refused at its sides (Y3)", () => {
+    const slant = cand({ x: 10, y: 10 }, { x: 40, y: 40 });
+    const [a, b] = [slant.p.a, slant.p.b].map((q) => ({ x: q.x * D, y: q.y * D })) as [
+      Point,
+      Point,
+    ];
+    const thin = grade(image(100, 100, stroke(a, b, 1.5, HL)), [[slant, ln()]], { lit: ['a'] });
+    expect(thin.length).toBeGreaterThan(0);
+    expect(
+      thin.every(
+        ([r, d]) =>
+          r === 'Y3' && d.startsWith('a recommendation lit: pixel') && d.endsWith('(width)'),
+      ),
+    ).toBe(true);
+    expect(grade(image(100, 100, stroke(a, b, 2.5, HL)), [[slant, ln()]], { lit: ['a'] })).toEqual(
+      [],
+    );
+    const flat = cand({ x: 10, y: 10 }, { x: 60, y: 10 });
+    const [c, e] = [flat.p.a, flat.p.b].map((q) => ({ x: q.x * D, y: q.y * D + 1 })) as [
+      Point,
+      Point,
+    ];
+    const off = grade(image(140, 40, stroke(c, e, 2.5, HL)), [[flat, ln()]], { lit: ['a'] });
+    expect(off.length).toBeGreaterThan(0);
+    expect(off.every(([r, d]) => r === 'Y3' && pixel(d)[1] === 18)).toBe(true);
+  });
+
+  it('X9 what keeps a witness out: a dot over the second line and a label off the origin, each grown by CLEAR; witnesses just past a label still read', () => {
+    const first = cand({ x: 10, y: 3.5 }, { x: 70, y: 3.5 });
+    const second = cand({ x: 10, y: 10 }, { x: 70, y: 10 });
+    const blank = image(160, 40, ground);
+    const dot = { c: { x: 35, y: 10 }, r: 3 };
+    const label: Rect = { left: 20, right: 30, top: 5, bottom: 15 };
+    const errs = grade(
+      blank,
+      [
+        [first, ln({ id: 'f' })],
+        [second, ln({ id: 's' })],
+      ],
+      { dots: [dot], labels: [label] },
+    );
+    const at = errs.map(([, d]) => pixel(d));
+    const cx = dot.c.x * D + 0.5;
+    const cy = dot.c.y * D + 0.5;
+    expect(
+      at.some(([x = 0, y = 0]) => Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= dot.r * D + 1.5),
+    ).toBe(false);
+    expect(
+      at.some(
+        ([x = 0, y = 0]) =>
+          x >= label.left * D - 1 &&
+          x < label.right * D + 1 &&
+          y >= label.top * D - 1 &&
+          y < label.bottom * D + 1,
+      ),
+    ).toBe(false);
+    // The first line's core row (device y 7) passes 2.5 px above the label; the second's (y 20) crosses it.
+    expect(at.some(([x = 0, y = 0]) => y === 7 && x >= 41 && x <= 59)).toBe(true);
+    expect(at.some(([x = 0, y = 0]) => y === 20 && x >= 26 && x <= 37)).toBe(true);
   });
 });
