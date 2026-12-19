@@ -873,3 +873,695 @@ describe('k3st view steps through command (a scripted page)', () => {
     },
   );
 });
+
+describe("k3st part (6e) consultant-36's specified rows: the scene subjects and scripts", () => {
+  type Line = (typeof scene.network.lines)[number];
+  type Node = (typeof scene.layout.nodes)[number];
+  type Steps = ReturnType<NonNullable<View['touch']>>;
+  const base = scene.network.lines[0];
+  const first = scene.layout.nodes[0];
+  if (base === undefined || first === undefined)
+    throw new Error('the assets hold no line or no concept');
+  const withLines = (lines: Line[]) => ({ ...scene, network: { ...scene.network, lines } });
+  /** Concepts far off the layout, each a copy of the first concept's sizes and reveal. */
+  const far = (ids: readonly string[]): Node[] =>
+    ids.map((id, i) => ({ ...first, id, x: 1e7 + 1000 * i, y: 1e7 }));
+  const synthetic = (id: string, source: string, target: string, kind: Line['kind']): Line => ({
+    ...base,
+    id,
+    source,
+    target,
+    kind,
+    superseded: false,
+    occurrences: [],
+  });
+  /** An independent grouping: each unordered pair of concepts keyed by its two ids as a JSON pair. */
+  const groups = (lines: readonly Line[]) => {
+    const g = new Map<string, Line[]>();
+    for (const l of lines) {
+      const key = JSON.stringify([l.source, l.target].sort());
+      g.set(key, [...(g.get(key) ?? []), l]);
+    }
+    return [...g.values()];
+  };
+  const oneWay = (ls: readonly Line[]) => new Set(ls.map((l) => l.source)).size === 1;
+  const ids = (ls: readonly Line[]) => ls.map((l) => l.id);
+  const endsOf = (lineIds: readonly string[]) =>
+    new Set(
+      lineIds.flatMap((id) => {
+        const l = lineOf.get(id);
+        return l === undefined ? [] : [l.source, l.target];
+      }),
+    );
+  const at = (id: string) => {
+    const n = nodeOf.get(id);
+    if (n === undefined) throw new Error('no concept ' + id);
+    return n;
+  };
+  const line = (id: string | undefined) => {
+    const l = lineOf.get(id ?? '');
+    if (l === undefined) throw new Error('no line ' + String(id));
+    return l;
+  };
+  const project = (c: Camera, p: P) => ({ x: p.x * c.zoom + c.pan.x, y: p.y * c.zoom + c.pan.y });
+  const inside = (c: { width: number; height: number }, p: P, margin = 0) =>
+    p.x >= margin && p.y >= margin && p.x <= c.width - margin && p.y <= c.height - margin;
+  const near = (a: P, b: P, tag: string) => {
+    expect(a.x, tag + ' x').toBeCloseTo(b.x, 6);
+    expect(a.y, tag + ' y').toBeCloseTo(b.y, 6);
+  };
+  /** The camera a view holds before its touch script: its commanded fit, then its zoom. */
+  const startOf = (v: View, canvas: Canvas) => {
+    const commanded = commandedOf(v.show);
+    const model = viewModel(scene, commanded, canvas);
+    return zoomOf(v, commanded.kind, canvas, model.camera)?.camera ?? model.camera;
+  };
+  const stepsOf = (key: string, canvas: Canvas): Steps => {
+    const v = viewOf(key);
+    if (v.touch === undefined) throw new Error(key + ' holds no touch script');
+    return v.touch(canvas, startOf(v, canvas));
+  };
+  const spread = (s: Steps[number] | undefined) => {
+    const [a, b] = s?.points ?? [];
+    return a === undefined || b === undefined ? 0 : Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  const lastPoint = (steps: Steps) => {
+    const p = steps.filter((s) => s.type !== 'touchEnd').at(-1)?.points[0];
+    if (p === undefined) throw new Error('a script with no point');
+    return p;
+  };
+
+  it('SC9 (W1) the in-situ subjects by an independent grouping: the widest one-way pair, the 3/1 pair, a lone isolated arrow, a line entering with both ends out, a subject-null rule; no concatenation of ids forges a pair', () => {
+    const all = groups(scene.network.lines);
+    const widest = Math.max(...all.filter(oneWay).map((g) => g.length));
+    expect(widest).toBe(26);
+    expect(all.filter((g) => oneWay(g) && g.length === widest).map(ids)).toContainEqual(
+      named().fan26.lines,
+    );
+    const mixed = all.filter((g) => !oneWay(g));
+    const most = Math.max(...mixed.map((g) => g.length));
+    const top = mixed.filter((g) => g.length === most);
+    expect(top.map(ids)).toEqual([named().fan31.lines]);
+    const fan31 = top[0] ?? [];
+    const sources = [...new Set(fan31.map((l) => l.source))];
+    expect(sources.map((s) => fan31.filter((l) => l.source === s).length).sort()).toEqual([1, 3]);
+    // Each subject's place: its pair's first line, ends, middle and chord length.
+    for (const sub of [named().fan26, named().fan31, named().arrow, named().entering]) {
+      const l = line(sub.lines[0]);
+      const [a, b] = [at(l.source), at(l.target)];
+      expect(sub.at, l.id).toEqual({
+        x: (a.x + b.x) / 2,
+        y: (a.y + b.y) / 2,
+        length: Math.hypot(b.x - a.x, b.y - a.y),
+        source: { x: a.x, y: a.y },
+        target: { x: b.x, y: b.y },
+      });
+    }
+    // The arrow: the one line of its pair, every other concept farther from its middle than its own length.
+    const isolated = (nodes: readonly Node[], id: string | undefined) => {
+      const l = line(id);
+      const [a, b] = [at(l.source), at(l.target)];
+      const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const length = Math.hypot(b.x - a.x, b.y - a.y);
+      return nodes.every(
+        (n) => n.id === l.source || n.id === l.target || Math.hypot(n.x - m.x, n.y - m.y) > length,
+      );
+    };
+    const arrow = named().arrow.lines;
+    expect(arrow.length).toBe(1);
+    expect(all.find((g) => g.some((l) => l.id === arrow[0]))?.length).toBe(1);
+    expect(isolated(scene.layout.nodes, arrow[0])).toBe(true);
+    // A spectator concept on its middle: the arrow moves to another lone line, isolated beside the spectator too.
+    const spectator = { ...first, id: 'spectator', x: named().arrow.at.x, y: named().arrow.at.y };
+    const nodes = [...scene.layout.nodes, spectator];
+    const moved = subjects({ ...scene, layout: { ...scene.layout, nodes } }).arrow.lines;
+    expect(moved).not.toEqual(arrow);
+    expect(moved.length).toBe(1);
+    expect(isolated(nodes, moved[0])).toBe(true);
+    // The entering line: the one line of its pair, both ends off every canvas, its chord across it.
+    const entering = named().entering.lines;
+    expect(entering.length).toBe(1);
+    expect(all.find((g) => g.some((l) => l.id === entering[0]))?.length).toBe(1);
+    for (const canvas of CANVASES) {
+      const camera = poseOf(viewOf('entering'), canvas).camera;
+      const l = line(entering[0]);
+      const [a, b] = [project(camera, at(l.source)), project(camera, at(l.target))];
+      expect([inside(canvas, a), inside(canvas, b)], String(canvas.width)).toEqual([false, false]);
+      const across = Array.from({ length: 1001 }, (_, i) => ({
+        x: a.x + ((b.x - a.x) * i) / 1000,
+        y: a.y + ((b.y - a.y) * i) / 1000,
+      })).some((p) => inside(canvas, p));
+      expect(across, String(canvas.width)).toBe(true);
+    }
+    // The rule: a rule's focus view, laid out, holding lines, its subject null.
+    const rule = named().rule;
+    expect(rule.startsWith('rule:')).toBe(true);
+    expect(commandedOf({ focus: rule })).toMatchObject({ kind: 'focus', subject: null });
+    expect((scene.layout.focus[rule] ?? []).length).toBeGreaterThan(0);
+    expect(sets.get(rule)?.lines.length ?? 0).toBeGreaterThan(0);
+    // q→rs ×13 and qr→s ×14 spell one id pair when concatenated: merged, they would outrank the 3/1 pair.
+    const forged = [
+      ...Array.from({ length: 13 }, (_, i) =>
+        synthetic('forge:a' + String(i), 'q', 'rs', 'implementation'),
+      ),
+      ...Array.from({ length: 14 }, (_, i) =>
+        synthetic('forge:b' + String(i), 'qr', 's', 'implementation'),
+      ),
+    ];
+    const forgedScene = {
+      ...withLines([...scene.network.lines, ...forged]),
+      layout: { ...scene.layout, nodes: [...scene.layout.nodes, ...far(['q', 'rs', 'qr', 's'])] },
+    };
+    const s2 = subjects(forgedScene);
+    expect([s2.fan26.lines, s2.fan31.lines]).toEqual([named().fan26.lines, named().fan31.lines]);
+    for (const f of [s2.fan26, s2.fan31]) expect(endsOf(f.lines).size).toBe(2);
+  });
+
+  it("SC10 (W2) the strike line: the fewest-line view holding every kind, whatever the records' order; a view lacking a kind never stands. C5's pair: the most lines among mixed two-way pairs with two lines one way, a 2+1 pair admitted; its commonest kind hidden", () => {
+    const sup = scene.network.lines.filter((l) => l.superseded);
+    const rest = scene.network.lines.filter((l) => !l.superseded);
+    expect(subjects(withLines([...[...sup].reverse(), ...rest])).strike).toEqual(named().strike);
+    const struck = line(named().strike.line);
+    const viewOfLine = (l: Line) => (sets.get('concept:' + l.source)?.lines ?? []).map((x) => x.id);
+    const held = new Set(viewOfLine(struck));
+    for (const kind of ['recommendation', 'supporting']) {
+      // The strike view's lines of one kind retagged: that view no longer holds every kind.
+      const lines = scene.network.lines.map((l) =>
+        held.has(l.id) && l.id !== struck.id && l.kind === kind
+          ? { ...l, kind: 'implementation' as const }
+          : l,
+      );
+      const kindOf = new Map(lines.map((l) => [l.id, l.kind]));
+      const eligible = (l: Line) =>
+        ['recommendation', 'supporting'].every((k) =>
+          viewOfLine(l).some((id) => id !== l.id && kindOf.get(id) === k),
+        );
+      const got = subjects(withLines(lines)).strike;
+      const chosen = line(got.line);
+      expect([chosen.superseded, eligible(chosen), got.line === struck.id], kind).toEqual([
+        true,
+        true,
+        false,
+      ]);
+      expect(got.focus).toBe('concept:' + chosen.source);
+      const view = viewOfLine(chosen);
+      const firstOf = (k: string) => view.find((id) => id !== chosen.id && kindOf.get(id) === k);
+      expect(got.lit).toEqual([chosen.id, firstOf('recommendation'), firstOf('supporting')]);
+      for (const l of sup)
+        if (viewOfLine(l).length < view.length) expect(eligible(l), kind + ' ' + l.id).toBe(false);
+    }
+    // C5's candidates by the independent grouping.
+    const c5 = (lines: readonly Line[]) => {
+      const fit = groups(lines).filter((g) => {
+        const dirs = [...new Set(g.map((l) => l.source))].map(
+          (s) => g.filter((l) => l.source === s).length,
+        );
+        return (
+          dirs.length === 2 && Math.max(...dirs) >= 2 && new Set(g.map((l) => l.kind)).size > 1
+        );
+      });
+      const most = Math.max(...fit.map((g) => g.length));
+      return fit.filter((g) => g.length === most).map(ids);
+    };
+    expect(c5(scene.network.lines)).toEqual([named().seq.lines]);
+    // The opioid-therapy|subacute-pain 2+1 pair given a supporting line and placed first: still outranked.
+    const pairOf = (a: string, b: string) =>
+      scene.network.lines.filter(
+        (l) => [l.source, l.target].sort().join('|') === [a, b].sort().join('|'),
+      );
+    const rival = pairOf('opioid-therapy', 'subacute-pain');
+    expect([rival.length, oneWay(rival), new Set(rival.map((l) => l.kind)).size]).toEqual([
+      3,
+      false,
+      1,
+    ]);
+    const [r0, ...rs] = rival;
+    if (r0 === undefined) throw new Error('no rival pair');
+    const compete = [
+      { ...r0, kind: 'supporting' as const },
+      ...rs,
+      ...scene.network.lines.filter((l) => !rival.includes(l)),
+    ];
+    expect(c5(compete)).toEqual([named().seq.lines]);
+    expect(subjects(withLines(compete)).seq.lines).toEqual(named().seq.lines);
+    // One forward supporting line of the fan dropped: a 2+1 pair, still admitted.
+    const fan = named().seq.lines.map(line);
+    const fanFirst = fan[0]?.source;
+    const dropped = fan.find((l) => l.kind === 'supporting' && l.source === fanFirst);
+    if (dropped === undefined) throw new Error('the fan holds no forward supporting line');
+    const fewer = scene.network.lines.filter((l) => l.id !== dropped.id);
+    const left = named().seq.lines.filter((id) => id !== dropped.id);
+    expect(c5(fewer)).toEqual([left]);
+    expect(subjects(withLines(fewer)).seq.lines).toEqual(left);
+    // Its commonest kind is the one switched off; one line of each lit.
+    const counts = new Map<string, number>();
+    for (const l of fan) counts.set(l.kind, (counts.get(l.kind) ?? 0) + 1);
+    const ranked = [...counts].sort((a, b) => b[1] - a[1]);
+    expect((ranked[0]?.[1] ?? 0) > (ranked[1]?.[1] ?? 0)).toBe(true);
+    const commonest = ranked[0]?.[0];
+    expect(named().seq.off).toEqual(named().seq.every.filter((k) => k !== commonest));
+    const [stays, hides] = named().seq.lit.map(line);
+    expect([fan.includes(stays as Line), fan.includes(hides as Line)]).toEqual([true, true]);
+    expect([stays?.kind === commonest, hides?.kind === commonest]).toEqual([false, true]);
+  });
+
+  it("SC11 (W3) Y4's fan: a recommendation line beside the most lines of other kinds; each fan's reveal = its nearer-revealing end's; the reveal subjects; the tallest block's last reading; the recommendation lines by id", () => {
+    const score = (g: readonly Line[]) => g.filter((l) => l.kind !== 'recommendation').length;
+    const eligible = (g: readonly Line[]) =>
+      g.some((l) => l.kind === 'recommendation') && new Set(g.map((l) => l.kind)).size > 1;
+    const all = groups(scene.network.lines);
+    const fan = all.find((g) => ids(g).join() === named().kindFan.lines.join());
+    if (fan === undefined) throw new Error("Y4's fan is no pair of the network");
+    expect([eligible(fan), score(fan)]).toEqual([
+      true,
+      Math.max(...all.filter(eligible).map(score)),
+    ]);
+    // Synthetic pairs first: 1 + 1, then 1 recommendation beside 4 others, a 5-line pair with no
+    // recommendation, a pair of recommendations alone.
+    const make = (tag: string, s: string, t: string, kinds: Line['kind'][]) =>
+      kinds.map((k, i) => synthetic(tag + ':' + String(i), s, t, k));
+    const four = make('four', 'kc', 'kd', [
+      'recommendation',
+      'implementation',
+      'supporting',
+      'implementation',
+      'supporting',
+    ]);
+    const decoys = [
+      ...make('one', 'ka', 'kb', ['recommendation', 'implementation']),
+      ...four,
+      ...make('none', 'ke', 'kf', [
+        'implementation',
+        'supporting',
+        'implementation',
+        'supporting',
+        'implementation',
+      ]),
+      ...make(
+        'recs',
+        'kg',
+        'kh',
+        Array.from({ length: 6 }, (): Line['kind'] => 'recommendation'),
+      ),
+    ];
+    const decoyScene = {
+      ...withLines([...decoys, ...scene.network.lines]),
+      layout: {
+        ...scene.layout,
+        nodes: [...scene.layout.nodes, ...far(['ka', 'kb', 'kc', 'kd', 'ke', 'kf', 'kg', 'kh'])],
+      },
+    };
+    expect(subjects(decoyScene).kindFan.lines).toEqual(ids(four));
+    // A fan's reveal: from it on, one end's label shows.
+    for (const sub of [named().kindFan, named().seq]) {
+      const l = line(sub.lines[0]);
+      expect(sub.reveal, l.id).toBe(Math.min(at(l.source).reveal, at(l.target).reveal));
+    }
+    // The reveal subjects: each reachable below the maximum zoom, no other reveal zoom within 0.1 % of
+    // its own, ascending; every concept whose reveal zoom stands 1 % from every other one listed.
+    const reveals = named().reveals;
+    expect(reveals.map((r) => r.reveal)).toEqual(
+      reveals.map((r) => r.reveal).sort((a, b) => a - b),
+    );
+    for (const r of reveals) {
+      const n = at(r.id);
+      expect(r).toEqual({ id: n.id, x: n.x, y: n.y, reveal: n.reveal });
+      expect(r.reveal * 1.001, r.id).toBeLessThanOrEqual(METRICS.maxZoom);
+      const between = scene.layout.nodes.filter(
+        (m) => m.reveal !== r.reveal && m.reveal > r.reveal * 0.999 && m.reveal < r.reveal * 1.001,
+      );
+      expect(
+        between.map((m) => m.id),
+        r.id,
+      ).toEqual([]);
+    }
+    const listed = new Set(reveals.map((r) => r.id));
+    const apart = scene.layout.nodes.filter(
+      (n) =>
+        n.reveal * 1.001 <= METRICS.maxZoom &&
+        scene.layout.nodes.every(
+          (m) => m.reveal === n.reveal || Math.abs(m.reveal / n.reveal - 1) >= 0.01,
+        ),
+    );
+    expect(apart.length).toBeGreaterThan(0);
+    expect(apart.filter((n) => !listed.has(n.id)).map((n) => n.id)).toEqual([]);
+    // The tallest block, alone at its height: its end below its concept in that concept's view.
+    const [tall, next] = [...scene.layout.blocks].sort((a, b) => b.H - a.H);
+    if (tall === undefined || next === undefined) throw new Error('fewer than two blocks');
+    expect(tall.H).toBeGreaterThan(next.H);
+    const place = (scene.layout.focus['concept:' + tall.id] ?? []).find(([id]) => id === tall.id);
+    if (place === undefined) throw new Error('the tallest block has no place in its view');
+    expect(named().block).toEqual({
+      focus: 'concept:' + tall.id,
+      bottom:
+        place[2] + METRICS.radius + METRICS.labelGap + at(tall.id).H + METRICS.labelGap + tall.H,
+    });
+    expect(named().recommendations).toEqual(
+      scene.network.lines.filter((l) => l.kind === 'recommendation').map((l) => l.id),
+    );
+  });
+
+  it.each(CANVASES.map((c) => [String(c.width), c] as const))(
+    'SC12 (%s) (W4, W7) each zoom lands its model point: the anchor keeps its fit point at zoom 1; a subject lands on the centre or its tip on the canvas; C5 and Y4 centre their fans, an end labelled on the canvas; Y4 at the larger of six fits and its reveal',
+    (tag, canvas) => {
+      const fit = viewModel(scene, { kind: 'full' }, canvas).camera;
+      const anchor = at(ANCHORS[0] ?? '');
+      const z1 = poseOf(viewOf('zoom1-anchor'), canvas).camera;
+      expect(z1.zoom, tag).toBe(1);
+      near(project(z1, anchor), project(fit, anchor), tag + ' anchor');
+      // A synthetic fit and an anchor off the axis move every term of the landing.
+      const synth = { zoom: 0.25, pan: { x: 44, y: 60 } };
+      const moved = { x: -4901, y: 37 };
+      const s2 = {
+        ...named(),
+        anchor: { ...named().anchor, at: { ...named().anchor.at, ...moved } },
+      };
+      const v2 = views(s2).find((v) => v.key === 'zoom1-anchor');
+      if (v2 === undefined) throw new Error('no zoom1-anchor view');
+      const landed = zoomOf(v2, 'full', canvas, synth)?.camera;
+      if (landed === undefined) throw new Error('zoom1-anchor holds no zoom');
+      near(project(landed, moved), project(synth, moved), tag + ' synthetic anchor');
+      const centre = { x: canvas.width / 2, y: canvas.height / 2 };
+      for (const [key, sub] of [
+        ['fan26-mid', named().fan26],
+        ['arrow', named().arrow],
+        ['entering', named().entering],
+      ] as const) {
+        const camera = poseOf(viewOf(key), canvas).camera;
+        expect(camera.zoom, tag + ' ' + key).toBe(1);
+        near(project(camera, sub.at), centre, tag + ' ' + key);
+      }
+      for (const [key, tip] of [
+        ['fan26-head', named().fan26.at.target],
+        ['fan31-head', named().fan31.at.target],
+        ['fan31-tail', named().fan31.at.source],
+        ['arrow', named().arrow.at.target],
+      ] as const) {
+        const camera = poseOf(viewOf(key), canvas).camera;
+        expect(camera.zoom, tag + ' ' + key).toBe(1);
+        const p = project(camera, tip);
+        expect([Number.isFinite(p.x), Number.isFinite(p.y)], tag + ' ' + key).toEqual([true, true]);
+        expect(inside(canvas, p, 8), tag + ' ' + key + ' tip').toBe(true);
+      }
+      for (const [key, sub] of [
+        ['seq-pose', named().seq],
+        ['kinds-pan', named().kindFan],
+      ] as const) {
+        const v = viewOf(key);
+        near(project(startOf(v, canvas), sub.at), centre, tag + ' ' + key + ' centred');
+        const camera = poseOf(v, canvas).camera;
+        const l = line(sub.lines[0]);
+        const shown = [at(l.source), at(l.target)].filter(
+          (n) => camera.zoom >= n.reveal && inside(canvas, project(camera, n)),
+        );
+        expect(shown.length, tag + ' ' + key + ' labelled end').toBeGreaterThan(0);
+      }
+      const kl = line(named().kindFan.lines[0]);
+      expect(startOf(viewOf('kinds-pan'), canvas).zoom, tag).toBeCloseTo(
+        Math.min(
+          METRICS.maxZoom,
+          Math.max(6 * fit.zoom, 1.01 * Math.min(at(kl.source).reveal, at(kl.target).reveal)),
+        ),
+        12,
+      );
+    },
+  );
+
+  it.each(CANVASES.map((c) => [String(c.width), c] as const))(
+    'SC13 (%s) (W4, W5, W6) the gestures as delivered: one finger drags off-centre by fractional px and reverses past its start; a pinch out, back in, and past the fit stops at the fit; a lone reveal crossed both ways; the block reached; each settled twin = its held script lifted',
+    (tag, canvas) => {
+      const roster = [
+        'drag-held',
+        'drag-back-held',
+        'drag-settled',
+        'pinch-out-held',
+        'pinch-in-held',
+        'pinch-settled',
+        'pinch-floor-settled',
+        'reveal-above-held',
+        'reveal-below-held',
+        'block-pan-held',
+        'block-pan-settled',
+        'resize',
+        'refocus',
+      ];
+      const keys = list().map((v) => v.key);
+      expect(new Set(keys).size).toBe(keys.length);
+      expect(roster.filter((k) => !keys.includes(k))).toEqual([]);
+      const pointers = (steps: Steps) =>
+        new Set(steps.flatMap((s) => s.points.map((p) => p.id))).size;
+      for (const key of keys.filter((k) => viewOf(k).touch !== undefined)) {
+        const steps = stepsOf(key, canvas);
+        const finite = steps.every((s) =>
+          s.points.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)),
+        );
+        expect([finite, steps.length > 1], tag + ' ' + key).toEqual([true, true]);
+        const lifted = steps.at(-1)?.type === 'touchEnd';
+        expect(lifted, tag + ' ' + key).toBe(!key.endsWith('-held'));
+      }
+      for (const [held, settled] of [
+        ['drag-held', 'drag-settled'],
+        ['pinch-in-held', 'pinch-settled'],
+        ['block-pan-held', 'block-pan-settled'],
+        ['drag-lit-held', 'drag-lit-settled'],
+        ['pinch-lit-held', 'pinch-lit-settled'],
+      ] as const) {
+        expect(stepsOf(settled, canvas), tag + ' ' + settled).toEqual([
+          ...stepsOf(held, canvas),
+          { type: 'touchEnd', points: [] },
+        ]);
+        expect(poseOf(viewOf(settled), canvas).camera).toEqual(poseOf(viewOf(held), canvas).camera);
+      }
+      // The lit gestures replay the plain ones.
+      expect(stepsOf('drag-lit-held', canvas)).toEqual(stepsOf('drag-held', canvas));
+      expect(stepsOf('pinch-lit-held', canvas)).toEqual(stepsOf('pinch-in-held', canvas));
+      // The drag: one finger, off the centre, fractional, past the slop; then back past its start.
+      const out = stepsOf('drag-held', canvas);
+      const back = stepsOf('drag-back-held', canvas);
+      expect(pointers(out)).toBe(1);
+      const start = out[0]?.points[0];
+      if (start === undefined) throw new Error('a drag with no start');
+      expect(start.x !== canvas.width / 2 || start.y !== canvas.height / 2).toBe(true);
+      const there = lastPoint(out);
+      expect(
+        out
+          .slice(1)
+          .some((s) => s.points.some((p) => !Number.isInteger(p.x) || !Number.isInteger(p.y))),
+      ).toBe(true);
+      expect(Math.hypot(there.x - start.x, there.y - start.y)).toBeGreaterThan(6);
+      expect(back.slice(0, out.length)).toEqual(out);
+      const end = lastPoint(back);
+      expect(
+        (end.x - start.x) * (there.x - start.x) + (end.y - start.y) * (there.y - start.y),
+        tag,
+      ).toBeLessThan(0);
+      const dragStart = startOf(viewOf('drag-held'), canvas);
+      expect(poseOf(viewOf('drag-held'), canvas).camera.pan).not.toEqual(dragStart.pan);
+      // The pinches: two pointers; out widens and zooms in, in narrows it back, the floor clamps at the fit.
+      const fit = viewModel(scene, { kind: 'full' }, canvas).camera;
+      const pOut = stepsOf('pinch-out-held', canvas);
+      const pIn = stepsOf('pinch-in-held', canvas);
+      expect([pointers(pOut), pointers(pIn)]).toEqual([2, 2]);
+      expect(spread(pOut.at(-1))).toBeGreaterThan(spread(pOut[0]));
+      expect(pIn.slice(0, pOut.length)).toEqual(pOut);
+      expect(spread(pIn.at(-1))).toBeLessThan(spread(pOut.at(-1)));
+      const zOut = poseOf(viewOf('pinch-out-held'), canvas).camera.zoom;
+      const zIn = poseOf(viewOf('pinch-in-held'), canvas).camera.zoom;
+      expect([zOut > fit.zoom, zIn < zOut]).toEqual([true, true]);
+      const floor = stepsOf('pinch-floor-settled', canvas).filter((s) => s.type !== 'touchEnd');
+      expect(spread(floor.at(-1)) / spread(floor[0])).toBeLessThan(1);
+      const floored = poseOf(viewOf('pinch-floor-settled'), canvas).camera;
+      expect(floored.zoom).toBe(fit.zoom);
+      expect(floored.pan).not.toEqual(fit.pan);
+      // The reveal pinches: about one listed reveal, ending above it, then below it; no other reveal between.
+      const above = stepsOf('reveal-above-held', canvas);
+      const below = stepsOf('reveal-below-held', canvas);
+      expect([pointers(above), pointers(below)]).toEqual([2, 2]);
+      expect(below.slice(0, above.length)).toEqual(above);
+      const [p0, p1] = above[0]?.points ?? [];
+      if (p0 === undefined || p1 === undefined) throw new Error('a pinch with one pointer');
+      const mid = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 };
+      const subject = named().reveals.find(
+        (r) => Math.hypot(project(fit, r).x - mid.x, project(fit, r).y - mid.y) < 1e-6,
+      );
+      if (subject === undefined) throw new Error(tag + ': the pinch is about no reveal subject');
+      const zA = poseOf(viewOf('reveal-above-held'), canvas).camera.zoom;
+      const zB = poseOf(viewOf('reveal-below-held'), canvas).camera.zoom;
+      expect([zA > subject.reveal, zB < subject.reveal], tag).toEqual([true, true]);
+      const flipped = scene.layout.nodes.filter((n) => n.reveal > zB && n.reveal <= zA);
+      expect(
+        flipped.every((n) => n.reveal === subject.reveal),
+        tag,
+      ).toBe(true);
+      // The block: one finger brings its last reading onto the canvas.
+      const block = stepsOf('block-pan-held', canvas);
+      expect(pointers(block)).toBe(1);
+      const panned = poseOf(viewOf('block-pan-held'), canvas).camera;
+      expect(panned.pan).not.toEqual(startOf(viewOf('block-pan-held'), canvas).pan);
+      const bottom = named().block.bottom * panned.zoom + panned.pan.y;
+      expect([bottom > 0, bottom <= canvas.height], tag + ' block').toEqual([true, true]);
+      // The resize: positive, a size of its own, a fit of its own; the refocus: a concept's view, then the full one.
+      const resize = viewOf('resize').resize;
+      if (resize === undefined) throw new Error('the resize view resizes nothing');
+      const r = resize(canvas);
+      expect([
+        r.width > 0,
+        r.height > 0,
+        r.width !== canvas.width || r.height !== canvas.height,
+      ]).toEqual([true, true, true]);
+      expect(viewModel(scene, { kind: 'full' }, r).camera).not.toEqual(fit);
+      const before = viewOf('refocus').before;
+      expect([
+        viewOf('refocus').show,
+        before !== undefined && before.focus in scene.layout.focus,
+      ]).toEqual(['full', true]);
+    },
+  );
+
+  it('SC14 (W5, W7) synthetic poses: a pinch about a lone reveal ends 0.1 % above it and, reversed, 0.1 % below; a too-near, too-far or off-centre reveal is passed over; the block pan reaches a last reading below the canvas; kinds-pan zooms to the larger of six fits and its reveal', () => {
+    const c = { width: 288, height: 320 };
+    const fit = { zoom: 0.25, pan: { x: 44, y: 60 } };
+    const trial = { id: 'trial', x: 400, y: 400, reveal: 0.375 };
+    const s2 = {
+      ...named(),
+      reveals: [
+        { id: 'beyond', x: 400, y: 400, reveal: 0.6 },
+        { id: 'near', x: 400, y: 400, reveal: 0.26 },
+        { id: 'aside', x: 10, y: 400, reveal: 0.3 },
+        trial,
+      ],
+    };
+    const posed = (key: string) => {
+      const v = views(s2).find((x) => x.key === key);
+      if (v?.touch === undefined) throw new Error('no ' + key);
+      const steps = v.touch(c, fit);
+      const log = deliver(steps);
+      return {
+        steps,
+        log,
+        camera: gestureCamera(fit, { minZoom: fit.zoom, maxZoom: METRICS.maxZoom }, log),
+      };
+    };
+    for (const [key, expected] of [
+      ['reveal-above-held', 0.375375],
+      ['reveal-below-held', 0.374625],
+    ] as const) {
+      const p = posed(key);
+      const flat = p.steps.filter((s) => s.type !== 'touchEnd');
+      expect(fit.zoom * (spread(flat.at(-1)) / spread(flat[0])), key).toBeCloseTo(expected, 12);
+      expect(p.camera.zoom, key).toBeCloseTo(expected, 12);
+      near(project(p.camera, trial), { x: 144, y: 160 }, key);
+      expect(
+        [p.log.some((e) => e.type === 'up'), new Set(p.log.map((e) => e.id)).size],
+        key,
+      ).toEqual([false, 2]);
+    }
+    // The block: below the canvas at a pan of 80, on it after the drag.
+    const camera = { zoom: 1, pan: { x: 0, y: 80 } };
+    const touch = viewOf('block-pan-held').touch;
+    if (touch === undefined) throw new Error('the block view holds no pan');
+    const log = deliver(touch(c, camera));
+    expect(new Set(log.map((e) => e.id)).size).toBe(1);
+    const after = gestureCamera(camera, { minZoom: 1, maxZoom: 1 }, log);
+    const bottom = named().block.bottom;
+    expect(bottom + camera.pan.y).toBeGreaterThan(c.height);
+    expect([bottom + after.pan.y > 0, bottom + after.pan.y <= c.height]).toEqual([true, true]);
+    // kinds-pan: max(6 × fit, its reveal × 1.01).
+    const kp = (reveal: number) =>
+      views({ ...named(), kindFan: { ...named().kindFan, reveal } })
+        .find((v) => v.key === 'kinds-pan')
+        ?.zoom?.(0.05);
+    expect(kp(0.4)).toBeCloseTo(0.404, 12);
+    expect(kp(0.01)).toBeCloseTo(0.3, 12);
+  });
+
+  it("SC15 (W7, W8) the named views: zoom1.25 and zoom1.6-off off the fit and off zoom 1, the latter off the centre and clipping a patterned line; three distinct focus views, the rule's subject-null; each subject view names its subject and tips. The matched frames: six distinct roles. R6's pairs: one per unordered pair of concepts, a 3/1 pair's eight fans", () => {
+    for (const canvas of CANVASES) {
+      const fit = viewModel(scene, { kind: 'full' }, canvas).camera;
+      const tag = String(canvas.width);
+      const z125 = poseOf(viewOf('zoom1.25'), canvas).camera;
+      expect(z125.zoom, tag).toBeCloseTo(1.25 * fit.zoom, 12);
+      const z16 = zoomOf(viewOf('zoom1.6-off'), 'full', canvas, fit);
+      if (z16 === null) throw new Error('zoom1.6-off holds no zoom');
+      expect(z16.zoom, tag).toBeCloseTo(1.6 * fit.zoom, 12);
+      expect([
+        z16.zoom !== 1,
+        z16.point.x !== canvas.width / 2 || z16.point.y !== canvas.height / 2,
+      ]).toEqual([true, true]);
+      const clipped = scene.network.lines.filter(
+        (l) =>
+          l.kind !== 'recommendation' &&
+          inside(canvas, project(z16.camera, at(l.source))) !==
+            inside(canvas, project(z16.camera, at(l.target))),
+      );
+      expect(clipped.length, tag).toBeGreaterThan(0);
+    }
+    const focus = ['focus-acute', 'focus-opioid', 'focus-rule'].map((k) => viewOf(k).show);
+    expect(focus).toEqual([
+      { focus: 'concept:acute-pain' },
+      { focus: 'concept:opioid-therapy' },
+      { focus: named().rule },
+    ]);
+    for (const show of focus) {
+      if (show === 'full') throw new Error('a focus view shows the full network');
+      expect(show.focus in scene.layout.focus, show.focus).toBe(true);
+    }
+    expect(commandedOf(viewOf('focus-rule').show)).toMatchObject({ subject: null });
+    const roles = ['fan26-head', 'fan26-mid', 'fan31-head', 'fan31-tail', 'arrow', 'entering'].map(
+      (k) => {
+        const v = viewOf(k);
+        return [k, v.subject, v.tips ?? null, v.slabs ?? null];
+      },
+    );
+    expect(roles).toEqual([
+      ['fan26-head', 'fan26', 1, null],
+      ['fan26-mid', 'fan26', null, null],
+      ['fan31-head', 'fan31', 1, null],
+      ['fan31-tail', 'fan31', 1, 0],
+      ['arrow', 'arrow', 1, null],
+      ['entering', 'entering', null, null],
+    ]);
+    const m = matchedViews(named());
+    const keys = Object.values(m).map((v) => v.key);
+    expect(Object.keys(m).sort()).toEqual(['a', 'again', 'cleared', 'fresh', 'noop', 'sticky']);
+    expect([new Set(keys).size, keys.every((k) => k.length > 0)]).toEqual([6, true]);
+    // R6's pairs over a synthetic scene: a→b ×3 beside b→a, a→c, and a→bc beside ab→c (one id string concatenated).
+    const node = (id: string, x: number, y: number) => ({ id, x, y });
+    const ln = (id: string, source: string, target: string) => ({
+      id,
+      source,
+      target,
+      kind: 'implementation',
+      superseded: false,
+    });
+    const g = expectScene({
+      nodes: [
+        node('a', 0, 0),
+        node('b', 100, 0),
+        node('c', 200, 0),
+        node('bc', 0, 100),
+        node('ab', 100, 100),
+      ],
+      lines: [
+        ln('f0', 'a', 'b'),
+        ln('f1', 'a', 'b'),
+        ln('f2', 'a', 'b'),
+        ln('r0', 'b', 'a'),
+        ln('t', 'a', 'c'),
+        ln('x', 'a', 'bc'),
+        ln('y', 'ab', 'c'),
+      ],
+      camera: { zoom: 1, pan: { x: 0, y: 0 } },
+      dpr: 1,
+      style: null,
+    });
+    const pairs = [...g.pairs.values()];
+    expect(pairs.map((p) => [p.first, p.forward, p.reverse])).toEqual([
+      ['a', ['f0', 'f1', 'f2'], ['r0']],
+      ['a', ['t'], []],
+      ['a', ['x'], []],
+      ['ab', ['y'], []],
+    ]);
+    expect(pairs.map((p) => g.optionsOf(p).length)).toEqual([8, 1, 1, 1]);
+  });
+});
