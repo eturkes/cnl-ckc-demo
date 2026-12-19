@@ -158,7 +158,9 @@ Step semantics a reader cannot get from the script name:
   found through `git ls-files` so a new script joins unasked. The
   binary is one pinned release fetched by its `.tar.gz` digest into `node_modules/.cache/shellcheck/`,
   so the gate, CI and the pool hosts run the same ShellCheck whatever the host carries; it needs
-  network on first use, like `audit:check`. Pin → `.claude/rules/toolchain.md` `Dependency pins`.
+  network on first use, like `audit:check`: the fetch
+  retries a network error or a transient status, the wait doubling from 2 s, four attempts in
+  all (`tools/fetch-retry.mjs`), and CI caches the binary keyed on `tools/shell-check.mjs`. Pin → `.claude/rules/toolchain.md` `Dependency pins`.
 - **The stable censuses the rules state are graded, not trusted.** `tests/census.test.ts` (run by
   `binding:check` with the rest of the suite, after `kb:build`) holds a `CENSUS` table: each row
   anchors one claim unit in `.claude/rules/`, parses each figure out of its text and compares it

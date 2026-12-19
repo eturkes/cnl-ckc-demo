@@ -831,6 +831,10 @@ variant alike.
   by the code, `no run listed` once the find window passes — was not observed).
   Fix: a push that would leave the branch where it stands deletes it first. Accept: a `tests/ci-gate.test.ts` case, seen
   red, holding that a rerun of an unchanged commit starts a fresh run.
+- [ ] scf gate defect: `shell:check` fetched the pinned ShellCheck once, so one connect timeout to github.com
+  reddened CI (run 50425513350, `UND_ERR_CONNECT_TIMEOUT`, classified flake). Fix: `tools/fetch-retry.mjs` retries a
+  network error or a transient status (4 attempts, waits 2/4/8 s), and `fanout.yml` + `ci.yml` cache the binary keyed on
+  `tools/shell-check.mjs`. Accept: `tests/fetch-retry.test.ts` F1, F2, F4 seen red (`wip/scf-red` `be0dfec`).
 - [ ] k3st `kernel` K3's styled gold (g4d step 5, contract `.agent/contracts/k3st.md`, every consultant-32 + scientist-21 row
   ruled there): Y1–Y4 into `g4.md` `### Line styles`; the pure gold suite red first; the gold (float64, per-run fold
   membership, U3 slots); whole-scene views unmasked + the isolated roster's per-piece witnesses; positives `glref`/`glsheet`
