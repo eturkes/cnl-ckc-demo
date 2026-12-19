@@ -257,6 +257,7 @@ const styleLeg = async (url) => {
     Object.keys(r.errors).filter((k) => k !== 'PAGE' || (r.errors[k]?.length ?? 0) > 0);
   for (const viewport of CANVASES) {
     const at = `${String(viewport.width)}x${String(viewport.height)}@${String(viewport.dpr)}`;
+    let fired = 0;
     for (const form of /** @type {const} */ (['native', 'explicit'])) {
       phase = `${at}/styles/clean-${form}`;
       const r = await styleRun(url, viewport, form, null);
@@ -265,7 +266,7 @@ const styleLeg = async (url) => {
         throw new Error(
           `control: the restyled positive (${form}) read ${rules.join(', ')} at ${at}: ${JSON.stringify(r.errors).slice(0, 1500)}`,
         );
-      totals['styleControls'] = (totals['styleControls'] ?? 0) + 1;
+      fired++;
     }
     // Three pages at a time: each plant's sequence runs on its own page and renderer.
     const plants = STYLE_CONTROLS.filter(
@@ -280,14 +281,21 @@ const styleLeg = async (url) => {
             throw new Error(
               `control: plant ${plant} (${form}) not refused by ${rule} at ${at}: read ${JSON.stringify(r.errors).slice(0, 800)}`,
             );
-          totals['styleControls'] = (totals['styleControls'] ?? 0) + 1;
+          fired++;
         }),
       );
+    // The controls due here: both clean forms, every plant on the first canvas, the pixel plants on each.
+    const due = 2 + (viewport === CANVASES[0] ? STYLE_CONTROLS.length : PIXEL_PLANTS.size);
+    if (fired !== due || plants.length + 2 !== due)
+      throw new Error(`control: ${String(fired)} style controls ran at ${at}, ${String(due)} due`);
+    totals['styleControls'] = (totals['styleControls'] ?? 0) + fired;
     phase = `${at}/styles/product`;
     const product = await styleRun(url, viewport, 'product', null);
     collect(product, `${at}/styles`);
     totals['styleFrames'] = (totals['styleFrames'] ?? 0) + (product.counts['styleFrames'] ?? 0);
-    console.log(`layout-check: ${at}: styles ${named(product).join(', ') || 'hold'}`);
+    console.log(
+      `layout-check: ${at}: styles ${named(product).join(', ') || 'hold'}; ${String(fired)} style controls (2 clean forms, ${String(plants.length)} plants refused by their rows)`,
+    );
   }
 };
 /** R3PX: an independent second mount, sentinel label/block ink absent from every other element. @param {string} url */

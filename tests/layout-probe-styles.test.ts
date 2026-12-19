@@ -570,15 +570,109 @@ describe('k3st layout:check pixels (pixels.ts): a raster wrong under the right c
     }
     expect(counts['pixels-recommendation-ink']).toBeGreaterThan(0);
   });
-  it('X2 a raster 2 px late, without its strike, or unlit under the right calls is refused by its row', () => {
-    expect(
-      Object.keys(pixels({ form: 'native' }, { form: 'native', plant: 'dash-phase' }).errors),
-    ).toContain('Y1');
-    expect(
-      Object.keys(pixels({ form: 'native' }, { form: 'native', plant: 'strike-none' }).errors),
-    ).toContain('Y2');
-    expect(
-      Object.keys(pixels({ form: 'native', lit: ['l0'] }, { form: 'native' }).errors),
-    ).toContain('Y3');
+  const wrong: [string, Options, Options, string][] = [
+    ['2 px late', { form: 'native' }, { form: 'native', plant: 'dash-phase' }, 'Y1'],
+    ['without its strike', { form: 'native' }, { form: 'native', plant: 'strike-none' }, 'Y2'],
+    ['unlit where l0 is lit', { form: 'native', lit: ['l0'] }, { form: 'native' }, 'Y3'],
+  ];
+  it.each(wrong)(
+    'X2 a raster %s under the right calls is refused by its row',
+    (_, calls, raster, rule) => {
+      expect(Object.keys(pixels(calls, raster).errors)).toContain(rule);
+    },
+  );
+});
+
+describe('k3st layout:check R3 + R6 without a style state (the geometry leg): one whole stroke a path', () => {
+  const plain = () => frameOf({ form: 'plain' });
+  const geometry = (calls: Call[], lines: readonly SceneLine[] = LINES) =>
+    grade({ ...gradeArgs(calls), lines }).errors;
+  it('G0 the unstyled frame reads clean', () => {
+    expect(geometry(plain())).toEqual({});
+  });
+  it('G1 a shaft stopped 10 px short under its right head is refused (R6)', () => {
+    const calls = plain();
+    const k = calls.findIndex((c, i) => c.name === 'lineTo' && calls[i + 1]?.name === 'stroke');
+    const from = calls[k - 1];
+    const to = calls[k];
+    if (!from || !to) throw new Error('no straight shaft');
+    const [ax, ay] = from.args.map(Number) as [number, number];
+    const [bx, by] = to.args.map(Number) as [number, number];
+    const L = Math.hypot(bx - ax, by - ay);
+    calls[k] = { ...to, args: [bx - ((bx - ax) / L) * 10, by - ((by - ay) / L) * 10] };
+    expect(Object.keys(geometry(calls))).toContain('R6');
+  });
+  it('G2 an extra triangle at the middle of a line is refused (R6)', () => {
+    const calls = plain();
+    const a = at.get('c') as P;
+    const b = at.get('d') as P;
+    const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const s = { ...base, fill: EDGE };
+    calls.splice(
+      -NODES.length - 2,
+      0,
+      { name: 'beginPath', args: [], state: s },
+      { name: 'moveTo', args: [m.x, m.y - 3], state: s },
+      { name: 'lineTo', args: [m.x + 3, m.y + 2], state: s },
+      { name: 'lineTo', args: [m.x - 3, m.y + 2], state: s },
+      { name: 'fill', args: [], state: s },
+    );
+    expect(Object.keys(geometry(calls))).toContain('R6');
+  });
+  it('G3 a 0.75 px disk filled on a centreline is refused (R3)', () => {
+    const calls = plain();
+    const a = at.get('a') as P;
+    const b = at.get('c') as P;
+    const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const s = { ...base, fill: EDGE };
+    calls.splice(
+      -NODES.length - 2,
+      0,
+      { name: 'beginPath', args: [], state: s },
+      { name: 'arc', args: [m.x, m.y, 0.75, 0, 2 * Math.PI], state: s },
+      { name: 'fill', args: [], state: s },
+    );
+    expect(Object.keys(geometry(calls))).toContain('R3');
+  });
+  it('G4 a fan at its contact zoom reads clean as four retraces along one ray, and one left out is refused (R6)', () => {
+    const p = { id: 'p', x: 150, y: 40 };
+    const q = { id: 'q', x: 150 + 6 * 0.6, y: 40 + 6 * 0.8 };
+    NODES.push(p, q);
+    for (const n of [p, q]) {
+      at.set(n.id, n);
+      index.set(n.id, NODES.indexOf(n));
+    }
+    try {
+      const fan: SceneLine[] = [0, 1, 2, 3].map((k) => ({
+        id: `f${String(k)}`,
+        source: 'p',
+        target: 'q',
+        kind: 'recommendation',
+        superseded: false,
+      }));
+      const calls = frameOf({ form: 'plain', lines: fan });
+      const args = {
+        ...gradeArgs(calls),
+        lines: fan,
+        colours: { ...gradeArgs(calls).colours, p: DOT, q: DOT },
+      };
+      args.nodes = NODES.map((n) => ({ ...n, W: 0, H: 0, label: [], reveal: Infinity }));
+      expect(grade(args).errors).toEqual({});
+      // Leave the second stroke out: its head stays, shared with the sibling on its side.
+      const strokes = calls.flatMap((c, k) => (c.name === 'stroke' ? [k] : []));
+      const second = strokes[1] ?? -1;
+      const begin = calls
+        .slice(0, second)
+        .map((c) => c.name)
+        .lastIndexOf('beginPath');
+      const dropped = calls.filter((_, k) => k < begin || k > second);
+      expect(Object.keys(grade({ ...args, calls: dropped }).errors)).toContain('R6');
+    } finally {
+      NODES.splice(NODES.length - 2, 2);
+      for (const id of ['p', 'q']) {
+        at.delete(id);
+        index.delete(id);
+      }
+    }
   });
 });
