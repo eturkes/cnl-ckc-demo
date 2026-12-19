@@ -23,8 +23,10 @@
 import type { NetworkCanvasView } from '../../src/network/canvas.ts';
 import { mountFault } from './arm-faults.ts';
 import {
+  SCENE_PLANTS,
   STATE_PLANTS,
   STYLE_PLANTS,
+  type ScenePlant,
   type StatePlant,
   type StylePlant,
   lineStyles,
@@ -392,9 +394,10 @@ const mountWith =
     if (raster === 'msaa' && named !== null)
       throw new Error(`arm glmsaa: takes no fault (${JSON.stringify(named)})`);
     const plant =
-      (sheet === null ? [...GL_FAULTS, ...STYLE_PLANTS, ...STATE_PLANTS] : SHEET_FAULTS).find(
-        (f: string) => f === named,
-      ) ?? null;
+      (sheet === null
+        ? [...GL_FAULTS, ...STYLE_PLANTS, ...STATE_PLANTS, ...SCENE_PLANTS]
+        : SHEET_FAULTS
+      ).find((f: string) => f === named) ?? null;
     if (named !== null && plant === null)
       throw new Error(
         `arm ${sheet === null ? 'glref' : 'glsheet'}: unknown fault ${JSON.stringify(named)}`,
@@ -402,11 +405,14 @@ const mountWith =
     // The geometry's and the painter's plants are glref's; the sheet's are glsheet's.
     const fault =
       sheet === null
-        ? (plant as (typeof GL_FAULTS)[number] | StylePlant | StatePlant | null)
+        ? (plant as (typeof GL_FAULTS)[number] | StylePlant | StatePlant | ScenePlant | null)
         : null;
-    // k3st `## Controls`: the styled geometry's plants, built in glref's own styled lines (`glref-styles.ts`).
-    const stylePlant = (STYLE_PLANTS as readonly (string | null)[]).includes(fault)
-      ? (fault as StylePlant)
+    // k3st `## Controls`: the styled geometry's plants, built in glref's own styled lines (`glref-styles.ts`) — tier I's
+    // and the whole-scene ones (`SCENE_PLANTS`, part 4b2b).
+    const stylePlant = ([...STYLE_PLANTS, ...SCENE_PLANTS] as readonly (string | null)[]).includes(
+      fault,
+    )
+      ? (fault as StylePlant | ScenePlant)
       : null;
     // k3st part 4b: the style state's plants (`glref-styles.ts` `STATE_PLANTS`).
     const statePlant = (STATE_PLANTS as readonly (string | null)[]).includes(fault)

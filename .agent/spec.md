@@ -236,6 +236,11 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   P2's geometry plants 13 → 16 (`hl-under` paints, places nothing), P3's families 21 → 29 and `hl-under`'s blind cell; its
   original firing = `expected [ 'dash-phase', 'dash-length', …(15) ] to have a length of 13 but got 17` and `expected [
   Array(29) ] to have a length of 21 but got 29` on part 4b2a's tree.
+- **The state unit's wiring pin and the C0 summary pin admit part 4b2b** (`tests/layout-budget-arms.test.ts` K1.12,
+  `tests/layout-budget-fidelity.test.ts`'s C0 summary case), approved edits (k3st 4b2b): the state unit counts
+  `STATE_UNIT_CONTROLS` (its whole-scene style rows beside the state rows), and `K3_UNMEASURED` names `fold-cut` (4 → 5),
+  whose control no case can show; their original firing = `expected '#!/usr/bin/env node …' to match /if
+  \(unit\.controls\.length !== Obje…/u` and `expected '2/4 cases within K3\'s bounds; failin…' to be …` on part 4b2b's tree.
 - **The controller API pin admits `scope`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an approved
   edit (n4, user 12-07): the chat's exclusion read under a turn's own date is the one member n4 declares.
 - **The read-only guard admits `clinical_record_text/3`**, its 32nd KB entry point, an approved edit (n4,
@@ -767,14 +772,14 @@ variant alike.
   reads each piece on those arms; the whole scenes under styles (`kinds-pan`, `strike-*`, C5's `seq-*`, `*-lit-*`)
   and the matched clear (`clearVerdict`, a page per frame) grade on those arms; the other positives `glmsaa` (4× MSAA) and
   `styles2d` (Canvas 2D's CPU raster) grade the isolated roster alone (`raster-prims.ts`, one shared `styled-scene.ts`);
-  k3st part 4a = the tier I controls planted on glref (`k3-plants.mjs`: the gold's plants, the families, the manifest read before any run; `glref-styles.ts` `STYLE_PLANTS`); k3st part 4b1 = the state controls (`k3-scene.mjs` `K3_STATE_CONTROLS`, `stateManifest`, `sceneGold`; `glref-styles.ts` `STATE_PLANTS`; a third unit per cell, `stateCell`); k3st part 4b2a = `hl-under` + `phase-piece`/`-tile`/`-zoom` on the roster (`phase-plants.mjs`; the zoomed staging `ZOOMED`); the pilot of record 2 read `proceed` (`g4.md` `### Results`, records `.scratch/g4d/mac-pilot-rec2/`: g4d step 4 done); NOW: k3st part 4b2b (`phase-clip`, `phase-zoom`'s band, `fold-cut`: `k3st.md` part 4b ruling), then 4c, the forced-2D row on `styles2d` + the native `setLineDash` diagnostic. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
+  k3st part 4a = the tier I controls planted on glref (`k3-plants.mjs`: the gold's plants, the families, the manifest read before any run; `glref-styles.ts` `STYLE_PLANTS`); k3st part 4b1 = the state controls (`k3-scene.mjs` `K3_STATE_CONTROLS`, `stateManifest`, `sceneGold`; `glref-styles.ts` `STATE_PLANTS`; a third unit per cell, `stateCell`); k3st part 4b2a = `hl-under` + `phase-piece`/`-tile`/`-zoom` on the roster (`phase-plants.mjs`; the zoomed staging `ZOOMED`); the pilot of record 2 read `proceed` (`g4.md` `### Results`, records `.scratch/g4d/mac-pilot-rec2/`: g4d step 4 done); k3st part 4b2b = `phase-clip` + `phase-zoom`'s band on whole scenes (`K3_SCENE_STYLE_CONTROLS`, the state unit), `fold-cut` `unmeasured` (queue row); NOW: k3st part 4c, the forced-2D row on `styles2d` + the native `setLineDash` diagnostic. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
   re-review; its build follows part 2's R5 code. Lane (d) passed on the Mac at k3e's bytes (`g4d.md` `## Lane (d) on the Mac`,
   `.agent/contracts/g4d-closure.json`, records `.scratch/g4d/mac-p2/`); `main`'s closure moved with k3st (`app.css`, grader) →
   the lane reruns at k3st's qualification of record. Step 4's pilot of record ran: `stop: investigate — a 91.0 ms freeze`
   (record + scientist-22's reading: `g4.md` `### Results`); the user ruled B2's touch delay reported, never graded (12-18,
   `Decisions`) → unit `b2r` (`.agent/contracts/b2r.md`, landed), then the pilot of record 2. THEN: the g4d row's steps 5–7 (turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
   `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` `8bd6097`, clean), its C0s + the C2 of record consumed by the ruling at
-  those bytes. C2 host = the MacBook Air M3 (user 12-17, `Decisions`): clone at `8bd6097` (git bundle), M11 wrapper + probes
+  those bytes. The user uses the Mac from 12-19 04:00 UTC: before any Mac run, an `AskUserQuestion` for its go (user: "Bring up AskUserQuestion when you need it again"), then a fresh `--calibrate`; keep its clone, `~/.cache/c2m` and Playwright's Chrome for Testing. C2 host = the MacBook Air M3 (user 12-17, `Decisions`): clone at `8bd6097` (git bundle), M11 wrapper + probes
   in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/`. Records that stay: `.scratch/g4c/c2m/g8/` (dev C2, T8 + T8b, step6.md), `.scratch/g4c/c2m/mac-logs/chain5/`,
   `.scratch/g4c/c2m/m12/` (own-generator probes), `.scratch/g4c/c2i/` (Linux runs, Stryker), the ThinkPad pieces
   (`quiet-run.sh` `QUIET_PAUSE`, `.scratch/g4c/quiet-wait.mjs`, `.scratch/g4c/c2r/block1.sh`), C2 attempts 1–2

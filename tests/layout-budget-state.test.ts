@@ -1,17 +1,27 @@
 // k3st `## Controls` part 4b (tier W + matched frames): glref's state plants (`glref-styles.ts` `STATE_PLANTS`)
 // against the gold that models each (`k3-scene.mjs` `sceneGold`), line for line; the state manifest that reads each
 // view's plant on the gold before any run (`stateManifest`); `gradeControl`'s witness lists; and the table binding each
-// plant to its views or matched record. The live firing is `pnpm layout:budget --fidelity --arm glref`'s state unit.
+// plant to its views or matched record; part 4b2b's whole-scene style rows (`K3_SCENE_STYLE_CONTROLS`, S8–S10). The live
+// firing is `pnpm layout:budget --fidelity --arm glref`'s state unit.
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { METRICS, focusSets } from '../src/network/geometry.ts';
 import { syntheticScene } from '../tools/layout-budget/fidelity.mjs';
 import { gestureCamera } from '../tools/layout-budget/k3-gesture.mjs';
-import { STATE_PLANTS, type StatePlant, lineStyles } from '../tools/layout-budget/glref-styles.ts';
+import {
+  SCENE_PLANTS,
+  STATE_PLANTS,
+  STYLE_PLANTS,
+  type StatePlant,
+  lineStyles,
+} from '../tools/layout-budget/glref-styles.ts';
 import { gradeControl } from '../tools/layout-budget/k3.mjs';
 import {
+  K3_SCENE_STYLE_CONTROLS,
   K3_STATE_CONTROLS,
+  STATE_CROPS,
+  STATE_UNIT_CONTROLS,
   cameraGap,
   loadAssets,
   sceneGold,
@@ -345,6 +355,61 @@ describe('k3st part 4b state plants', () => {
     ]);
     expect(K3_STATE_CONTROLS['hl-show']?.[1]?.previous?.(named)).toEqual(named.seq.lit);
   });
+
+  it("S9 (part 4b2b) the whole-scene style rows name glref's scene plants and phase-zoom, on views the scene holds", () => {
+    const named = subjects(loadAssets(fileURLToPath(new URL('..', import.meta.url))));
+    const keys = new Set(views(named).map((v) => v.key));
+    expect(Object.keys(K3_SCENE_STYLE_CONTROLS).sort()).toEqual(
+      [...SCENE_PLANTS, 'phase-zoom'].sort(),
+    );
+    const styled = new Set<string>([...STYLE_PLANTS, ...SCENE_PLANTS]);
+    for (const [plant, families] of Object.entries(K3_SCENE_STYLE_CONTROLS)) {
+      expect(styled.has(plant), plant).toBe(true);
+      expect(Object.keys(K3_STATE_CONTROLS), plant).not.toContain(plant);
+      for (const f of families) {
+        expect(f.matched, plant).toBeUndefined();
+        expect((f.views ?? []).length, plant).toBeGreaterThan(0);
+        for (const v of f.views ?? []) expect(keys.has(v), `${plant} ${v}`).toBe(true);
+        expect(f.expect.map((e) => e.source)).toEqual(['^band (?:edge|background): ']);
+      }
+    }
+    // the state unit runs both tables, the state rows first
+    expect(Object.keys(STATE_UNIT_CONTROLS)).toEqual([
+      ...Object.keys(K3_STATE_CONTROLS),
+      ...Object.keys(K3_SCENE_STYLE_CONTROLS),
+    ]);
+  });
+
+  it('S10 (part 4b2b) a whole-scene style plant is inert without its cause: zoom 1, or every line inside the canvas', () => {
+    const at = (camera: { zoom: number; pan: { x: number; y: number } }, plant: string | null) =>
+      JSON.stringify(
+        sceneGold(
+          scene,
+          {
+            nodes: NODES,
+            order: ids,
+            full: true,
+            camera,
+            fit: FIT,
+            dpr: DPR,
+            lit: [],
+            kinds: null,
+            size: { width: SIZE.width * DPR, height: SIZE.height * DPR },
+          },
+          plant,
+          PAINT,
+        ).groups,
+      );
+    // CAMERA = zoom 1, every concept inside the canvas
+    expect(at(CAMERA, 'phase-zoom')).toBe(at(CAMERA, null));
+    expect(at(CAMERA, 'phase-clip')).toBe(at(CAMERA, null));
+    const zoomed = { zoom: 1.6, pan: CAMERA.pan };
+    expect(at(zoomed, 'phase-zoom')).not.toBe(at(zoomed, null));
+    // 80 CSS px left: a sits off the canvas, so the a–b and a–c lines enter across its left edge
+    const left = { zoom: 1, pan: { x: CAMERA.pan.x - 80, y: CAMERA.pan.y } };
+    expect(at(left, 'phase-clip')).not.toBe(at(left, null));
+    expect(at(left, 'phase-zoom')).toBe(at(left, null));
+  });
 });
 
 describe('k3st part 4b state manifests on the shipped asset', () => {
@@ -433,42 +498,81 @@ describe('k3st part 4b state manifests on the shipped asset', () => {
     { width: 343, height: 440, dpr: 3 },
     { width: 1152, height: 660, dpr: 1 },
   ];
-  for (const canvas of CANVASES)
-    for (const [plant, families] of Object.entries(K3_STATE_CONTROLS))
-      for (const f of families)
-        if (f.views !== undefined)
-          for (const key of f.views ?? [])
-            it(`S7 ${plant} (${f.label}) is live on ${key} at ${String(canvas.width)} × ${String(canvas.height)} @ ${String(canvas.dpr)}`, () => {
-              {
-                const inputs = inputsOf(key, canvas);
-                expect(
-                  inputs.kinds === null ||
-                    every.some((k) => !inputs.kinds?.includes(k)) ||
-                    key !== 'kinds-pan',
-                ).toBe(true);
-                const before = sceneGold(shipped, inputs, null, PAINT_SHIPPED);
-                const after = sceneGold(
-                  shipped,
-                  inputs,
-                  plant,
-                  PAINT_SHIPPED,
-                  f.previous?.(named) ?? [],
-                );
-                for (const e of f.expect) {
-                  if (e.source.startsWith('^camera')) {
-                    expect(cameraGap(after.camera, inputs.camera), key).toBeGreaterThan(1e-6);
-                    continue;
-                  }
-                  const m = stateManifest({
-                    clean: before.groups,
-                    planted: after.groups,
-                    size: inputs.size,
-                    dots: before.dots,
-                    bg: BG,
-                    expect: e,
-                  });
-                  expect(m.vacuous, `${key} /${e.source}/`).toEqual([]);
-                }
-              }
+  // S7 + S8 read each view's manifest crop by crop (`stateManifest` `only`): a manifest over a plant that moves many
+  // pieces takes 2–9 s a view on the i7-6820HQ, past vitest's 5 s; a witness is live on a view iff one crop fires.
+  const golds = new Map<
+    string,
+    {
+      inputs: ReturnType<typeof inputsOf>;
+      before: ReturnType<typeof sceneGold>;
+      after: ReturnType<typeof sceneGold>;
+    }
+  >();
+  const fired = new Map<string, number>();
+  for (const [s, table] of [
+    ['S7', K3_STATE_CONTROLS],
+    ['S8 (part 4b2b)', K3_SCENE_STYLE_CONTROLS],
+  ] as const)
+    for (const canvas of CANVASES)
+      for (const [plant, families] of Object.entries(table))
+        for (const f of families)
+          for (const key of f.views ?? []) {
+            const where = `${key} at ${String(canvas.width)} × ${String(canvas.height)} @ ${String(canvas.dpr)}`;
+            const at = `${plant} (${f.label}) on ${where}`;
+            const goldOf = () => {
+              const known = golds.get(at);
+              if (known !== undefined) return known;
+              const inputs = inputsOf(key, canvas);
+              const g = {
+                inputs,
+                before: sceneGold(shipped, inputs, null, PAINT_SHIPPED),
+                after: sceneGold(shipped, inputs, plant, PAINT_SHIPPED, f.previous?.(named) ?? []),
+              };
+              golds.set(at, g);
+              return g;
+            };
+            it(`${s} ${at}: the golds`, () => {
+              const { inputs, before, after } = goldOf();
+              expect(
+                inputs.kinds === null ||
+                  every.some((k) => !inputs.kinds?.includes(k)) ||
+                  key !== 'kinds-pan',
+              ).toBe(true);
+              expect(after.groups).not.toEqual(before.groups);
             });
+            const camera = f.expect.filter((e) => e.source.startsWith('^camera'));
+            const band = f.expect.filter((e) => !e.source.startsWith('^camera'));
+            if (camera.length > 0)
+              it(`${s} ${at}: the commanded camera`, () => {
+                const { inputs, after } = goldOf();
+                expect(cameraGap(after.camera, inputs.camera), key).toBeGreaterThan(1e-6);
+              });
+            for (const [j, e] of band.entries()) {
+              const id = `${at} /${e.source}/`;
+              const read = (only: number | null) => {
+                const { inputs, before, after } = goldOf();
+                return stateManifest({
+                  clean: before.groups,
+                  planted: after.groups,
+                  size: inputs.size,
+                  dots: before.dots,
+                  bg: BG,
+                  expect: e,
+                  only,
+                });
+              };
+              for (let k = 0; k < STATE_CROPS; k++)
+                it(`${s} ${id}: crop ${String(k + 1)}`, () => {
+                  // a crop after one that fired adds nothing to the verdict
+                  if ((fired.get(id) ?? 0) > 0) return;
+                  fired.set(id, (fired.get(id) ?? 0) + read(k).fired.length);
+                });
+              it(`${s} ${plant} (${f.label}) is live on ${where}${band.length > 1 ? ` /${e.source}/` : ''}`, () => {
+                // a filtered run that skipped the crop cases reads the whole manifest
+                const n = fired.get(id) ?? read(null).fired.length;
+                if (j === band.length - 1) golds.delete(at);
+                expect(n, id).toBeGreaterThan(0);
+              });
+            }
+          }
 });

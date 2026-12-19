@@ -115,7 +115,7 @@ import {
   K3_LABEL_CONTROLS,
   K3_SHEET_CONTROLS,
   K3_SCENE_CONTROLS,
-  K3_STATE_CONTROLS,
+  STATE_UNIT_CONTROLS,
   cameraGap,
   clearVerdict,
   loadAssets,
@@ -2717,7 +2717,9 @@ const stateCell = async (vp, theme) => {
   const gold = themeGold(theme);
   const named = subjects(assets);
   const wanted = new Set(
-    Object.values(K3_STATE_CONTROLS).flatMap((families) => families.flatMap((f) => f.views ?? [])),
+    Object.values(STATE_UNIT_CONTROLS).flatMap((families) =>
+      families.flatMap((f) => f.views ?? []),
+    ),
   );
   const stateViews = views(named).filter((v) => wanted.has(v.key));
   const roles = matchedViews(named);
@@ -2785,7 +2787,7 @@ const stateCell = async (vp, theme) => {
         for (let i = 0; i < p.rgba.length; i++) if (p.rgba[i] !== q.rgba[i]) return true;
         return false;
       };
-      for (const [plant, families] of Object.entries(K3_STATE_CONTROLS)) {
+      for (const [plant, families] of Object.entries(STATE_UNIT_CONTROLS)) {
         const keys = new Set(families.flatMap((f) => f.views ?? []));
         const planted = keys.size === 0 ? [] : await cases('glref', plant, (h) => scenes(h, keys));
         const plantedFrames = families.some((f) => f.matched !== undefined)
@@ -2949,8 +2951,9 @@ const stateCell = async (vp, theme) => {
     );
     if (missed.length > 0 || vacuous.length > 0) controlFailed = true;
   }
-  // Every family of every state plant ran, one control each.
-  if (unit.controls.length !== Object.values(K3_STATE_CONTROLS).flat().length) controlFailed = true;
+  // Every family of every state and whole-scene style plant ran, one control each.
+  if (unit.controls.length !== Object.values(STATE_UNIT_CONTROLS).flat().length)
+    controlFailed = true;
 };
 
 /** @param {Viewport} vp @param {(typeof THEMES)[number]} theme */

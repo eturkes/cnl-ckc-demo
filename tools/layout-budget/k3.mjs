@@ -263,6 +263,7 @@ export const K3_UNMEASURED = Object.freeze([
   'the continuous centreline/contour maximum ≤ 0.25 px',
   "one fan assignment per pair across a cell's cameras",
   "R6's band edge where the lattice and the curves' chords misplace it: a contour 1–1.088 px off or a slit only the chords open reads band, an edge they move past 1 px reads solid",
+  "a patterned run's ink where the run folds within its own span (`fold-cut`: no whole-scene or roster case reads the clipped fold as a resolved miss)",
 ]);
 
 /**
