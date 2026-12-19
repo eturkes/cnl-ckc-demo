@@ -229,6 +229,9 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
 - **The fidelity topology pin admits `glmsaa` and `styles2d`** (`tests/layout-budget-arms.test.ts` K1.8), an approved edit
   (k3st 3): k3st's two roster-alone positives declare their layer sets; its original firing = `expected { canvas:
   'single-2d', …(6) } to deeply equal { canvas: 'single-2d', …(4) }` on part 3's tree.
+- **The fidelity wiring pin admits the state unit** (`tests/layout-budget-arms.test.ts` K1.11), an approved edit (k3st 4b):
+  glref's cell runs its state controls as a third unit, and `--controls-only` names both control units; its original firing
+  = `expected '#!/usr/bin/env node …' to match /if \(!flag\('--controls-only'\)\) aw…/` on part 4b's tree.
 - **The controller API pin admits `scope`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an approved
   edit (n4, user 12-07): the chat's exclusion read under a turn's own date is the one member n4 declares.
 - **The read-only guard admits `clinical_record_text/3`**, its 32nd KB entry point, an approved edit (n4,
@@ -752,7 +755,7 @@ variant alike.
   reads each piece on those arms; the whole scenes under styles (`kinds-pan`, `strike-*`, C5's `seq-*`, `*-lit-*`)
   and the matched clear (`clearVerdict`, a page per frame) grade on those arms; the other positives `glmsaa` (4× MSAA) and
   `styles2d` (Canvas 2D's CPU raster) grade the isolated roster alone (`raster-prims.ts`, one shared `styled-scene.ts`);
-  k3st part 4a = the tier I controls planted on glref (`k3-plants.mjs`: the gold's plants, the families, the manifest read before any run; `glref-styles.ts` `STYLE_PLANTS`); next in k3st: part 4b, the whole-scene and state controls (`fold-cut`, `hl-*`, `kind-*`, `phase-*`), then 4c, the forced-2D row on `styles2d` + the native `setLineDash` diagnostic. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
+  k3st part 4a = the tier I controls planted on glref (`k3-plants.mjs`: the gold's plants, the families, the manifest read before any run; `glref-styles.ts` `STYLE_PLANTS`); k3st part 4b1 = the state controls (`k3-scene.mjs` `K3_STATE_CONTROLS`, `stateManifest`, `sceneGold`; `glref-styles.ts` `STATE_PLANTS`; a third unit per cell, `stateCell`); next in k3st: part 4b2 (`hl-under` on the roster, `phase-piece`/`-tile`/`-clip`/`-zoom`, `fold-cut`: `k3st.md` part 4b ruling), then 4c, the forced-2D row on `styles2d` + the native `setLineDash` diagnostic. b3s rev 2 (`.agent/contracts/b3s.md`) is under scientist-23's
   re-review; its build follows part 2's R5 code. Lane (d) passed on the Mac at k3e's bytes (`g4d.md` `## Lane (d) on the Mac`,
   `.agent/contracts/g4d-closure.json`, records `.scratch/g4d/mac-p2/`); `main`'s closure moved with k3st (`app.css`, grader) →
   the lane reruns at k3st's qualification of record. Step 4's pilot of record ran: `stop: investigate — a 91.0 ms freeze`

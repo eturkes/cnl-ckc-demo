@@ -538,6 +538,27 @@ export const gridOf = (prims, reach, region) => {
   };
 };
 
+/**
+ * Box-filter coverage on a 16 × 16 lattice — finer than, and offset from, the grader's (k3st's CPU raster: the tier I
+ * manifest, `k3-plants.mjs`, and the state manifest, `k3-scene.mjs`).
+ *
+ * @param {readonly Primitive[]} prims @param {{ left: number, top: number, right: number, bottom: number }} r
+ */
+export const latticeCoverage = (prims, r) => {
+  const grid = gridOf(prims, 1, r);
+  /** @param {number} px @param {number} py */
+  return (px, py) => {
+    const d = grid.sdf(px + 0.5, py + 0.5);
+    if (d > 0.75) return 0;
+    if (d < -0.75) return 1;
+    let n = 0;
+    for (let i = 0; i < 16; i++)
+      for (let j = 0; j < 16; j++)
+        if (grid.sdf(px + (i + 0.5) / 16, py + (j + 0.5) / 16) <= 0) n += 1;
+    return n / 256;
+  };
+};
+
 /** Exact coverage of device pixel (px, py) by a grid's union, SAMPLES² sample centres. @param {ReturnType<typeof gridOf>} grid @param {number} px @param {number} py */
 export const gridCoverage = (grid, px, py) => {
   let inside = 0;

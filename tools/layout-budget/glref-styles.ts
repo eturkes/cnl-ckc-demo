@@ -47,6 +47,22 @@ export const STYLE_PLANTS = [
   'strike-colour',
 ] as const;
 export type StylePlant = (typeof STYLE_PLANTS)[number];
+/**
+ * k3st `## Controls` part 4b (tier W + matched frames): defects of glref's style state, never of a line's pieces —
+ * a `null` clear leaving the first lit line at the highlight's width in the edge group, `show` keeping the highlight,
+ * the highlight lost on a pan at an unchanged zoom (`arm-glref.ts`) or on `kinds`, a switched-off kind drawn at its
+ * unfiltered slots, `kinds` refitting the camera (`arm-glref.ts`), the drawn lines keeping their unfiltered slots.
+ */
+export const STATE_PLANTS = [
+  'hl-residue',
+  'hl-show',
+  'hl-drop-pan',
+  'hl-drop-kinds',
+  'kind-drawn',
+  'kind-refit',
+  'kind-fan',
+] as const;
+export type StatePlant = (typeof STATE_PLANTS)[number];
 /** The disk `dot-missing` leaves out and `dot-extra` adds half a step past (k3st T5: mid-train on |P| = 104). */
 const PLANTED_DOT = 13;
 
@@ -56,13 +72,17 @@ const PLANTED_DOT = 13;
  * the kinds; `destroy` drops both. A highlighted line that `kinds` hides keeps its place in the set.
  *
  * @param name the arm a refusal names
+ * @param plant a state plant (`STATE_PLANTS`): `hl-show` keeps the highlight across `show`, `hl-drop-kinds` clears it on
+ *   `kinds`, `hl-residue` leaves the first lit line `wide` after a `null` clear (until the next highlight or `show`)
  */
-export const lineStyles = (name: string) => {
+export const lineStyles = (name: string, plant: StatePlant | null = null) => {
   let lit: ReadonlySet<string> | null = null;
   let on: ReadonlySet<string> | null = null;
+  let residue: string | null = null;
   return {
     show: () => {
-      lit = null;
+      residue = null;
+      if (plant !== 'hl-show') lit = null;
     },
     /** `lines` = the ids the view can draw: the full view's whole set (`kinds` aside), a focus view's own. */
     highlight: (ids: unknown, lines: Iterable<string>) => {
@@ -76,6 +96,7 @@ export const lineStyles = (name: string) => {
             `${name}: highlight names no line of the view: ${JSON.stringify(unknown)}`,
           );
       }
+      residue = plant === 'hl-residue' && ids === null ? ([...(lit ?? [])][0] ?? null) : null;
       lit = ids === null ? null : new Set(ids as string[]);
     },
     kinds: (next: unknown) => {
@@ -85,9 +106,12 @@ export const lineStyles = (name: string) => {
       if (unknown !== undefined)
         throw new Error(`${name}: unknown line kind ${JSON.stringify(unknown)}`);
       on = new Set(next as string[]);
+      if (plant === 'hl-drop-kinds') lit = null;
     },
     /** Whether a line draws highlighted. */
     lit: (id: string) => lit?.has(id) === true,
+    /** Whether a line draws at the highlight's width in the edge group (`hl-residue`'s residue). */
+    wide: (id: string) => residue === id,
     /** Whether the full view draws a line of this kind. */
     drawn: (kind: string) => on === null || on.has(kind),
     state: () => ({
@@ -97,6 +121,7 @@ export const lineStyles = (name: string) => {
     destroy: () => {
       lit = null;
       on = null;
+      residue = null;
     },
   };
 };
