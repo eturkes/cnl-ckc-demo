@@ -23,9 +23,14 @@ import {
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const scene = loadAssets(ROOT);
-const named = subjects(scene);
-const list = views(named);
-const byKey = new Map(list.map((v) => [v.key, v]));
+// The subjects and views build per case, so a mutant that throws there fails the cases using them, never the collection.
+const once = <T>(f: () => T) => {
+  let held: { value: T } | undefined;
+  return () => (held ??= { value: f() }).value;
+};
+const named = once(() => subjects(scene));
+const list = once(() => views(named()));
+const byKey = once(() => new Map(list().map((v) => [v.key, v])));
 const sets = new Map(focusSets(scene.network).map((f) => [f.key, f]));
 const lineOf = new Map(scene.network.lines.map((l) => [l.id, l]));
 const nodeOf = new Map(scene.layout.nodes.map((n) => [n.id, n]));
@@ -53,13 +58,13 @@ const STYLED_KEYS = [
   'pinch-lit-settled',
 ];
 
-type View = (typeof list)[number];
+type View = ReturnType<typeof views>[number];
 type Canvas = { width: number; height: number; dpr: number };
 type P = { x: number; y: number };
 type Camera = { zoom: number; pan: P };
 
 const viewOf = (key: string): View => {
-  const v = byKey.get(key);
+  const v = byKey().get(key);
   if (v === undefined) throw new Error(`no view ${key}`);
   return v;
 };
@@ -246,34 +251,34 @@ const partsOf = (x: { id: string; prims: Prim[] }) => {
 
 describe('k3st whole-scene subjects and scripts', () => {
   it("SC1 the subjects: a superseded line in the fewest-line view holding every kind, three lines lit there one per kind; C5's mixed two-way fan and its focus view; Y4's fan beside a recommendation line", () => {
-    expect(named.strike).toEqual({
+    expect(named().strike).toEqual({
       focus: 'concept:opioid-use-disorder',
       line: 'line:489',
       lit: ['line:489', 'line:497', 'line:599'],
     });
-    const held = new Set(sets.get(named.strike.focus)?.lines.map((l) => l.id));
-    expect(named.strike.lit.every((id) => held.has(id))).toBe(true);
-    expect(lineOf.get(named.strike.line)?.superseded).toBe(true);
-    expect(named.strike.lit.map((id) => lineOf.get(id)?.kind)).toEqual([
+    const held = new Set(sets.get(named().strike.focus)?.lines.map((l) => l.id));
+    expect(named().strike.lit.every((id) => held.has(id))).toBe(true);
+    expect(lineOf.get(named().strike.line)?.superseded).toBe(true);
+    expect(named().strike.lit.map((id) => lineOf.get(id)?.kind)).toEqual([
       'implementation',
       'recommendation',
       'supporting',
     ]);
-    const fan = named.seq.lines.map((id) => lineOf.get(id));
+    const fan = named().seq.lines.map((id) => lineOf.get(id));
     const ends = new Set(fan.flatMap((l) => [l?.source, l?.target]));
     expect(ends.size).toBe(2);
     const first = fan[0]?.source;
     const one = fan.filter((l) => l?.source === first).length;
     expect([one >= 2 || fan.length - one >= 2, fan.length - one > 0]).toEqual([true, true]);
-    const [stays, hides] = named.seq.lit.map((id) => lineOf.get(id)?.kind);
-    expect(named.seq.off).not.toContain(hides);
-    expect(named.seq.off).toContain(stays);
-    expect(named.seq.every).toEqual(['implementation', 'recommendation', 'supporting']);
-    const focus = new Set(sets.get(named.seq.focus)?.lines.map((l) => l.id));
-    expect(named.seq.lines.every((id) => focus.has(id))).toBe(true);
-    const kinds = new Set(named.kindFan.lines.map((id) => lineOf.get(id)?.kind));
+    const [stays, hides] = named().seq.lit.map((id) => lineOf.get(id)?.kind);
+    expect(named().seq.off).not.toContain(hides);
+    expect(named().seq.off).toContain(stays);
+    expect(named().seq.every).toEqual(['implementation', 'recommendation', 'supporting']);
+    const focus = new Set(sets.get(named().seq.focus)?.lines.map((l) => l.id));
+    expect(named().seq.lines.every((id) => focus.has(id))).toBe(true);
+    const kinds = new Set(named().kindFan.lines.map((id) => lineOf.get(id)?.kind));
     expect([kinds.has('recommendation'), kinds.size > 1]).toEqual([true, true]);
-    expect(named.recommendations.length).toBe(
+    expect(named().recommendations.length).toBe(
       scene.network.lines.filter((l) => l.kind === 'recommendation').length,
     );
     expect(() =>
@@ -288,7 +293,11 @@ describe('k3st whole-scene subjects and scripts', () => {
   });
 
   it("SC2 the styled views follow the gestures, each posed by a delivered drag or pinch; C5 adds one step a view; the matched frames share the strike view's script", () => {
-    expect(list.slice(26).map((v) => v.key)).toEqual(STYLED_KEYS);
+    expect(
+      list()
+        .slice(26)
+        .map((v) => v.key),
+    ).toEqual(STYLED_KEYS);
     for (const key of STYLED_KEYS) expect(viewOf(key).touch, key).toBeDefined();
     const seq = STYLED_KEYS.filter((k) => k.startsWith('seq-')).map(viewOf);
     for (const [i, v] of seq.entries()) {
@@ -298,41 +307,41 @@ describe('k3st whole-scene subjects and scripts', () => {
     }
     expect(seq.map((v) => v.then?.at(-1) ?? null)).toEqual([
       null,
-      { highlight: named.seq.lit },
-      { kinds: named.seq.off },
-      { kinds: named.seq.every },
+      { highlight: named().seq.lit },
+      { kinds: named().seq.off },
+      { kinds: named().seq.every },
       { kinds: [] },
-      { show: { focus: named.seq.focus } },
+      { show: { focus: named().seq.focus } },
       { show: 'full' },
-      { kinds: named.seq.every },
+      { kinds: named().seq.every },
     ]);
     expect(viewOf('kinds-pan').then).toEqual([{ kinds: ['recommendation'] }]);
-    expect(viewOf('strike-lit').pre).toEqual([{ highlight: named.strike.lit }]);
+    expect(viewOf('strike-lit').pre).toEqual([{ highlight: named().strike.lit }]);
     expect(viewOf('strike-cleared').then).toEqual([{ highlight: null }]);
     for (const key of ['drag-lit-held', 'drag-lit-settled', 'pinch-lit-held', 'pinch-lit-settled'])
-      expect(viewOf(key).pre, key).toEqual([{ highlight: named.recommendations }]);
-    const m = matchedViews(named);
+      expect(viewOf(key).pre, key).toEqual([{ highlight: named().recommendations }]);
+    const m = matchedViews(named());
     const canvas = CANVASES[0];
     const fit = poseOf(viewOf('strike-lit'), canvas).model.camera;
     const script = (v: View) => v.touch?.(canvas, fit) ?? null;
     const drag = script(viewOf('strike-lit'));
     for (const v of [m.a, m.again, m.noop, m.cleared]) {
-      expect(v.show, v.key).toEqual({ focus: named.strike.focus });
+      expect(v.show, v.key).toEqual({ focus: named().strike.focus });
       expect(script(v), v.key).toEqual(drag);
     }
     expect([m.a.pre, m.a.then, m.noop.then, m.cleared.pre, m.cleared.then]).toEqual([
       undefined,
       undefined,
       [{ highlight: null }],
-      [{ highlight: named.strike.lit }],
+      [{ highlight: named().strike.lit }],
       [{ highlight: null }],
     ]);
     expect([script(m.sticky), script(m.fresh)]).toEqual([null, null]);
     expect([m.sticky.pre, m.sticky.then, m.fresh.pre, m.fresh.then]).toEqual([
-      [{ highlight: named.strike.lit }],
-      [{ show: { focus: named.strike.focus } }],
+      [{ highlight: named().strike.lit }],
+      [{ show: { focus: named().strike.focus } }],
       undefined,
-      [{ show: { focus: named.strike.focus } }],
+      [{ show: { focus: named().strike.focus } }],
     ]);
   });
 
@@ -343,14 +352,14 @@ describe('k3st whole-scene subjects and scripts', () => {
         // The superseded line's view, three lines lit, panned.
         const strike = poseOf(viewOf('strike-lit'), canvas);
         const clear = clearAt(strike, canvas);
-        const placed = placedAt(strike, canvas.dpr, named.strike.lit);
-        for (const id of named.strike.lit) {
+        const placed = placedAt(strike, canvas.dpr, named().strike.lit);
+        for (const id of named().strike.lit) {
           const x = placed.get(id);
           if (x === undefined) throw new Error(`${tag}: ${id} not placed`);
           const read = partsOf(x).shaft.flatMap(samples).filter(clear).length;
           expect(read, `${tag} ${id} shaft`).toBeGreaterThanOrEqual(enough(id));
         }
-        const struck = placed.get(named.strike.line);
+        const struck = placed.get(named().strike.line);
         if (struck === undefined) throw new Error('no strike');
         for (const [i, bar] of partsOf(struck).strike.entries())
           expect(
@@ -363,10 +372,10 @@ describe('k3st whole-scene subjects and scripts', () => {
         const fit = seq.model.camera;
         expect(seq.camera.zoom, tag).toBeGreaterThan(fit.zoom);
         expect(seq.camera.zoom, tag).toBeLessThan(METRICS.maxZoom);
-        expect(seq.camera.zoom, tag).toBeGreaterThanOrEqual(named.seq.reveal);
+        expect(seq.camera.zoom, tag).toBeGreaterThanOrEqual(named().seq.reveal);
         const seqClear = clearAt(seq, canvas);
-        const all = placedAt(seq, canvas.dpr, named.seq.lit);
-        for (const id of named.seq.lit) {
+        const all = placedAt(seq, canvas.dpr, named().seq.lit);
+        for (const id of named().seq.lit) {
           const x = all.get(id);
           if (x === undefined) throw new Error(`${tag}: ${id} not placed`);
           expect(
@@ -374,8 +383,8 @@ describe('k3st whole-scene subjects and scripts', () => {
             `${tag} ${id}`,
           ).toBeGreaterThanOrEqual(enough(id));
         }
-        const off = placedAt(seq, canvas.dpr, named.seq.lit, (k) => named.seq.off.includes(k));
-        const [stays, hides] = named.seq.lit;
+        const off = placedAt(seq, canvas.dpr, named().seq.lit, (k) => named().seq.off.includes(k));
+        const [stays, hides] = named().seq.lit;
         expect(off.has(hides ?? ''), tag).toBe(false);
         const moved = (a?: { line: { stroke: Prim } }, b?: { line: { stroke: Prim } }) => {
           const [pa, pb] = [a ? samples(a.line.stroke) : [], b ? samples(b.line.stroke) : []];
@@ -393,7 +402,7 @@ describe('k3st whole-scene subjects and scripts', () => {
         const kpClear = clearAt(kp, canvas);
         const every = placedAt(kp, canvas.dpr, []);
         const recOnly = placedAt(kp, canvas.dpr, [], (k) => k === 'recommendation');
-        const rec = named.kindFan.lines.filter((id) => lineOf.get(id)?.kind === 'recommendation');
+        const rec = named().kindFan.lines.filter((id) => lineOf.get(id)?.kind === 'recommendation');
         const readIn = (placed: ReturnType<typeof placedAt>, id: string) => {
           const x = placed.get(id);
           return x === undefined ? 0 : partsOf(x).shaft.flatMap(samples).filter(kpClear).length;
@@ -418,7 +427,7 @@ describe('k3st whole-scene subjects and scripts', () => {
         // The gestures' highlight: the recommendation lines read at the settled drag.
         const dragged = poseOf(viewOf('drag-lit-settled'), canvas);
         const dClear = clearAt(dragged, canvas);
-        const draggedPlaced = placedAt(dragged, canvas.dpr, named.recommendations);
+        const draggedPlaced = placedAt(dragged, canvas.dpr, named().recommendations);
         const lits = [...draggedPlaced.values()].filter((x) => x.lit);
         expect(
           lits.flatMap((x) => partsOf(x).shaft.flatMap(samples)).filter(dClear).length,
@@ -802,14 +811,14 @@ describe('k3st view steps through command (a scripted page)', () => {
     'SC7 on an arm that draws the styles, a highlight runs before the pan and the clear after it, read against the frame before; elsewhere the camera steps run alone',
     { timeout: 20_000 },
     async () => {
-      const m = matchedViews(named);
+      const m = matchedViews(named());
       const glref = scripted();
       const f = await matchedFrame(glref.harness('glref'), scene, m.cleared);
-      const lit = named.strike.lit.join(',');
+      const lit = named().strike.lit.join(',');
       const n = touches(glref.calls);
       expect(n).toBeGreaterThan(2);
       expect(glref.calls.filter((c) => !c.startsWith('touch'))).toEqual([
-        `show ${named.strike.focus}`,
+        `show ${named().strike.focus}`,
         `highlight ${lit}`,
         'highlight null',
       ]);
@@ -827,7 +836,7 @@ describe('k3st view steps through command (a scripted page)', () => {
       const canvas = scripted();
       const g = await matchedFrame(canvas.harness('canvas'), scene, m.cleared);
       expect(canvas.calls.filter((c) => !c.startsWith('touch'))).toEqual([
-        `show ${named.strike.focus}`,
+        `show ${named().strike.focus}`,
       ]);
       expect(touches(canvas.calls)).toBe(n);
       expect(g.lit).toBeNull();
@@ -844,7 +853,7 @@ describe('k3st view steps through command (a scripted page)', () => {
       expect(page.calls.filter((c) => !c.startsWith('touch'))).toEqual([
         'show full',
         'kinds recommendation',
-        `kinds ${named.seq.every.join(',')}`,
+        `kinds ${named().seq.every.join(',')}`,
       ]);
       expect(page.calls.indexOf('kinds recommendation')).toBeGreaterThan(
         page.calls.lastIndexOf('touchEnd'),
@@ -857,9 +866,9 @@ describe('k3st view steps through command (a scripted page)', () => {
         ),
       ).rejects.toThrow('input: a kinds filter an earlier view left (recommendation)');
       // Unstyled arms never command kinds, so a filter cannot leak there.
-      const m = matchedViews(named);
+      const m = matchedViews(named());
       const sticky = await matchedFrame(scripted().harness('glref'), scene, m.sticky);
-      const fit = viewModel(scene, commandedOf({ focus: named.strike.focus }), BOX).camera;
+      const fit = viewModel(scene, commandedOf({ focus: named().strike.focus }), BOX).camera;
       expect([sticky.state.gen, sticky.state.camera]).toEqual([3, fit]);
     },
   );

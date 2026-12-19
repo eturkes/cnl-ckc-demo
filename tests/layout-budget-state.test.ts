@@ -161,6 +161,13 @@ describe('k3st part 4b state plants', () => {
     residue.highlight(null, ids);
     residue.show();
     expect(residue.wide(REC)).toBe(false);
+    residue.highlight(['l2'], ids);
+    residue.highlight([REC], ids);
+    expect(residue.wide('l2')).toBe(false);
+    // Before any highlight a null clear leaves no line wide, whatever string names it.
+    const fresh = lineStyles('t', 'hl-residue');
+    fresh.highlight(null, ids);
+    expect([...ids, '', 'Stryker was here'].filter((id) => fresh.wide(id))).toEqual([]);
     clean.highlight(['l2'], ids);
     clean.highlight(null, ids);
     expect(clean.wide('l2')).toBe(false);

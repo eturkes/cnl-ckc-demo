@@ -8,6 +8,7 @@ import {
   MESH_TOLERANCE,
   type Op,
   bezier,
+  crossing,
   meshOf,
   pathsOf,
   ringOf,
@@ -347,5 +348,205 @@ describe('raster-prims (k3st positives)', () => {
       { op: 'moveTo', args: [4, 1] },
       { op: 'lineTo', args: [4, 9] },
     ]);
+  });
+
+  // An exact point's distance to the mesh: 0 inside a triangle, else to the nearest triangle edge.
+  const meshDistance = (mesh: Float32Array, q: Point) => {
+    const edge = (ax: number, ay: number, bx: number, by: number) => {
+      const [dx, dy] = [bx - ax, by - ay];
+      const L = dx * dx + dy * dy;
+      const t = L === 0 ? 0 : Math.max(0, Math.min(1, ((q.x - ax) * dx + (q.y - ay) * dy) / L));
+      return Math.hypot(q.x - ax - t * dx, q.y - ay - t * dy);
+    };
+    if (inMesh(mesh, q)) return 0;
+    let d = Infinity;
+    for (let i = 0; i + 5 < mesh.length; i += 6) {
+      const v = Array.from({ length: 6 }, (_, k) => mesh[i + k] ?? NaN);
+      const [ax, ay, bx, by, cx, cy] = v as [number, number, number, number, number, number];
+      d = Math.min(d, edge(ax, ay, bx, by), edge(bx, by, cx, cy), edge(cx, cy, ax, ay));
+    }
+    return d;
+  };
+  const primOf = (q: { a: Point; c: Point; b: Point }, h: number, t0: number, t1: number): Prim =>
+    t0 === 0 && t1 === 1 ? { kind: 'curve', ...q, h } : { kind: 'sweep', ...q, h, t0, t1 };
+  // A turn the normal resolves only in part: P(t) runs out along x and back 2e up, its speed 2e at t = .5.
+  const turn = (x: number, y: number, e: number) => ({
+    a: { x, y },
+    c: { x: x + 0.25, y: y + e },
+    b: { x, y: y + 2 * e },
+  });
+
+  it('R9 the ink both oracles read stays ink at a fast turn and an exact retrace; a retrace meshes finite, its butt end clear', () => {
+    const e = 2 ** -42;
+    const ink = [
+      [turn(0, 0, e), 1.5, 0, 0.5, { x: 0.1897047613, y: -0.2414814566 }],
+      [turn(-1, 0, e), 1.5, 0, 0.5, { x: 0.1897047613 - 1, y: -0.2414814566 }],
+      [turn(1, 0, e), 1.5, 0, 0.5, { x: 0.1897047613 + 1, y: -0.2414814566 }],
+      [turn(0, 0, 5e-13), 1.5, 0, 0.5, { x: 0.36648146, y: -0.06470476 }],
+      // A vertical exact retrace: inside its butt strip, outside its stationary disk.
+      [
+        { a: { x: 0, y: 0 }, c: { x: 0, y: 30 }, b: { x: 0, y: 0 } },
+        1.5,
+        0,
+        1,
+        { x: 0.29, y: 11.33 },
+      ],
+      // A run ending or starting at the retrace's turn P(.5) = (15, 0) holds its disk.
+      [
+        { a: { x: 0, y: 0 }, c: { x: 30, y: 0 }, b: { x: 0, y: 0 } },
+        1.5,
+        0.5,
+        1,
+        { x: 15.9, y: 0.6 },
+      ],
+      [
+        { a: { x: 0, y: 0 }, c: { x: 30, y: 0 }, b: { x: 0, y: 0 } },
+        1.5,
+        0,
+        0.5,
+        { x: 15.9, y: 0.6 },
+      ],
+    ] as const;
+    for (const [q, h, t0, t1, p] of ink) {
+      expect(runContains(q, { t0, t1 }, h, p)).toBe(true);
+      expect(inMesh(meshOf([primOf(q, h, t0, t1)]), p)).toBe(true);
+    }
+    // Behind an exact retrace's butt start, far from its turn: neither oracle inks it.
+    const back = { a: { x: 0, y: 0 }, c: { x: 10, y: 4 }, b: { x: 0, y: 0 } };
+    const behind = { x: -0.03882286, y: -0.14488887 };
+    expect(runContains(back, { t0: 0, t1: 1 }, 0.75, behind)).toBe(false);
+    const mesh = meshOf([primOf(back, 0.75, 0, 1)]);
+    expect(inMesh(mesh, behind)).toBe(false);
+    for (const m of [mesh, meshOf([primOf(ink[4][0], 1.5, 0, 1)])])
+      expect([...m].filter((v) => !Number.isFinite(v))).toEqual([]);
+  });
+
+  it('R10 the mesh lies within the tolerance both ways along every exact normal', () => {
+    const cases = [
+      [{ a: { x: -1, y: 0 }, c: { x: -9, y: 1 }, b: { x: 17, y: 20 } }, 0.75, 0.125, 1],
+      [
+        { a: { x: -1, y: 0 }, c: { x: 0.4, y: 0.1 }, b: { x: 0.6000000000000001, y: 1.1 } },
+        2.5,
+        0.25,
+        1,
+      ],
+      [{ a: { x: 0, y: 0 }, c: { x: 10, y: 20 }, b: { x: 20, y: 0 } }, 6, 0.5, 0.625],
+    ] as const;
+    for (const [q, h, t0, t1] of cases) {
+      const mesh = meshOf([primOf(q, h, t0, t1)]);
+      const far: string[] = [];
+      for (let i = 1; i < 500; i++) {
+        const t = t0 + ((t1 - t0) * i) / 500;
+        const p = bezier(q, t);
+        const v = {
+          x: 2 * ((1 - t) * (q.c.x - q.a.x) + t * (q.b.x - q.c.x)),
+          y: 2 * ((1 - t) * (q.c.y - q.a.y) + t * (q.b.y - q.c.y)),
+        };
+        const n = { x: -v.y / Math.hypot(v.x, v.y), y: v.x / Math.hypot(v.x, v.y) };
+        for (const s of [1, -1]) {
+          const edge = { x: p.x + s * h * n.x, y: p.y + s * h * n.y };
+          if (meshDistance(mesh, edge) > MESH_TOLERANCE)
+            far.push(`t ${t.toFixed(5)} side ${String(s)}: missed`);
+          const k = h + MESH_TOLERANCE + 1e-4;
+          const out = { x: p.x + s * k * n.x, y: p.y + s * k * n.y };
+          if (!runContains(q, { t0, t1 }, h, out) && inMesh(mesh, out))
+            far.push(`t ${t.toFixed(5)} side ${String(s)}: overshot`);
+        }
+      }
+      expect(far).toEqual([]);
+    }
+    // A shallow arc whose first chords alone look straight: the forced first splits keep this exact edge point near.
+    const shallow = {
+      a: { x: 0, y: 0 },
+      c: { x: 0.017812960257628317, y: 0 },
+      b: { x: 0.01793907673704406, y: 0.000001333458919322329 },
+    };
+    const mesh = meshOf([primOf(shallow, 1.0683533891851043, 0, 1)]);
+    expect(
+      meshDistance(mesh, { x: 0.0167261961723463, y: 1.0683539655078207 }),
+    ).toBeLessThanOrEqual(MESH_TOLERANCE);
+  });
+
+  it('R11 two segments cross only inside both, their ends excluded', () => {
+    const o = { x: 0, y: 0 };
+    const x = { x: 2, y: 0 };
+    const at = (r: Point, s: Point) => crossing(o, x, r, s);
+    expect(at({ x: 1, y: -1 }, { x: 2, y: 1 })).toEqual({ x: 1.5, y: 0 });
+    for (const [r, s] of [
+      [
+        { x: 1, y: -2 },
+        { x: 1, y: -1 },
+      ],
+      [
+        { x: -1, y: -1 },
+        { x: -1, y: 1 },
+      ],
+      [
+        { x: 3, y: -1 },
+        { x: 3, y: 1 },
+      ],
+      [
+        { x: 1, y: 1 },
+        { x: 1, y: 2 },
+      ],
+      // An end of either segment on the other: (0, 0), (2, 0), then (1, 0) as rs's start and end.
+      [
+        { x: 0, y: -1 },
+        { x: 0, y: 1 },
+      ],
+      [
+        { x: 2, y: -1 },
+        { x: 2, y: 1 },
+      ],
+      [
+        { x: 1, y: 0 },
+        { x: 1, y: 2 },
+      ],
+      [
+        { x: 1, y: -2 },
+        { x: 1, y: 0 },
+      ],
+      [
+        { x: 0, y: 1 },
+        { x: 2, y: 1 },
+      ],
+    ] as const)
+      expect(at(r, s)).toBeNull();
+  });
+
+  // No normal segment of P over [t0, t1] reaches x when (x − P(t))·P′(t) keeps one strict sign there: x has no foot, so
+  // the sweep leaves it clear. runContains is not the oracle here: it admits a root just past a run's end and measures
+  // it at the end (queue row on near-exact retraces).
+  const footless = (q: { a: Point; c: Point; b: Point }, t0: number, t1: number, x: Point) => {
+    const signs = new Set<number>();
+    for (let i = 0; i <= 20_000; i++) {
+      const t = t0 + ((t1 - t0) * i) / 20_000;
+      const p = bezier(q, t);
+      const v = {
+        x: 2 * ((1 - t) * (q.c.x - q.a.x) + t * (q.b.x - q.c.x)),
+        y: 2 * ((1 - t) * (q.c.y - q.a.y) + t * (q.b.y - q.c.y)),
+      };
+      signs.add(Math.sign((x.x - p.x) * v.x + (x.y - p.y) * v.y));
+    }
+    return signs.size === 1 && !signs.has(0);
+  };
+
+  it('R12 a point no normal segment reaches stays clear at a fast turn, and a turning run that never stops fills no disk', () => {
+    const e = 2 ** -42;
+    const near = { a: { x: 0, y: 0 }, c: { x: 0.125, y: 1e-14 }, b: { x: 0, y: 2e-14 } };
+    const turnAt = bezier(near, 0.5);
+    const clear = [
+      [turn(0, -0.5, e), { x: 0.36648146, y: -0.43529524 }],
+      [turn(0, 0.125, e), { x: 0.3017767, y: 0.3017767 }],
+      [turn(0, 0, e), { x: 0.36648146, y: 0.06470476 }],
+      [near, { x: turnAt.x + 0.7, y: turnAt.y + 0.7 }],
+      [near, { x: turnAt.x - 0.7, y: turnAt.y - 0.7 }],
+    ] as const;
+    for (const [q, x] of clear) {
+      expect(footless(q, 0, 0.5, x)).toBe(true);
+      expect(inMesh(meshOf([primOf(q, 1.5, 0, 0.5)]), x)).toBe(false);
+    }
+    // P′(.5) = (0, 2e-14) on near: it slows but never stops, so it holds no stationary point.
+    expect(pathsOf([primOf(near, 1.5, 0, 0.5)]).fill).toEqual([]);
   });
 });

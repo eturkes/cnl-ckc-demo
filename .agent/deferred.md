@@ -339,6 +339,19 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   own span away from other ink, the clipped fold read as a decided band miss on the gold's CPU raster at every canvas
   (`controlManifest` live, never `VACUOUS`); then glref's `fold-cut` plant (a sweep clipped by both end planes) refused
   beyond its clean case on the panel and `fold-cut` gone from `K3_UNMEASURED`. `pri` med.
+- **A near-exact retrace's turn at a run end: the gold and the mesh both misread it** — k3st's ink is the union of P's
+  normal segments over the run's own [t0, t1] (consultant-33 Q1–Q4: that exact union binds, `runContains` being its
+  checker). Three defects meet where P slows to a nonzero speed near a run end: the gold's `feet`
+  (`tools/layout-budget/styles.mjs`) admits a root up to 1e-12 past [t0, t1] and measures it at the end, so it inks the
+  whole disk; `raster-prims.ts` `stationary` adds that disk wherever the turn speed is at most 1e-14 · |B|, an exact
+  retrace or not; and `normal` takes the fixed axis B wherever |P′| < 1e-12, so a turn speed above the stationary bound
+  meshes no sector. Sweep (0, 0), (.125, 1e-14), (0, 2e-14), h 1.5, [0, .5]: the exact ink at P(.5) + (±.7, ±.7) reads
+  [clear, ink, ink, clear] in (++, +−, −+, −−) order; the gold reads four inks, the mesh none. Sweep (0, 0), (1, 2e-14),
+  (0, 4e-14), same h and run: the same exact reading; the gold and the mesh's added disk read four inks. The roster reads
+  124/124 on both positives (`.agent/contracts/k3st.md` part 3), so no roster case meets it. Accept: on both sweeps the
+  mesh and `runContains` read [clear, ink, ink, clear] and styles2d fills no disk; an exact retrace keeps its whole
+  disk; `tests/layout-budget-raster-prims.test.ts` R4's property drawing near-exact retraces (lateral residue 1e-15 to
+  1e-11 of |B|, run ends at the turn included) green. `pri` med.
 
 ## Index — one line per `high` + `med` row
 
@@ -358,6 +371,7 @@ first sentence; `claims:check` refuses a stale index. The `low` rows are prose o
 | `presentedDraws` never proves that the presented reporter carries its draw's main frame | `presentedDraws` refuses a draw whose selected reporter does not hold, inside its `Commit` stage (both ends), the flow-linked commit of the draw's own main frame — planted wrong-commit, reused-sequence and missing-commit traces each seen red — while the g4c suite's synthetic reporters and `trace-200-trimmed.json` gain the stage and flow events real traces hold, every assertion unchanged; a census over the kept traces names each newly refused draw |
 | Property tests draw fast-check doubles that cluster at zero | every property whose generator range holds 0 draws from an even spread (integers scaled, or a shared arbitrary in `tests/support/property.ts`), a gate check refuses a bare `fc.double` over such a range, and each rewritten property is seen red on a planted defect its old draws missed |
 | `fold-cut` has no live witness | a roster case whose run folds within its own span away from other ink, the clipped fold read as a decided band miss on the gold's CPU raster at every canvas (`controlManifest` live, never `VACUOUS`); then glref's `fold-cut` plant (a sweep clipped by both end planes) refused beyond its clean case on the panel and `fold-cut` gone from `K3_UNMEASURED` |
+| A near-exact retrace's turn at a run end: the gold and the mesh both misread it | on both sweeps the mesh and `runContains` read [clear, ink, ink, clear] and styles2d fills no disk; an exact retrace keeps its whole disk; `tests/layout-budget-raster-prims.test.ts` R4's property drawing near-exact retraces (lateral residue 1e-15 to 1e-11 of \|B\|, run ends at the turn included) green |
 
 ## Accepted-open
 

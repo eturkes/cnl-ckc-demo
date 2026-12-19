@@ -77,7 +77,7 @@ const stationary = (q: Quadratic, t0: number, t1: number): P | null => {
 };
 
 /** Where segments pq and rs cross inside both (their ends excluded), else null. */
-const crossing = (p: P, q: P, r: P, s: P): P | null => {
+export const crossing = (p: P, q: P, r: P, s: P): P | null => {
   const d = (q.x - p.x) * (s.y - r.y) - (q.y - p.y) * (s.x - r.x);
   if (Math.abs(d) < 1e-12) return null;
   const u = ((r.x - p.x) * (s.y - r.y) - (r.y - p.y) * (s.x - r.x)) / d;
