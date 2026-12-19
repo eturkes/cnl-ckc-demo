@@ -286,7 +286,11 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     ends, a renderer's own pieces by a grid; a strike piece (a 6–10 px straight stroke, a 3- or 4-corner fill) by its
     exact gold bars, else the nearest middle within 5 px (a fit view's short lines crowd their middles). R6 keeps its
     clauses on the bundles: one path a slot, direction counts, culling by `canCullAll`, a head each, the edge colour; R3
-    admits 2.5 px only on a frame graded under a highlight. Arc length is read only for the style rows: the geometry
+    admits 2.5 px only on a frame graded under a highlight. **Without a style state (the geometry leg, the mutants) the
+    reading is the unstyled one**: a path is one whole stroke of its centreline — both ends and the control P's — and a
+    fragment, a bar-like piece or a line disk is a stray (R6), an arc of any size a concept's dot (R3); g4d part 2's R6
+    amendment decides what those frames admit once the product draws pieces (the advisor's pre-commit find: the first
+    build admitted all three there). Arc length is read only for the style rows: the geometry
     leg's frames cost what they did (48 reveal frames 2.4 s against 2.6 s on `f6336a1`, 288 × 320 @ 2).
   - **Collinear lines share ink**: the shipped layout holds exact columns (four concepts at x = −4901; `line:705` and
     `line:793` overlap head to head), and two lines of one source and direction share their first pieces. A piece on
@@ -329,12 +333,14 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
   - The product today reads Y1 (patterned lines drawn solid), Y2 (no strike) and Y3 + Y4 (no `highlight` or `kinds`:
     refused by name, exit 1, never a harness error) on every canvas; `release:check` reads `layout:check` red on them until
     part 2 (`Tasks` g4d row).
-  - Part 2 owes: `g4.md` R3 + R6 amended (the lit width, the strike, the pieces); the positive's cost is glref's 1e4-piece
-    arc length (about 10 ms a line), so the leg's full pose stays zoomed in.
-  - Development reads (never of record; this host, headless shell): `pnpm layout:check` rc 1 in 946.8 s — R1–R6 exhausted on
+  - Part 2 owes: `g4.md` R3 + R6 amended (the lit width, the strike, the pieces); `restyle.ts` keys on today's frame (the first
+    stroke after the background = the lines, the next fill = the heads), so the positive breaks once the product draws
+    styles and is rebuilt then; the positive's cost is glref's 1e4-piece arc length (about 10 ms a line), so the leg's full
+    pose stays zoomed in.
+  - Development reads (never of record; this host, headless shell): `pnpm layout:check` rc 1 in 917.9 s (the final tree) — R1–R6 exhausted on
     all three canvases (8311 / 8302 / 8241 shown sets, 2939 focus views each), R3PX green, the positive clean in both forms
-    on all three canvases (per sequence 4.0–10.1 k ink and 1.8–8.0 k gap witness pixels for each kind), the 28 plants
-    each refused by their row, the product Y1–Y4 red on every canvas. Before the fixes above the first run read two of them
+    on all three canvases (per sequence 4.0–10.1 k ink and 1.8–8.0 k gap witness pixels for each kind), 36 style controls
+    (30 on 288 × 320 @ 2, 3 on each other canvas) each as due, the product Y1–Y4 red on every canvas. Before the fixes above the first run read two of them
     false: a dash of `line:793` filed on `line:705` (the column) and four retraces at `contact/line:7` read as two.
 
 ## Appraisal rulings
@@ -574,9 +580,11 @@ Landed at part 5 (MAIN's rulings, `Part 5`).
 - `tests/layout-budget-arms.test.ts` K1.11 pins `fidelityCell`'s text and the `--controls-only` refusal; both admit part 4c's
   forced-2D unit (`if (campaignArm === 'styles2d') await forced2dCell(vp, theme);`, `CONTROL_ARMS`): its old text fired
   `expected '#!/usr/bin/env node …' to match /if \(!flag\('--controls-only'\)\) aw…/u` on part 4c's harness.
-- `tools/mutants.mjs`' fifteen `inv layout:check` mutants run `--leg geometry` (part 5): `pnpm mutate` kills a mutant only
+- `tools/mutants.mjs`' fifteen mutants that run `layout:check` (the eleven `inv layout:check`, the four `g4b`) run `--leg
+  geometry` (part 5): `pnpm mutate` kills a mutant only
   after its check passed on the pristine tree, which the style rows' ruled red on the unstyled product now prevents —
-  the lane read Y1–Y4 red on this tree; the geometry leg is the lane every one of those mutants plants into.
+  the lane whole read Y1–Y4 red on this tree (first `Y1: 288x320@2/styles/…/line:599 supporting …: painted a butt run [0.000,
+  110.288] where dots belong`); the geometry leg is the lane every one of those mutants plants into.
 - `tests/layout-budget-arms.test.ts` K1.12 pins the state unit's count line on `STATE_UNIT_CONTROLS` (part 4b2b's whole-scene style
   rows run in that unit): it fired `expected '#!/usr/bin/env node …' to match /if \(unit\.controls\.length !==
   Obje…/u` on part 4b2b's harness. `tests/layout-budget-fidelity.test.ts`'s C0 summary case pins `K3_UNMEASURED` at five
@@ -630,7 +638,10 @@ F1–F6, `tests/layout-budget-arms.test.ts` K1.11 + K1.14) at `40232bb` (45 of 5
 and dotting supporting lines [6, 4], `FORCED_2D_GOLD` planting nothing, `dashSpans`/`dotSpots`/`barAxes` empty,
 `LEAKED_OFFSET` 0, `nativeDiagnostic` empty, `921a748`'s harness: F1, F2 ×7, F3, F4, F5 ×32, F6, K1.11, K1.14) and `7850465`
 (F3's literal table-shape pins on a table one family short: red). Part 5's style rows (`tests/layout-probe-styles.test.ts`
-S1–S3, Y0, Y0k, Y1u, Y ×20, Y3w, C1, C2, X1, X2) at `1cbd512` (31 of 31 red on stubs: `dashInk` ignoring the dash list,
-offset and zero-length dashes, `ringDisk` reading no ring, `gradeStyles` grading nothing, `gradePixels` reading no pixel);
+S1–S3, Y0, Y0k, Y1u, Y ×20, Y3w, C1, C2, X1, X2 ×3, G0–G4) at `5e99711` (33 red on stubs: `dashInk` ignoring the dash list,
+offset and zero-length dashes, `ringDisk` reading no ring, `gradeStyles` grading nothing, `gradePixels` reading no pixel; G0–G4
+read R alone, green there), `076a3f3` (G1–G3 red on the classifier before the strict geometry reading: a fragment, a bar and a
+line disk admitted) and `3867bb4` (G4 red on `1cbd512`'s classifier: four retraces along one ray read as two; `1cbd512` = the
+first stub red, superseded by `5e99711`'s final suite);
 the lane's rows red on the unstyled product by name, its 28 plants and two clean forms its in-lane controls. Controls: each refused on the Mac's qualification of record (`canvas`,
 `glref`, `glsheet`, `styles2d`, `glmsaa`).

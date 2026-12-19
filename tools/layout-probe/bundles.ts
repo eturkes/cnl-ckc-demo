@@ -258,12 +258,40 @@ export const onPath = (p: Path, q: Point, tol = ON_TOL): number | null => {
   return best;
 };
 
-/** Whether a stroked subpath lies along P; its end parameters on P when it does. */
+/** P's control point over [t0, t1] (its blossom): a piece of a quadratic P is the quadratic it spans there. */
+const blossom = (p: Path & { c: Point }, t0: number, t1: number): Point => ({
+  x: (1 - t0) * (1 - t1) * p.a.x + ((1 - t0) * t1 + t0 * (1 - t1)) * p.c.x + t0 * t1 * p.b.x,
+  y: (1 - t0) * (1 - t1) * p.a.y + ((1 - t0) * t1 + t0 * (1 - t1)) * p.c.y + t0 * t1 * p.b.y,
+});
+
+/**
+ * Whether a stroked subpath lies along P; its end parameters on P when it does. A subpath spanning P's two ends is P
+ * itself only with P's control (every path of one direction shares both ends; at a contact zoom a fan's paths are
+ * retraces along one ray); a shorter one must hold P's points and, curved, P's blossom.
+ */
+/** A subpath that IS P: its two ends (either way round) and its control P's. */
+export const wholeOn = (p: Path, s: Path): { t0: number; t1: number } | null => {
+  const forward = dist(s.a, p.a) <= ON_TOL && dist(s.b, p.b) <= ON_TOL;
+  const backward = dist(s.a, p.b) <= ON_TOL && dist(s.b, p.a) <= ON_TOL;
+  const same = p.c === null ? s.c === null : s.c !== null && dist(s.c, p.c) <= ON_TOL;
+  if (!same || !(forward || backward)) return null;
+  return forward ? { t0: 0, t1: 1 } : { t0: 1, t1: 0 };
+};
+
 export const subOn = (p: Path, s: Path): { t0: number; t1: number } | null => {
+  const whole = wholeOn(p, s);
+  if (whole) return whole;
+  // A span of P's two ends with another control is another path of this direction; at a contact zoom P is a point.
+  const spans =
+    (dist(s.a, p.a) <= ON_TOL && dist(s.b, p.b) <= ON_TOL) ||
+    (dist(s.a, p.b) <= ON_TOL && dist(s.b, p.a) <= ON_TOL);
+  if (spans && dist(p.a, p.b) <= ON_TOL) return null;
   const t0 = onPath(p, s.a);
   const t1 = onPath(p, s.b);
   if (t0 === null || t1 === null) return null;
   for (const u of [0.25, 0.5, 0.75]) if (onPath(p, pointAt(s, u)) === null) return null;
+  if (p.c !== null && s.c !== null && dist(s.c, blossom({ ...p, c: p.c }, t0, t1)) > ON_TOL * 1e3)
+    return null;
   return { t0, t1 };
 };
 
@@ -289,7 +317,11 @@ const sameSet = (u: readonly Point[], v: readonly Point[], tol: number) =>
 export const classify = (
   input: { subs: readonly Sub[]; polys: readonly Poly[]; disks: readonly Disk[] },
   cands: readonly Candidate[],
-  /** Read arc lengths (the style rows); without it each piece keeps its look alone, as R3 + R6 read it. */
+  /**
+   * Read arc lengths and admit pieces (the style rows). Without it the frame reads as R3 + R6 read an unstyled one: a
+   * path is one whole stroke of its centreline, and a fragment, a bar or a line disk is a stray (g4d part 2 amends R6
+   * for the pieces a styled product draws).
+   */
   measure = true,
 ): Classified => {
   let index: ((q: Point) => Candidate[]) | undefined;
@@ -380,7 +412,7 @@ export const classify = (
   };
   for (const s of input.subs) {
     const ons = along(s.p.a, s.p.b).flatMap((c) => {
-      const on = subOn(c.p, s.p);
+      const on = measure ? subOn(c.p, s.p) : wholeOn(c.p, s.p);
       if (!on) return [];
       if (!measure)
         return [
@@ -432,7 +464,7 @@ export const classify = (
       continue;
     }
     const straight = s.p.c === null ? dist(s.p.a, s.p.b) : NaN;
-    if (straight >= 6 && straight <= 10) {
+    if (measure && straight >= 6 && straight <= 10) {
       const centre = { x: (s.p.a.x + s.p.b.x) / 2, y: (s.p.a.y + s.p.b.y) / 2 };
       const c = strikeOwner(
         centre,
@@ -455,17 +487,18 @@ export const classify = (
     }
     stray.push({ what: 'stroked subpath', at: s.p.a, order: s.order, piece: s });
   }
+  const later: { poly: Poly; heads: Candidate[] }[] = [];
   for (const poly of input.polys) {
     const tips = (v: Point) =>
       (byTip.get(keyOf(v)) ?? near(v)).filter((c) => dist(c.head[0], v) <= ON_TOL);
     const tip = poly.v.length === 3 ? poly.v.find((v) => tips(v).length > 0) : undefined;
-    const head = tip ? tips(tip).find((c) => sameSet(c.head, poly.v, ON_TOL)) : undefined;
-    if (head) {
-      bundle(head, poly.order).heads.push(poly);
+    const heads = tip ? tips(tip).filter((c) => sameSet(c.head, poly.v, ON_TOL)) : [];
+    if (heads.length) {
+      later.push({ poly, heads });
       continue;
     }
     // A strike bar fills as one quad or as two triangles: a 3- or 4-corner fill near P's middle, graded by Y2.
-    if (poly.v.length === 3 || poly.v.length === 4) {
+    if (measure && (poly.v.length === 3 || poly.v.length === 4)) {
       const centre = {
         x: poly.v.reduce((s, v) => s + v.x, 0) / poly.v.length,
         y: poly.v.reduce((s, v) => s + v.y, 0) / poly.v.length,
@@ -490,7 +523,7 @@ export const classify = (
       stray.push({ what: 'arrowhead off R6', at: tip, order: poly.order, piece: poly });
       continue;
     }
-    const ring = ringDisk(poly.v);
+    const ring = measure ? ringDisk(poly.v) : null;
     if (ring && ring.r < LINE_DISK_MAX) {
       placeDisk({ c: ring.c, r: ring.r, colour: poly.colour, order: poly.order });
       continue;
@@ -503,6 +536,13 @@ export const classify = (
     });
   }
   for (const d of input.disks) placeDisk(d);
+  // A head joins every drawn path it fits: a retrace fan's paths share one tip and one last tangent (R6 never asked a
+  // head to be a path's alone); it founds a path only where none it fits is drawn.
+  for (const { poly, heads } of later) {
+    const drawn = heads.filter((c) => bundles.has(c.key));
+    for (const c of drawn.length ? drawn : heads.slice(0, 1))
+      bundle(c, poly.order).heads.push(poly);
+  }
   return { bundles, stray, pool };
 
   function placeDisk(d: Disk) {
