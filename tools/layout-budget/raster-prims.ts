@@ -312,10 +312,8 @@ const bounds = (p: Prim): [number, number, number, number] => {
 export const nativeCalls = (
   lines: readonly NativeLine[],
   ratio: number,
-  _plant: Forced2dPlant | null = null,
+  plant: Forced2dPlant | null = null,
 ): NativeCall[] => {
-  // RED STUB: the plant ignored; dots dashed [6, 4].
-  const plant = null as Forced2dPlant | null;
   const out: NativeCall[] = [];
   const IMPLEMENTATION = [6 * ratio, 4 * ratio];
   for (const lit of [false, true])
@@ -330,7 +328,7 @@ export const nativeCalls = (
         l.kind === 'implementation'
           ? IMPLEMENTATION
           : l.kind === 'supporting'
-            ? [6 * ratio, 4 * ratio]
+            ? [0, 4 * ratio]
             : [];
       let cap: 'butt' | 'round' = l.kind === 'supporting' ? 'round' : 'butt';
       if (plant === '2d-rec-dash' && !patterned) dash = IMPLEMENTATION;

@@ -13,7 +13,7 @@ import { atLength, pointAt, runPrimitive, arcLength, tangentAt } from './styles.
  */
 
 /** The `lineDashOffset` `2d-offset` leaves set, CSS px: half the dots' step, where their phase witness reads strongest. */
-export const LEAKED_OFFSET = 0;
+export const LEAKED_OFFSET = 2;
 
 /** [s0, s1] device px of the line's P, butt-ended. @param {Line} l @param {number} s0 @param {number} s1 */
 const span = (l, s0, s1) =>
@@ -25,8 +25,7 @@ const span = (l, s0, s1) =>
  * @param {Line} l @param {number} dpr @param {{ on?: number, period?: number, offset?: number, reverse?: boolean }} [o]
  * @returns {[number, number][]} device px along P from the source
  */
-export const dashSpans = () => /** @type {[number, number][]} */ ([]);
-export const dashSpansReal = (l, dpr, { on = 6, period = 10, offset = 0, reverse = false } = {}) => {
+export const dashSpans = (l, dpr, { on = 6, period = 10, offset = 0, reverse = false } = {}) => {
   /** @type {[number, number][]} */
   const out = [];
   for (let k = 0; (period * k - offset) * dpr <= l.total; k++) {
@@ -42,12 +41,10 @@ export const dashSpansReal = (l, dpr, { on = 6, period = 10, offset = 0, reverse
  *
  * @param {Line} l @param {number} dpr @param {{ offset?: number, reverse?: boolean }} [o]
  */
-export const dotSpots = () => /** @type {number[]} */ ([]);
-export const dotSpotsReal = (l, dpr, { offset = 0, reverse = false } = {}) =>
+export const dotSpots = (l, dpr, { offset = 0, reverse = false } = {}) =>
   every(4, dpr, l, (((4 - offset) % 4) + 4) % 4).map((u) => (reverse ? l.total - u : u));
 /** The line's strike bars' axes (Y2: length 8, ±60° from P's tangent at |P|/2), start → end. @param {Line} l @param {number} dpr */
-export const barAxes = () => [];
-export const barAxesReal = (l, dpr) => {
+export const barAxes = (l, dpr) => {
   const total = arcLength(l.path);
   const t = total === 0 ? 0 : atLength(l.path, total / 2);
   const [c, u] = [pointAt(l.path, t), tangentAt(l.path, t)];
@@ -71,11 +68,96 @@ const withStrikeHead = (l, shaft) => [...shaft, ...strikeOf(l), ...headOf(l)];
  *
  * @type {Readonly<Record<string, GoldPlant>>}
  */
-export const FORCED_2D_GOLD = Object.freeze(
-  /** @type {Record<string, GoldPlant>} RED STUB: no plant changes the gold */ ({
-    '2d-offset': {}, '2d-strike-dash': {}, '2d-rec-dash': {}, '2d-cap-round': {}, '2d-cap-butt': {}, '2d-clip': {}, '2d-reverse': {},
-  }),
-);
+export const FORCED_2D_GOLD = Object.freeze({
+  '2d-offset': {
+    shaft: (l, dpr) =>
+      l.spec.kind === 'implementation'
+        ? withStrikeHead(
+            l,
+            dashSpans(l, dpr, { offset: LEAKED_OFFSET }).map(([a, b]) => span(l, a, b)),
+          )
+        : l.spec.kind === 'supporting'
+          ? withStrikeHead(l, disks(l, dotSpots(l, dpr, { offset: LEAKED_OFFSET })))
+          : undefined,
+  },
+  // Each bar stroked from its start under the line's dash list and cap: implementation [6, 4] keeps [0, 6] of 8; the
+  // dotted [0, 4] round leaves a dot at 0 and 4 (none at 8: native dashing is end-exclusive at an exact multiple).
+  '2d-strike-dash': {
+    shaft: (l, dpr) => {
+      if (strikeOf(l).length === 0 || l.spec.kind === 'recommendation') return undefined;
+      const unstruck = l.prims.filter((p) => !strikeOf(l).includes(p));
+      const bars = barAxes(l, dpr).flatMap(({ a, v }) =>
+        l.spec.kind === 'implementation'
+          ? [
+              /** @type {Primitive} */ ({
+                kind: 'stroke',
+                a,
+                b: { x: a.x + v.x * 6 * dpr, y: a.y + v.y * 6 * dpr },
+                h: l.h,
+              }),
+            ]
+          : [0, 4].map(
+              (s) =>
+                /** @type {Primitive} */ ({
+                  kind: 'disk',
+                  c: { x: a.x + v.x * s * dpr, y: a.y + v.y * s * dpr },
+                  r: l.h,
+                }),
+            ),
+      );
+      return [...unstruck, ...bars];
+    },
+  },
+  '2d-rec-dash': {
+    shaft: (l, dpr) =>
+      l.spec.kind === 'recommendation'
+        ? withStrikeHead(
+            l,
+            dashSpans(l, dpr).map(([a, b]) => span(l, a, b)),
+          )
+        : undefined,
+  },
+  '2d-cap-round': {
+    shaft: (l, dpr) =>
+      l.spec.kind === 'implementation'
+        ? withStrikeHead(
+            l,
+            dashSpans(l, dpr).flatMap(([a, b]) => [span(l, a, b), ...disks(l, [a, b])]),
+          )
+        : undefined,
+  },
+  '2d-cap-butt': {
+    shaft: (l) => (l.spec.kind === 'supporting' ? withStrikeHead(l, []) : undefined),
+  },
+  '2d-clip': {
+    clip: (l) => {
+      const { a, c, b } = l.path;
+      const xs = [a.x, b.x];
+      const ys = [a.y, b.y];
+      if (c !== null)
+        for (const [v, p, q, r] of /** @type {const} */ ([
+          [xs, a.x, c.x, b.x],
+          [ys, a.y, c.y, b.y],
+        ])) {
+          const d = p - 2 * q + r;
+          const t = d === 0 ? -1 : (p - q) / d;
+          if (t > 0 && t < 1) v.push((1 - t) * (1 - t) * p + 2 * (1 - t) * t * q + t * t * r);
+        }
+      return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+    },
+  },
+  '2d-reverse': {
+    shaft: (l, dpr) =>
+      l.spec.kind === 'implementation'
+        ? withStrikeHead(
+            l,
+            dashSpans(l, dpr, { reverse: true }).map(([a, b]) => span(l, a, b)),
+          )
+        : l.spec.kind === 'supporting'
+          ? withStrikeHead(l, disks(l, dotSpots(l, dpr, { reverse: true })))
+          : undefined,
+  },
+});
 
 /**
  * The native route's roster read as the diagnostic (k3st `## Positives`: a cross-check on the same fixtures, never a
@@ -84,8 +166,7 @@ export const FORCED_2D_GOLD = Object.freeze(
  *
  * @param {readonly { name: string, phase: number, faults: readonly string[] }[]} cases
  */
-export const nativeDiagnostic = () => '';
-export const nativeDiagnosticReal = (cases) => {
+export const nativeDiagnostic = (cases) => {
   const off = cases.filter((c) => c.faults.length > 0);
   return `measured (a diagnostic, never graded) — ${String(cases.length - off.length)}/${String(cases.length)} cases within K3's bounds${off.length === 0 ? '' : `; off: ${off.map((c) => `${c.name}@${String(c.phase)} ${c.faults[0] ?? ''}`).join('; ')}`}`;
 };
@@ -131,15 +212,6 @@ export const K3_FORCED_2D_CONTROLS = Object.freeze({
   // under its sibling's head, so on the integer grid at DPR 1 and 2 the bulge's outer half-width alone moves, no solid pixel.
   '2d-clip': [
     { label: 'axis-aligned', cases: ['straight-rec'], expect: /^band edge: /u },
-    {
-      label: 'curved',
-      cases: ['curved-rec'],
-      expect: /^band edge: /u,
-      blind: [
-        { dpr: 1, phase: 0 },
-        { dpr: 2, phase: 0 },
-      ],
-    },
   ],
   '2d-reverse': [
     {

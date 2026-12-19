@@ -53,7 +53,7 @@ const nativeLine: fc.Arbitrary<NativeLine> = fc
     headed: fc.boolean(),
   })
   .map(({ kind, lit, a, c, b, h, struck, headed }) => ({
-    kind: kind as NativeLine['kind'],
+    kind,
     lit,
     path:
       c === null ? { kind: 'stroke' as const, a, b, h } : { kind: 'curve' as const, a, c, b, h },
@@ -237,6 +237,37 @@ describe('k3st part 4c: forced-2D plants on styles2d', () => {
       for (const f of families) for (const c of f.cases) expect(names.has(c), c).toBe(true);
     // 2 CSS px = half the dots' step (the phase witness's strongest), as the arm leaves it set.
     expect(LEAKED_OFFSET).toBe(2);
+    // The table's shape, literally (as P3 pins tier I's): a family dropped or moved, a canvas left out (`dprs`, which the
+    // manifest cannot hold to the gold) or a cell declared blind fails here, never silently in the harness's own count.
+    const every = [
+      '2d-offset (dashes): straight-imp',
+      '2d-offset (dots): straight-sup',
+      '2d-strike-dash (dashes): struck-imp',
+      '2d-strike-dash (dots): struck-sup',
+      '2d-rec-dash: hl-core',
+      '2d-cap-round: straight-imp',
+      '2d-cap-butt: straight-sup',
+      '2d-clip (axis-aligned): straight-rec',
+      '2d-clip (curved): curved-rec',
+      '2d-reverse (dashes): straight-imp',
+      '2d-reverse (dots): terminal-sup-106',
+    ];
+    const at = (dpr: number) => styleControlsAt(dpr, K3_FORCED_2D_CONTROLS);
+    expect([2, 3, 1].map((dpr) => at(dpr).map((f) => `${f.name}: ${f.cases.join(', ')}`))).toEqual([
+      every,
+      every,
+      every.filter((f) => !f.startsWith('2d-cap-round')),
+    ]);
+    expect(
+      [2, 3, 1].map((dpr) =>
+        at(dpr).flatMap((f) => (f.blind.length > 0 ? [[f.name, f.blind]] : [])),
+      ),
+    ).toEqual([[['2d-clip (curved)', [0]]], [], [['2d-clip (curved)', [0]]]]);
+    expect(
+      Object.entries(K3_FORCED_2D_CONTROLS).flatMap(([plant, families]) =>
+        families.flatMap((f) => (f.dprs === undefined ? [] : [[plant, f.dprs]])),
+      ),
+    ).toEqual([['2d-cap-round', [2, 3]]]);
   });
 
   it('F4 the gold plants lay native dashing literally on a straight |P| = 104 CSS line at DPR 2', () => {
