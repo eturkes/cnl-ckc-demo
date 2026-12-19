@@ -269,7 +269,9 @@ graded by `tests/mutant-anchors.test.ts`, a survivor ruled specified behaviour a
   names every red step and keeps the branch, so the fix is amended and the command run again.
   A rerun of the commit the kept branch already holds deletes the branch before its push: a push
   that leaves a branch where it stands starts no run. Green needs a watch that ran to its end, a `completed` run record and every job green; anything
-  else keeps the branch (`tests/ci-gate.test.ts`). It refuses a dirty tree, because the run grades
+  else keeps the branch (`tests/ci-gate.test.ts`). A watch that exits nonzero is watched again, four
+  watches in all, the waits doubling from 2 s: `gh run watch` exits 1 on a reset connection as on a red
+  run, and a completed run's watch returns at once. It refuses a dirty tree, because the run grades
   the pushed commit alone.
 
 **Never run MAIN's decisive `pnpm gate` while teammates run suites.** Three trees testing at

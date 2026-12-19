@@ -856,6 +856,10 @@ variant alike.
   `STRYKER_TEST_TIMEOUT` (ms, a positive whole number, else refused by name) raises the per-case default in
   `tools/mutation/vitest.config.mjs` inside a mutation run alone. Accept: `tests/stryker-config.test.ts` SK5, seen red
   (`wip/k3st-red` `3180ccb`).
+- [ ] cgw gate defect: `pnpm ci:gate`'s one `gh run watch` exited 1 on a reset connection while its run went on
+  green (k3st6a: run 50466479975 completed success, 20/20 jobs; ledger red classified flake), so the gate read red. Fix: a
+  watch that exits nonzero is watched again, four in all, waits doubling from 2 s (`CI_GATE_RETRY_MS`). Accept:
+  `tests/ci-gate.test.ts` "a watch cut short by the network …", seen red (`wip/cgw-red` `fefafff`).
 - [ ] k3st `kernel` K3's styled gold (g4d step 5, contract `.agent/contracts/k3st.md`, every consultant-32 + scientist-21 row
   ruled there): Y1–Y4 into `g4.md` `### Line styles`; the pure gold suite red first; the gold (float64, per-run fold
   membership, U3 slots); whole-scene views unmasked + the isolated roster's per-piece witnesses; positives `glref`/`glsheet`

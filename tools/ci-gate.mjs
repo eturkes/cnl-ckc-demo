@@ -13,6 +13,11 @@ const WORKFLOW = 'Gate fan-out';
 // How long GitHub may take to list the push's run; `CI_GATE_FIND_MS` shortens it for the suite.
 const FIND_MS = Number(process.env.CI_GATE_FIND_MS ?? 120_000);
 const POLL_MS = Number(process.env.CI_GATE_POLL_MS ?? 3000);
+// `gh run watch` exits 1 when a request fails mid-watch (a reset connection) as when the run fails, so a
+// nonzero watch is watched again, four in all, waits doubling from 2 s: a completed run's watch returns at
+// once with the run's verdict. `CI_GATE_RETRY_MS` shortens the wait for the suite.
+const WATCHES = 4;
+const RETRY_MS = Number(process.env.CI_GATE_RETRY_MS ?? 2000);
 
 /** @param {string} command @param {string[]} args @returns {string} */
 const run = (command, ...args) =>
@@ -95,11 +100,19 @@ if (id === undefined) {
   process.exit(1);
 }
 
-const watch = spawnSync(
-  'gh',
-  ['run', 'watch', String(id), '--exit-status', '--compact', '--interval', '15'],
-  { cwd: ROOT, stdio: 'inherit' },
-);
+const watchOnce = () =>
+  spawnSync('gh', ['run', 'watch', String(id), '--exit-status', '--compact', '--interval', '15'], {
+    cwd: ROOT,
+    stdio: 'inherit',
+  });
+let watch = watchOnce();
+for (let k = 1; k < WATCHES && watch.error === undefined && (watch.status ?? 0) !== 0; k++) {
+  process.stderr.write(
+    `ci:gate: watch ${String(k)} of run ${String(id)} exited ${String(watch.status)}; watching again\n`,
+  );
+  await new Promise((resolve) => setTimeout(resolve, RETRY_MS * 2 ** (k - 1)));
+  watch = watchOnce();
+}
 // A watch that never ran or was killed proves nothing about the run, whatever `view` says next.
 if (watch.error !== undefined || watch.status === null) {
   const why = watch.error?.message ?? `killed by ${String(watch.signal)}`;

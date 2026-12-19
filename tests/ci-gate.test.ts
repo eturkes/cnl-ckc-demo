@@ -20,6 +20,8 @@ interface Scenario {
   /** `run list` answers call by call, before and after the push alike; the last one repeats. */
   lists?: string[];
   watch?: number | 'killed';
+  /** `run watch` exit codes call by call; the last one repeats. */
+  watches?: number[];
   pushFails?: boolean;
   /** The commit `ls-remote` reports `ci/probe` at before the run; absent = no such branch. */
   remote?: string;
@@ -61,7 +63,14 @@ else if (args[1] === 'list') {
 }
 else if (args[1] === 'watch') {
   if (scenario.watch === 'killed') process.kill(process.pid, 'SIGTERM');
-  else process.exit(scenario.watch ?? 0);
+  if (scenario.watches) {
+    const fs = require('node:fs');
+    const count = process.env.FAKE_LOG + '.watches';
+    const n = fs.existsSync(count) ? Number(fs.readFileSync(count, 'utf8')) : 0;
+    fs.writeFileSync(count, String(n + 1));
+    process.exit(scenario.watches[Math.min(n, scenario.watches.length - 1)]);
+  }
+  process.exit(scenario.watch ?? 0);
 } else if (args[1] === 'view') out(scenario.viewRaw ?? JSON.stringify(scenario.view));
 `;
 for (const name of ['git', 'gh']) {
@@ -100,6 +109,7 @@ const gate = (
       FAKE_SCENARIO: JSON.stringify(scenario),
       FAKE_LOG: log,
       CI_GATE_FIND_MS: '1',
+      CI_GATE_RETRY_MS: '1',
       GATE_LEDGER: ledger,
       ...env,
     },
@@ -185,6 +195,19 @@ describe('ci:gate', () => {
     const run = gate({ listed: '12345', watch: 1, view: green });
     expect(run.status).toBe(1);
     expect(deleted(run.calls)).toBe(false);
+  });
+
+  it('a watch cut short by the network is watched again, and only a watch that ran to its end decides', () => {
+    // gh's watch exits 1 on a reset connection while the run goes on: the rerun of the watch sees it end.
+    const run = gate({ listed: '12345', watches: [1, 1, 0], view: green });
+    expect(run.out).toContain('ci:gate ok — run 12345: 2 jobs green at aaaaaaa; ci/probe deleted');
+    expect(run.calls.filter((call) => call.startsWith('gh run watch 12345 '))).toHaveLength(3);
+    expect(run.rows.filter((row) => row.step === 'ci:gate')).toEqual([]);
+    // A watch that never exits 0 still fails closed, after four.
+    const red = gate({ listed: '12345', watches: [1], view: green });
+    expect(red.status).toBe(1);
+    expect(red.calls.filter((call) => call.startsWith('gh run watch 12345 '))).toHaveLength(4);
+    expect(deleted(red.calls)).toBe(false);
   });
 
   it('a run that has not completed fails closed', () => {
