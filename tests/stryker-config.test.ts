@@ -16,6 +16,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 interface TestConfig {
   testNamePattern?: unknown;
   setupFiles?: string[];
+  testTimeout?: unknown;
 }
 
 const load = async (testName: string | undefined): Promise<TestConfig> => {
@@ -94,6 +95,17 @@ describe('pnpm stryker narrowing', () => {
     const lone = { type: 'suite' as const, name: 'lone', mode: 'run' };
     narrow('nothing matches', lone);
     expect(lone).toEqual({ type: 'suite', name: 'lone', mode: 'run' });
+  });
+
+  it('SK5 STRYKER_TEST_TIMEOUT sets the per-case default of a mutation run, a positive whole number of ms alone', async () => {
+    expect((await load(undefined)).testTimeout).toBeUndefined();
+    vi.stubEnv('STRYKER_TEST_TIMEOUT', '30000');
+    expect((await load(undefined)).testTimeout).toBe(30_000);
+    expect((await load('F12 ')).testTimeout).toBe(30_000);
+    for (const bad of ['0', '-1', '2.5', '30s', '']) {
+      vi.stubEnv('STRYKER_TEST_TIMEOUT', bad);
+      await expect(load(undefined), bad).rejects.toThrow(/STRYKER_TEST_TIMEOUT/u);
+    }
   });
 
   it('SK4 a narrowed run never enters a suite whose cases it leaves out', () => {

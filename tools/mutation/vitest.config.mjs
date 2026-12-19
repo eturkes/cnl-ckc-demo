@@ -4,6 +4,16 @@ import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vitest/config';
 
+// `STRYKER_TEST_TIMEOUT` (ms) raises vitest's per-case default inside a mutation run alone: instrumentation slows a hot
+// loop several-fold (the styled gold's S1: 0.85 s plain, past 5 s instrumented), and a dry run with one timed-out case
+// runs no mutant. Each mutant's own limit stays Stryker's, sized from the dry run.
+const rawTimeout = process.env['STRYKER_TEST_TIMEOUT'];
+const testTimeout = rawTimeout === undefined ? undefined : Number(rawTimeout);
+if (testTimeout !== undefined && !(Number.isInteger(testTimeout) && testTimeout > 0))
+  throw new Error(
+    `STRYKER_TEST_TIMEOUT must be a positive whole number of ms, not ${JSON.stringify(rawTimeout)}`,
+  );
+
 export default defineConfig({
   root: fileURLToPath(new URL('../..', import.meta.url)),
   // The sandbox reaches the toolchain through a `node_modules` symlink, so the default cache
@@ -24,5 +34,6 @@ export default defineConfig({
     ...(process.env['STRYKER_TESTNAME'] === undefined
       ? {}
       : { setupFiles: [fileURLToPath(new URL('narrow-setup.mjs', import.meta.url))] }),
+    ...(testTimeout === undefined ? {} : { testTimeout }),
   },
 });
