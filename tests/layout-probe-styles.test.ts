@@ -33,6 +33,7 @@ import {
   type Bar,
   type Bundle,
   type Candidate,
+  type Disk,
   type LineIn,
   type Path,
   type PathInk,
@@ -52,7 +53,7 @@ import {
 import { dashInk, ringDisk } from '../tools/layout-probe/pieces.ts';
 import type { Call, State } from '../tools/layout-probe/observe.ts';
 import { grade, type Line } from '../tools/layout-probe/oracle.ts';
-import { gradePixels } from '../tools/layout-probe/pixels.ts';
+import { goldOf, gradePixels } from '../tools/layout-probe/pixels.ts';
 import { fanOffsets } from '../src/network/strokes.ts';
 import { holds } from './support/property.ts';
 
@@ -2329,5 +2330,504 @@ describe('k3st part (6) the pixel witnesses (pixels.ts)', () => {
     // The first line's core row (device y 7) passes 2.5 px above the label; the second's (y 20) crosses it.
     expect(at.some(([x = 0, y = 0]) => y === 7 && x >= 41 && x <= 59)).toBe(true);
     expect(at.some(([x = 0, y = 0]) => y === 20 && x >= 26 && x <= 37)).toBe(true);
+  });
+});
+
+describe("k3st part (6e) consultant-34's specified rows: the classification, the faults, the oracle and the pixel edges", () => {
+  const q = (x: number, y: number): Point => ({ x, y });
+  const st = (over: Partial<State> = {}): State => ({
+    ...base,
+    transform: [1, 0, 0, 1, 0, 0],
+    ...over,
+  });
+  const sp = (a: Point, b: Point): Sub => ({
+    p: { a, b, c: null },
+    length: NaN,
+    state: st(),
+    width: 1.5,
+    order: 0,
+  });
+  const cand = (a: Point, b: Point, rim: number, o: number, source = 'a', target = 'b') =>
+    candidateOf(source, target, a, b, rim, o) as Candidate;
+  const hline = (y: number, x1: number, x2: number, src: string) =>
+    cand(q(x1, y), q(x2, y), 0, 0, src, src + 't');
+  const disk = (c: Point): Disk => ({ c, r: 0.75, colour: EDGE, order: 0 });
+  const placed = (subs: Sub[], cands: Candidate[], disks: Disk[] = [], polys: Poly[] = []) => {
+    const r = classify({ subs, polys, disks }, cands);
+    return {
+      bundles: [...r.bundles.values()].map((b) => [b.cand.source, b.ink.length, b.bars.length]),
+      stray: r.stray.length,
+      pool: r.pool.length,
+    };
+  };
+  const one = (source: string, ink: number, bars: number) => ({
+    bundles: [[source, ink, bars]],
+    stray: 0,
+    pool: 0,
+  });
+
+  it("B15 onPath + subOn: a point a hair inside either end of a straight P keeps its parameter; a curve overreaching a retrace's apex is off P; a fragment ending where the retrace's ends meet, P's straight span drawn as a curve with its control on P and P's exact sub-curve from a hair past its start are on it", () => {
+    const long = { a: q(0, 0), c: null, b: q(2000, 0) };
+    expect(onPath(long, q(0.0000015, 0))).toBeCloseTo(7.5e-10, 12);
+    expect(onPath(long, q(1999.9999985, 0))).toBeCloseTo(1 - 7.5e-10, 12);
+    const retrace = { a: q(20, 30), c: q(20, 50), b: q(20, 30) };
+    // P's apex: y(1/2) = 40. This curve peaks where 27.8 (1 - t) = 35.8 t: y = 40.0758…, past it.
+    expect(subOn(retrace, { a: q(20, 34), c: q(20, 47.9), b: q(20, 30) })).toBeNull();
+    expect(subOn(retrace, { a: q(20, 32), c: null, b: q(20, 30) })).not.toBeNull();
+    expect(
+      subOn(
+        { a: q(20, 30), c: null, b: q(100, 30) },
+        { a: q(20, 30), c: q(60, 30), b: q(100, 30) },
+      ),
+    ).toEqual({ t0: 0, t1: 1 });
+    const bent = { a: q(20, 30), c: q(70, 20), b: q(120, 30) };
+    const [t0, t1] = [5e-9, 0.5];
+    // The sub-curve's control is P's blossom at (t0, t1) (de Casteljau).
+    const mix = (k: 'x' | 'y') =>
+      (1 - t0) * (1 - t1) * bent.a[k] +
+      ((1 - t0) * t1 + t0 * (1 - t1)) * bent.c[k] +
+      t0 * t1 * bent.b[k];
+    const on = subOn(bent, {
+      a: pointAt(bent, t0),
+      b: pointAt(bent, t1),
+      c: q(mix('x'), mix('y')),
+    });
+    expect(on?.t1).toBeCloseTo(0.5, 9);
+  });
+
+  it("B16 classify ownership: a dash keeps its line beside a far collinear key; a run fitting a shorter collinear line whole goes there; a 6 or 10 px strike stroke, or one centred 5 px off the middle, is a bar; one end on another line's gold bar is no match; a disk, a run or bar ends within 0.01 of the gold keep their owner", () => {
+    const coll: [number, number, number, number][] = [
+      [30, 50, 36, 20],
+      [30.001, 100020, 36.001, 20],
+      [30.001, 100020, 35.999, 100020],
+    ];
+    for (const [x, y, z, g] of coll)
+      expect(
+        placed([sp(q(30, g), q(36, g))], [hline(g, 20, 100, 'a'), hline(y, x, z, 'other')]),
+      ).toEqual(one('a', 1, 0));
+    // A dot at s = 4 on p, s = 2 on the line from x = 22.
+    const p = hline(20, 20, 100, 'p');
+    expect(placed([], [hline(20, 22, 100, 'first'), p], [disk(q(24, 20))])).toEqual(one('p', 1, 0));
+    // [10, 79.995] on p fits no pattern; on the line from x = 30 it is the whole span within 0.01.
+    expect(placed([sp(q(30, 20), q(99.995, 20))], [p, hline(20, 30, 100, 'short')])).toEqual(
+      one('short', 1, 0),
+    );
+    const pair = (end = 8) => [hline(20, -2, 8, 'other'), hline(20, 0, end, 'intended')];
+    expect(placed([], pair(), [disk(q(0.01, 20))])).toEqual(one('intended', 1, 0));
+    expect(placed([sp(q(0.01, 20), q(6, 20))], pair())).toEqual(one('intended', 1, 0));
+    expect(placed([sp(q(0, 20), q(0.01, 20))], pair(0.02))).toEqual(one('intended', 1, 0));
+    expect(placed([sp(q(0.01, 20), q(7.995, 20))], pair())).toEqual(one('intended', 1, 0));
+    const two = () => [hline(10, 0, 100, 'nearest'), hline(11, 0, 100, 'oneEnd')];
+    const r12 = Math.sqrt(12);
+    // The last two: centre (50, 10), 9.78 px long; one end on oneEnd's +60° gold bar end (52, 11 + √12), the other 2 px off.
+    const strokes: [Point, Point][] = [
+      [q(50, 7), q(50, 13)],
+      [q(50, 5), q(50, 15)],
+      [q(50, 1), q(50, 9)],
+      [q(48, 9 - r12), q(52, 11 + r12)],
+      [q(52, 11 + r12), q(48, 9 - r12)],
+    ];
+    for (const [a, b] of strokes) expect(placed([sp(a, b)], two())).toEqual(one('nearest', 0, 1));
+    // A contact line (|P| = 0) whose gold bars end on y = 0, a stray candidate centred on each piece; one bar end 0.01 off.
+    const centre = 4 * Math.sin(Math.PI / 3);
+    const owner = (y: number) => cand(q(0, y), q(5, y), 5, 0, 'expected');
+    const near = (x: number, y: number) => cand(q(x, y), q(x, y + 5), 5, 0, 'near');
+    const [ga, gb] = goldBars(owner(centre), 1.5);
+    if (!ga || !gb) throw new Error('no gold bars');
+    const nudged: [Point, Point][] = [
+      [{ ...ga.a, y: ga.a.y + 0.01 }, ga.b],
+      [gb.a, { ...gb.b, y: gb.b.y + 0.01 }],
+    ];
+    for (const [a, b] of nudged)
+      for (const [u, v] of [
+        [a, b],
+        [b, a],
+      ] as const)
+        expect(
+          placed([sp(u, v)], [near((u.x + v.x) / 2, (u.y + v.y) / 2), owner(centre)]).bundles,
+        ).toEqual([['expected', 0, 1]]);
+    const co = 0.75 * Math.cos(Math.PI / 3);
+    const [fa] = goldBars(owner(centre - co), 1.5);
+    if (!fa) throw new Error('no gold bars');
+    const corners = fa.corners.map((c: Point, i: number) =>
+      i === 0 ? { ...c, y: c.y + 0.01 } : c,
+    );
+    const mid = (k: 'x' | 'y') => corners.reduce((v: number, c: Point) => v + c[k], 0) / 4;
+    expect(
+      placed(
+        [],
+        [near(mid('x'), mid('y')), owner(centre - co)],
+        [],
+        [{ v: corners, colour: EDGE, order: 0 }],
+      ).bundles,
+    ).toEqual([['expected', 0, 1]]);
+  });
+
+  it('S6 dashInk: [0, 4, 0, 0] on a 3 px subpath paints one zero-length dash at s = 0 and none at the period end', () => {
+    expect(dashInk(3, [0, 4, 0, 0], 0, 'round')).toEqual([{ from: 0, to: 0, cap: 'round' }]);
+  });
+
+  it('Z12 patternFault at RUN_TOL and caps: a run 1 px late fails; a round run never serves a recommendation; a round zero-length shared dash is a dot; a run, a shared run or a dot 0.01 off the gold passes', () => {
+    const screen = { left: 0, top: 0, right: 100, bottom: 100 };
+    const ink = (s0: number, s1: number, cap: PathInk['cap'] = 'butt'): PathInk => ({
+      s0,
+      s1,
+      cap,
+      r: 0.75,
+      width: 1.5,
+      colour: EDGE,
+      order: 0,
+    });
+    const pf = (kind: string, length: number, local: PathInk[], shared: PathInk[][] = []) => {
+      const r = patternFault(
+        { cand: hline(20, 0, length, 'a'), ink: local, bars: [], heads: [], order: 0 },
+        kind,
+        1.5,
+        screen,
+        shared,
+      );
+      return [Boolean(r.why), r.needs];
+    };
+    expect(pf('implementation', 6, [ink(1, 6)])).toEqual([true, []]);
+    expect(pf('recommendation', 6, [], [[ink(0, 6, 'round')]])).toEqual([true, []]);
+    expect(pf('supporting', 3, [], [[ink(0, 0, 'round')]])).toEqual([false, [[0]]]);
+    expect(pf('implementation', 0.02, [ink(0.01, 0.02)])).toEqual([false, []]);
+    expect(pf('implementation', 0.02, [ink(0, 0.01)])).toEqual([false, []]);
+    expect(pf('implementation', 0.02, [], [[ink(0.01, 0.02)]])).toEqual([false, [[0]]]);
+    expect(pf('implementation', 0.02, [], [[ink(0, 0.01)]])).toEqual([false, [[0]]]);
+    expect(pf('recommendation', 0.02, [ink(0.01, 0.02)])).toEqual([false, []]);
+    expect(pf('supporting', 3, [ink(0.01, 0.01, 'disk')])).toEqual([false, []]);
+  });
+
+  it('Z13 strikeFault: a stroked bar with one end 0.01 off its gold end, either bar and either way round, and a filled bar with one corner 0.01 off, read clean', () => {
+    const centre = 4 * Math.sin(Math.PI / 3);
+    const co = 0.75 * Math.cos(Math.PI / 3);
+    const stroked = (a: Point, b: Point): Bar => ({
+      a,
+      b,
+      ink: [{ from: 0, to: 8, cap: 'butt' }],
+      corners: null,
+      width: 1.5,
+      colour: EDGE,
+      order: 0,
+    });
+    const filled = (corners: Point[]): Bar => ({
+      a: corners[0] ?? q(0, 0),
+      b: corners[0] ?? q(0, 0),
+      ink: null,
+      corners,
+      width: NaN,
+      colour: EDGE,
+      order: 0,
+    });
+    const c0 = cand(q(0, centre), q(5, centre), 5, 0);
+    const c1 = cand(q(0, centre - co), q(5, centre - co), 5, 0);
+    const [f, g] = goldBars(c0, 1.5);
+    const [u, v] = goldBars(c1, 1.5);
+    if (!f || !g || !u || !v) throw new Error('no gold bars');
+    // Each perturbed end or corner is the one on y = 0.
+    expect([f.a.y, g.b.y, u.corners[0]?.y ?? NaN].map((y) => Math.abs(y) < 1e-12)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    const fault = (b: Candidate, bars: Bar[]) =>
+      strikeFault({ cand: b, ink: [], bars, heads: [], order: 0 }, true, 1.5);
+    expect(fault(c0, [stroked(f.b, { ...f.a, y: f.a.y + 0.01 }), stroked(g.a, g.b)])).toBeNull();
+    expect(fault(c0, [stroked(f.a, f.b), stroked({ ...g.b, y: g.b.y + 0.01 }, g.a)])).toBeNull();
+    const nudged = u.corners.map((c: Point, i: number) => (i === 0 ? { ...c, y: c.y + 0.01 } : c));
+    expect(fault(c1, [filled(nudged), filled(v.corners)])).toBeNull();
+  });
+
+  it("Z14 Y4: the old +5 slot's head alone, under a hidden same-direction supporting line, is ink on the unfiltered fan, and it is explained", () => {
+    const [A, Z] = [q(20, 30), q(120, 30)];
+    const visible: LineIn = { id: 'visible', kind: 'recommendation', source: 'a', target: 'b' };
+    const oldHead: Poly = { v: [...cand(A, Z, 6, 5).head], colour: EDGE, order: 0 };
+    const errs: string[] = [];
+    const out = gradeStyles({
+      classified: {
+        bundles: new Map(),
+        stray: [{ what: 'head', at: oldHead.v[0] ?? A, order: 0, piece: oldHead }],
+        pool: [],
+      },
+      lines: [visible],
+      hidden: [{ ...visible, id: 'hidden', kind: 'supporting' }],
+      lit: new Set(),
+      screen: { left: 0, top: 0, right: 100, bottom: 100 },
+      points: new Map([
+        ['a', A],
+        ['b', Z],
+      ]),
+      rimOf: () => 6,
+      colours: { '--graph-edge': EDGE, '--graph-highlight': HL },
+      texts: [],
+      firstDot: Infinity,
+      req: (ok, rule) => {
+        if (!ok) errs.push(rule);
+      },
+    });
+    expect(errs).toEqual(['Y4']);
+    expect([...out.explained]).toEqual([oldHead]);
+  });
+
+  describe('the oracle (grade)', () => {
+    const node = (id: string, p: Point) => ({ id, ...p, W: 10, H: 10, label: [], reveal: 2 });
+    const call = (name: string, args: number[] = [], over: Partial<State> = {}): Call => ({
+      name,
+      args,
+      state: st(over),
+    });
+    const xy = (p: Point) => [p.x, p.y];
+    const dots = (ns: Point[], from = 0, to = 2 * Math.PI) =>
+      ns.flatMap((v) => [
+        call('beginPath'),
+        call('arc', [v.x, v.y, 5, from, to]),
+        call('fill', [], { fill: DOT }),
+      ]);
+    const headCalls = (h: Point[], close: 'curve' | '' = '') => {
+      const [t, b1, b2] = h;
+      if (!t || !b1 || !b2) throw new Error('a head has three points');
+      return [
+        call('beginPath'),
+        call('moveTo', xy(t)),
+        call('lineTo', xy(b1)),
+        call('lineTo', xy(b2)),
+        ...(close
+          ? [
+              call('quadraticCurveTo', [(b2.x + t.x) / 2, (b2.y + t.y) / 2, t.x, t.y]),
+              call('closePath'),
+            ]
+          : []),
+        call('fill'),
+      ];
+    };
+    const shaft = (p: Path, width = 1.5) => [
+      call('beginPath'),
+      call('moveTo', xy(p.a)),
+      p.c ? call('quadraticCurveTo', [...xy(p.c), ...xy(p.b)]) : call('lineTo', xy(p.b)),
+      call('stroke', [], { width }),
+    ];
+    const A = node('a', q(20, 30));
+    const B = node('b', q(90, 30));
+    const visible: SceneLine = {
+      id: 'visible',
+      kind: 'recommendation',
+      source: 'a',
+      target: 'b',
+      superseded: false,
+    };
+    const line = (o: number, from = A, to = B) => {
+      const c = cand(from, to, 6, o);
+      return [...shaft(c.p), ...headCalls(c.head)];
+    };
+    const errors = (
+      ns: ReturnType<typeof node>[],
+      lines: SceneLine[],
+      ops: Call[],
+      styles?: { lit: string[] | null; hidden: SceneLine[] },
+    ) =>
+      Object.keys(
+        grade({
+          calls: [call('setTransform'), call('fillRect', [0, 0, 100, 100]), ...ops],
+          nodes: ns,
+          lines,
+          subject: null,
+          blocks: [],
+          camera: { zoom: 1, pan: { x: 0, y: 0 }, minZoom: 0.1, maxZoom: 1 },
+          width: 100,
+          height: 100,
+          dpr: 1,
+          font: 'f',
+          colours: {
+            '--graph-edge': EDGE,
+            '--graph-highlight': HL,
+            ...Object.fromEntries(ns.map((v) => [v.id, DOT])),
+          },
+          ink: {},
+          at: 'case',
+          ...(styles ? { styles } : {}),
+        }).errors,
+      ).sort();
+
+    it('G10 a concept dot as one arc from -π to π, a whole arc with a zero-area closed triple in its fill, and a head closed back to its tip along a collinear curve read clean', () => {
+      expect(errors([A], [], dots([A], -Math.PI, Math.PI))).toEqual([]);
+      const triple = [
+        call('moveTo', [19, 30]),
+        call('lineTo', [20, 30]),
+        call('lineTo', [21, 30]),
+        call('closePath'),
+      ];
+      expect(
+        errors(
+          [A],
+          [],
+          [
+            call('beginPath'),
+            call('arc', [20, 30, 5, 0, 2 * Math.PI]),
+            ...triple,
+            call('fill', [], { fill: DOT }),
+          ],
+        ),
+      ).toEqual([]);
+      const c = cand(A, B, 6, 0);
+      expect(
+        errors([A, B], [visible], [...shaft(c.p), ...headCalls(c.head, 'curve'), ...dots([A, B])]),
+      ).toEqual([]);
+    });
+
+    it("G11 rule ids: a dot of radius 4 and a 2.5 px shaft without a style state are R3; the old slot's extra head under a hidden kind is Y4 alone; a strike bar 3 px wide is R3 beside Y2 + Y3; a surplus slot, a direction miscount and a wholly off-canvas line read R6, R6 and nothing", () => {
+      expect(
+        errors(
+          [A],
+          [],
+          [
+            call('beginPath'),
+            call('arc', [20, 30, 4, 0, 2 * Math.PI]),
+            call('fill', [], { fill: DOT }),
+          ],
+        ),
+      ).toEqual(['R3']);
+      const c = cand(A, B, 6, 0);
+      expect(
+        errors([A, B], [visible], [...shaft(c.p, 2.5), ...headCalls(c.head), ...dots([A, B])]),
+      ).toEqual(['R3']);
+      const hidden = { ...visible, id: 'hidden', kind: 'supporting' as const };
+      expect(
+        errors(
+          [A, B],
+          [visible],
+          [...line(0), ...headCalls(cand(A, B, 6, 5).head), ...dots([A, B])],
+          { lit: null, hidden: [hidden] },
+        ),
+      ).toEqual(['Y4']);
+      const bars = goldBars(c, 1.5).flatMap((bar: { a: Point; b: Point }, i: number) =>
+        shaft({ a: bar.a, b: bar.b, c: null }, i === 0 ? 3 : 1.5),
+      );
+      expect(
+        errors([A, B], [{ ...visible, superseded: true }], [...line(0), ...bars, ...dots([A, B])], {
+          lit: null,
+          hidden: [],
+        }),
+      ).toEqual(['R3', 'Y2', 'Y3']);
+      const rev = (id: string): SceneLine => ({ ...visible, id, source: 'b', target: 'a' });
+      expect(
+        errors(
+          [A, B],
+          [visible, rev('r1')],
+          [...line(5), ...line(-5), ...line(5, B, A), ...dots([A, B])],
+        ),
+      ).toEqual(['R6']);
+      expect(
+        errors(
+          [A, B],
+          [visible, rev('r1'), rev('r2')],
+          [...line(10), ...line(-10, B, A), ...line(10, B, A), ...dots([A, B])],
+        ),
+      ).toEqual(['R6']);
+      // Declared two forward and one reverse; drawn three forward, each in a legal slot.
+      expect(
+        errors(
+          [A, B],
+          [visible, { ...visible, id: 'f2' }, rev('r1')],
+          [...line(-10), ...line(0), ...line(10), ...dots([A, B])],
+        ),
+      ).toEqual(['R6']);
+      expect(errors([node('a', q(150, 20)), node('b', q(200, 20))], [visible], [])).toEqual([]);
+    });
+  });
+
+  describe('the pixel witnesses (gradePixels, goldOf)', () => {
+    const visible: LineIn = { id: 'visible', kind: 'recommendation', source: 'a', target: 'b' };
+    const pix = (
+      o: {
+        a?: Point;
+        b?: Point;
+        d?: number;
+        labels?: Rect[];
+        kind?: string;
+        lit?: boolean;
+        h?: number;
+        paint?: (x: number, y: number) => number[];
+      },
+      keep: (x: number, y: number) => boolean,
+    ) => {
+      const [w, h] = [80, o.h ?? 40];
+      const rgba = new Uint8ClampedArray(4 * w * h);
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++)
+          rgba.set([...(o.paint?.(x, y) ?? [0, 0, 0]), 255], 4 * (y * w + x));
+      const c = cand(o.a ?? q(12, 10.5), o.b ?? q(60, 10.5), 0, 0);
+      const fails: [string, number[], string][] = [];
+      gradePixels(
+        {
+          image: { width: w, height: h, rgba },
+          dpr: o.d ?? 1,
+          matched: new Map([
+            [
+              { cand: c, ink: [], bars: [], heads: [], order: 0 },
+              { ...visible, kind: o.kind ?? 'recommendation' },
+            ],
+          ]),
+          lit: new Set(o.lit ? ['visible'] : []),
+          rgb: { edge: [100, 0, 0], highlight: [0, 0, 100], ground: [0, 0, 0] },
+          dots: [],
+          labels: o.labels ?? [],
+        },
+        (ok, rule, detail) => {
+          const m = /pixel \((-?\d+), (-?\d+)\)/u.exec(detail ?? '');
+          const [x, y] = [Number(m?.[1]), Number(m?.[2])];
+          if (!ok && m && keep(x, y))
+            fails.push([rule, [x, y], (detail ?? '').split(' (').at(-1) ?? '']);
+        },
+        () => undefined,
+      );
+      return fails;
+    };
+    const at = (x: number, y: number) => (u: number, v: number) => u === x && v === y;
+
+    it("X10 a label edge exactly 1.5 px right of or below a witness keeps it out; witnesses past the top or the bottom row read nothing; full gold read 0.7 passes, lit read in the edge colour is Y3 at the core; a gap pixel 1.2 px clear of its dot fails above 0.25 and passes at it, one nearer is not read; a lit line clipped to its middle 4 px fails both width probes; a supporting line with no dot fails its first dot; an unflagged line's gold is its shaft and head alone", () => {
+      expect(pix({ labels: [{ left: 16, right: 20, top: 7, bottom: 13 }] }, at(14, 10))).toEqual(
+        [],
+      );
+      expect(pix({ labels: [{ left: 12, right: 17, top: 12, bottom: 17 }] }, at(14, 10))).toEqual(
+        [],
+      );
+      expect(pix({ a: q(12, -0.25), b: q(22, -0.25), d: 2 }, (_x, y) => y < 0)).toEqual([]);
+      expect(pix({ a: q(12, 20.25), b: q(30, 20.25), d: 2 }, (_x, y) => y >= 40)).toEqual([]);
+      const red = () => [70, 0, 0];
+      expect(pix({ paint: red }, at(14, 10))).toEqual([]);
+      expect(pix({ paint: red, lit: true }, at(14, 10))).toEqual([['Y3', [14, 10], 'core)']]);
+      const gap = (x0: number, k: number) =>
+        pix({ a: q(x0, 0.5), b: q(15, 0.5), kind: 'supporting', paint: () => [k, 0, 0] }, at(0, 0));
+      // Pixel (0, 0)'s centre lies 0.5 + 1.45 - 0.75 = 1.2 px clear of the first dot; from x = -1.35, 1.1 px.
+      expect(gap(-1.45, 25)).toEqual([]);
+      expect(gap(-1.45, 26)).toEqual([['Y1', [0, 0], 'gap)']]);
+      expect(gap(-1.35, 26)).toEqual([]);
+      // Lit at DPR 3: 7.5 device px about x = 30.5, painted on |x - 30| ≤ 2 alone; the width probes sit at ±3.
+      expect(
+        pix(
+          {
+            a: q(30.5 / 3, 1),
+            b: q(30.5 / 3, 12),
+            lit: true,
+            d: 3,
+            paint: (x) => (Math.abs(x - 30) <= 2 ? [0, 0, 100] : [0, 0, 0]),
+          },
+          (_x, y) => y === 10,
+        ),
+      ).toEqual([
+        ['Y3', [27, 10], 'width)'],
+        ['Y3', [33, 10], 'width)'],
+      ]);
+      expect(pix({ a: q(14.5, 10.5), b: q(26.5, 10.5), kind: 'supporting' }, at(14, 10))).toEqual([
+        ['Y1', [14, 10], 'dot)'],
+      ]);
+      const c = cand(q(0, 20), q(30, 20), 0, 0);
+      expect(
+        goldOf({ cand: c, ink: [], bars: [], heads: [], order: 0 }, visible, false, 1).map(
+          (p) => p.kind,
+        ),
+      ).toEqual(['stroke', 'polygon']);
+    });
   });
 });

@@ -387,6 +387,52 @@ describe('k3st part 4b state plants', () => {
     ]);
   });
 
+  it('S11 (part 6e) each state and whole-scene style plant binds exactly the families the contract names: its matched record, its views and its witnesses (k3st parts 4b + 4b2b)', () => {
+    const bind = (t: typeof K3_STATE_CONTROLS) =>
+      Object.fromEntries(
+        Object.entries(t).map(([k, fs]) => [
+          k,
+          fs.map((f) => ({
+            matched: f.matched ?? null,
+            views: f.views ?? [],
+            expect: f.expect.map((e) => e.source),
+          })),
+        ]),
+      );
+    const band = (views: string[], witness: string) => ({
+      matched: null,
+      views,
+      expect: [witness],
+    });
+    const kinds = ['kinds-pan', 'seq-kind-off'];
+    expect(bind(K3_STATE_CONTROLS)).toEqual({
+      'hl-residue': [{ matched: 'strike-clear', views: [], expect: ['^hl clear: '] }],
+      'hl-show': [
+        { matched: 'strike-show', views: [], expect: ['^show: the highlight survived show'] },
+        band(['seq-focus'], '^band (?:edge|background): '),
+      ],
+      'hl-drop-pan': [band(['strike-lit', 'drag-lit-settled'], '^band highlight: ')],
+      'hl-drop-kinds': [band(['seq-kind-off'], '^band highlight: ')],
+      'kind-drawn': [band(kinds, '^band background: ')],
+      'kind-refit': [
+        {
+          matched: null,
+          views: kinds,
+          expect: [
+            '^band (?:edge|background|highlight|dots [a-z-]+): ',
+            '^camera: reported off the predicted camera',
+          ],
+        },
+      ],
+      'kind-fan': [band(kinds, '^band (?:edge|background): ')],
+    });
+    const pose = ['zoom1.6-off', 'seq-pose'];
+    expect(bind(K3_SCENE_STYLE_CONTROLS)).toEqual({
+      'phase-clip': [band(pose, '^band (?:edge|background): ')],
+      'phase-zoom': [band(pose, '^band (?:edge|background): ')],
+    });
+  });
+
   it('S10 (part 4b2b) a whole-scene style plant is inert without its cause: zoom 1, or every line inside the canvas', () => {
     const at = (camera: { zoom: number; pan: { x: number; y: number } }, plant: string | null) =>
       JSON.stringify(

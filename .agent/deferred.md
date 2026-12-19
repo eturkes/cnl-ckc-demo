@@ -351,7 +351,17 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   124/124 on both positives (`.agent/contracts/k3st.md` part 3), so no roster case meets it. Accept: on both sweeps the
   mesh and `runContains` read [clear, ink, ink, clear] and styles2d fills no disk; an exact retrace keeps its whole
   disk; `tests/layout-budget-raster-prims.test.ts` R4's property drawing near-exact retraces (lateral residue 1e-15 to
-  1e-11 of |B|, run ends at the turn included) green. `pri` med.
+  1e-11 of |B|, run ends at the turn included) green; the gold's `arcLength` over the exact retrace (0, 0), (8, 0),
+  (2, 0), whose stop lies off its middle, within 1e-9 of 50/7 (it reads 7.142858426771817; R6's candidates retrace only
+  about their middle). `pri` med.
+- **A piece ending where a retrace's ends meet reads parameter 0** — `tools/layout-probe/bundles.ts` `onPath` tests
+  P(0) before P(1), so on a retrace whose two ends coincide `subOn` returns t1 = 0 for a fragment ending there on the
+  last leg: (20, 32) → (20, 30) on P = (20, 30), (20, 50), (20, 30) reads {t0 .947, t1 0}, and `classify` paints it over
+  [0, s(.947)] instead of [|P| − 2, |P|]. R6's candidates meet it only where a contact chord is exactly zero. Accept: that
+  fragment reads {t0 .947, t1 1}, a case in `tests/layout-probe-styles.test.ts` seen red first. `pri` low.
+- **The oracle drops a polygon from a fill that also holds an arc** — `tools/layout-probe/oracle.ts` reads a fill whose
+  path holds an arc as the arc alone (consultant-34 P6), so a triangle filled in a concept dot's path is never R6's.
+  Accept: `grade` refuses (R6) a dot fill holding a 7 × 6 triangle beside its arc, seen red first. `pri` low.
 
 ## Index — one line per `high` + `med` row
 
@@ -371,7 +381,7 @@ first sentence; `claims:check` refuses a stale index. The `low` rows are prose o
 | `presentedDraws` never proves that the presented reporter carries its draw's main frame | `presentedDraws` refuses a draw whose selected reporter does not hold, inside its `Commit` stage (both ends), the flow-linked commit of the draw's own main frame — planted wrong-commit, reused-sequence and missing-commit traces each seen red — while the g4c suite's synthetic reporters and `trace-200-trimmed.json` gain the stage and flow events real traces hold, every assertion unchanged; a census over the kept traces names each newly refused draw |
 | Property tests draw fast-check doubles that cluster at zero | every property whose generator range holds 0 draws from an even spread (integers scaled, or a shared arbitrary in `tests/support/property.ts`), a gate check refuses a bare `fc.double` over such a range, and each rewritten property is seen red on a planted defect its old draws missed |
 | `fold-cut` has no live witness | a roster case whose run folds within its own span away from other ink, the clipped fold read as a decided band miss on the gold's CPU raster at every canvas (`controlManifest` live, never `VACUOUS`); then glref's `fold-cut` plant (a sweep clipped by both end planes) refused beyond its clean case on the panel and `fold-cut` gone from `K3_UNMEASURED` |
-| A near-exact retrace's turn at a run end: the gold and the mesh both misread it | on both sweeps the mesh and `runContains` read [clear, ink, ink, clear] and styles2d fills no disk; an exact retrace keeps its whole disk; `tests/layout-budget-raster-prims.test.ts` R4's property drawing near-exact retraces (lateral residue 1e-15 to 1e-11 of \|B\|, run ends at the turn included) green |
+| A near-exact retrace's turn at a run end: the gold and the mesh both misread it | on both sweeps the mesh and `runContains` read [clear, ink, ink, clear] and styles2d fills no disk; an exact retrace keeps its whole disk; `tests/layout-budget-raster-prims.test.ts` R4's property drawing near-exact retraces (lateral residue 1e-15 to 1e-11 of \|B\|, run ends at the turn included) green; the gold's `arcLength` over the exact retrace (0, 0), (8, 0), (2, 0), whose stop lies off its middle, within 1e-9 of 50/7 (it reads 7.142858426771817; R6's candidates retrace only about their middle) |
 
 ## Accepted-open
 

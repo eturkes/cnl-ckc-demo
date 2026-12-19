@@ -889,3 +889,201 @@ describe('k3st styled gold (part 6)', () => {
     expect(prim.pieces.every((x) => x.cuts.length === 0)).toBe(true);
   });
 });
+
+describe("k3st part (6e) consultant-35's specified rows: the gold's roots, inverse, tangents, ties, sweeps and readers", () => {
+  const q = (x: number, y: number): Point => ({ x, y });
+  const quad = (a: Point, c: Point, b: Point): Path => ({ a, c, b });
+  const hor = (n: number): Path => ({ a: q(0, 0), c: null, b: q(n, 0) });
+  /** P(t) by its Bernstein form. */
+  const at = (p: Path, t: number) => {
+    const c = p.c ?? q((p.a.x + p.b.x) / 2, (p.a.y + p.b.y) / 2);
+    const [u, m, v] = [(1 - t) * (1 - t), 2 * t * (1 - t), t * t];
+    return q(u * p.a.x + m * c.x + v * p.b.x, u * p.a.y + m * c.y + v * p.b.y);
+  };
+  /** A quadratic's arc length in closed form, off its collinear case: |B| (G(t - u0) - G(-u0)). */
+  const closedArc = (p: Path, t: number) => {
+    const c = p.c ?? p.a;
+    const A = q(c.x - p.a.x, c.y - p.a.y);
+    const B = q(p.a.x - 2 * c.x + p.b.x, p.a.y - 2 * c.y + p.b.y);
+    const bb = B.x * B.x + B.y * B.y;
+    const u0 = -(A.x * B.x + A.y * B.y) / bb;
+    const d = Math.abs(A.x * B.y - A.y * B.x) / bb;
+    const G = (v: number) => v * Math.hypot(v, d) + d * d * Math.asinh(v / d);
+    return Math.sqrt(bb) * (G(t - u0) - G(-u0));
+  };
+
+  it('S28 feet + runContains: a point on P inside its run is ink wherever the cubic nears degenerate — near-affine curves, a vanishing cubic term — and at a double and a triple root of the foot equation', () => {
+    const t = 1 / 256;
+    const centre = (p: Path, s = t) =>
+      runContains(p, { t0: s - 0.002, t1: s + 0.002 }, 0.75, at(p, s));
+    const near = [
+      quad(q(0, 0), q(1, 0.25), q(2 - 2 ** -24, 0.5 - 2 ** -24)),
+      quad(q(0, 0), q(1, 0.25), q(2 - 2 ** -46, 0.5 + 2 ** -46)),
+      quad(q(0, 0), q(1, 0.25), q(2 - 2 ** -43, 0.5 - 2 ** -43)),
+      quad(q(0, 0), q(512, 128), q(1024, 256 - 2 ** -35)),
+      quad(q(0, 0), q(1, 0), q(2, 2 ** -250)),
+    ];
+    for (const p of near) expect(centre(p)).toBe(true);
+    expect(centre(quad(q(0, 0), q(4096, 1024), q(8192 - 2 ** -35, 2048 + 2 ** -35)), 0.25)).toBe(
+      true,
+    );
+    // P = (4u, 4u²), u = t - 1/2: (q - P)·P′ / 4 = -8 (u - 1/4)² (u + 1/2), so t = 3/4 is a double root, d = √7.8125.
+    const double = quad(q(-2, 1), q(0, -1), q(2, 1));
+    expect(runContains(double, { t0: 0.745, t1: 0.755 }, 3.75, q(-0.25, 2.75))).toBe(true);
+    // P = (4u, 8u²): q = (0, 1) is the vertex's centre of curvature, a triple root at t = 1/2, d = 1.
+    const triple = quad(q(-2, 2), q(0, -2), q(2, 2));
+    expect(runContains(triple, { t0: 0.1, t1: 0.9 }, 1.5, q(0, 1))).toBe(true);
+    expect(
+      feet(triple, q(0, 1), 0.1, 0.9).some(
+        (f) => Math.abs(f.t - 0.5) < 1e-9 && Math.abs(f.d - 1) < 1e-9,
+      ),
+    ).toBe(true);
+    // P = (4t, 4t²): the foot of (1, 2) is t = 1/2 at √2.
+    const par = quad(q(0, 0), q(2, 0), q(4, 4));
+    expect(runContains(par, { t0: 0.25, t1: 0.75 }, 1.5, q(1, 2))).toBe(true);
+    expect(
+      feet(par, q(1, 2), 0.25, 0.75).some(
+        (f) => Math.abs(f.t - 0.5) < 1e-9 && Math.abs(f.d - Math.SQRT2) < 1e-9,
+      ),
+    ).toBe(true);
+  });
+
+  it('S29 arcLength + atLength: inverses within 1e-9 device px on near-straight and sharply bent curves and on a plateau of adjacent parameters; the closed form at a zero shift; s clamped to [0, |P|]', () => {
+    // |L(t) - 2√5 t| ≤ t²|B| < 2e-13 (the triangle inequality), so the inverse is .37 to 5e-14.
+    const straightish = quad(q(0, 0), q(1, 2), q(2 + 2 ** -40, 4 + 2 ** -40));
+    expect(Math.abs(atLength(straightish, 0.37 * 2 * Math.sqrt(5)) - 0.37)).toBeLessThan(2.5e-10);
+    // Collinear and forward: L(t) = 2t + e t² exactly.
+    for (const e of [2 ** -20, 2 ** -25]) {
+      const p = quad(q(0, 0), q(1, 0), q(2 + e, 0));
+      const s = 0.2 + e * 0.01;
+      const t = atLength(p, s);
+      expect(Math.abs(2 * t + e * t * t - s)).toBeLessThanOrEqual(1e-9);
+    }
+    const zeroShift = quad(q(0, 0), q(0, 1), q(1, 2));
+    expect(Math.abs(arcLength(zeroShift, 1) - (Math.SQRT2 + Math.asinh(1)))).toBeLessThanOrEqual(
+      1e-9,
+    );
+    expect(
+      Math.abs(arcLength(zeroShift, 0.37) - (0.37 * Math.sqrt(1 + 0.37 ** 2) + Math.asinh(0.37))),
+    ).toBeLessThanOrEqual(1e-9);
+    const bent = quad(q(0, 0), q(8, 0), q(-5.621621621621621, 0.005259313367421476));
+    const s = closedArc(bent, 0.83);
+    expect(Math.abs(closedArc(bent, atLength(bent, s)) - s)).toBeLessThanOrEqual(1e-9);
+    expect(atLength(hor(4), -1)).toBe(0);
+    expect(atLength(hor(4), 5)).toBe(1);
+    // s lies strictly between L at two adjacent doubles, each 1.16e-10 away: bisection must stop there.
+    const affine = quad(q(0, 0), q(1e6, 0), q(2e6, 0));
+    expect(
+      Math.abs(2e6 * atLength(affine, 1000488.2812500001) - 1000488.2812500001),
+    ).toBeLessThanOrEqual(1e-9);
+  });
+
+  it("S30 tangentAt + runPrimitive: P′'s own direction where it is 1e-12 long, either one-sided axis at an exact retrace's stop, the chord's on an affine quadratic too short for P′; zero arc length at a stationary start; a run's control is P's blossom", () => {
+    const t0 = tangentAt(quad(q(0, 0), q(0, 5e-13), q(1, 1e-12)), 0);
+    expect([t0.x, t0.y]).toEqual([0, 1]);
+    const stop = tangentAt(quad(q(0, 0), q(5e-13, 0), q(0, 0)), 0.5);
+    expect([Math.abs(stop.x), stop.y]).toEqual([1, 0]);
+    const tiny = tangentAt(quad(q(0, 0), q(2 ** -43, 0), q(2 ** -42, 0)), 0.5);
+    expect([tiny.x, tiny.y]).toEqual([1, 0]);
+    expect(arcLength(quad(q(0, 0), q(0, 0), q(1, 0)), 0)).toBe(0);
+    // The blossom at (1/4, 3/4): 0.625 c + 0.1875 b.
+    const run = runPrimitive(quad(q(0, 0), q(1, 2), q(3, 4)), { t0: 0.25, t1: 0.75 }, 0.75);
+    if (run.kind !== 'curve') throw new Error('a curved run is a curve');
+    expect(run.c.x).toBeCloseTo(1.1875, 12);
+    expect(run.c.y).toBeCloseTo(2, 12);
+  });
+
+  it('S31 ties: a dot centre 1e-6 short of |P| (just inside the tie) is drawn; dash runs at a DPR under 1', () => {
+    // The double just above 4 - 1e-6: 4 - L = 9.99999999696e-7 lies within the tie.
+    const L = 3.9999990000000003;
+    expect(4 - L).toBeLessThanOrEqual(1e-6);
+    expect(dotCentres(hor(L), 1)).toHaveLength(2);
+    expect(dashRuns(hor(11), 0.5).map((r: { s0: number; s1: number }) => [r.s0, r.s1])).toEqual([
+      [0, 3],
+      [5, 8],
+      [10, 11],
+    ]);
+  });
+
+  it("S32 runContains: a point on the run's end normal at its half-width, and one at the half-width inside, are ink", () => {
+    expect(runContains(hor(4), { t0: 0.25, t1: 0.75 }, 0.75, q(3, 0.75))).toBe(true);
+    expect(runContains(hor(4), { t0: 0.25, t1: 0.75 }, 0.75, q(2, 0.75))).toBe(true);
+  });
+
+  it('S33 runPrimitive: a full run whose control has a zero coordinate, and an affine one, sweep at least one quad', () => {
+    for (const p of [
+      quad(q(-1, 0), q(0, 1), q(1, 0)),
+      quad(q(0, -1), q(1, 0), q(0, 1)),
+      quad(q(0, 0), q(1, 0), q(2, 0)),
+    ]) {
+      const run = runPrimitive(p, { t0: 0, t1: 1 }, 0.75);
+      expect(run.kind === 'curve' ? run.pieces.length : 0).toBeGreaterThan(0);
+    }
+  });
+
+  describe('the pixel readers', () => {
+    const paint = { fg: [0, 0, 0], bg: [255, 255, 255] };
+    const image = (w: number, h: number, ink: number[] = []) => ({
+      width: w,
+      height: h,
+      rgba: Uint8Array.from({ length: 4 * w * h }, (_, i) =>
+        i % 4 === 3 || !ink.includes(i >>> 2) ? 255 : 0,
+      ),
+    });
+
+    it('S34 diskInventory: a pixel exactly r + 1.5 from its disk counts; a mass exactly 1 off the gold and a centroid exactly .45 off pass', () => {
+      expect(
+        diskInventory(image(1, 1, [0]), q(2, -0.5), [{ c: q(0, 0), r: 1 }], paint)[0]?.mass,
+      ).toBe(1);
+      const [mass] = diskInventory(
+        image(2, 1, [0, 1]),
+        q(-0.5, -0.5),
+        [{ c: q(0.5, 0), r: Math.sqrt(3 / Math.PI) }],
+        paint,
+      );
+      expect([mass?.mass, mass?.gold, mass?.ok]).toEqual([2, 3, true]);
+      const [off] = diskInventory(
+        image(1, 1, [0]),
+        q(-0.5, -0.5),
+        [{ c: q(0.45, 0), r: 0.56 }],
+        paint,
+      );
+      expect([off?.off, off?.ok]).toEqual([0.45, true]);
+    });
+
+    it('S35 harmonic: no ink reads 0 within the image and past its last row; an inked pixel at s = to counts; a negative index reads nothing; the nearest foot decides s', () => {
+      const h = { ...paint, dpr: 2, from: 0, to: 8, h: 1.5 };
+      expect(harmonic(image(1, 1), q(0, 0), { a: q(0.5, 0.5), c: null, b: q(0.5, 8.5) }, h)).toBe(
+        0,
+      );
+      expect(harmonic(image(9, 1, [8]), q(-0.5, -0.5), hor(8), h)).toBe(1);
+      expect(harmonic(image(2, 2), q(-0.5, -0.5), { a: q(0, 1), c: null, b: q(8, 1) }, h)).toBe(0);
+      // P = (4u, 8u²), u = 2t - 1/2; q's feet sit at u = -3/8, -1/16, 7/16, the last nearest (1.6377) and the only one with
+      // s in [4, 12]: s = F(7/16) - F(-1/2), F(u) = 2u √(1 + 16u²) + asinh(4u) / 2.
+      const F = (u: number) => 2 * u * Math.sqrt(1 + 16 * u * u) + Math.asinh(4 * u) / 2;
+      const s = F(0.4375) - F(-0.5);
+      const foot = q(21 / 64, 75 / 32);
+      expect(
+        harmonic(
+          image(1, 1, [0]),
+          q(foot.x - 0.5, foot.y - 0.5),
+          quad(q(-2, 2), q(2, -6), q(6, 18)),
+          { ...h, from: 4, to: 12 },
+        ),
+      ).toBeCloseTo(Math.cos((2 * Math.PI * s) / 8), 9);
+    });
+
+    it('S36 lobes: ink at the window reach in x or in y lands in its window', () => {
+      const frame = { centre: q(0.5, 0.5), tangent: q(1, 0), dpr: 1, h: 0.75, step: 1 };
+      for (const [x, y] of [
+        [5.5, 2.5],
+        [2.5, 5.5],
+      ] as const)
+        expect(lobes((u: number, v: number) => (u === x && v === y ? 1 : 0), frame)[0]).toEqual({
+          mass: 1,
+          x: x - 0.5,
+          y: y - 0.5,
+        });
+    });
+  });
+});
