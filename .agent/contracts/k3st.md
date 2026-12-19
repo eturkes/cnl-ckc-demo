@@ -194,11 +194,28 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     the same case, each corroborated apart; the one-witness path reads as before.
   - Wiring pins moved (pin edits): K1.11's `fidelityCell` text (glref alone past the core cell; the style unit outside
     `--scenes-only`) and the `--controls-only` refusal now naming both units; K1.12 pins the state unit.
-  - 4b2 (next): `hl-under` on the roster (`hl-cross`, `hl-struck-cross`; band highlight at the crossing, tier I); the
-    phase rows as plants apart — `phase-piece` (the pattern restarts at each of P's 8 equal-parameter pieces), `phase-tile`
-    (at each 64-CSS-px screen-tile edge P crosses), `phase-clip` (where P enters the canvas) — and `phase-zoom`; piece, tile
-    and zoom on roster cells staged under a two-zoom pan at a non-unit zoom (edge witness on the dashes, harmonic on the
-    dots), `phase-clip` reassigned to the band on whole scenes (no tier-I cell is ever clipped), `phase-zoom`'s band on
+  - 4b2a: `hl-under` (glref paints the highlighted group first, `styled-scene.ts` `paintGroups`; the gold's `groupsOf`
+    `under`) on the roster's `hl-cross` (blind at d1 on the integer grid: the vertical line's 1 px covers two half columns,
+    each inside its band) and `hl-struck-cross`, band highlight at the crossing; the phase plants apart, on glref's own arc
+    length (`glref-styles.ts` `phaseStarts`) and on the gold's (`phase-plants.mjs` `restarts` + `phasedShaft`):
+    `phase-piece` (the pattern restarts at each of P's 8 equal-parameter pieces), `phase-tile` (at each crossing of the
+    64-CSS-px screen-tile grid from the canvas's corner; glref's styled cache keys those parts on the screen place, never a
+    pan) and `phase-zoom` (6 on / 10 and 4 CSS, × the zoom). Each on `curved-imp` (edge witness) and `curved-sup` under the
+    zoomed staging (`k3-roster.mjs` `ZOOMED`, the reading of "a two-zoom pan at a non-unit zoom"): the corners 2 × the
+    canvas apart fix a fit near 0.5, then `zoomTo(0.8)` about (0.3, 0.4) of the canvas — two zooms and the pan the second
+    makes — each cell at its zoom-1 screen place (roster T7: within 1e-9 CSS px, the gold's pieces within 1e-6 device px).
+    The dots' witness per plant, each live on every cell of the manifest: the harmonic for `phase-tile` (the per-disk read
+    misses it at d1, origin +.5), the per-disk read for `phase-piece` and `phase-zoom` (the harmonic reads `phase-zoom`'s
+    drifting phase at −0.015 to −0.034 on the gold and refuses none at d1 on the integer grid) — a reassignment the
+    `## Controls` rule admits. The style unit stages each family's clean twins and plants at its staging
+    (`roster-zoomed:<case>`); roster T5 runs one family a case (≤ 1.4 s at DPR 3).
+  - 4b2a development reads (never of record): SwiftShader probe, glref, every new family landed and refused beyond its clean
+    case at 288 × 320 @ 2 (16/16) and 1152 × 660 @ 1 (15/15, beside the declared blind cell), the zoomed clean cases
+    fault-free at the commanded camera; glref, glsheet, glmsaa and styles2d roster captures byte-identical to part 4b1's
+    (32/32 each). Panel (Intel HD 530, `:7`, `--controls-only`) at 320 light, rc 0: the style unit's 29 families each
+    refused at both origins beyond their clean cases (the 8 new ones among them), the state unit's 8 controls again.
+  - 4b2b (next): `phase-clip` (the pattern restarts where P enters the canvas) reassigned to the band on whole scenes (no
+    tier-I cell is ever clipped), `phase-zoom`'s band on
     whole scenes with patterned lines (`kinds-pan` draws recommendations alone); `fold-cut` on `fit` at d2, its site
     re-derived from the asset and refused by name if `line:298` moves, credited only where the site pixel is a resolved
     `band edge` miss.
@@ -413,6 +430,11 @@ lands red on the unstyled renderer, by name; `release:check` reads them red unti
   views after the gestures: it fired `expected [ Array(28) ] to deeply equal [ Array(13) ]` on part 2c's tree.
 - `tests/layout-budget-arms.test.ts` K1.8 pins `FIDELITY_TOPOLOGY`; it gains `glmsaa: 'two-layer'` and `styles2d: 'single-2d'`:
   it fired `expected { canvas: 'single-2d', …(6) } to deeply equal { canvas: 'single-2d', …(4) }` on part 3's tree.
+- `tests/layout-budget-plants.test.ts` P2's geometry count (13 → 16, `hl-under` left out as a paint plant) and P3's family
+  counts (21 → 29) + blind list (`hl-under (crossing)` at d1 on the integer grid) admit part 4b2a's plants: they fired
+  `expected [ 'dash-phase', 'dash-length', …(15) ] to have a length of 13 but got 17` and `expected [ Array(29) ] to have a
+  length of 21 but got 29` on part 4b2a's tree. Roster T5 splits one family a case (the assertions kept): a third of the
+  table timed out at DPR 3 on that tree (5031–5576 ms, vitest's 5 s default).
 
 ## Red witnesses
 
@@ -448,6 +470,9 @@ in-suite control. The state plants (`tests/layout-budget-state.test.ts` S1–S6,
 K1.12) at `9fbbbcd` (8 red on stubs: `lineStyles` ignoring its plant, `styledScene` ignoring `state` and `dropLit`,
 `sceneGold` ignoring its plant, `stateManifest` firing nothing, `K3_STATE_CONTROLS` empty, `9848907`'s `k3.mjs` and harness);
 S7 (every state view live on all three canvases) and S2's literal pin at `61ea8c8` (33 red on a `sceneGold`
-blind to its plant: S2, S3, S4, S7 ×30). K1.11's old text fires on this tree's harness (`expected '#!/usr/bin/env node …' to match /if \(!flag\('--controls-only'\)\)
+blind to its plant: S2, S3, S4, S7 ×30). Part 4b2a's controls (`tests/layout-budget-plants.test.ts` P4 + P5, roster T5's new
+families + T7, `tests/layout-budget-arms.test.ts` K1.13) at `dfa1d13` (58 red on stubs: the gold's phase plants planting
+nothing, glref's phase branch off, `groupsOf` + `paintGroups` ignoring `hl-under`, `rosterScenes` ignoring its staging,
+`c6354f0`'s harness: T5 ×47, T7 ×6, P5 ×3, P4, K1.13; P2 green — both constructions plant nothing alike). K1.11's old text fires on this tree's harness (`expected '#!/usr/bin/env node …' to match /if \(!flag\('--controls-only'\)\)
 aw…/`). Controls: each refused on the Mac's qualification of record (`canvas`,
 `glref`, `glsheet`, `styles2d`, `glmsaa`).

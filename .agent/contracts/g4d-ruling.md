@@ -96,7 +96,10 @@ Leads rematched by MAIN before ruling; the detail sections stay in the gitignore
    every lid-dependent design as too involved (12-18, after scientist-20 failed 9 of the draft's 10 rows, among them the remote
    viewer's confound and the recurring lid-open sessions a built-in host would need): steps 4 and 7 run on the closed-lid Mac,
    as C2 did, and a pan over 50 ms there counts as a renderer failure, whatever its cause. The probe's design and switches
-   (`487e8f9`) are reverted.
+   (`487e8f9`) are reverted. The pilot of record (step 4) then stopped `investigate` on a 91.0 ms final stall, its longest
+   frame gap 33.3 ms, and the user replaced that clause (12-18): B2's touch delay is reported, never graded — frame gaps and
+   missed frames decide B2; the delay before a gesture's first response and after its last touch never fails a run (grader
+   unit `b2r`, then the pilot of record again).
 2. Grader unit: the production arm into the registry (`arms.mjs`), its fidelity topology and K3 roster for the unstyled route.
 3. g4d part 1: unstyled production geometry — the GL backend + the 2D backend + the lifecycle (R-P2, R-P6 1, 2, 4); `g4.md`
    `## Canvas adapter` amended; U1–U6; a `tester` blind lane; the SwiftShader smoke; `layout:check` on the forced 2D backend; the
@@ -142,7 +145,8 @@ short mark → presented band (21.9–24.8 ms); no stable sigma advantage follow
 The panel's four legs an arm give no B2 verdict. Next (D6): gl2 on the Mac's own screen against a fresh virtual-display
 baseline — identical bytes, admitted, the current input stream, the active screen verified — with a minimal-scene and a 1× vs
 4× contrast on each, before any bound changes; failing a viable Mac profile, an admitted panel probe on the current harness.
-B2's bound changes only on a changed objective (the user's) or a demonstrated grading error, in an appraised grader unit.
+B2's bound changes only on a changed objective (the user's) or a demonstrated grading error, in an appraised grader unit. The
+user changed it (12-18, step 1 above): unit `b2r`.
 
 ## Part 2 rows (MAIN's draft of 12-14, amended by the ruling above; they become `g4.md` rows at step 6)
 

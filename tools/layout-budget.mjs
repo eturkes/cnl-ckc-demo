@@ -62,6 +62,7 @@ import {
   clusterBootstrap,
   combine,
   missedFraction,
+  nVerdict,
   quantile,
   quantileClaim,
   slotCounts,
@@ -128,8 +129,21 @@ import {
   views,
 } from './layout-budget/k3-scene.mjs';
 import { CONTROL_PHASES, controlManifest, styleControlsAt } from './layout-budget/k3-plants.mjs';
-import { ROSTER_PHASES, rosterCases } from './layout-budget/k3-roster.mjs';
+import { ROSTER_PHASES, ZOOMED, rosterCases } from './layout-budget/k3-roster.mjs';
 import { gestureWindows } from './layout-budget/windows.mjs';
+import {
+  bindingFaults,
+  cadenceGrade,
+  delayReport,
+  finalsShown,
+  lateFaults,
+  pilotReasons,
+  reportedFaults,
+  runReadings,
+  scored,
+  secondFaults,
+  ZOOM_STEP,
+} from './layout-budget/cadence.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const require = createRequire(import.meta.url);
@@ -198,10 +212,11 @@ const SEED = 20261117;
  *   max: number, lock: { pan: Locked, pinchOut: Locked, pinchIn: Locked } }} Schedule
  * @typedef {{ refused: string, detail?: unknown }} Refused
  * @typedef {{ leg: number, from: number | null, to: number | null, revision: number | null,
- *   scheduled: number, mutated: number, seq: number | null, presented: number | null,
- *   inWindow: boolean }} LateUpdate
- * @typedef {{ late: LateUpdate[], applied: [number, number, boolean][],
- *   owners: [number, number | null, number][] }} Witness
+ *   scheduled: number, mutated: number }} LateUpdate
+ * @typedef {{ late: LateUpdate[], applied: [number, number, boolean][], owners: [number, number | null, number][],
+ *   shown: [number, number | null][], finals: boolean[] }} Witness  `shown` = each state-changing draw's presentation
+ *   (ms) or null; `finals` = per leg, its last camera revision presented (`cadence.mjs` `finalsShown`)
+ * @typedef {import('./layout-budget/cadence.mjs').Readings} Readings
  * @typedef {{ steps: number, late: number, worst: number }} Sent  the touch stream's own record of a leg (c2i G13)
  * @typedef {{ windows: GestureWindow[], drawMs: number[], levels: (number | null)[],
  *   ends: (Camera | null)[], workload: unknown, witness: Witness, sent: Sent[], dither: number[] }} GestureRun
@@ -745,6 +760,7 @@ const opened = async (
     drawBusy: /** @type {Window & { __budgetDrawBusy: number }} */ (/** @type {unknown} */ (window))
       .__budgetDrawBusy,
     drawBusyOnce: window.__budgetDrawBusyOnce,
+    drawBusySkip: window.__budgetDrawBusySkip,
   }));
   if (Object.values(on).some((v) => v !== 0))
     throw new Refusal(`content: a control is on as the page opens (${JSON.stringify(on)})`);
@@ -963,9 +979,6 @@ const settledLeg = async (page, cdp, leg, i) => {
 /** c2i G9: the B2 runs this process made, each run's dither stream seeded `SEED` + its own index. */
 let b2Runs = 0;
 
-/** Zooms closer than this relative step are one zoom (float noise across camera reads). */
-const ZOOM_STEP = 1e-9;
-
 /**
  * A leg's zoom transitions (scientist-2 r5 E2): the steps between the zooms its state-changing
  * draws showed, from its start to its end. An unchanged zoom is no transition — an identical or
@@ -1144,31 +1157,28 @@ const b2Run = async (
           effective,
         }),
       );
-      // Control witnesses (scientist-2 r5 E5b): each planted late update with the presentation of
-      // the first state-changing draw showing its revision, and whether its leg's window holds it.
+      // Control witnesses (scientist-2 r5 E5b, b2r R3): each state-changing draw's presentation (ms, the windows'
+      // clock), and per leg whether its last camera revision presented (an unconfirmed final reads null, b2r R2).
       const presentedOf = new Map(
         refusing(() => presentedDraws(events)).map((d) => [d.seq, d.presented]),
       );
-      const late = ownership.late.map((u) => {
-        const shown =
-          u.revision === null
-            ? undefined
-            : ownership.owners.find(([, , rev]) => rev >= /** @type {number} */ (u.revision));
-        const at = shown === undefined ? null : (presentedOf.get(shown[0]) ?? null);
-        return {
-          ...u,
-          seq: shown?.[0] ?? null,
-          presented: at === null ? null : at / 1000,
-          inWindow: at !== null && (windows[u.leg]?.presented ?? []).includes(at / 1000),
-        };
+      /** @type {[number, number | null][]} */
+      const shown = ownership.owners.map(([seq]) => {
+        const at = presentedOf.get(seq) ?? null;
+        return [seq, at === null ? null : at / 1000];
       });
+      const finals = finalsShown(
+        { owners: ownership.owners, shown, applied, late: ownership.late },
+        ownership.revisionLegs,
+        legs.length,
+      );
       return {
         windows,
         drawMs,
         levels: cameras.map(({ after }) => (after === null ? null : level(after))),
         ends: cameras.map(({ after }) => after),
         workload,
-        witness: { late, applied, owners: ownership.owners },
+        witness: { late: ownership.late, applied, owners: ownership.owners, shown, finals },
         sent: cameras.map(({ sent }) => sent),
         dither: cameras.map(({ dither }) => dither),
       };
@@ -1182,125 +1192,47 @@ const b2Run = async (
 };
 
 /**
- * The late-final control's effect witness (scientist-2 r5 E5b): exactly one planted update per leg,
- * a real camera change with a revision of its own, presented, and inside its leg's window — a B2
- * fail alone earns no credit when the baseline may already fail.
- *
- * @param {GestureRun} run
- * @returns {string[]} faults
- */
-const lateFaults = (run) => {
-  const legs = run.windows.length;
-  /** @type {string[]} */
-  const faults = [];
-  for (let i = 0; i < legs; i++) {
-    const mine = run.witness.late.filter((u) => u.leg === i);
-    const u = mine[0];
-    if (mine.length !== 1 || u === undefined) {
-      faults.push(`leg ${String(i)}: ${String(mine.length)} late updates`);
-      continue;
-    }
-    if (u.from === null || u.to === null || Math.abs(u.to - u.from) <= ZOOM_STEP * u.from)
-      faults.push(`leg ${String(i)}: the late update moved no camera`);
-    else if (u.revision === null) faults.push(`leg ${String(i)}: the late update made no revision`);
-    else if (u.presented === null) faults.push(`leg ${String(i)}: the late update never presented`);
-    else if (!u.inWindow) faults.push(`leg ${String(i)}: the late update lies outside its window`);
-  }
-  return faults;
-};
-
-/**
- * The P1 binding witness (scientist-2 r5 E5b): the once-only span landed on each leg's first owned
- * draw and spun its length; a repeated span landed on every owned draw.
- *
- * @param {GestureRun} run
- * @param {{ once?: number, every?: number }} spans ms
- * @returns {string[]} faults
- */
-const bindingFaults = (run, { once = 0, every = 0 }) => {
-  /** @type {string[]} */
-  const faults = [];
-  const applied = new Map(run.witness.applied.map(([seq, ms, first]) => [seq, { ms, first }]));
-  for (let i = 0; i < run.windows.length; i++) {
-    const owned = run.witness.owners.filter(([, leg]) => leg === i).map(([seq]) => seq);
-    const first = owned[0];
-    if (first === undefined) {
-      faults.push(`leg ${String(i)}: no owned draw`);
-      continue;
-    }
-    if (once > 0) {
-      const onces = run.witness.applied.filter(([seq, , o]) => o && owned.includes(seq));
-      const got = applied.get(first);
-      if (onces.length !== 1 || got?.first !== true || got.ms < once + every - 1)
-        faults.push(
-          `leg ${String(i)}: the once span hit ${JSON.stringify(onces)}, not owned draw ${String(first)}`,
-        );
-    }
-    if (every > 0) {
-      const missed = owned.filter((seq) => (applied.get(seq)?.ms ?? 0) < every - 1);
-      if (missed.length > 0)
-        faults.push(`leg ${String(i)}: ${String(missed.length)} owned draws without the span`);
-    }
-  }
-  return faults;
-};
-
-/**
  * A B2 control's witnesses over its valid runs: each must show the planted span or update where
- * the control says; a run without them fired nothing (exit 3).
+ * the control says, its gap among the run's graded intervals; a run without them fired nothing (exit 3).
  *
  * @param {string} name
  * @param {{ value: GestureRun | Refused }[]} units
- * @param {(run: GestureRun) => string[]} faultsOf
+ * @param {Readings[]} graded each unit's readings (`runsOf`), aligned with `units`
+ * @param {(run: GestureRun, readings: Readings) => string[]} faultsOf
  */
-const witnessed = (name, units, faultsOf) => {
-  const faults = units.flatMap((u, k) =>
-    isRefused(u.value) ? [] : faultsOf(u.value).map((f) => `run ${String(k)} ${f}`),
-  );
+const witnessed = (name, units, graded, faultsOf) => {
+  const faults = units.flatMap((u, k) => {
+    const readings = graded[k];
+    if (isRefused(u.value) || readings === undefined || readings.legs.length === 0) return [];
+    return faultsOf(u.value, readings).map((f) => `run ${String(k)} ${f}`);
+  });
   if (faults.length === 0) return;
   controlFailed = true;
   log(`CONTROL DID NOT FIRE: ${name} — witness: ${faults.slice(0, 3).join('; ')}`);
 };
 
 /**
- * Grades one run's windows (input, B2) → its intervals and its stalls (recognition and final
- * latency per leg), every leg kept apart and pooled per run (D5). `EventLatency` agreement is a
- * recorded diagnostic, never a refusal (scientist-2 r5 E4).
+ * Grades one run's windows (input, B2) → its readings (`cadence.mjs` `runReadings`): intervals leg by leg, each frozen
+ * leg's span apart, every leg's delays (D5). `EventLatency` agreement is a recorded diagnostic, never a refusal
+ * (scientist-2 r5 E4).
  *
  * @param {GestureRun} run
  * @param {Locked[]} expected each window's locked generator record (calibration)
  * @param {number} period
- * @returns {{ intervals: number[], stalls: number[], initial: number[] }}
+ * @returns {Readings}
  */
 const intervalsOf = (run, expected, period) => {
   if (run.windows.length !== expected.length)
     throw new Refusal(
       `input: ${String(run.windows.length)} gesture windows for ${String(expected.length)}`,
     );
-  /** @type {number[]} */
-  const intervals = [];
-  /** @type {number[]} */
-  const stalls = [];
-  /** @type {number[]} */
-  const initial = [];
   for (const [i, w] of run.windows.entries()) {
     const fault = legFault(w, /** @type {Locked} */ (expected[i]), period, i);
     if (fault !== null) throw new Refusal(`input: ${fault}`);
-    if (w.freeze !== null) {
-      intervals.push(w.freeze);
-      continue;
-    }
-    if (w.recognition === null || w.final === null)
+    if (w.freeze === null && (w.recognition === null || w.final === null))
       throw new Refusal(`input: leg ${String(i)} recorded no effective input`);
-    stalls.push(w.recognition, w.final);
-    if (w.initial !== null) initial.push(w.initial);
-    // `presented` holds distinct presentation times, ascending (one frame per time).
-    for (let k = 1; k < w.presented.length; k++)
-      intervals.push(
-        /** @type {number} */ (w.presented[k]) - /** @type {number} */ (w.presented[k - 1]),
-      );
   }
-  return { intervals, stalls, initial };
+  return runReadings(run.windows, run.witness.finals);
 };
 
 /** Each window's locked generator record. @param {string} scenario @param {Schedule} s */
@@ -2063,17 +1995,6 @@ const recordClaim = (name, claim, untimed = false) => {
   );
 };
 
-/**
- * Fixed n (D8): a claim short of its planned valid samples cannot pass; it may still fail.
- *
- * @param {number} got
- * @param {number} planned
- * @param {Verdict} verdict
- * @returns {Verdict}
- */
-const nVerdict = (got, planned, verdict) =>
-  verdict === 'pass' && got < planned ? 'inconclusive' : verdict;
-
 /** @param {number | null} x */
 const ms = (x) => (x === null ? '∞' : x.toFixed(1));
 
@@ -2122,70 +2043,16 @@ const latencyClaim = (name, sample, planned, limits, extra = {}) => {
 };
 
 /**
- * B2's claim: cluster-bootstrap p95 + missed fraction over runs, and the freeze clause over every
- * interval, recognition and final latency (D5).
+ * B2's claim (`cadence.mjs` `cadenceGrade`): frame gaps and missed frames decide it, the delays reported beside it.
  *
  * @param {string} name
- * @param {{ intervals: number[], stalls: number[], initial: number[] }[]} runs
+ * @param {Readings[]} runs
  * @param {number} period
  * @param {number} planned
  * @param {Record<string, unknown>} [extra]
  */
 const cadenceClaim = (name, runs, period, planned, extra = {}) => {
-  const valid = runs.filter((r) => r.intervals.length > 0);
-  if (valid.length === 0) {
-    recordClaim(name, {
-      verdict: 'inconclusive',
-      summary: 'no valid run',
-      n: 0,
-      planned,
-      ...extra,
-    });
-    return;
-  }
-  const clusters = valid.map((r) => r.intervals);
-  const pooled = clusters.flat();
-  const stalls = valid.flatMap((r) => r.stalls);
-  const p95 = clusterBootstrap(clusters, (all) => quantile(all, 0.95), { seed: SEED });
-  const missed = clusterBootstrap(clusters, (all) => missedFraction(all, period), {
-    seed: SEED + 1,
-  });
-  const worst = Math.max(...pooled, ...stalls);
-  /** @param {{ lower: number, upper: number }} ci @param {number} limit @returns {Verdict} */
-  const v = (ci, limit) =>
-    ci.upper <= limit ? 'pass' : ci.lower > limit ? 'fail' : 'inconclusive';
-  const verdict = nVerdict(
-    valid.length,
-    planned,
-    combine([v(p95, 20), v(missed, 0.05), worst > 50 ? 'fail' : 'pass']),
-  );
-  /** @param {number[]} xs */
-  const spread = (xs) =>
-    xs.length === 0
-      ? null
-      : { p50: quantile(xs, 0.5), p95: quantile(xs, 0.95), max: Math.max(...xs) };
-  recordClaim(name, {
-    verdict,
-    n: valid.length,
-    planned,
-    p95: { estimate: quantile(pooled, 0.95), ...p95 },
-    missed: { estimate: missedFraction(pooled, period), ...missed },
-    worst,
-    stalls: spread(stalls),
-    initial: spread(valid.flatMap((r) => r.initial)),
-    perRun: valid.map((r) => ({
-      p50: quantile(r.intervals, 0.5),
-      p95: quantile(r.intervals, 0.95),
-      max: Math.max(...r.intervals),
-      missed: missedFraction(r.intervals, period),
-      stallMax: r.stalls.length === 0 ? null : Math.max(...r.stalls),
-    })),
-    summary:
-      `runs ${String(valid.length)}/${String(planned)}, p95 ${quantile(pooled, 0.95).toFixed(2)} ms [${p95.lower.toFixed(2)}, ${p95.upper.toFixed(2)}] ≤ 20, ` +
-      `missed ${(100 * missedFraction(pooled, period)).toFixed(1)} % [${(100 * missed.lower).toFixed(1)}, ${(100 * missed.upper).toFixed(1)}] ≤ 5, ` +
-      `worst interval or stall ${worst.toFixed(1)} ms ≤ 50`,
-    ...extra,
-  });
+  recordClaim(name, { ...cadenceGrade(runs, period, planned, SEED), ...extra });
 };
 
 /** @param {{ value: unknown }[]} units */
@@ -2205,6 +2072,8 @@ const refusedOf = (units) =>
       return Object.values(u.value).flatMap((v) => (isRefused(v) ? [v.refused] : []));
     return [];
   });
+/** A refused run's readings: nothing to grade. @type {Readings} */
+const NO_READINGS = { intervals: [], byLeg: [], frozen: [], legs: [] };
 /**
  * Every run graded (a refused leg refuses its run, never dropped alone).
  *
@@ -2213,13 +2082,13 @@ const refusedOf = (units) =>
  */
 const runsOf = (units, expected) =>
   units.map((u) => {
-    if (isRefused(u.value)) return { intervals: [], stalls: [], initial: [] };
+    if (isRefused(u.value)) return NO_READINGS;
     try {
       return intervalsOf(u.value, expected, u.period);
     } catch (cause) {
       if (!(cause instanceof Refusal)) throw cause;
       log(`run refused — ${cause.message}`);
-      return { intervals: [], stalls: [], initial: [] };
+      return NO_READINGS;
     }
   });
 
@@ -2507,12 +2376,22 @@ const overheadBars = () => overhead !== null && overhead.state !== 'ok';
 /** The pilot's stop rule, once evaluated. @type {Record<string, unknown> | null} */
 let stopRule = null;
 let controlFailed = false;
-/** A control must read fail by its budget's name (BM5). @param {string} name */
-const expectFail = (name) => {
+/**
+ * A control must read fail by its budget's name (BM5) and, where named, by each of its clauses (b2r R3): a control
+ * failing by another clause alone fired nothing.
+ *
+ * @param {string} name
+ * @param {string[]} [clauses]
+ */
+const expectFail = (name, clauses = []) => {
   const claim = claims.find((c) => c.name === name);
-  if (claim?.computed !== 'fail') {
+  const by = /** @type {Record<string, string> | undefined} */ (claim?.['clauses']);
+  const missing = clauses.filter((c) => by?.[c] !== 'fail');
+  if (claim?.computed !== 'fail' || missing.length > 0) {
     controlFailed = true;
-    log(`CONTROL DID NOT FIRE: ${name} read ${String(claim?.computed)}`);
+    log(
+      `CONTROL DID NOT FIRE: ${name} read ${String(claim?.computed)}${missing.length === 0 ? '' : `, not by ${missing.join(' + ')}`}`,
+    );
   }
 };
 /**
@@ -2733,8 +2612,23 @@ const styleCell = async (vp, theme) => {
     1,
     async (browser) => {
       const cases = pageCases(browser, vp, theme, gold);
-      const all = new Set(families.flatMap((f) => f.cases));
-      const clean = await cases('glref', undefined, (h) => rosterCases(h, CONTROL_PHASES, all));
+      // k3st part 4b2: a family names its staging — the zoom-1 fit, or `ZOOMED` (the phase plants' cases).
+      /** @param {string | null} staging @param {Iterable<string>} names @param {string} [plant] */
+      const staged = async (staging, names, plant) => {
+        const only = new Set(names);
+        return only.size === 0
+          ? []
+          : cases('glref', plant, (h) =>
+              rosterCases(h, CONTROL_PHASES, only, staging === 'zoomed' ? ZOOMED : null),
+            );
+      };
+      /** @param {string | null} staging */
+      const namesOf = (staging) =>
+        families.filter((f) => f.staging === staging).flatMap((f) => f.cases);
+      const clean = [
+        ...(await staged(null, namesOf(null))),
+        ...(await staged('zoomed', namesOf('zoomed'))),
+      ];
       const at = clean.find((c) => c.canvas !== undefined)?.canvas;
       if (at === undefined) throw new Error('k3st: the clean control cases read no canvas');
       const manifest = controlManifest(
@@ -2750,10 +2644,16 @@ const styleCell = async (vp, theme) => {
       const controls = [];
       for (const plant of new Set(manifest.map((m) => m.plant))) {
         const families = manifest.filter((m) => m.plant === plant);
-        const names = new Set(families.flatMap((m) => m.cases.map((c) => c.name)));
-        const results = await cases('glref', plant, (h) => rosterCases(h, CONTROL_PHASES, names));
+        /** @param {string | null} staging */
+        const named = (staging) =>
+          families.filter((m) => m.staging === staging).flatMap((m) => m.cases.map((c) => c.name));
+        const results = [
+          ...(await staged(null, named(null), plant)),
+          ...(await staged('zoomed', named('zoomed'), plant)),
+        ];
         for (const m of families) {
-          const keys = [...new Set(m.cases.map((c) => `roster:${c.name}`))];
+          const prefix = m.staging === null ? 'roster' : `roster-${m.staging}`;
+          const keys = [...new Set(m.cases.map((c) => `${prefix}:${c.name}`))];
           const graded = CONTROL_PHASES.filter((p) => !m.blind.includes(p));
           controls.push({
             fault: m.name,
@@ -2775,6 +2675,7 @@ const styleCell = async (vp, theme) => {
           cases: m.cases,
           vacuous: m.vacuous,
           blind: m.blind,
+          staging: m.staging,
         })),
         controls,
       };
@@ -2790,7 +2691,7 @@ const styleCell = async (vp, theme) => {
   fidelityRecord.push({ arm: campaignArm, viewport: vp, theme, part: 'style controls', ...unit });
   for (const m of unit.manifest)
     log(
-      `fidelity manifest ${cell} ${m.name}: ${m.cases.map((c) => `${c.name}@${String(c.phase)}${c.blind ? ' unmeasured (no graded pixel; blind on the gold)' : ` footprint ${String(c.footprint)} px, gold refusal ${c.fired[0] ?? 'none'}`}`).join('; ')}${m.vacuous.length === 0 ? '' : ` — VACUOUS: ${m.vacuous.join('; ')}`}`,
+      `fidelity manifest ${cell} ${m.name}: ${m.cases.map((c) => `${m.staging === null ? '' : `${m.staging} `}${c.name}@${String(c.phase)}${c.blind ? ' unmeasured (no graded pixel; blind on the gold)' : ` footprint ${String(c.footprint)} px, gold refusal ${c.fired[0] ?? 'none'}`}`).join('; ')}${m.vacuous.length === 0 ? '' : ` — VACUOUS: ${m.vacuous.join('; ')}`}`,
     );
   for (const control of unit.controls) {
     const { graded, missed, vacuous, uncorroborated } = gradeControl(control, unit.clean);
@@ -3639,8 +3540,8 @@ const coreCell = async (vp, theme) => {
 
 /**
  * The pilot's scheduling-path preflight (scientist-2 r5 E5b), per arm in its own batch: a clean
- * zoom run valid end to end; the late-final control's update made once per leg, presented and
- * inside its window, the run computing a stall over 50 ms; the P1 binding witness — the once-only
+ * zoom run valid end to end; the late-final control's update made once per leg, presented as its
+ * leg's last frame after a graded interval over 50 ms (b2r R3, R5); the P1 binding witness — the once-only
  * span on each leg's first owned draw, a repeated span on every owned draw; three selections whose
  * requested generation is never shown, each refused `content: generation <g> never drawn`. Any
  * failed witness: the controls did not fire (exit 3) and the pairs never run.
@@ -3689,11 +3590,10 @@ const pathPreflight = async (vp, arm, schedule, options = {}) => {
       }
       const late = await zoom({ finalLate: 200 });
       keep('late', late);
-      faults.push(...lateFaults(late).map((f) => `late final ${f}`));
       try {
+        // b2r R5: per leg, the late draw presented last and the graded interval before it over 50 ms.
         const graded = intervalsOf(late, expected, period);
-        if (!(Math.max(-Infinity, ...graded.intervals, ...graded.stalls) > 50))
-          faults.push('late final: no interval or stall over 50 ms');
+        faults.push(...lateFaults(late, graded, 200).map((f) => `late final ${f}`));
       } catch (cause) {
         if (!(cause instanceof Refusal)) throw cause;
         faults.push(`late final refused: ${cause.message}`);
@@ -3795,9 +3695,7 @@ const pilot = async () => {
       shape(a.focusWorkload) !== shape(b.focusWorkload))
   )
     fatal(`pilot: the arms draw different content (${JSON.stringify(parity)})`);
-  /** @typedef {{ intervals: number[], stalls: number[], initial: number[] }} Graded */
-  /** @type {Record<string, { zoom: GestureRun | Refused, selection: number | Refused, period: number, pair: number, graded: Graded }[]>} */
-  /** @type {Record<string, { arm: string, zoom: GestureRun | Refused, selection: number | Refused, period: number, pair: number, graded: Graded }[]>} */
+  /** @type {Record<string, { arm: string, zoom: GestureRun | Refused, selection: number | Refused, period: number, pair: number, graded: Readings }[]>} */
   const arms = Object.fromEntries(pilotArms.map((a) => [a, []]));
   /** @type {{ pair: number, status: string, matched: boolean | null, whole: boolean, refusals: string[] }[]} */
   const pairs = [];
@@ -3869,15 +3767,16 @@ const pilot = async () => {
     const whole = valid && matched === true;
     if (whole)
       for (const [k, u] of units.entries())
-        arms[u.arm]?.push({ ...u, pair, graded: /** @type {Graded} */ (graded[k]) });
+        arms[u.arm]?.push({ ...u, pair, graded: /** @type {Readings} */ (graded[k]) });
     pairs.push({ pair, status: b2.status, matched, whole, refusals });
   }
   for (const [arm, runs] of Object.entries(arms)) {
     const period = runs[0]?.period ?? PERIOD.nominal;
     const graded = runs.map((r) => r.graded);
-    const clusters = graded.filter((g) => g.intervals.length > 0).map((g) => g.intervals);
-    const intervals = clusters.flat();
-    const stalls = graded.flatMap((g) => g.stalls);
+    // b2r R1: the scoring vector keeps each frozen leg's span; the delays are reported alone.
+    const clusters = graded.filter((g) => scored(g).length > 0).map(scored);
+    const intervals = graded.flatMap((g) => g.intervals);
+    const delays = delayReport(graded);
     const selections = runs.flatMap((r) => (typeof r.selection === 'number' ? [r.selection] : []));
     const drawMs = runs.flatMap((r) => (isRefused(r.zoom) ? [] : r.zoom.drawMs));
     /** @param {number[]} xs */
@@ -3899,11 +3798,17 @@ const pilot = async () => {
       selections.length === 0
         ? null
         : { p95: quantileClaim(selections, 0.95, 200), p50: quantileClaim(selections, 0.5, 100) };
+    const frozen = graded.reduce((sum, g) => sum + g.frozen.length, 0);
+    const missedAll = missedFraction(clusters.flat(), period);
+    /** @param {{ p50: number, p95: number, max: number } | null} s */
+    const ms3 = (s) =>
+      s === null ? '-' : `${s.p50.toFixed(1)} / ${s.p95.toFixed(1)} / ${s.max.toFixed(1)} ms`;
     recordClaim(`pilot ${arm}`, {
       verdict: 'pilot',
       runs: runs.length,
-      intervals: iv === null ? null : { ...iv, missed: missedFraction(intervals, period), ci },
-      stalls: spread(stalls),
+      intervals: iv === null ? null : { ...iv, missed: missedAll, ci },
+      frozen,
+      delays,
       selection: selections,
       selectionBounds,
       drawMs: spread(drawMs),
@@ -3911,33 +3816,20 @@ const pilot = async () => {
         `${String(runs.length)} runs in whole pairs; zoom intervals ` +
         (iv === null
           ? '-'
-          : `p50 ${iv.p50.toFixed(1)} / p95 ${iv.p95.toFixed(1)} / max ${iv.max.toFixed(1)} ms, missed ${(100 * missedFraction(intervals, period)).toFixed(1)} %`) +
-        `; stalls max ${stalls.length === 0 ? '-' : Math.max(...stalls).toFixed(1)} ms; selection ${selections.length === 0 ? '-' : selections.map((s) => s.toFixed(0)).join(', ')} ms; draw p95 ${drawMs.length === 0 ? '-' : quantile(drawMs, 0.95).toFixed(1)} ms`,
+          : `p50 ${iv.p50.toFixed(1)} / p95 ${iv.p95.toFixed(1)} / max ${iv.max.toFixed(1)} ms, missed ${(100 * missedAll).toFixed(1)} %`) +
+        `, frozen legs ${String(frozen)}; delays measured, never graded: recognition ${ms3(delays.recognition.pooled)}, final ${ms3(delays.final.pooled)}${delays.final.unconfirmed > 0 ? ` (${String(delays.final.unconfirmed)} unconfirmed)` : ''}; selection ${selections.length === 0 ? '-' : selections.map((s) => s.toFixed(0)).join(', ')} ms; draw p95 ${drawMs.length === 0 ? '-' : quantile(drawMs, 0.95).toFixed(1)} ms`,
     });
     if (arm === campaignArm) {
-      // The stop rule, fixed before the pilot ran (D10): investigate rather than start the
-      // campaign if MAIN's renderer shows a confirmed freeze, or a lower confidence limit past a
-      // B2 or B3 target; otherwise the campaign runs whatever the point estimates say.
-      const worst = Math.max(-Infinity, ...intervals, ...stalls);
-      const reasons = [
-        ...(worst > 50 ? [`a ${worst.toFixed(1)} ms freeze`] : []),
-        ...(ci !== null && ci.p95.lower > 20
-          ? [`B2 p95 lower limit ${ci.p95.lower.toFixed(1)} ms > 20`]
-          : []),
-        ...(ci !== null && ci.missed.lower > 0.05
-          ? [`B2 missed lower limit ${(100 * ci.missed.lower).toFixed(1)} % > 5`]
-          : []),
-        ...(selectionBounds?.p95.lower != null && selectionBounds.p95.lower > 200
-          ? [`B3 p95 lower limit > 200`]
-          : []),
-        ...(selectionBounds?.p50.lower != null && selectionBounds.p50.lower > 100
-          ? [`B3 p50 lower limit > 100`]
-          : []),
-      ];
-      // A pilot short of its planned whole pairs decides nothing: it stops for that reason.
-      const whole = pairs.filter((p) => p.whole).length;
-      if (whole < n(PLAN.pilotPairs))
-        reasons.push(`${String(whole)} of ${String(n(PLAN.pilotPairs))} whole pairs`);
+      // The stop rule (D10, b2r R5): investigate rather than start the campaign if MAIN's renderer shows a frame gap
+      // over 50 ms or a frozen leg, a lower confidence limit past a B2 or B3 target, or fewer whole pairs than planned;
+      // otherwise the campaign runs whatever the point estimates say. No delay stops it.
+      const reasons = pilotReasons({
+        readings: graded,
+        ci,
+        selection: selectionBounds,
+        whole: pairs.filter((p) => p.whole).length,
+        planned: n(PLAN.pilotPairs),
+      });
       stopRule = {
         decision: reasons.length === 0 ? 'proceed' : 'stop: investigate',
         reasons,
@@ -4488,10 +4380,15 @@ const c2 = async () => {
       const graded = intervalsOf(r, expectedInput('pan', schedule), period);
       const fault = endpoints === null ? null : endpointFault(r.ends, endpoints, VIEWPORTS[vp].dpr);
       if (fault !== null) throw new Refusal(`input: ${fault}`);
+      // C2 keeps its pre-b2r reading byte for byte (b2r R6): slots over the scoring vector, its worst over that
+      // vector and every unfrozen leg's recognition and final delay — a diagnostic, never K5's input.
+      const delays = graded.legs.flatMap((l) =>
+        l.frozen ? [] : [/** @type {number} */ (l.recognition), /** @type {number} */ (l.final)],
+      );
       return {
         arm,
-        ...slotCounts(graded.intervals, period),
-        worst: Math.max(-Infinity, ...graded.intervals, ...graded.stalls),
+        ...slotCounts(scored(graded), period),
+        worst: Math.max(-Infinity, ...scored(graded), ...delays),
         ends: r.ends,
         workload: r.workload,
       };
@@ -4749,37 +4646,76 @@ const campaign = async (vp) => {
     latencyClaim(`control B1 ${label}`, numbers(units), controls, { p95: 1000 }, { control: true });
     expectFail(`control B1 ${label}`);
   }
-  if (runB2)
-    // The late final update is a real zoom change in the leg's own direction, so it runs on the
-    // zoom legs: a pan leg must hold its zoom.
+  if (runB2) {
+    // b2r R3: each negative control fails by its named clauses, witnessed per leg; the late final update is a real zoom
+    // change in the leg's own direction, so it runs on the zoom legs (a pan leg must hold its zoom).
     for (const [
       mode,
       options,
       scenario,
+      clauses,
       faultsOf,
-    ] of /** @type {[string, { busy?: number, control?: Record<string, number> }, string, (run: GestureRun) => string[]][]} */ ([
-      ['busy draw', { busy: 40 }, 'pan', (run) => bindingFaults(run, { every: 40 })],
+    ] of /** @type {[string, { busy?: number, control?: Record<string, number> }, string, string[], (run: GestureRun, readings: Readings) => string[]][]} */ ([
       [
-        'late first update',
-        { control: { firstLate: 200 } },
+        'busy draw',
+        { busy: 40 },
         'pan',
-        (run) => bindingFaults(run, { once: 200 }),
+        ['p95', 'missed'],
+        (run) => bindingFaults(run, { every: 40 }),
       ],
-      ['late final update', { control: { finalLate: 200 } }, 'zoom', lateFaults],
+      [
+        'second-draw span',
+        { control: { secondLate: 200 } },
+        'pan',
+        ['freeze'],
+        (run, readings) => secondFaults(run, readings, 200),
+      ],
+      [
+        'late final update',
+        { control: { finalLate: 200 } },
+        'zoom',
+        ['freeze'],
+        (run, readings) => lateFaults(run, readings, 200),
+      ],
     ])) {
       const units = await batched(`control B2 ${mode} ${label}`, vp, controls, (browser, period) =>
         b2Run(browser, vp, scenario, scheduleOf(), { ...options, period }),
       );
-      cadenceClaim(
-        `control B2 ${mode} ${label}`,
-        runsOf(units, expectedInput(scenario, scheduleOf())),
-        PERIOD.nominal,
-        controls,
-        { control: true },
-      );
-      expectFail(`control B2 ${mode} ${label}`);
-      witnessed(`control B2 ${mode} ${label}`, units, faultsOf);
+      const graded = runsOf(units, expectedInput(scenario, scheduleOf()));
+      cadenceClaim(`control B2 ${mode} ${label}`, graded, PERIOD.nominal, controls, {
+        control: true,
+      });
+      expectFail(`control B2 ${mode} ${label}`, clauses);
+      witnessed(`control B2 ${mode} ${label}`, units, graded, faultsOf);
     }
+    // b2r R4: the first-draw span is a reporting control — never expected to pass or fail; it fires when every leg of a
+    // valid run reports a recognition delay of at least its span, P1's span on owned draw 1.
+    const name = `control B2 first-draw delay ${label}`;
+    const units = await batched(name, vp, controls, (browser, period) =>
+      b2Run(browser, vp, 'pan', scheduleOf(), { control: { firstLate: 200 }, period }),
+    );
+    const graded = runsOf(units, expectedInput('pan', scheduleOf()));
+    cadenceClaim(name, graded, PERIOD.nominal, controls, { control: true, reporting: true });
+    witnessed(name, units, graded, (run) => bindingFaults(run, { once: 200 }));
+    // scientist-24 r2 B5 + B8: the record cross-checked against the valid runs' own windows, its success named.
+    const claim = claims.find((c) => c.name === name);
+    const windows = units.flatMap((u, k) =>
+      isRefused(u.value) || scored(graded[k] ?? NO_READINGS).length === 0 ? [] : [u.value.windows],
+    );
+    const reported = reportedFaults(
+      /** @type {Parameters<typeof reportedFaults>[0]} */ (claim ?? {}),
+      windows,
+      200,
+    );
+    if (claim !== undefined) claim['reported'] = reported.length === 0;
+    if (reported.length > 0) {
+      controlFailed = true;
+      log(`CONTROL DID NOT FIRE: ${name} — report: ${reported.slice(0, 3).join('; ')}`);
+    } else
+      log(
+        `${name}: reported — every leg of ${String(windows.length)} valid runs read a recognition delay ≥ 200 ms, matching its window`,
+      );
+  }
   if (budgets.includes('B3')) {
     for (const [mode, control] of /** @type {[string, Record<string, number>][]} */ ([
       ['busy', { selectBusy: 300 }],
@@ -4961,7 +4897,7 @@ const controlsClause = (() => {
     return controlsLine({
       failed: controlFailed,
       fired: claims
-        .filter((c) => c.control === true && c.computed !== 'measured')
+        .filter((c) => c.control === true && c.computed !== 'measured' && c['reported'] !== false)
         .map((c) => c.name),
     });
   const expected = [

@@ -15,7 +15,7 @@ export const P1 = () => {
   let tick = false;
   let transferred = false;
   const w =
-    /** @type {Window & { __budgetDrawMs: number[], __budgetDrawBusy: number, __budgetBusyApplied: [number, number, boolean][], __budgetDrawLayers: [number, string][], __budgetPremises: () => string[] }} */ (
+    /** @type {Window & { __budgetDrawMs: number[], __budgetDrawBusy: number, __budgetDrawBusySkip?: number, __budgetBusyApplied: [number, number, boolean][], __budgetDrawLayers: [number, string][], __budgetPremises: () => string[] }} */ (
       /** @type {unknown} */ (window)
     );
   w.__budgetDrawMs = [];
@@ -193,10 +193,18 @@ export const P1 = () => {
       if (!graph && !tick) return;
       const at = ++seq;
       // The page records the draw first: the once-only span lands on the first draw the open leg
-      // OWNS, never on an identical redraw before recognition (scientist-2 r5 E5b).
+      // OWNS, never on an identical redraw before recognition (scientist-2 r5 E5b) — or, past
+      // `__budgetDrawBusySkip` owned draws, on a later one (b2r R3: the second-draw span).
       const owned = graph && w.__budgetOnDraw?.(at) === true;
-      const once = owned ? w.__budgetDrawBusyOnce : 0;
-      if (once > 0) w.__budgetDrawBusyOnce = 0;
+      let once = 0;
+      if (owned && w.__budgetDrawBusyOnce > 0) {
+        if ((w.__budgetDrawBusySkip ?? 0) > 0)
+          w.__budgetDrawBusySkip = (w.__budgetDrawBusySkip ?? 0) - 1;
+        else {
+          once = w.__budgetDrawBusyOnce;
+          w.__budgetDrawBusyOnce = 0;
+        }
+      }
       const busy = w.__budgetDrawBusy + once;
       if (busy > 0) {
         const from = performance.now();

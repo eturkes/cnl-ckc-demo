@@ -202,7 +202,7 @@ describe('g4d K1 arm registry', () => {
     expect(harness).toMatch(/controlsOnly: flag\('--controls-only'\),/u);
   });
 
-  it("K1.12 (k3st 4b) glref's state controls run as a batch unit of their own per cell, after the style controls", () => {
+  it("K1.12 (k3st 4b, 4b2b) glref's state and whole-scene style controls run as a batch unit of their own per cell, after the style controls", () => {
     expect(harness).toMatch(
       /if \(!flag\('--scenes-only'\)\) await styleCell\(vp, theme\);\n {2}await stateCell\(vp, theme\);\n\};/u,
     );
@@ -211,7 +211,7 @@ describe('g4d K1 arm registry', () => {
     );
     expect(harness).toMatch(/part: 'state controls',/u);
     expect(harness).toMatch(
-      /if \(unit\.controls\.length !== Object\.values\(K3_STATE_CONTROLS\)\.flat\(\)\.length\) controlFailed = true;/u,
+      /if \(unit\.controls\.length !== Object\.values\(STATE_UNIT_CONTROLS\)\.flat\(\)\.length\) controlFailed = true;/u,
     );
     // Each control is graded beside the clean twins and matched records this unit captured.
     expect(harness).toMatch(/const cleans = \[\.\.\.unit\.clean, \.\.\.unit\.matched/u);
@@ -228,7 +228,9 @@ describe('g4d K1 arm registry', () => {
     expect(harness).toMatch(
       /\.\.\.\(await staged\(null, named\(null\), plant\)\),\n {10}\.\.\.\(await staged\('zoomed', named\('zoomed'\), plant\)\),/u,
     );
-    expect(harness).toMatch(/const prefix = m\.staging === null \? 'roster' : `roster-\$\{m\.staging\}`;/u);
+    expect(harness).toMatch(
+      /const prefix = m\.staging === null \? 'roster' : `roster-\$\{m\.staging\}`;/u,
+    );
   });
 
   it('K1.4 the harness names its timed arm through the registry, never a hard-coded Canvas default', () => {

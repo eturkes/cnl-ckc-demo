@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
 import { requireFiring } from './control.mjs';
+import { fetchBytes } from './fetch-retry.mjs';
 import { ROOT } from './kb/paths.mjs';
 
 const VERSION = 'v0.11.0';
@@ -67,9 +68,7 @@ const binary = async () => {
   const path = join(dir, 'shellcheck');
   if (existsSync(path)) return path;
   const url = `https://github.com/koalaman/shellcheck/releases/download/${VERSION}/shellcheck-${VERSION}.${target}.tar.gz`;
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: HTTP ${String(response.status)}`);
-  const archive = Buffer.from(await response.arrayBuffer());
+  const archive = await fetchBytes(url);
   const actual = createHash('sha256').update(archive).digest('hex');
   if (actual !== digest) throw new Error(`${url}: sha256 ${actual}, pinned ${digest}`);
   mkdirSync(dir, { recursive: true });

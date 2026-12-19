@@ -2523,6 +2523,20 @@ export const MUTANTS = [
     },
   },
   {
+    label: "inv cadence: the scorer drops each leg's last interval",
+    edits: [
+      {
+        path: 'tools/layout-budget/cadence.mjs',
+        old: '      for (let k = 1; k < w.presented.length; k++)',
+        new: '      for (let k = 1; k < w.presented.length - 1; k++)',
+      },
+    ],
+    check: {
+      test: 'tests/layout-budget-cadence.test.ts',
+      name: 'L3 the post-release interval is graded',
+    },
+  },
+  {
     label: 'inv kb-build-cache: the cache rule ignores the layout closure',
     edits: [
       {

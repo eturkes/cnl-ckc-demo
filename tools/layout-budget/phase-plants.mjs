@@ -71,7 +71,7 @@ export const restarts = (p, plant, { dpr, canvas }) => {
     .map((t) => arcLength(p, t))
     .filter((s) => s > 0 && s < total)
     .sort((m, n) => m - n);
-  return inner.length < 0 ? inner : [0];
+  return [0, ...inner.filter((s, i) => i === 0 || s - (inner[i - 1] ?? 0) > 1e-9)];
 };
 
 /**
@@ -91,19 +91,19 @@ export const phasedShaft = (p, kind, h, dpr, starts, scale = 1) => {
     const next = starts[j + 1];
     if (kind === 'implementation')
       for (let k = 0; ; k++) {
-        const s0 = r + 10 * k * dpr;
+        const s0 = r + 10 * k * scale * dpr;
         if (next === undefined ? s0 > total + TIE : s0 >= next) break;
-        const s1 = Math.min(s0 + 6 * dpr, next ?? total);
+        const s1 = Math.min(s0 + 6 * scale * dpr, next ?? total);
         if (s1 - s0 > TIE)
           out.push(runPrimitive(p, { t0: atLength(p, s0), t1: atLength(p, s1) }, h));
       }
     else {
       const count =
         next === undefined
-          ? Math.floor((total - r) / dpr / 4 + 1e-9) + 1
-          : Math.ceil((next - r) / dpr / 4 - 1e-9);
+          ? Math.floor((total - r) / dpr / (4 * scale) + 1e-9) + 1
+          : Math.ceil((next - r) / dpr / (4 * scale) - 1e-9);
       for (let k = 0; k < count; k++)
-        out.push({ kind: 'disk', c: pointAt(p, atLength(p, r + 4 * k * dpr)), r: h });
+        out.push({ kind: 'disk', c: pointAt(p, atLength(p, r + 4 * k * scale * dpr)), r: h });
     }
   }
   return out;

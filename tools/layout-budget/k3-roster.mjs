@@ -216,7 +216,7 @@ export const rosterScenes = (canvas, dpr, phase, cases = ROSTER, staging = null)
     { id: 'roster:c1', x: INSET - centre.x, y: INSET - centre.y },
     { id: 'roster:c2', x: canvas.width - INSET - centre.x, y: canvas.height - INSET - centre.y },
   ];
-  if (staging === undefined) {
+  if (staging !== null) {
     corners = corners.map((c) => ({ ...c, x: c.x * staging.spread, y: c.y * staging.spread }));
     fit = frameFull(syntheticScene(corners, []).layout, canvas);
     const at = { x: staging.at.x * canvas.width, y: staging.at.y * canvas.height };
@@ -232,7 +232,9 @@ export const rosterScenes = (canvas, dpr, phase, cases = ROSTER, staging = null)
   const { zoom, pan } = camera;
   /** A screen place, CSS px, as a model point at the camera. @param {number} x @param {number} y */
   const model = (x, y) =>
-    staging === null ? { x: x - pan.x, y: y - pan.y } : { x: (x - pan.x) / zoom, y: (y - pan.y) / zoom };
+    staging === null
+      ? { x: x - pan.x, y: y - pan.y }
+      : { x: (x - pan.x) / zoom, y: (y - pan.y) / zoom };
   const scenes = [];
   for (let i = 0; i < cases.length; i += slots.length) {
     const nodes = [...corners];

@@ -241,7 +241,12 @@ const crossings = (a: number, c: number | null, b: number, v: number): number[] 
  * k3st part 4b2: the arc lengths, device px of glref's own table, where a phase plant restarts P's pattern — 0, then each
  * of P's 8 equal-parameter piece starts (`phase-piece`) or each crossing of the 64-CSS-px screen-tile grid (`phase-tile`).
  */
-const phaseStarts = (p: Path, len: ReturnType<typeof reader>, plant: StylePlant | null, dpr: number) => {
+const phaseStarts = (
+  p: Path,
+  len: ReturnType<typeof reader>,
+  plant: StylePlant | null,
+  dpr: number,
+) => {
   const ts: number[] = [];
   if (plant === 'phase-piece') for (let k = 1; k < 8; k++) ts.push(k / 8);
   if (plant === 'phase-tile')
@@ -315,7 +320,10 @@ export const styledParts = (
         : { kind: 'sweep', a: p.a, c: p.c, b: p.b, h, t0, t1 },
     );
   };
-  const phased = (plant === null && zoom < 0 ? { starts: phaseStarts(p, len, plant, dpr), scale: 1 } : null) as { starts: number[]; scale: number } | null;
+  const phased =
+    plant === 'phase-piece' || plant === 'phase-tile' || plant === 'phase-zoom'
+      ? { starts: phaseStarts(p, len, plant, dpr), scale: plant === 'phase-zoom' ? zoom : 1 }
+      : null;
   if (kind === 'recommendation')
     shaft.push(
       p.c === null
@@ -428,3 +436,5 @@ export const styledLine = (line: LineInput, dpr: number, lineWidth: number): Pri
   const { shaft, strike, head } = styledLineParts(line, dpr, lineWidth);
   return [...shaft, ...strike, head];
 };
+export const SCENE_PLANTS = ['phase-clip'] as const;
+export type ScenePlant = (typeof SCENE_PLANTS)[number];

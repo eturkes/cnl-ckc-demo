@@ -299,7 +299,8 @@ describe('k3st tier I roster', () => {
     'T5 the planted defects fire their named witnesses ($width×$height @ $dpr, $plant $label, origin $phase)',
     (canvas) => {
       const family = K3_STYLE_CONTROLS[canvas.plant]?.[canvas.family];
-      if (family === undefined) throw new Error(`no family ${canvas.plant} #${String(canvas.family)}`);
+      if (family === undefined)
+        throw new Error(`no family ${canvas.plant} #${String(canvas.family)}`);
       const table = { [canvas.plant]: [family] } as typeof K3_STYLE_CONTROLS;
       const m = controlManifest(canvas, PAINT, { table, phases: [canvas.phase] });
       expect(m.map((c) => c.name)).toEqual(styleControlsAt(canvas.dpr, table).map((c) => c.name));
@@ -370,7 +371,10 @@ describe('k3st tier I roster', () => {
         const twin = plain[k] as Scene;
         const place = (sc: Scene, id: string) => {
           const n = sc.scene.layout.nodes.find((m: { id: string }) => m.id === id) as Point;
-          return { x: n.x * sc.camera.zoom + sc.camera.pan.x, y: n.y * sc.camera.zoom + sc.camera.pan.y };
+          return {
+            x: n.x * sc.camera.zoom + sc.camera.pan.x,
+            y: n.y * sc.camera.zoom + sc.camera.pan.y,
+          };
         };
         for (const [j, cell] of s.cells.entries()) {
           for (const id of cell.ids.values()) {
@@ -385,7 +389,9 @@ describe('k3st tier I roster', () => {
             const twins = [m.path.a, m.path.b, ...(m.path.c === null ? [] : [m.path.c])];
             for (const [e, p] of ends.entries()) {
               const q = twins[e] as Point;
-              expect(Math.hypot(p.x - q.x, p.y - q.y), `${cell.case.name} ${l.id}`).toBeLessThan(1e-6);
+              expect(Math.hypot(p.x - q.x, p.y - q.y), `${cell.case.name} ${l.id}`).toBeLessThan(
+                1e-6,
+              );
             }
           }
         }

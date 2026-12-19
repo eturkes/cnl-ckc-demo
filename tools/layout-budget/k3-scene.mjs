@@ -2690,3 +2690,28 @@ export const K3_STATE_CONTROLS = Object.freeze({
     },
   ],
 });
+
+/**
+ * k3st `## Controls` part 4b2b (tier W): the style plants graded on whole scenes, beside the state rows in the same unit
+ * (`sceneGold` models each) — `phase-clip` (glref-styles' `SCENE_PLANTS`: no tier I cell is clipped) and
+ * `phase-zoom`'s band (tier I grades its per-piece witnesses), on views where patterned lines run off the canvas at a
+ * zoom off 1, each live on the gold at every canvas (`kinds-pan` draws recommendations alone; `entering` and the focus
+ * views sit at zoom 1). `fold-cut` reads `unmeasured` (`.agent/deferred.md`): no whole-scene or roster case shows its
+ * clipped ink as a resolved miss.
+ *
+ * @type {typeof K3_STATE_CONTROLS}
+ */
+export const K3_SCENE_STYLE_CONTROLS = Object.freeze({
+  'phase-clip': [
+    { label: 'band', views: ['zoom1.6-off', 'seq-pose'], expect: [/^band (?:edge|background): /u] },
+  ],
+  'phase-zoom': [
+    { label: 'band', views: ['zoom1.6-off', 'seq-pose'], expect: [/^band (?:edge|background): /u] },
+  ],
+});
+
+/** The state unit's controls (`tools/layout-budget.mjs` `stateCell`): the state rows, then the whole-scene style rows. */
+export const STATE_UNIT_CONTROLS = Object.freeze({
+  ...K3_STATE_CONTROLS,
+  ...K3_SCENE_STYLE_CONTROLS,
+});

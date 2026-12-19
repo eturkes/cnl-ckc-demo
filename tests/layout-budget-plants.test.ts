@@ -1,7 +1,8 @@
 // k3st `## Controls` tier I (`tools/layout-budget/k3-plants.mjs`): the manifest that reads every control family on the
 // gold's CPU raster before any run, refusing a plant that moves nothing or a witness that never fires; glref's plants
 // (its own arc length, `glref-styles.ts`) against the gold's (`runs`, `disks`, `bars`), point for point; and the
-// table binding each glref plant to its roster cases. The live firing on every canvas is the roster suite's T5.
+// table binding each glref plant to its roster cases. The live firing on every canvas is the roster suite's T5. P6–P7:
+// part 4b2b's `phase-clip` (graded on whole scenes, `layout-budget-state.test.ts` S8).
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -21,7 +22,8 @@ import {
 } from '../tools/layout-budget/k3-plants.mjs';
 import { ROSTER, ZOOMED, rosterScenes } from '../tools/layout-budget/k3-roster.mjs';
 import { paintGroups, styledCache, styledScene } from '../tools/layout-budget/styled-scene.ts';
-import { arcLength, pointAt, styledPrimitives } from '../tools/layout-budget/styles.mjs';
+import { phasedShaft, restarts } from '../tools/layout-budget/phase-plants.mjs';
+import { arcLength, atLength, pointAt, styledPrimitives } from '../tools/layout-budget/styles.mjs';
 
 type Point = { x: number; y: number };
 type Kind = 'recommendation' | 'implementation' | 'supporting';
@@ -404,4 +406,115 @@ describe('k3st control plants', () => {
       expect(both('supporting', false, 'phase-zoom', 0.8).disks.slice(0, 3)).toEqual([0, 3.2, 6.4]);
     },
   );
+
+  it.each([1, 2, 3])(
+    'P6 (part 4b2b) phase-clip restarts the pattern where P enters the canvas, never where it leaves, on both constructions (DPR %i)',
+    (d) => {
+      const canvas = { width: 50 * d, height: 50 * d };
+      const h = 0.75 * d;
+      // a straight line entering at x = 0 after 17 CSS px and leaving at x = 50; a bend leaving across y = 0 and coming
+      // back; a line wholly outside; a line wholly inside
+      const entering: Path = { a: { x: -17 * d, y: 10 * d }, c: null, b: { x: 87 * d, y: 10 * d } };
+      const back: Path = {
+        a: { x: 5 * d, y: 10 * d },
+        c: { x: 25 * d, y: -60 * d },
+        b: { x: 45 * d, y: 10 * d },
+      };
+      const outside: Path = {
+        a: { x: -30 * d, y: -10 * d },
+        c: null,
+        b: { x: -5 * d, y: -20 * d },
+      };
+      const inside: Path = {
+        a: { x: 5 * d, y: 5 * d },
+        c: { x: 25 * d, y: 45 * d },
+        b: { x: 45 * d, y: 5 * d },
+      };
+      const at = (p: Path) => restarts(p, 'phase-clip', { dpr: d, canvas });
+      expect(at(entering).map((s) => Math.round((s / d) * 1e6) / 1e6)).toEqual([0, 17]);
+      const [, again, ...more] = at(back);
+      expect(more).toEqual([]);
+      const q = pointAt(back, atLength(back, again ?? NaN));
+      expect([Math.abs(q.y) < 1e-6, q.x > 25 * d]).toEqual([true, true]);
+      expect(at(outside)).toEqual([0]);
+      expect(at(inside)).toEqual([0]);
+      const runs = phasedShaft(entering, 'implementation', h, d, at(entering)).map((r) =>
+        'a' in r && 'b' in r
+          ? [Math.round((r.a.x / d) * 1e6) / 1e6, Math.round((r.b.x / d) * 1e6) / 1e6]
+          : [],
+      );
+      expect(runs.slice(0, 4)).toEqual([
+        [-17, -11],
+        [-7, -1],
+        [0, 6],
+        [10, 16],
+      ]);
+      const bad: string[] = [];
+      for (const [i, p] of [entering, back, outside, inside].entries())
+        for (const kind of KINDS)
+          for (const superseded of [false, true]) {
+            const length = Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y);
+            const axis = { x: (p.b.x - p.a.x) / length, y: (p.b.y - p.a.y) / length };
+            const prims = styledPrimitives(
+              {
+                stroke:
+                  p.c === null
+                    ? { kind: 'stroke', a: p.a, b: p.b, h }
+                    : { kind: 'curve', a: p.a, c: p.c, b: p.b, h, pieces: [] },
+                head: { kind: 'polygon', p: [] },
+              },
+              { kind, superseded, dpr: d, axis },
+            );
+            const head = prims.at(-1);
+            // as `expectScene` builds it: the phased shaft, then the strike's polygons; a recommendation unplanted
+            const gold =
+              kind === 'recommendation'
+                ? prims.filter((r) => r !== head)
+                : [
+                    ...phasedShaft(p, kind, h, d, at(p)),
+                    ...prims.filter((r) => r !== head && r.kind === 'polygon'),
+                  ];
+            const ours = styledParts(p, {
+              kind,
+              superseded,
+              dpr: d,
+              h,
+              axis,
+              plant: 'phase-clip',
+              canvas: { W: canvas.width, H: canvas.height },
+            });
+            const worst = worstMatch(glrefPoints(ours.shaft, ours.strike), goldPoints(gold));
+            if (!(worst <= 1e-4))
+              bad.push(
+                `d${String(d)} path ${String(i)} ${kind}${superseded ? ' struck' : ''}: ${worst === Infinity ? 'counts differ' : `off by ${worst.toExponential(2)} px`}`,
+              );
+          }
+      expect(bad).toEqual([]);
+    },
+  );
+
+  it("P7 (part 4b2b) under phase-clip glref's cached parts follow a pan: a kept cache draws what a fresh one draws", () => {
+    const [s] = rosterScenes({ width: 288, height: 320 }, 2, 0.5);
+    if (s === undefined) throw new Error('no roster scene');
+    const draw = (cache: ReturnType<typeof styledCache>, dx: number, plant: 'phase-clip' | null) =>
+      paintGroups(
+        styledScene({
+          view: { kind: 'full', scene: s.scene } as never,
+          camera: { zoom: s.camera.zoom, pan: { x: s.camera.pan.x + dx, y: s.camera.pan.y } },
+          ratio: 2,
+          W: 576,
+          H: 640,
+          style: lineStyles('test'),
+          cache,
+          plant,
+        }),
+        false,
+        plant,
+      ).map((g) => [g.token, g.prims]);
+    const kept = styledCache();
+    draw(kept, 0, 'phase-clip');
+    // 60 CSS px left: the roster's implementation lines (device x 44.5–252.5) now enter across the canvas's left edge
+    expect(draw(styledCache(), -60, 'phase-clip')).not.toEqual(draw(styledCache(), -60, null));
+    expect(draw(kept, -60, 'phase-clip')).toEqual(draw(styledCache(), -60, 'phase-clip'));
+  });
 });

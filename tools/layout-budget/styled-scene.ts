@@ -318,7 +318,7 @@ export const paintGroups = (
   ];
   // `hl-under` (k3st part 4b2): the highlighted lines drawn before the rest.
   const lines =
-    plant === ('never' as string)
+    plant === 'hl-under'
       ? [...line('--graph-highlight', true), ...line('--graph-edge', false)]
       : [...line('--graph-edge', false), ...line('--graph-highlight', true)];
   return [...lines, ...scene.fills.map((f) => ({ token: f, prims: scene.dots.get(f) ?? [] }))];

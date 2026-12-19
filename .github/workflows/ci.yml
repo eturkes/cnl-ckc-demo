@@ -32,4 +32,10 @@ jobs:
         with:
           path: node_modules/.cache/cnl-ckc-demo/layout
           key: network-layout-${{ hashFiles('kb/*.tar.gz', 'tools/kb/**', 'src/network/**', 'package.json', 'pnpm-lock.yaml') }}
+      # The pinned ShellCheck (`tools/shell-check.mjs`), verified by its digest when fetched: a cache hit
+      # spares `shell:check` its one network fetch.
+      - uses: actions/cache@v6
+        with:
+          path: node_modules/.cache/shellcheck
+          key: shellcheck-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/shell-check.mjs') }}
       - run: pnpm gate

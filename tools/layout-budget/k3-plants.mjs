@@ -65,7 +65,7 @@ export const groupsOf = (gold, paint, { shaft = () => undefined, colour, under =
         : []),
     ];
   };
-  const lines = under && !under ? [] : [...line(false), ...line(true)];
+  const lines = under ? [...line(true), ...line(false)] : [...line(false), ...line(true)];
   return [...lines, { colour: paint.dot, prims: gold.nodeDisks }];
 };
 

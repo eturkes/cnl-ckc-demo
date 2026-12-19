@@ -2045,3 +2045,33 @@ file, `vitest -t <same> --testTimeout=120000`, the file restored and `sha256sum`
 971:67, 975:21 and 976:60 fail by assertion (1–10 cases each); 996:9 `false` (no budget) fails G12 by assertion alone —
 the whole block never ends, G10's fold searching without bound; 1051:28 `j--` exits its worker after 52 s, a
 non-terminating mutant detected by non-termination, never credited as a kill.
+
+## b2r — B2's cadence grade (`tools/layout-budget/cadence.mjs`, `.agent/contracts/b2r.md`)
+
+`STRYKER_SUITE=tests/layout-budget-cadence.test.ts STRYKER_MUTATE=tools/layout-budget/cadence.mjs pnpm stryker`, three
+runs, each alone: 380 killed, 101 survived, 85 uncovered, 2 by a timeout (19 cases) → W1–W7 (`bindingFaults`, moved from the
+harness untested, and every witness branch) → 525 killed, 38 survived, 2 uncovered → X1–X4 (clause bounds, the summary,
+`finalsShown`'s empty and first-revision cases, the relative zoom step) → 548 killed, 16 survived, 1 uncovered, 3 by a
+timeout (30 cases; `.scratch/b2r/stryker/run3.log`). The added cases pin behaviour that already held; their credit is these
+kills, as is that of the base-green cases of `wip/b2r-red` (C3, C6, S1, L1, L3, R1). The 17 left alive are ruled by
+scientist-24 (`.scratch/agents/scientist-24-r3.md`), a non-author: 14 equivalent, 3 open.
+
+| id | site | mutator | replacement | ruling |
+| --- | --- | --- | --- | --- |
+| S1 | 133 cadenceGrade | ObjectLiteral | the missed bootstrap's options `{}` | open: R1 pins no seed for the missed stream (`undefined >>> 0` = seed 0) |
+| S2 | 135 cadenceGrade | ArithmeticOperator | `seed + 1` → `seed - 1` | open: R1 pins no offset |
+| S3 | 147 cadenceGrade | ConditionalExpression | `worst !== null` → true | equivalent: `null > 50` is false; the frozen count vetoes apart |
+| S4 | 193 pilotReasons | ConditionalExpression | the empty guard → false | equivalent: `Math.max()` = −Infinity never exceeds 50 |
+| S5 | 198 pilotReasons | ConditionalExpression | `worst !== null` → true | equivalent: as S3 |
+| S6 | 206 pilotReasons | ConditionalExpression | `p95 !== null` → true | equivalent: `null > 200` is false |
+| S7 | 207 pilotReasons | ConditionalExpression | `p50 !== null` → true | equivalent: `null > 100` is false |
+| S8 | 263 secondFaults | OptionalChaining | `hit?.[0]` → `hit[0]` | equivalent: reached with exactly one tuple |
+| S9 | 283 secondFaults | MethodExpression | `Math.max` → `Math.min` | equivalent: only owned draw 1 precedes owned draw 2 |
+| S10 | 305 gapFaults | ArrayDeclaration | the `?? []` fallback non-empty | equivalent: a string minus a gap is NaN, never within 1e-9 |
+| S11 | 305 gapFaults | EqualityOperator | `< 1e-9` → `<= 1e-9` | equivalent on binary64: past 32 ms a difference is a multiple of 2⁻⁴⁷ ms |
+| S12 | 327 lateFaults | ConditionalExpression | `u === undefined` → false | equivalent: one update already required |
+| S13 | 331 lateFaults | EqualityOperator | `<=` → `<` at the zoom step | open: R3 sets no exact noise boundary; the control's step is ×1.001 |
+| S14 | 393 bindingFaults | ConditionalExpression | `every > 0` → true | equivalent: `ms < −1` never holds |
+| S15 | 393 bindingFaults | EqualityOperator | `every > 0` → `every >= 0` | equivalent: as S14 |
+| S16 | 422 reportedFaults | ArrayDeclaration | `values[k] ?? []` | equivalent (uncovered): the run counts match first |
+| S17 | 445 reportedFaults | OptionalChaining | `claim.delays?.` → `claim.delays.` | equivalent: absent delays return earlier |
