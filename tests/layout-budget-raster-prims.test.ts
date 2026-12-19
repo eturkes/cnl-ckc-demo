@@ -290,4 +290,62 @@ describe('raster-prims (k3st positives)', () => {
       1, 1, 1,
     ]);
   });
+  it('R7 a stroke meshes as its four butt-box corners; an empty polygon and a disk of radius ≤ 0 mesh nothing', () => {
+    const [a, b, h] = [{ x: -3, y: 1 }, { x: 9, y: 5 }, 1.2];
+    const L = Math.hypot(b.x - a.x, b.y - a.y);
+    const n = { x: (-(b.y - a.y) / L) * h, y: ((b.x - a.x) / L) * h };
+    const corners = [
+      { x: a.x + n.x, y: a.y + n.y },
+      { x: b.x + n.x, y: b.y + n.y },
+      { x: b.x - n.x, y: b.y - n.y },
+      { x: a.x - n.x, y: a.y - n.y },
+    ];
+    const mesh = [...meshOf([{ kind: 'stroke', a, b, h }])];
+    const vertices = Array.from({ length: mesh.length / 2 }, (_, i) => ({
+      x: mesh[2 * i] ?? NaN,
+      y: mesh[2 * i + 1] ?? NaN,
+    }));
+    expect(vertices).toHaveLength(6);
+    for (const v of vertices)
+      expect(Math.min(...corners.map((c) => Math.hypot(c.x - v.x, c.y - v.y)))).toBeLessThan(1e-5);
+    for (const c of corners)
+      expect(Math.min(...vertices.map((v) => Math.hypot(c.x - v.x, c.y - v.y)))).toBeLessThan(1e-5);
+    expect(ringOf({ x: 1, y: 1 }, 0)).toEqual([]);
+    expect(ringOf({ x: 1, y: 1 }, -2)).toEqual([]);
+    expect(meshOf([{ kind: 'polygon', p: [] }])).toHaveLength(0);
+    expect(meshOf([{ kind: 'disk', c: { x: 1, y: 1 }, r: 0 }])).toHaveLength(0);
+  });
+
+  it("R8 styles2d subpaths: a retrace's disk only on a run holding its turn; one winding off the origin; a vertical stroke", () => {
+    // P runs from (1, 2) out along (2, 1) and back to (3, 3): its speed vanishes at t = 5/9.
+    const q = { a: { x: 1, y: 2 }, c: { x: 11, y: 7 }, b: { x: 3, y: 3 } };
+    const ring = (points: readonly Point[]): Op[] => [
+      ...points.map((v, i): Op => ({ op: i === 0 ? 'moveTo' : 'lineTo', args: [v.x, v.y] })),
+      { op: 'closePath', args: [] },
+    ];
+    // t* = −(A·B)/|B|² = 225/405, rounded once as 5/9 is: the disk sits at P(5/9) exactly.
+    const disk = ring(ringOf(bezier(q, 5 / 9), 1.5));
+    const fillOf = (t0: number, t1: number) =>
+      pathsOf([{ kind: 'sweep', ...q, h: 1.5, t0, t1 }]).fill;
+    expect(fillOf(0.5, 0.6)).toEqual(disk);
+    expect(pathsOf([{ kind: 'curve', ...q, h: 1.5 }]).fill).toEqual(disk);
+    expect([fillOf(0.6, 0.9), fillOf(0.2, 0.5)]).toEqual([[], []]);
+    // A clockwise triangle away from the origin comes out reversed; a counter-clockwise one as given.
+    const cw = [
+      { x: 10, y: 10 },
+      { x: 10, y: 14 },
+      { x: 14, y: 10 },
+    ];
+    expect(pathsOf([{ kind: 'polygon', p: cw }]).fill).toEqual(ring([...cw].reverse()));
+    const ccw = [...cw].reverse();
+    expect(pathsOf([{ kind: 'polygon', p: ccw }]).fill).toEqual(ring(ccw));
+    expect(pathsOf([{ kind: 'polygon', p: [] }]).fill).toEqual([]);
+    expect(pathsOf([{ kind: 'disk', c: { x: 3, y: 3 }, r: 0 }]).fill).toEqual([]);
+    expect(
+      pathsOf([{ kind: 'stroke', a: { x: 4, y: 1 }, b: { x: 4, y: 9 }, h: 1 }]).strokes.get(2),
+    ).toEqual([
+      { op: 'moveTo', args: [4, 1] },
+      { op: 'lineTo', args: [4, 9] },
+    ]);
+  });
 });

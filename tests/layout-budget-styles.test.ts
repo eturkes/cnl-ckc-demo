@@ -1,4 +1,5 @@
 // k3st's pure gold suite (`.agent/contracts/k3st.md` `## Red witnesses`): each leaf against an independent oracle.
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   TIE,
@@ -6,6 +7,7 @@ import {
   atLength,
   diskInventory,
   dotCentres,
+  feet,
   harmonic,
   lobes,
   matchedFrames,
@@ -18,7 +20,8 @@ import {
   styledPrimitives,
   tangentAt,
 } from '../tools/layout-budget/styles.mjs';
-import { expectLine, sdf, solidsOf } from '../tools/layout-budget/fidelity.mjs';
+import { CHORD, expectLine, sdf, solidsOf } from '../tools/layout-budget/fidelity.mjs';
+import { holds } from './support/property.ts';
 
 type Point = { x: number; y: number };
 type Path = { a: Point; c: Point | null; b: Point };
@@ -437,5 +440,364 @@ describe('k3st styled gold (pure)', () => {
     expect(() => strikeBars({ a: { x: 3, y: 3 }, c: null, b: { x: 3, y: 3 } }, 1.5, dpr)).toThrow(
       /no length and no direction/,
     );
+  });
+});
+
+// k3st part (6): each case from the gold's own contract (`## Gold`, Y1–Y3) or an independent oracle, for the behaviour
+// the first Stryker read left unexercised.
+describe('k3st styled gold (part 6)', () => {
+  it("S13 a retrace's turn takes the one-sided tangent leaving it; a straight path its chord; no length throws", () => {
+    // P runs from (1, 2) out along (2, 1) and back: its speed vanishes at t = 5/9, where it turns.
+    const p: Path = { a: { x: 1, y: 2 }, c: { x: 11, y: 7 }, b: { x: 3, y: 3 } };
+    const turn = 5 / 9;
+    // B(t* + δ) − B(t*) = B′(t*)δ + (a − 2c + b)δ² for a quadratic, B′(t*) = 0: a finite δ reads the direction exactly.
+    const [q0, q1] = [pointAt(p, turn), pointAt(p, turn + 0.01)];
+    const len = Math.hypot(q1.x - q0.x, q1.y - q0.y);
+    const leaving = { x: (q1.x - q0.x) / len, y: (q1.y - q0.y) / len };
+    const u = tangentAt(p, turn);
+    expect([u.x, u.y].map((v) => v.toFixed(6))).toEqual(
+      [leaving.x, leaving.y].map((v) => v.toFixed(6)),
+    );
+    const chord = tangentAt({ a: { x: 1, y: 2 }, c: null, b: { x: 4, y: 6 } }, 0.3);
+    expect([chord.x, chord.y]).toEqual([0.6, 0.8]);
+    expect(() =>
+      tangentAt({ a: { x: 1, y: 1 }, c: { x: 1, y: 1 }, b: { x: 1, y: 1 } }, 0.5),
+    ).toThrow(/no length and no direction/);
+  });
+
+  it('S14 a quadratic whose control sits on its chord midpoint measures and projects as the chord', () => {
+    const p: Path = { a: { x: 2, y: 3 }, c: { x: 8, y: 11 }, b: { x: 14, y: 19 } };
+    expect(arcLength(p, 0.3)).toBeCloseTo(6, 12);
+    expect(arcLength(p)).toBeCloseTo(20, 12);
+    // P(0.25) = (5, 7), 3 device px along the unit normal (−0.8, 0.6)
+    const [foot] = feet(p, { x: 2.6, y: 8.8 });
+    expect(feet(p, { x: 2.6, y: 8.8 })).toHaveLength(1);
+    expect(foot?.t).toBeCloseTo(0.25, 12);
+    expect(foot?.d).toBeCloseTo(3, 12);
+    expect(feet(p, { x: 16.4, y: 22.2 })).toEqual([]);
+  });
+
+  it('S15 the feet of a point are the zeros of (q − B(t))·B′(t) on [0, 1], against a sampled sign-change oracle', () => {
+    const coordinate = fc.integer({ min: -50, max: 50 });
+    const point = fc.record({ x: coordinate, y: coordinate });
+    const g = (p: Path & { c: Point }, q: Point, t: number) => {
+      const at = pointAt(p, t);
+      const vx = 2 * (p.c.x - p.a.x + t * (p.a.x - 2 * p.c.x + p.b.x));
+      const vy = 2 * (p.c.y - p.a.y + t * (p.a.y - 2 * p.c.y + p.b.y));
+      return (q.x - at.x) * vx + (q.y - at.y) * vy;
+    };
+    let three = 0;
+    holds(
+      fc.property(point, point, point, point, (a, c, b, q) => {
+        const p = { a, c, b };
+        fc.pre(Math.hypot(a.x - 2 * c.x + b.x, a.y - 2 * c.y + b.y) > 1);
+        const n = 20_000;
+        const values = Array.from({ length: n + 1 }, (_, i) => g(p, q, i / n));
+        const top = Math.max(...values.map(Math.abs));
+        fc.pre(top > 0);
+        const roots: number[] = [];
+        const near = new Set<number>();
+        for (let i = 0; i < n; i++) {
+          const [u, v] = [values[i] ?? 0, values[i + 1] ?? 0];
+          if (u === 0 || Math.sign(u) === Math.sign(v)) continue;
+          let [lo, hi] = [i / n, (i + 1) / n];
+          for (let k = 0; k < 80; k++) {
+            const mid = (lo + hi) / 2;
+            if (Math.sign(g(p, q, mid)) === Math.sign(u)) lo = mid;
+            else hi = mid;
+          }
+          roots.push((lo + hi) / 2);
+          for (const j of [i - 1, i, i + 1, i + 2]) near.add(j);
+        }
+        // A tangency (a double root) or a root at an end is a tie the sampled oracle cannot decide.
+        fc.pre(values.every((v, i) => near.has(i) || Math.abs(v) > 1e-6 * top));
+        fc.pre(roots.every((t) => t > 1e-6 && t < 1 - 1e-6));
+        fc.pre(roots.every((t, i) => i === 0 || t - (roots[i - 1] ?? 0) > 1e-3));
+        if (roots.length === 3) three += 1;
+        const got = feet(p, q).sort((m, k) => m.t - k.t);
+        return (
+          got.length === roots.length &&
+          got.every((f, i) => {
+            const at = pointAt(p, roots[i] ?? 0);
+            return (
+              Math.abs(f.t - (roots[i] ?? 0)) < 1e-8 &&
+              Math.abs(f.d - Math.hypot(q.x - at.x, q.y - at.y)) < 1e-7
+            );
+          })
+        );
+      }),
+    );
+    // The generator reaches the inner side of a bend, where three feet stand.
+    expect(three).toBeGreaterThan(0);
+  });
+
+  it('S16 Y1 implementation runs: 6 on 4 off CSS from the source, scaled by DPR; a zero-length last run draws nothing', () => {
+    const straight = (length: number): Path => ({
+      a: { x: 0, y: 0 },
+      c: null,
+      b: { x: length, y: 0 },
+    });
+    const spans = (p: Path, dpr: number) => dashRuns(p, dpr).map((r) => [r.s0, r.s1]);
+    expect(spans(straight(40), 2)).toEqual([
+      [0, 12],
+      [20, 32],
+    ]);
+    expect(spans(straight(42), 2)).toEqual([
+      [0, 12],
+      [20, 32],
+      [40, 42],
+    ]);
+    expect(spans(straight(53), 2)).toEqual([
+      [0, 12],
+      [20, 32],
+      [40, 52],
+    ]);
+  });
+
+  it('S17 a strike centres on P(|P|/2) and turns ±60° from the tangent there, on an asymmetric curve', () => {
+    const p: Path = { a: { x: 0, y: 0 }, c: { x: 60, y: 80 }, b: { x: 200, y: 10 } };
+    // Independent of the gold: the half length by a 2·10⁵-chord polyline, the tangent by a central difference.
+    const n = 200_000;
+    const half = polyline(p, n) / 2;
+    let [sum, t] = [0, 0];
+    for (let i = 1; i <= n && sum < half; i++) {
+      const [u, v] = [pointAt(p, (i - 1) / n), pointAt(p, i / n)];
+      const piece = Math.hypot(v.x - u.x, v.y - u.y);
+      t = sum + piece >= half ? (i - 1 + (half - sum) / piece) / n : i / n;
+      sum += piece;
+    }
+    const [m, l, r] = [pointAt(p, t), pointAt(p, t - 1e-6), pointAt(p, t + 1e-6)];
+    const along = Math.atan2(r.y - l.y, r.x - l.x);
+    const { centre, tangent, bars } = strikeBars(p, 1.5, 2);
+    expect(Math.hypot(centre.x - m.x, centre.y - m.y)).toBeLessThan(1e-4);
+    expect(Math.abs(Math.atan2(tangent.y, tangent.x) - along)).toBeLessThan(1e-6);
+    const turns = bars.map((q) => {
+      const [q0, q1] = [q[0] as Point, q[1] as Point];
+      const d = Math.atan2(q1.y - q0.y, q1.x - q0.x) - along;
+      return Math.round((Math.atan2(Math.sin(d), Math.cos(d)) * 180) / Math.PI);
+    });
+    expect(turns).toEqual([60, -60]);
+    for (const q of bars) {
+      const [q0, q1, q2] = [q[0] as Point, q[1] as Point, q[2] as Point];
+      expect(Math.hypot(q1.x - q0.x, q1.y - q0.y)).toBeCloseTo(16, 9);
+      expect(Math.hypot(q2.x - q1.x, q2.y - q1.y)).toBeCloseTo(3, 9);
+    }
+  });
+
+  it('S18 matched frames: a size difference in either dimension, an alpha-only change, the first differing pixel', () => {
+    const blank = (width: number, height: number) => ({
+      width,
+      height,
+      rgba: new Uint8Array(4 * width * height).fill(200),
+    });
+    const a = blank(4, 3);
+    expect(matchedFrames(a, blank(5, 3))).toEqual({ equal: false, diff: Infinity, first: 0 });
+    expect(matchedFrames(a, blank(4, 2))).toEqual({ equal: false, diff: Infinity, first: 0 });
+    const b = blank(4, 3);
+    b.rgba[3] = 0;
+    b.rgba[4 * 5 + 3] = 0;
+    b.rgba[4 * 11] = 0;
+    expect(matchedFrames(a, b)).toEqual({ equal: false, diff: 3, first: 0 });
+  });
+
+  it('S19 dot inventory and harmonic read an image at its device offset; ink beyond a cell and an empty disk', () => {
+    const offset = { x: 7, y: -3 };
+    const train: Path = { a: { x: 10, y: 10.5 }, c: null, b: { x: 190, y: 10.5 } };
+    const shifted = (shift: number, extra: Point[] = []) => {
+      const centres = Array.from({ length: 16 }, (_, k) => ({ x: 10 + 12 * k + shift, y: 10.5 }));
+      return raster(210, 22, (x, y) =>
+        [...centres, ...extra].some(
+          (c) => Math.hypot(x + offset.x - c.x, y + offset.y - c.y) <= 2.25,
+        ),
+      );
+    };
+    const centres = Array.from({ length: 16 }, (_, k) => ({ x: 10 + 12 * k, y: 10.5 }));
+    const disks = centres.map((c) => ({ c, r: 2.25 }));
+    const whole = diskInventory(shifted(0), offset, disks, { fg, bg });
+    expect(whole.every((d) => d.ok)).toBe(true);
+    // A blob 3.9 device px past the last disk's rim belongs to no cell; a train 0.6 px late misses every centroid.
+    const blob = diskInventory(shifted(0, [{ x: 10 + 12 * 15 + 8.4, y: 10.5 }]), offset, disks, {
+      fg,
+      bg,
+    });
+    expect(blob.map((d) => d.mass)).toEqual(whole.map((d) => d.mass));
+    expect(diskInventory(shifted(0.6), offset, disks, { fg, bg }).some((d) => d.ok)).toBe(false);
+    const empty = diskInventory(
+      raster(30, 22, () => false),
+      offset,
+      [{ c: { x: 20, y: 10 }, r: 2.25 }],
+      {
+        fg,
+        bg,
+      },
+    );
+    expect(empty).toEqual([{ mass: 0, gold: Math.PI * 2.25 * 2.25, off: Infinity, ok: false }]);
+    const at = { fg, bg, dpr: 3, from: 0, to: 180, h: 2.25 };
+    expect(harmonic(shifted(0), offset, train, at)).toBeGreaterThan(0.5);
+    expect(harmonic(shifted(6), offset, train, at)).toBeLessThan(-0.5);
+    // Ink farther than h + 1 from P never enters the harmonic; a window holding no ink reads 0.
+    const far = shifted(
+      0,
+      Array.from({ length: 16 }, (_, k) => ({ x: 16 + 12 * k, y: 16.5 })),
+    );
+    expect(harmonic(far, offset, train, at)).toBeCloseTo(
+      harmonic(shifted(0), offset, train, at),
+      12,
+    );
+    expect(harmonic(shifted(0), offset, train, { ...at, from: 400, to: 500 })).toBe(0);
+    // A window over the first three dots alone, phase intact.
+    expect(harmonic(shifted(0), offset, train, { ...at, from: 0, to: 25 })).toBeGreaterThan(0.5);
+  });
+
+  it('S20 dot inventory reads all three channels of each pixel at its own index', () => {
+    // A 5 × 5 block of foreground on the background: 25 device px of ink, every pixel α = 1.
+    const image = raster(20, 20, (x, y) => x >= 6 && x < 11 && y >= 6 && y < 11);
+    const [d] = diskInventory(image, { x: 0, y: 0 }, [{ c: { x: 8.5, y: 8.5 }, r: 2.82 }], {
+      fg,
+      bg,
+    });
+    expect(d?.mass).toBeCloseTo(25, 9);
+    expect(d?.off).toBeCloseTo(0, 9);
+  });
+
+  it('S21 lobe windows: four quadrants of the tangent frame, the shaft band and the normal axis left out', () => {
+    const frame = { centre: { x: 20.5, y: 20.5 }, tangent: { x: 1, y: 0 }, dpr: 2, h: 1.5 };
+    const full = lobes(() => 1, frame);
+    // Symmetric about both axes: the samples on the normal axis (lx = 0) join no window.
+    expect(new Set(full.map((w) => w.mass)).size).toBe(1);
+    expect(full.map((w) => [Math.sign(w.x), Math.sign(w.y)])).toEqual([
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+      [-1, -1],
+    ]);
+    // Each window = 0 < |x| ≤ 10, 2.5 < |y| ≤ 10: area 75, centroid (5, 6.25) by symmetry.
+    const fine = lobes(() => 1, {
+      ...frame,
+      centre: { x: 20.3, y: 19.8 },
+      tangent: { x: 0.6, y: 0.8 },
+      step: 1 / 16,
+    });
+    for (const w of fine) {
+      expect(w.mass).toBeCloseTo(75, 0);
+      expect(Math.abs(w.x)).toBeCloseTo(5, 1);
+      expect(Math.abs(w.y)).toBeCloseTo(6.25, 1);
+    }
+    const band = lobes(
+      (x, y) => (Math.abs(-(x - 20.5) * 0 + (y - 20.5) * 1) <= 2.5 ? 1 : 0),
+      frame,
+    );
+    expect(band.map((w) => w.mass)).toEqual([0, 0, 0, 0]);
+    expect(band.every((w) => Number.isNaN(w.x) && Number.isNaN(w.y))).toBe(true);
+    const corner = lobes((x, y) => (x > 20.5 && y > 20.5 ? 1 : 0), frame);
+    expect(corner.map((w) => w.mass > 0)).toEqual([true, false, false, false]);
+  });
+
+  it('S22 a curved run is held as pieces whose offset edges both lie within CHORD of the offset curves', () => {
+    const bad: string[] = [];
+    const h = 2.25;
+    for (const p of [
+      { a: { x: 0, y: 0 }, c: { x: 60, y: 40 }, b: { x: 120, y: 0 } },
+      { a: { x: 0, y: 0 }, c: { x: 60, y: -40 }, b: { x: 120, y: 0 } },
+      { a: { x: 0, y: 0 }, c: { x: 200, y: 10 }, b: { x: 0, y: 20 } },
+    ] as (Path & { c: Point })[]) {
+      const run = { t0: 0.3, t1: 0.7 };
+      const prim = runPrimitive(p, run, h);
+      if (prim.kind !== 'curve') throw new Error('a curved run is a curve');
+      const n = prim.pieces.length;
+      for (const [k, piece] of prim.pieces.entries()) {
+        const [ta, tb] = [
+          run.t0 + ((run.t1 - run.t0) * k) / n,
+          run.t0 + ((run.t1 - run.t0) * (k + 1)) / n,
+        ];
+        const tm = (ta + tb) / 2;
+        const [q, u] = [pointAt(p, tm), tangentAt(p, tm)];
+        const [pa, pb] = [pointAt(p, ta), pointAt(p, tb)];
+        if (
+          Math.hypot(piece.a.x - pa.x, piece.a.y - pa.y) > 1e-9 ||
+          Math.hypot(piece.b.x - pb.x, piece.b.y - pb.y) > 1e-9
+        )
+          bad.push(`piece ${String(k)} ends`);
+        const quad = piece.quad as Point[];
+        for (const [side, e0, e1] of [
+          [1, quad[0], quad[1]],
+          [-1, quad[3], quad[2]],
+        ] as [number, Point, Point][]) {
+          const o = { x: q.x - side * h * u.y, y: q.y + side * h * u.x };
+          const ex = e1.x - e0.x;
+          const ey = e1.y - e0.y;
+          const s = Math.max(
+            0,
+            Math.min(1, ((o.x - e0.x) * ex + (o.y - e0.y) * ey) / (ex * ex + ey * ey)),
+          );
+          const d = Math.hypot(o.x - e0.x - s * ex, o.y - e0.y - s * ey);
+          if (d > CHORD + 1e-12)
+            bad.push(`piece ${String(k)} side ${String(side)}: ${d.toFixed(4)}`);
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it('S23 a curved line dashes along P itself; a shaft of another kind throws by name; groups split by highlight', () => {
+    const dpr = 2;
+    const curved = expectLine({
+      a: { x: 10, y: 10 },
+      b: { x: 90, y: 30 },
+      radius: 5,
+      bend: 6,
+      dpr,
+      lineWidth: 1.5,
+    });
+    if (curved.stroke.kind !== 'curve') throw new Error('a bent line is a curve');
+    const p: Path = { a: curved.stroke.a, c: curved.stroke.c, b: curved.stroke.b };
+    const runs = styledPrimitives(curved, {
+      kind: 'implementation',
+      superseded: false,
+      dpr,
+      axis: { x: 1, y: 0 },
+    }).slice(0, -1);
+    expect(runs.length).toBeGreaterThan(3);
+    // P sampled once, from its own control points: 10⁵ equal-parameter points.
+    const n = 100_000;
+    const c = curved.stroke.c;
+    const xs = new Float64Array(n + 1);
+    const ys = new Float64Array(n + 1);
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      xs[i] = (1 - t) ** 2 * p.a.x + 2 * (1 - t) * t * c.x + t * t * p.b.x;
+      ys[i] = (1 - t) ** 2 * p.a.y + 2 * (1 - t) * t * c.y + t * t * p.b.y;
+    }
+    const onP = (q: Point) => {
+      let best = Infinity;
+      for (let i = 0; i <= n; i++)
+        best = Math.min(best, Math.hypot((xs[i] ?? NaN) - q.x, (ys[i] ?? NaN) - q.y));
+      return best;
+    };
+    for (const run of runs) {
+      expect(run.kind).toBe('curve');
+      if (run.kind !== 'curve') continue;
+      expect(onP(run.a)).toBeLessThan(0.01);
+      expect(onP(run.b)).toBeLessThan(0.01);
+    }
+    const style = { kind: 'implementation', superseded: false, dpr, axis: { x: 1, y: 0 } };
+    expect(() =>
+      styledPrimitives(
+        { stroke: { kind: 'disk', c: { x: 0, y: 0 }, r: 2 }, head: curved.head },
+        style,
+      ),
+    ).toThrow(/a line's shaft is a stroke or a curve, not a disk/);
+    const [A, B] = [curved.head, curved.stroke];
+    const groups = lineGroups(
+      [
+        { prims: [A], highlighted: true },
+        { prims: [B], highlighted: false },
+      ],
+      { edge: [1, 2, 3], highlight: [4, 5, 6] },
+    );
+    expect(groups.map((g) => [g.name, g.prims])).toEqual([
+      ['edge', [B]],
+      ['highlight', [A]],
+    ]);
   });
 });

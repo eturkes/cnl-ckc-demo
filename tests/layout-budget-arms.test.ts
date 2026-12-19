@@ -151,6 +151,11 @@ describe('g4d K1 arm registry', () => {
     expect(harness).toMatch(/verdict,\n {6}control: counts\.control,/u);
   });
 
+  it('K1.15 (k3st) the arms that draw the styles are the four styled positives, in their registry order', () => {
+    // k3st `## Positives`: glref and glsheet (their own arc length), glmsaa (4× MSAA) and styles2d (Canvas 2D's CPU raster).
+    expect(STYLED).toEqual(['glref', 'glsheet', 'glmsaa', 'styles2d']);
+  });
+
   it('K1.10 (k3st) the roster-alone positives are styled fixtures that grade their roster and nothing else', () => {
     expect(ROSTER_ONLY).toEqual(['glmsaa', 'styles2d']);
     expect(OWN_FIT).toEqual(['styles2d']);
