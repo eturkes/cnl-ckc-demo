@@ -220,6 +220,9 @@ const tangent = (p: Path, t: number, axis: P): P => {
   return n < 1e-12 ? axis : { x: v.x / n, y: v.y / n };
 };
 
+/** A strike bar's axis, start → end, and its half-width (device px): what a Canvas 2D route strokes (`raster-prims.ts` `nativeCalls`). */
+export type Bar = { a: P; b: P; h: number };
+
 /** A butt-capped bar centred at c along unit u: half-length l, half-width w, as two triangles. */
 const bar = (c: P, u: P, l: number, w: number): Prim[] => {
   const q = [
@@ -328,7 +331,7 @@ export const styledParts = (
     /** The canvas, device px (`phase-clip`'s entries). */
     canvas?: { W: number; H: number } | null;
   },
-): { shaft: Prim[]; strike: Prim[] } => {
+): { shaft: Prim[]; strike: Prim[]; bars: Bar[] } => {
   const len = reader(p);
   const kind: Kind =
     plant === 'solid'
@@ -412,6 +415,7 @@ export const styledParts = (
       shaft.push({ kind: 'disk', c: at(p, len.param((4 * PLANTED_DOT + 2) * dpr)), r: h });
   }
   const strike: Prim[] = [];
+  const bars: Bar[] = [];
   if (plant === 'strike-all' || (struck && plant !== 'strike-none')) {
     const t = len.param(len.length / 2 + (plant === 'strike-shift' ? 2 * dpr : 0));
     const u = len.length === 0 ? axis : tangent(p, t, axis);
@@ -423,9 +427,14 @@ export const styledParts = (
         y: u.x * Math.sin(a) + u.y * Math.cos(a),
       };
       strike.push(...bar(c, v, 4 * dpr, h));
+      bars.push({
+        a: { x: c.x - v.x * 4 * dpr, y: c.y - v.y * 4 * dpr },
+        b: { x: c.x + v.x * 4 * dpr, y: c.y + v.y * 4 * dpr },
+        h,
+      });
     }
   }
-  return { shaft, strike };
+  return { shaft, strike, bars };
 };
 
 /** A centreline's styled shaft, then its strike (k3st Y1–Y2): `styledParts` joined. */
@@ -445,7 +454,7 @@ export const styledLineParts = (
   plant: StylePlant | ScenePlant | null = null,
   zoom = 1,
   canvas: { W: number; H: number } | null = null,
-): { shaft: Prim[]; strike: Prim[]; head: Prim } => {
+): { shaft: Prim[]; strike: Prim[]; bars: Bar[]; head: Prim } => {
   const w = line.highlighted ? (plant === 'hl-width' ? 2 : HIGHLIGHT_WIDTH) : lineWidth;
   const r6 = expectLine({
     a: line.a,
@@ -460,7 +469,7 @@ export const styledLineParts = (
     throw new Error('glref: a shaft is a stroke or a curve');
   const axisLength = Math.hypot(line.b.x - line.a.x, line.b.y - line.a.y);
   const axis = { x: (line.b.x - line.a.x) / axisLength, y: (line.b.y - line.a.y) / axisLength };
-  const { shaft, strike } = styledParts(
+  const { shaft, strike, bars } = styledParts(
     { a: stroke.a, c: stroke.kind === 'curve' ? stroke.c : null, b: stroke.b },
     {
       kind: line.kind,
@@ -473,7 +482,7 @@ export const styledLineParts = (
       canvas,
     },
   );
-  return { shaft, strike, head: r6.head };
+  return { shaft, strike, bars, head: r6.head };
 };
 
 /** One line's styled primitives (k3st Y1–Y3): its shaft, its strike, then its head. */

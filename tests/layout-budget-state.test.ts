@@ -498,40 +498,8 @@ describe('k3st part 4b state manifests on the shipped asset', () => {
     { width: 343, height: 440, dpr: 3 },
     { width: 1152, height: 660, dpr: 1 },
   ];
-  type Family = (typeof STATE_UNIT_CONTROLS)[string][number];
-  /** The plant's family is live on the view's gold: every witness refuses it there (`stateManifest`). */
-  const live = (plant: string, f: Family, key: string, canvas: Canvas) => {
-    const inputs = inputsOf(key, canvas);
-    expect(
-      inputs.kinds === null || every.some((k) => !inputs.kinds?.includes(k)) || key !== 'kinds-pan',
-    ).toBe(true);
-    const before = sceneGold(shipped, inputs, null, PAINT_SHIPPED);
-    const after = sceneGold(shipped, inputs, plant, PAINT_SHIPPED, f.previous?.(named) ?? []);
-    for (const e of f.expect) {
-      if (e.source.startsWith('^camera')) {
-        expect(cameraGap(after.camera, inputs.camera), key).toBeGreaterThan(1e-6);
-        continue;
-      }
-      const m = stateManifest({
-        clean: before.groups,
-        planted: after.groups,
-        size: inputs.size,
-        dots: before.dots,
-        bg: BG,
-        expect: e,
-      });
-      expect(m.vacuous, `${key} /${e.source}/`).toEqual([]);
-    }
-  };
-  for (const canvas of CANVASES)
-    for (const [plant, families] of Object.entries(K3_STATE_CONTROLS))
-      for (const f of families)
-        for (const key of f.views ?? [])
-          it(`S7 ${plant} (${f.label}) is live on ${key} at ${String(canvas.width)} × ${String(canvas.height)} @ ${String(canvas.dpr)}`, () => {
-            live(plant, f, key, canvas);
-          });
-  // S8 reads each whole-scene style row's manifest crop by crop (`stateManifest` `only`): a phase plant moves every
-  // patterned piece, so the whole manifest takes 2–9 s a view, past vitest's 5 s; a row is live iff one crop fires.
+  // S7 + S8 read each view's manifest crop by crop (`stateManifest` `only`): a manifest over a plant that moves many
+  // pieces takes 2–9 s a view on the i7-6820HQ, past vitest's 5 s; a witness is live on a view iff one crop fires.
   const golds = new Map<
     string,
     {
@@ -541,50 +509,70 @@ describe('k3st part 4b state manifests on the shipped asset', () => {
     }
   >();
   const fired = new Map<string, number>();
-  for (const canvas of CANVASES)
-    for (const [plant, families] of Object.entries(K3_SCENE_STYLE_CONTROLS))
-      for (const f of families)
-        for (const key of f.views ?? []) {
-          const at = `${plant} (${f.label}) on ${key} at ${String(canvas.width)} × ${String(canvas.height)} @ ${String(canvas.dpr)}`;
-          const [e] = f.expect;
-          if (e === undefined || f.expect.length !== 1) throw new Error(`${at}: one witness`);
-          const goldOf = () => {
-            const known = golds.get(at);
-            if (known !== undefined) return known;
-            const inputs = inputsOf(key, canvas);
-            const g = {
-              inputs,
-              before: sceneGold(shipped, inputs, null, PAINT_SHIPPED),
-              after: sceneGold(shipped, inputs, plant, PAINT_SHIPPED),
+  for (const [s, table] of [
+    ['S7', K3_STATE_CONTROLS],
+    ['S8 (part 4b2b)', K3_SCENE_STYLE_CONTROLS],
+  ] as const)
+    for (const canvas of CANVASES)
+      for (const [plant, families] of Object.entries(table))
+        for (const f of families)
+          for (const key of f.views ?? []) {
+            const where = `${key} at ${String(canvas.width)} × ${String(canvas.height)} @ ${String(canvas.dpr)}`;
+            const at = `${plant} (${f.label}) on ${where}`;
+            const goldOf = () => {
+              const known = golds.get(at);
+              if (known !== undefined) return known;
+              const inputs = inputsOf(key, canvas);
+              const g = {
+                inputs,
+                before: sceneGold(shipped, inputs, null, PAINT_SHIPPED),
+                after: sceneGold(shipped, inputs, plant, PAINT_SHIPPED, f.previous?.(named) ?? []),
+              };
+              golds.set(at, g);
+              return g;
             };
-            golds.set(at, g);
-            return g;
-          };
-          const read = (only: number | null) => {
-            const { inputs, before, after } = goldOf();
-            return stateManifest({
-              clean: before.groups,
-              planted: after.groups,
-              size: inputs.size,
-              dots: before.dots,
-              bg: BG,
-              expect: e,
-              only,
+            it(`${s} ${at}: the golds`, () => {
+              const { inputs, before, after } = goldOf();
+              expect(
+                inputs.kinds === null ||
+                  every.some((k) => !inputs.kinds?.includes(k)) ||
+                  key !== 'kinds-pan',
+              ).toBe(true);
+              expect(after.groups).not.toEqual(before.groups);
             });
-          };
-          it(`S8 (part 4b2b) ${at}: the golds`, () => {
-            expect(goldOf().after.groups).not.toEqual(goldOf().before.groups);
-          });
-          for (let k = 0; k < STATE_CROPS; k++)
-            it(`S8 (part 4b2b) ${at}: crop ${String(k + 1)}`, () => {
-              // a crop after one that fired adds nothing to the verdict
-              if ((fired.get(at) ?? 0) > 0) return;
-              fired.set(at, (fired.get(at) ?? 0) + read(k).fired.length);
-            });
-          it(`S8 (part 4b2b) ${plant} (${f.label}) is live on ${key} at ${String(canvas.width)} × ${String(canvas.height)} @ ${String(canvas.dpr)}`, () => {
-            // a filtered run that skipped the crop cases reads the whole manifest
-            const n = fired.get(at) ?? read(null).fired.length;
-            expect(n, at).toBeGreaterThan(0);
-          });
-        }
+            const camera = f.expect.filter((e) => e.source.startsWith('^camera'));
+            const band = f.expect.filter((e) => !e.source.startsWith('^camera'));
+            if (camera.length > 0)
+              it(`${s} ${at}: the commanded camera`, () => {
+                const { inputs, after } = goldOf();
+                expect(cameraGap(after.camera, inputs.camera), key).toBeGreaterThan(1e-6);
+              });
+            for (const [j, e] of band.entries()) {
+              const id = `${at} /${e.source}/`;
+              const read = (only: number | null) => {
+                const { inputs, before, after } = goldOf();
+                return stateManifest({
+                  clean: before.groups,
+                  planted: after.groups,
+                  size: inputs.size,
+                  dots: before.dots,
+                  bg: BG,
+                  expect: e,
+                  only,
+                });
+              };
+              for (let k = 0; k < STATE_CROPS; k++)
+                it(`${s} ${id}: crop ${String(k + 1)}`, () => {
+                  // a crop after one that fired adds nothing to the verdict
+                  if ((fired.get(id) ?? 0) > 0) return;
+                  fired.set(id, (fired.get(id) ?? 0) + read(k).fired.length);
+                });
+              it(`${s} ${plant} (${f.label}) is live on ${where}${band.length > 1 ? ` /${e.source}/` : ''}`, () => {
+                // a filtered run that skipped the crop cases reads the whole manifest
+                const n = fired.get(id) ?? read(null).fired.length;
+                if (j === band.length - 1) golds.delete(at);
+                expect(n, id).toBeGreaterThan(0);
+              });
+            }
+          }
 });

@@ -223,7 +223,8 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     canvas and just before it outside, in both constructions: read at the crossing itself, a bend's re-entry across an edge
     reads outside by rounding (P6's red). Each family is live on the gold at all three canvases on both views (S8, read
     crop by crop: a phase plant's whole manifest takes 2–9 s a view) and inert without its cause (S10).
-  - 4b2b ruling: `fold-cut` reads `unmeasured` (`k3.mjs` `K3_UNMEASURED`, on every C0 verdict line; `.agent/deferred.md`
+  - 4b2b ruling (the control half of scientist-21's S10; its gold half — per-run fold membership, the pure suite's fold
+    case — stands): `fold-cut` reads `unmeasured` (`k3.mjs` `K3_UNMEASURED`, on every C0 verdict line; `.agent/deferred.md`
     row `fold-cut has no live witness`). On `fit` at d2 the plant at `line:298` moves 4 of the line's 61 runs and decides
     no band miss (band unresolved at [131,159] and [130,158]); over every fold run at fit — d2 57 runs, 3 moved, 0 decided,
     2 unresolved; d3 45/1/0/0; d1 19/6/0/2 — and no roster case folds a run within its own span (`retrace`, `curved-imp`,
@@ -232,7 +233,8 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     written, so the row leaves the graded set with its reason named on every verdict.
   - 4b2b development reads (never of record): `sceneGold(…, null, …)` byte-identical to `afb65a8`'s on every view at all
     three canvases (123/123); glref, glsheet, glmsaa and styles2d roster captures on SwiftShader byte-identical to part
-    4b2a's (32/32 each). Panel (Intel HD 530, `:7`, `--controls-only`) at 320 light: rc 0 in 27.9 min (both units): the style unit's 29 families each refused at both origins beyond their clean cases, the state unit's 10 controls — the 8 state rows, `phase-clip` 2/2 and `phase-zoom` 2/2 on `zoom1.6-off` + `seq-pose` — each refused beyond its clean twin; the gold manifest read `phase-clip` 292 / 26 px and `phase-zoom` 37 / 2,366 px of footprint there.
+    4b2a's (32/32 each). Panel (Intel HD 530, `:7`, `--controls-only`) at 320 light, on this tree before `fold-cut` joined `K3_UNMEASURED` and
+    before prettier rewrapped two lines of `layout-budget.mjs` and `arm-glref.ts` (verdict text + whitespace alone): rc 0 in 27.9 min (both units): the style unit's 29 families each refused at both origins beyond their clean cases, the state unit's 10 controls — the 8 state rows, `phase-clip` 2/2 and `phase-zoom` 2/2 on `zoom1.6-off` + `seq-pose` — each refused beyond its clean twin; the gold manifest read `phase-clip` 292 / 26 px and `phase-zoom` 37 / 2,366 px of footprint there.
 
 ## Appraisal rulings
 
@@ -448,7 +450,9 @@ lands red on the unstyled renderer, by name; `release:check` reads them red unti
   counts (21 → 29) + blind list (`hl-under (crossing)` at d1 on the integer grid) admit part 4b2a's plants: they fired
   `expected [ 'dash-phase', 'dash-length', …(15) ] to have a length of 13 but got 17` and `expected [ Array(29) ] to have a
   length of 21 but got 29` on part 4b2a's tree. Roster T5 splits one family a case (the assertions kept): a third of the
-  table timed out at DPR 3 on that tree (5031–5576 ms, vitest's 5 s default).
+  table timed out at DPR 3 on that tree (5031–5576 ms, vitest's 5 s default). Part 4b2b reads S7's manifests crop by crop,
+  as S8's (`stateManifest` `only`; the assertions kept, a view live iff one crop fires): `hl-drop-pan` on `drag-lit-settled`
+  timed out at 288 and 1152 under `pnpm gate:fast` on this tree (5099 / 5626 ms; 3.5–4.2 s alone).
 - `tests/layout-budget-arms.test.ts` K1.12 pins the state unit's count line on `STATE_UNIT_CONTROLS` (part 4b2b's whole-scene style
   rows run in that unit): it fired `expected '#!/usr/bin/env node …' to match /if \(unit\.controls\.length !==
   Obje…/u` on part 4b2b's harness. `tests/layout-budget-fidelity.test.ts`'s C0 summary case pins `K3_UNMEASURED` at five
@@ -496,5 +500,6 @@ nothing, glref's phase branch off, `groupsOf` + `paintGroups` ignoring `hl-under
 aw…/`). Part 4b2b's whole-scene style rows (`tests/layout-budget-plants.test.ts` P6 + P7, `tests/layout-budget-state.test.ts`
 S8–S10, K1.12) at `d781c42` (30 red on stubs: `sceneGold` blind to a scene plant, glref's `phase-clip` never restarting,
 `afb65a8`'s harness: K1.12, P6 ×3, P7, S10, S8 ×24; S9 green, the table sitting in the stub: it awaits Stryker at part (6)) and `bb97137` (both
-constructions reading the entry at the crossing itself: P6 ×3 red). Controls: each refused on the Mac's qualification of record (`canvas`,
+constructions reading the entry at the crossing itself: P6 ×3 red) and `4141277` (glref's styled cache keying `phase-clip`
+like any other plant: P7 red at its kept-cache assertion). Controls: each refused on the Mac's qualification of record (`canvas`,
 `glref`, `glsheet`, `styles2d`, `glmsaa`).

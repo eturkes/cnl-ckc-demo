@@ -779,7 +779,7 @@ variant alike.
   (record + scientist-22's reading: `g4.md` `### Results`); the user ruled B2's touch delay reported, never graded (12-18,
   `Decisions`) → unit `b2r` (`.agent/contracts/b2r.md`, landed), then the pilot of record 2. THEN: the g4d row's steps 5–7 (turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
   `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` `8bd6097`, clean), its C0s + the C2 of record consumed by the ruling at
-  those bytes. C2 host = the MacBook Air M3 (user 12-17, `Decisions`): clone at `8bd6097` (git bundle), M11 wrapper + probes
+  those bytes. The user uses the Mac from 12-19 04:00 UTC: before any Mac run, an `AskUserQuestion` for its go (user: "Bring up AskUserQuestion when you need it again"), then a fresh `--calibrate`; keep its clone, `~/.cache/c2m` and Playwright's Chrome for Testing. C2 host = the MacBook Air M3 (user 12-17, `Decisions`): clone at `8bd6097` (git bundle), M11 wrapper + probes
   in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/`. Records that stay: `.scratch/g4c/c2m/g8/` (dev C2, T8 + T8b, step6.md), `.scratch/g4c/c2m/mac-logs/chain5/`,
   `.scratch/g4c/c2m/m12/` (own-generator probes), `.scratch/g4c/c2i/` (Linux runs, Stryker), the ThinkPad pieces
   (`quiet-run.sh` `QUIET_PAUSE`, `.scratch/g4c/quiet-wait.mjs`, `.scratch/g4c/c2r/block1.sh`), C2 attempts 1–2

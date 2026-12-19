@@ -187,7 +187,7 @@ describe('g4d K1 arm registry', () => {
 
   it("K1.11 (k3st 4a) glref's style controls run as a batch unit of their own per cell; --controls-only runs it alone", () => {
     expect(harness).toMatch(
-      /if \(!flag\('--controls-only'\)\) await coreCell\(vp, theme\);\n {2}if \(campaignArm !== 'glref'\) return;\n {2}if \(!flag\('--scenes-only'\)\) await styleCell\(vp, theme\);/u,
+      /if \(!flag\('--controls-only'\)\) await coreCell\(vp, theme\);\n {2}if \(campaignArm === 'styles2d'\) await forced2dCell\(vp, theme\);\n {2}if \(campaignArm !== 'glref'\) return;\n {2}if \(!flag\('--scenes-only'\)\) await styleCell\(vp, theme\);/u,
     );
     expect(harness).toMatch(
       /`fidelity style controls \$\{campaignArm\} \$\{cell\}`,\n {4}vp,\n {4}1,/u,
@@ -198,7 +198,10 @@ describe('g4d K1 arm registry', () => {
     expect(harness).toMatch(
       /if \(unit\.controls\.length !== families\.length\) controlFailed = true;/u,
     );
-    expect(harness).toMatch(/--controls-only runs glref's style and state controls alone/u);
+    expect(harness).toMatch(
+      /--controls-only runs the control units alone \(glref's style and state controls, styles2d's forced-2D controls\)/u,
+    );
+    expect(harness).toMatch(/const CONTROL_ARMS = \['glref', 'styles2d'\];/u);
     expect(harness).toMatch(/controlsOnly: flag\('--controls-only'\),/u);
   });
 
@@ -216,6 +219,31 @@ describe('g4d K1 arm registry', () => {
     // Each control is graded beside the clean twins and matched records this unit captured.
     expect(harness).toMatch(/const cleans = \[\.\.\.unit\.clean, \.\.\.unit\.matched/u);
     expect(harness).toMatch(/gradeControl\(control, cleans\)/u);
+  });
+
+  it("K1.14 (k3st 4c) styles2d's forced-2D controls run as a batch unit of their own per cell beside the native diagnostic, which never decides the exit", () => {
+    expect(harness).toMatch(
+      /`fidelity forced-2D controls \$\{campaignArm\} \$\{cell\}`,\n {4}vp,\n {4}1,/u,
+    );
+    expect(harness).toMatch(/part: 'forced-2D controls'/u);
+    // The native route's whole roster: the diagnostic, and every control's clean twin.
+    expect(harness).toMatch(
+      /\(h\) => rosterCases\(h, ROSTER_PHASES\),\n {8}undefined,\n {8}'native',/u,
+    );
+    expect(harness).toMatch(/\{ table: K3_FORCED_2D_CONTROLS, plants: FORCED_2D_GOLD \}/u);
+    expect(harness).toMatch(/gradeControl\(control, unit\.native\)/u);
+    const body = harness.slice(
+      harness.indexOf('const forced2dCell'),
+      harness.indexOf('const fidelityCell'),
+    );
+    expect(body).toMatch(
+      /log\(`fidelity forced-2D \$\{cell\} native roster: \$\{nativeDiagnostic\(unit\.native\)\}`\);/u,
+    );
+    // A refused unit, a missed or vacuous control and a missing family alone fail it.
+    expect(body.match(/controlFailed = true/gu)).toHaveLength(3);
+    expect(body).toMatch(
+      /if \(unit\.controls\.length !== families\.length\) controlFailed = true;/u,
+    );
   });
 
   it("K1.13 (k3st 4b2) the style unit stages each family's clean and planted cases at its own staging", () => {
