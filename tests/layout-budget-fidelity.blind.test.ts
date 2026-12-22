@@ -167,7 +167,7 @@ describe('T2 curve slabs and butt ends', () => {
   });
   it('regular bent stroke accepts independently rasterized analytic quadratic', () => {
     // B(t) here is a parabola y(x) with x affine in t. Solve nearest point via its distance derivative,
-    // independently of the gold's piecewise approximation. Radius of curvature ≥ 50 px.
+    // independently of the gold's piecewise approximation. Radius of curvature >= 50 px.
     const yAt = (x: number) => 30 + 0.01 * (x - 12) * (92 - x),
       dyAt = (x: number) => 0.01 * (104 - 2 * x);
     const u0 = unit(pt(1, dyAt(12))),

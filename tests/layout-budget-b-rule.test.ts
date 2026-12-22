@@ -68,7 +68,7 @@ describe('c2r T8b B rule', () => {
     expect(plantRate(flat, 2, script([0.5, 0.5]), 1)).toBe(0);
   });
 
-  it('B6 B = the first candidate whose summed worse-model rate is ≤ .05, then every power ≥ .95', () => {
+  it('B6 B = the first candidate whose summed worse-model rate is <= .05, then every power >= .95', () => {
     const row = (B: number, p: number, q = 1, r = 1) => ({
       B,
       arms: [0, 1, 2].map(() => ({ p0: p, p1: p / 2, q0: q, q1: q, r })),

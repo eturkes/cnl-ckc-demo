@@ -730,7 +730,7 @@ describe('g4d K3 curve slabs', () => {
     curveSlabs(image, { x: 0, y: 0 }, gold, [], at).filter((s) => s.measured);
 
   it(
-    'F10 a stroke as wide as the gold reads within 0.05 px; 0.5 px thinner reads ≈ 0.5; 1 px off reads its centre',
+    'F10 a stroke as wide as the gold reads within 0.05 px; 0.5 px thinner reads about 0.5; 1 px off reads its centre',
     { timeout: 30_000 },
     () => {
       const exact = measured(tube(2.25));
@@ -740,7 +740,7 @@ describe('g4d K3 curve slabs', () => {
       const thin = measured(tube(2));
       for (const s of thin) expect(s.width).toBeGreaterThan(0.45);
       for (const s of thin) expect(s.width).toBeLessThan(0.55);
-      // Moved 1 px down: the curve's normal turns along it, so the centre reads |cos| of 1 px, ≥ 0.5 here.
+      // Moved 1 px down: the curve's normal turns along it, so the centre reads |cos| of 1 px, >= 0.5 here.
       const moved = measured(tube(2.25, 1));
       expect(Math.max(...moved.map((s) => s.centre))).toBeGreaterThan(0.9);
       expect(Math.min(...moved.map((s) => s.centre))).toBeGreaterThan(0.45);
@@ -4750,7 +4750,7 @@ describe('k3u 3b the band and its gap search against independent oracles', () =>
   });
 
   it("3b Q2c a point only the curve's extension past its end reaches along a normal lies outside", () => {
-    // A critical point of the offset past t = 1 bounds no root of R6's own: the extension's normal at t ≈ 1.025
+    // A critical point of the offset past t = 1 bounds no root of R6's own: the extension's normal at t = ~1.025
     // passes 3.46 px from the point, inside h, while no normal over [0, 1] passes through it (probe750).
     const q = {
       a: { x: 0.29, y: 1.29 },
@@ -4779,7 +4779,7 @@ describe('k3u 3b the band and its gap search against independent oracles', () =>
   });
 
   it('3b Q2d at the centre of curvature of a bend gentler than h, farther than h from every point of the curve, the point reads outside (consultant-16 r2 T5)', () => {
-    // Q2b's construction with ρ(x0) ≈ 3.16 > h: x(t) = 2t − 1 stays in [−1, 1], and the point sits 1.7 px past it.
+    // Q2b's construction with ρ(x0) = ~3.16 > h: x(t) = 2t − 1 stays in [−1, 1], and the point sits 1.7 px past it.
     const q = { a: { x: -1, y: 5 }, c: { x: 0, y: -5 }, b: { x: 1, y: 5 }, h: 0.75 };
     const p = { x: -2.7000000000000006, y: 1.4500000000000002 };
     expect(

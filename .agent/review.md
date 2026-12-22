@@ -13,7 +13,7 @@ MAIN held `tools/secret-check.mjs`, `audit:check` and the ESLint security layer 
 `gpt-5.6-sol` context ingested scanner vocabulary. C6, C7 and C8 were graded twice
 independently; every disagreement is recorded in the row that resolves it.
 
-Method, termination rule and the two-tier report shape → `CLAUDE.md` `Engineering`.
+Method, termination rule and the two-tier report shape → `.agent/law/late.md` `Review`.
 Wave mechanics → `.claude/rules/waves.md`.
 
 Rows carry `| id | verdict | source | finding | evidence |`; a verdict opens `pass:` or

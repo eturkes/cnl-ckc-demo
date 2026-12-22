@@ -6,7 +6,7 @@
 /** @typedef {{ moves: number, ticks: number, span: number, rate: number | null, maxGap: number | null }} Input */
 
 /**
- * The generator delivered the intended input: at least two distinct ticks, at ≥ 90 % of its nominal rate (two moves per
+ * The generator delivered the intended input: at least two distinct ticks, at >= 90 % of its nominal rate (two moves per
  * display period) and no gap over two periods. Applied to the calibration lock and to every measured leg alike. A period
  * that is not a positive finite number reads as a fault before any bar (c2i G11): a NaN period passed every bar.
  *

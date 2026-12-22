@@ -1,5 +1,5 @@
 // `resolveChromiumfish` (`tools/browser.mjs`) over both pnpm global layouts: pnpm ≤ 10 keeps one
-// tree per store version (`global/5/node_modules`), pnpm ≥ 11 one per installed package set
+// tree per store version (`global/5/node_modules`), pnpm 11+ one per installed package set
 // beneath it (`global/v11/<hash>/node_modules`), where a fresh `pnpm add -g chromiumfish` lands.
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

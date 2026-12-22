@@ -44,7 +44,7 @@ export const seedOf = (m, a, B) => SEED + 1000 * m + 100 * a + B;
 const differences = (u) => u.traced.map((t, i) => t - /** @type {number} */ (u.untraced[i]));
 
 /**
- * The exact sign-flip p over the batch sign sums s_j (ties 0): the fraction of all 2^n vectors ε with |Σ ε s| ≥ |Σ s|.
+ * The exact sign-flip p over the batch sign sums s_j (ties 0): the fraction of all 2^n vectors ε with |Σ ε s| >= |Σ s|.
  *
  * @param {readonly Unit[]} batches
  */

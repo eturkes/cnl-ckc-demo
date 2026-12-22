@@ -49,7 +49,7 @@ export const tangentAt = (p, t) => {
   return { x: v.x / n, y: v.y / n };
 };
 
-/** ∫ √(x² + k) dx, k ≥ 0, from 0. @param {number} x @param {number} k */
+/** ∫ √(x² + k) dx, k >= 0, from 0. @param {number} x @param {number} k */
 const primitive = (x, k) =>
   k === 0
     ? (x * Math.abs(x)) / 2
@@ -120,7 +120,7 @@ export const atLength = (p, s) => {
 };
 
 /**
- * Y1 implementation: butt-ended runs over s ∈ [10k, 10k + 6] CSS ∩ [0, |P|] for each integer k ≥ 0, source-fixed;
+ * Y1 implementation: butt-ended runs over s ∈ [10k, 10k + 6] CSS ∩ [0, |P|] for each integer k >= 0, source-fixed;
  * an empty or zero-length intersection draws nothing.
  *
  * @param {Path} p @param {number} dpr @returns {{ s0: number, s1: number, t0: number, t1: number }[]}
@@ -137,7 +137,7 @@ export const dashRuns = (p, dpr) => {
 };
 
 /**
- * Y1 supporting: a disk centred on P(4k) CSS for each integer k ≥ 0 with 4k ≤ |P|, a tie inclusive.
+ * Y1 supporting: a disk centred on P(4k) CSS for each integer k >= 0 with 4k <= |P|, a tie inclusive.
  *
  * @param {Path} p @param {number} dpr @returns {{ s: number, t: number, c: Point }[]}
  */

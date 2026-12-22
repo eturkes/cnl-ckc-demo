@@ -1,14 +1,14 @@
 # Wave bindings
 
-Project bindings on the `CLAUDE.md` `Teammates` protocol. Mechanics live there; these are this
-repo's deltas.
+Project bindings on `CLAUDE.md` `Teammates` and the host file's teammate law it names. Mechanics
+live there; these are this repo's deltas.
 
 ## Artifacts
 
 - `.agent/contracts/` = committed. Anything a later unit dispatches from lands there —
   acceptance contracts, fixed check sets, verdict tables. The M1 + M5u1/u2 contracts and every
   historical review live under `.agent/archive/`.
-- `.scratch/` = gitignored, working state alone. The `CLAUDE.md` `Teammates` close captures
+- `.scratch/` = gitignored, working state alone. The teammate law's worktree close captures
   worktree content, not `.scratch/`, so a durable artifact must be committed to survive.
 - Reports go to `.scratch/agents/<name>.md`; the roster is `.scratch/agents/roster.md`.
 
@@ -30,8 +30,8 @@ repo's deltas.
   Seed it with `cp -a --reflink=auto kb/generated <wt>/kb/generated` — 502 files, 43 MB,
   no disk cost on btrfs. The copy is a snapshot: a worktree whose suite depends on freshly
   built KB bytes gets re-seeded after MAIN's `kb:build`.
-- **A cited teammate branch survives the close** (ruling on `CLAUDE.md` `Teammates`, whose close
-  removes worktrees + branches): its tip stays in **branch** form (`wt/<name>`), because every
+- **A cited teammate branch survives the close** (ruling on the teammate law's worktree close,
+  which removes worktrees + branches): its tip stays in **branch** form (`wt/<name>`), because every
   committed citation — contracts, ledgers, reviewer reports, `.agent/deferred.md` rows — names
   the branch. A close's branch sweep covers its own wave's roster alone; renaming a cited branch
   invalidates the record it was preserving.
@@ -141,8 +141,8 @@ repo's deltas.
 - A probe branch also carries probe code `main` cannot hold. `wt/res-nl-intake`'s four `.mjs`
   probes fail `pnpm lint` under the typescript-eslint project service, which resolves every
   linted file through `tsconfig.json`; adding `.agent/` to the ESLint ignore list would be a
-  grader change, which `CLAUDE.md` `Engineering` reserves for its own unit, on evidence the check
-  errs against its contract.
+  grader change, which `.agent/law/late.md` `Engineering` reserves for its own unit, on evidence the
+  check errs against its contract.
 
 ## Units + teammates
 
@@ -153,14 +153,14 @@ repo's deltas.
   exec vitest run <suite>`. A base-GREEN case is declared in that same row with its reason, never
   manufactured, and stays uncredited until `pnpm stryker` (`tools/mutation/`, one suite per run)
   shows its suite killing default-operator mutants in the files it imports — the credit
-  `CLAUDE.md` `Engineering` names; `pnpm mutate`'s hand-written mutants are firing records, never
+  `.agent/law/late.md` `Engineering` names; `pnpm mutate`'s hand-written mutants are firing records, never
   that credit. Two shapes satisfy the revision half without a `git show`: a witness that stays
   inside the run, where the run IS the revision (`engine:check` under `ENGINE_CHECK_CONTROL`),
   and a differential that names its own arms (`pnpm binding:replay HEAD`). The residue this
   closes is a hand run written down with no revision and no command, which nobody can read back.
   The contract is the citable record; `.scratch/` is gitignored.
 - **A path outside the teammate's own tree must be ABSOLUTE in the brief** — reports, roster and
-  every other `.scratch/` target. `CLAUDE.md` `Teammates` names files repo-relative, which
+  every other `.scratch/` target. The teammate law's briefs name files repo-relative, which
   resolves inside the worktree, while `.scratch/` sits in the primary tree; MAIN's own cwd also
   persists across Bash calls, so the relative form resolves against whichever tree the shell
   last entered and the write silently fails.
@@ -187,10 +187,10 @@ are `| id | finding | evidence |`, and `--verdict` folds the verdict into the fi
 reviewer brief carries ONE vocabulary: the cell opens `pass:` or `fail(low|med|high):`. The
 grader also admits the `reviewer` role's own form — `pass`, or `finding <ids>
 (blocker|major|minor)` — read as blocker = high, major = med, minor = low, so a reviewer
-following its role grades clean. The `evidence` cell is where the `CLAUDE.md` `Teammates`
-evidence bar lands — a red test beside the contract clause or independent oracle its expected
-value encodes, or the disputed bytes in `rg -Fn` form plus `file:line` — so
-harvest rematches a row without opening its detail section. Grading needs a sibling
+following its role grades clean. The `evidence` cell is where the evidence bar
+(`.agent/law/late.md` `Review`, the teammate law's harvest) lands — a red test beside the contract
+clause or independent oracle its expected value encodes, or the disputed bytes in `rg -Fn` form
+plus `file:line` — so harvest rematches a row without opening its detail section. Grading needs a sibling
 `<stem>.ids`. A seeded all-`unknown` skeleton exits 1 — that is what makes it a
 deliverable-first counter. The Units table admits `-` in the `flags` and `depends` columns only;
 every other column rejects it. A `\|` inside a cell is content, never a delimiter. No cell

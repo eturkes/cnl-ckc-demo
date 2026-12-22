@@ -10,7 +10,7 @@ import type { PlTerm } from './terms.js';
 
 /**
  * Longest goal text the read-only path parses, in UTF-16 code units. The parse itself creates
- * every atom the text spells, so the cap is checked before it; 2048 ≈ 30× the longest catalog
+ * every atom the text spells, so the cap is checked before it; 2048 = about 30× the longest catalog
  * goal (65).
  */
 export const READONLY_GOAL_MAX = 2048;

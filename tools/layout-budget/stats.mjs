@@ -60,7 +60,7 @@ const binomialCdf = (n, p) => {
 
 /**
  * The one-sided upper confidence bound of the population `p`-quantile: x₍k₎ with k the smallest
- * rank such that P(Bin(n, p) ≤ k − 1) ≥ confidence; null when no rank ≤ n reaches it.
+ * rank such that P(Bin(n, p) <= k − 1) >= confidence; null when no rank <= n reaches it.
  *
  * @param {readonly number[]} sample
  * @param {number} p
@@ -79,7 +79,7 @@ export const upperBound = (sample, p, confidence = 0.95) => {
 
 /**
  * The one-sided lower confidence bound: x₍k₎ with k the largest rank such that
- * P(Bin(n, p) ≥ k) ≥ confidence; null when no rank ≥ 1 reaches it.
+ * P(Bin(n, p) >= k) >= confidence; null when no rank >= 1 reaches it.
  *
  * @param {readonly number[]} sample
  * @param {number} p

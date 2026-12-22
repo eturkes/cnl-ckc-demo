@@ -1,4 +1,4 @@
-// The step ledger (`CLAUDE.md` `Execution` gate usefulness): one TSV row per step a full gate
+// The step ledger (`.agent/law/late.md` `Gate usefulness`): one TSV row per step a full gate
 // runs — `pnpm gate` here, `pnpm ci:gate` per fan-out job — the local half of the record of
 // which steps buy signal, CI history the other. A red row enters `unclassified`, and both runners
 // refuse to start while one stands: a rerun counts once its red is classified, so a rerun to

@@ -9,5 +9,5 @@ dist/
 coverage/
 .scratch/
 pnpm-lock.yaml
-# ITERATE prototypes: disposable, retired at their IMPLEMENT close (`CLAUDE.md` `Session flow`).
+# ITERATE prototypes: disposable, retired at their IMPLEMENT close (`.agent/law/late.md` `IMPLEMENT`).
 prototype/

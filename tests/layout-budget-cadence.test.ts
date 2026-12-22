@@ -240,7 +240,7 @@ describe('lateFaults (b2r R3)', () => {
     const r = runOf([1, 2, 3], [0, 1, 2], [100, 116.7, 333.3], { late: [late] });
     expect(lateFaults(r, graded(r))).toEqual([]);
   });
-  it('L2 a ≥-only match, a later presentation, a short gap and an ungraded gap are refused by name', () => {
+  it('L2 a >=-only match, a later presentation, a short gap and an ungraded gap are refused by name', () => {
     const skipped = runOf([1, 2, 3], [0, 1, 3], [100, 116.7, 333.3], { late: [late] });
     expect(lateFaults(skipped, graded(skipped))).toEqual([
       'leg 0: the late update never presented',

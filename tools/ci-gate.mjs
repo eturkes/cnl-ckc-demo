@@ -1,4 +1,4 @@
-// `pnpm ci:gate <unit>` — `CLAUDE.md` `Execution` `CI gate` for the committed HEAD: push it to
+// `pnpm ci:gate <unit>` — `.agent/law/late.md` `CI gate` for the committed HEAD: push it to
 // `ci/<unit>`, watch the fan-out run that push starts (`.github/workflows/fanout.yml`, one job per
 // `gate:chain` step), then delete the branch on green or name every red step and keep it for the
 // amended push. Every job lands in the step ledger (`tools/gate-ledger.mjs`), and so does a run

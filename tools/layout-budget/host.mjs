@@ -216,7 +216,7 @@ const pct = (x) => `${(100 * x).toFixed(1)} %`;
 
 /**
  * One admission check (c2r R2, c2m M8): `failed` names the first failing predicate in order — the reference (absent or
- * unusable), its closure, an unread idle share or pressure, idle ≥ 90 % over 5 s, the host's pressure (macOS: a thermal
+ * unusable), its closure, an unread idle share or pressure, idle >= 90 % over 5 s, the host's pressure (macOS: a thermal
  * state above nominal), the calibration within ±5 % of the reference. The reference's bytes are read once and named by
  * their digest.
  *

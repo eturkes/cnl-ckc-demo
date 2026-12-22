@@ -58,7 +58,7 @@ const compare = (p: Path, dpr: number, h: number, superseded: boolean) => {
       0,
       ...a.map((q, i) => Math.hypot(q.x - (b[i]?.x ?? NaN), q.y - (b[i]?.y ?? NaN))),
     );
-    // glref inverts its table linearly inside 1e-4-parameter pieces (≈ 4e-6 px off on a 756 px curve); 1e-4 px sits four
+    // glref inverts its table linearly inside 1e-4-parameter pieces (~4e-6 px off on a 756 px curve); 1e-4 px sits four
     // orders under the band (1 px) and the dot centroid bound (.45 px), and a count mismatch is refused apart.
     if (!(worst <= 1e-4)) bad.push(`${kind}: off by ${worst.toExponential(2)} px`);
   }

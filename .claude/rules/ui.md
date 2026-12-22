@@ -54,11 +54,11 @@ fill takes LARGE against the canvas. A pair graded here is only the graph's if t
 paints that value — `graph:check`'s `palette` rule is what decides that half
 (`.claude/rules/graph.md`).
 
-**Palette safety (`CLAUDE.md` `Execution` Charts + figures) = `pnpm palette:check`**: every pair
+**Palette safety (`.agent/law/design.md`) = `pnpm palette:check`**: every pair
 of the five node fills `--graph-{document,entity,event,operator,value}`, and apart every pair of
-the concept fills, both themes, at OKLab ΔE×100 ≥ 15 plain and ≥ 8 under Machado protan + deutan;
-each concept fill holds one hue across themes and `--concept-other` stays neutral. The concept
-fills come from a search over the whole set under these bounds, anchored on the round-4 hues
+the concept fills, both themes, at OKLab ΔE×100 of at least 15 plain and 8 under Machado protan +
+deutan; each concept fill holds one hue across themes and `--concept-other` stays neutral. The
+concept fills come from a search over the whole set under these bounds, anchored on the round-4 hues
 (`.agent/contracts/g3.md` `Fill capacity`); a concept label sits below its node on its own
 background, so no label is graded on a concept fill. A new fill also clears `contrast:check`
 — its label at 4.5:1 and itself at 3:1 against the canvas — and keeps its kind's hue in both

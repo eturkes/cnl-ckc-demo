@@ -1,4 +1,4 @@
-// Property tests (`CLAUDE.md` `Engineering` test form) run through `holds`, which fixes
+// Property tests (`.agent/law/late.md` `Engineering` `Tests`) run through `holds`, which fixes
 // fast-check's seed so a red reruns from committed state and its shrunk counterexample stays the
 // same. Exploration raises `PROPERTY_RUNS` while authoring; the gate runs the default.
 

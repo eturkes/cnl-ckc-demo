@@ -95,7 +95,7 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   Japanese interface stay.
 - **Demo tier = no formal verification.** The demo serves no clinical purpose and `cnl-ckc`
   carries the clinical-grade rigor, so `cnl-ckc`'s formal-verification tier stays out. Every
-  other `CLAUDE.md` `Engineering` and `Session flow` clause binds the whole
+  other clause of `CLAUDE.md` `Engineering` + `Session flow` and of `.agent/law/` binds the whole
   repo — verification integrity off the answer path too, the assurance tiers, and the IMPLEMENT +
   MAINTAIN teammate dispatch. This retires the integrity waiver; every check it excused sits beside
   its firing record in `.agent/contracts/mnt5-inventory.md`. Binding → `.claude/rules/stack.md`.
@@ -271,8 +271,8 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
 - **A qualifier reads `Qualifier: <words>`, first in the row.** One label serves every class;
   upstream's class names (`manner`, `usuality`, `focus`) and function glosses never show.
 - **The graph's node fills pass palette safety in the gate.** `pnpm palette:check` holds every pair
-  of the five node fills apart in both themes — OKLab ΔE×100 ≥ 15 plain, ≥ 8 under Machado protan +
-  deutan — and the redesigned fills keep each kind's hue: green concepts, ochre actions, neutral
+  of the five node fills apart in both themes — OKLab ΔE×100 of at least 15 plain, 8 under Machado
+  protan + deutan — and the redesigned fills keep each kind's hue: green concepts, ochre actions, neutral
   attributes, darker in the light theme because its white labels cap each fill's luminance. A gate
   change approved with the new look, whose live review is owed. Law → `.claude/rules/ui.md`.
 - **A grade shows once per run of statements from one source document.** The first statement
@@ -348,7 +348,7 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   the pin-edit ruling): T8 read no B on the Mac — its bootstrap of 20 sham pairs inherits their sample median, which sat at
   the bar, at every B — so B comes from a fresh 10-batch A/A sham alone, the traced and untraced labels swapped at random per
   pair and per whole batch, the worse model per arm summed over the arms ≤ 5 %, B from 3 to 60, a +2.5 ms shift and the real
-  plant each ≥ 95 % power, a batch sign-flip check first; no such B → no C2 of record until a new design. BM6 itself stays the
+  plant each at least 95 % power, a batch sign-flip check first; no such B → no C2 of record until a new design. BM6 itself stays the
   written raw OR, a tripwire that bounds no presentation cost.
 - **Superseded statements surface in three places**: the answer whose recommendation family holds
   them (rec12-imp08 S1–S3 → "How should clinicians treat opioid use disorder?"), the chat as
@@ -495,7 +495,7 @@ consultants' tables → `.agent/contracts/gi-orientation.md`.
 - **Production takes the most performant label path; tests may assume** (user, g4i, after
   scientist-5 G5–G7 found two visible canvases unprovable as co-presented): "For production, choose
   the most performant option, even if we can't test it conclusively (having some assumptions is OK).
-  For testing, you can do whatever." ⇒ two visible canvases (no per-frame label-sheet copy) unless
+  For testing, you can do whatever." → two visible canvases (no per-frame label-sheet copy) unless
   g4d's spikes measure the one-surface variant faster; budget verdicts carry the declared assumption
   that one callback's two canvas updates co-present, beside the per-run premises g4i enforces.
 - **Labels stay a separate Canvas 2D layer above the WebGL geometry** (user, g4i: "the more correct
@@ -768,9 +768,9 @@ variant alike.
   network routes are served, and each case starts once the first view reached the canvas with no drawing notice and no
   other request; every assertion stays. Accept: the widened suite red with the layout route refused (`wip/a8w-red`
   `8cf98d1`, 5 of 5), green on the tree.
-- [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md` (resume body: "Continue the
+- [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md`, its `Session flow` IMPLEMENT orientation + `Engineering` keys → `.agent/law/late.md` (resume body: "Continue the
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
-  `pnpm ci:gate <unit>` decides a unit. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: part 1's
+  `pnpm ci:gate <unit>` decides a unit. First the queue row "`audit:check` reads red on `parse5` 8.0.1": every gate is red until it lands. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: part 1's
   code is committed (lanes (a)–(c) green: `layout:check` forced 2D, `webgl:check`, U1–U3 suites; `ci:gate g4d-p1` green), and
   lane (d)'s `tools/layout-budget/closure.mjs` + its test. k3e (`.agent/contracts/k3e.md`) is committed (`ci:gate k3e` green at `1bedfaa`) — the seam waiver, red at `wip/k3e-red`; review
   GI-13 closed (`9c010c9`, G1–G18; `ci:gate gi13` green at `a58426d`, with k3st's r2 residuals adopted). k3st part 1 = the

@@ -1,6 +1,6 @@
 # Default-operator mutation credit — the legacy export lane (mnt5 m12, ruled at n6)
 
-Global `CLAUDE.md` `Engineering` credits a test that already passes once the stack's mutation
+`.agent/law/late.md` `Engineering` credits a test that already passes once the stack's mutation
 tool, at its default operators, kills mutants in the files the test imports or calls, scope +
 command + every survivor recorded, and each survivor ruled against the contract by someone other
 than the test's author. This is that record for `tests/legacy-export-lane.test.ts` (m5u6), green at

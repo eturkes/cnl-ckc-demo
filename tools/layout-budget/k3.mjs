@@ -302,7 +302,7 @@ export const fidelityPartial = ({ scenesOnly, controlsOnly = false, theme, views
   views !== undefined ||
   (viewports.length > 0 && FIDELITY_VIEWPORTS.some((vp) => !viewports.includes(String(vp))));
 
-/** Half the measured line's length between the two points, CSS px: its stroke outruns the 8 middle slabs by ≥ 15 px past the source dot and the head on each canvas. */
+/** Half the measured line's length between the two points, CSS px: its stroke outruns the 8 middle slabs by >= 15 px past the source dot and the head on each canvas. */
 const HALF_CSS = 55;
 const anchorId = /** @type {string} */ (ANCHORS[0]);
 

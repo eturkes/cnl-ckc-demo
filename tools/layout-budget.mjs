@@ -3695,7 +3695,7 @@ const pathPreflight = async (vp, arm, schedule, options = {}) => {
           const fault = legFault(w, /** @type {Locked} */ (expected[i]), period, i);
           const sent = run.sent[i];
           witness.push(
-            `${name} leg ${String(i)}: ${String(w.moves)} moves, ${String(w.ticks)} ticks over ${w.span.toFixed(0)} ms, ${String(w.rate?.toFixed(1))} ticks/s, max gap ${String(w.maxGap?.toFixed(1))} ms, ${String(w.longGaps)} gaps ≥ T, sender lag ${String(sent?.worst.toFixed(1))} ms (${String(sent?.late)} late); per leg ${fault ?? 'pass'}`,
+            `${name} leg ${String(i)}: ${String(w.moves)} moves, ${String(w.ticks)} ticks over ${w.span.toFixed(0)} ms, ${String(w.rate?.toFixed(1))} ticks/s, max gap ${String(w.maxGap?.toFixed(1))} ms, ${String(w.longGaps)} gaps >= T, sender lag ${String(sent?.worst.toFixed(1))} ms (${String(sent?.late)} late); per leg ${fault ?? 'pass'}`,
           );
           return fault === null ? [] : [fault];
         });
@@ -4834,7 +4834,7 @@ const campaign = async (vp) => {
       log(`CONTROL DID NOT FIRE: ${name} — report: ${reported.slice(0, 3).join('; ')}`);
     } else
       log(
-        `${name}: reported — every leg of ${String(windows.length)} valid runs read a recognition delay ≥ 200 ms, matching its window`,
+        `${name}: reported — every leg of ${String(windows.length)} valid runs read a recognition delay >= 200 ms, matching its window`,
       );
   }
   if (budgets.includes('B3')) {

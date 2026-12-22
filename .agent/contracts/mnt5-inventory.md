@@ -1,7 +1,7 @@
 # Check inventory — firing records (mnt5)
 
 Every check this repo runs, each beside the record of it refusing a planted wrong input:
-global `CLAUDE.md` `Engineering` verification integrity binds the whole repo
+`.agent/law/late.md` `Engineering` verification integrity binds the whole repo
 (`.claude/rules/stack.md` `Demo tier`), and a check that cannot fail and a clean tree emit the same
 green. `tests/inventory.test.ts` grades this file in the gate: one row per `pnpm gate` step, per
 out-of-chain lane in `.claude/rules/gate.md`, and per `tests/*.test.ts`, each record resolving.

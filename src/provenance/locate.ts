@@ -7,7 +7,7 @@ export interface Located {
 
 /**
  * The shortest start a page may end on and still count as the passage continuing: shorter
- * runs occur by chance (measured: every genuine spill in the corpus keeps ≥ 35 characters).
+ * runs occur by chance (measured: every genuine spill in the corpus keeps at least 35 characters).
  */
 const MIN_START = 20;
 

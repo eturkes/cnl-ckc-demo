@@ -93,7 +93,7 @@ export const failWith = (tool) => (message) => {
  * The chromiumfish launcher module: `CHROMIUMFISH_DIR` names its package directory, else the pnpm
  * global store holds it, scanned newest version first because pnpm globals move between store
  * versions, each version's own tree (pnpm ≤ 10: `global/5`) before its package-set trees
- * (pnpm ≥ 11: `global/v11/<hash>`, where a fresh `pnpm add -g` lands).
+ * (pnpm 11+: `global/v11/<hash>`, where a fresh `pnpm add -g` lands).
  *
  * @param {(message: string) => never} fail
  * @returns {string} the launcher's file URL

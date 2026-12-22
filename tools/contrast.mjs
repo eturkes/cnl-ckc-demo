@@ -20,7 +20,7 @@ const CSS = join(ROOT, 'src/app.css');
 
 /** SC 1.4.3 normal text. */
 const NORMAL = 4.5;
-/** SC 1.4.3 large text (≥24px, or ≥18.66px bold) and SC 1.4.11 non-text. */
+/** SC 1.4.3 large text (24px up, or 18.66px up bold) and SC 1.4.11 non-text. */
 const LARGE = 3;
 
 /**

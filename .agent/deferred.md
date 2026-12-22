@@ -44,7 +44,7 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   which moved the line out of `AnswerPanel.svelte`. Accept: a `CONTAINMENT` row for the file naming each
   selector that renders KB text, each carrying `overflow-wrap`, refused by name under the
   `overflow-wrap stripped` control. `pri` low.
-- **Most contract predicates still lack a shrinking property test** — `CLAUDE.md` `Engineering`
+- **Most contract predicates still lack a shrinking property test** — `.agent/law/late.md` `Engineering`
   gives each contract predicate over its input domain (invariant, round trip, reference oracle,
   metamorphic relation) a property-based test under a seed the gate fixes. fast-check and
   `tests/support/property.ts` (`holds`, the seed fixed) carry the step ledger's
@@ -58,7 +58,7 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   contract and seen red on a planted wrong implementation; M9 and G10 keep their cases beside
   it; every shrunk counterexample stays as an example case. `pri` med.
 - **No reader of untrusted or byte-level input has a coverage-guided fuzz target** —
-  `CLAUDE.md` `Engineering` gives such code a fuzz target beside its property test, the gate
+  `.agent/law/late.md` `Engineering` gives such code a fuzz target beside its property test, the gate
   replaying the committed seed corpus and every crash input, the campaigns in the campaign tier
   (`.claude/rules/gate.md`). Five readers carry none: the read-only guard over model-written goals
   (`src/engine/readonly.ts`), the chat bridge's request bodies and `codex app-server` lines
@@ -153,7 +153,7 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   risk-mitigation-strategy … and should offer a naloxone-dose.`), while the guideline sets it
   "before starting and periodically during continuation of opioid therapy" (its first sentence)
   and `rec08-imp03` S1–S8 carry the conditions (prescribing an opioid; overdose history, substance
-  use disorder history, sleep-disordered breathing, ≥ 50 MME/day, benzodiazepine, lost tolerance,
+  use disorder history, sleep-disordered breathing, 50 MME/day or more, benzodiazepine, lost tolerance,
   higher dosage). The demo shows what the KB exports, so the fix is upstream. Accept: a `cnl-ckc`
   release whose rec08 S4 carries the opioid-therapy context, vendored by `pnpm kb:fetch`. `pri`
   low.
@@ -362,6 +362,30 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
 - **The oracle drops a polygon from a fill that also holds an arc** — `tools/layout-probe/oracle.ts` reads a fill whose
   path holds an arc as the arc alone (consultant-34 P6), so a triangle filled in a concept dot's path is never R6's.
   Accept: `grade` refuses (R6) a dot fill holding a 7 × 6 triangle beside its arc, seen red first. `pri` low.
+- **No check refuses the symbols `CLAUDE.md` `Authoring` bars** — agent-read text never holds
+  U+21D2, U+2265 or U+2248 (each costs several tokens), a rule a tool can decide, which
+  `.agent/law/late.md` `Engineering` gives to a check; none grades it, so the live law swept at the
+  template refresh can drift back. Accept: a gate step, or an arm of one, refuses each of the three
+  by file and line in `.claude/rules/`, `.agent/spec.md`, `.agent/deferred.md`, `docs/`, `tools/`,
+  `tests/`, `src/` and the root config, ships its planted firing input
+  (`.claude/rules/firing.md`), and leaves out what stays as written: `.agent/archive/`,
+  `.agent/contracts/`, `.agent/review.md` rows, `docs/claims.md` cells quoting a contract, the
+  template files, `kb/` and `vendor/`. `pri` low.
+- **`audit:check` reads red on `parse5` 8.0.1** — GHSA-wp8c-jm64-5g84 (high, denial of service,
+  `>=7.0.0 <8.1.1`) reaches the tree through `jsdom` 30.1.1, the test environment of the DOM suites;
+  the shipped bundle holds neither (`dist/licenses/third-party.txt`). The template refresh met it:
+  `70a7f46` alone reads the same red, and so does the daily `security.yml` scan of that commit
+  (run 51078442071). Every `pnpm gate` and `pnpm ci:gate` stays red until the lockfile moves, so it
+  goes ahead of the next unit. `jsdom` 30.1.1 asks `^8.0.1` and 8.1.1 has passed
+  `minimumReleaseAge`, so a lockfile update alone reaches it. Accept: `pnpm audit:check` rc 0 on a
+  lockfile resolving `parse5` 8.1.1 or later, no allowlist, and `pnpm ci:gate` green on that
+  commit, the `tests/**/*.dom.test.ts` suites included. `pri` med.
+- **`ci:gate` starts without a working `gh` login** — it pushes over SSH, then `gh run watch` polls
+  without a token until GitHub's limit of 60 requests an hour per address ends it, and the run reads
+  `run view unreadable` while it goes on; met at the template refresh, `gh auth status` rc 1 on a
+  locked login keyring (run 51133810807, its jobs then read over the public API). Accept:
+  `tools/ci-gate.mjs` refuses before its push, naming the login, when `gh auth status` exits
+  nonzero, a `tests/ci-gate.test.ts` case seen red first; a working login changes nothing. `pri` med.
 
 ## Index — one line per `high` + `med` row
 
@@ -382,6 +406,8 @@ first sentence; `claims:check` refuses a stale index. The `low` rows are prose o
 | Property tests draw fast-check doubles that cluster at zero | every property whose generator range holds 0 draws from an even spread (integers scaled, or a shared arbitrary in `tests/support/property.ts`), a gate check refuses a bare `fc.double` over such a range, and each rewritten property is seen red on a planted defect its old draws missed |
 | `fold-cut` has no live witness | a roster case whose run folds within its own span away from other ink, the clipped fold read as a decided band miss on the gold's CPU raster at every canvas (`controlManifest` live, never `VACUOUS`); then glref's `fold-cut` plant (a sweep clipped by both end planes) refused beyond its clean case on the panel and `fold-cut` gone from `K3_UNMEASURED` |
 | A near-exact retrace's turn at a run end: the gold and the mesh both misread it | on both sweeps the mesh and `runContains` read [clear, ink, ink, clear] and styles2d fills no disk; an exact retrace keeps its whole disk; `tests/layout-budget-raster-prims.test.ts` R4's property drawing near-exact retraces (lateral residue 1e-15 to 1e-11 of \|B\|, run ends at the turn included) green; the gold's `arcLength` over the exact retrace (0, 0), (8, 0), (2, 0), whose stop lies off its middle, within 1e-9 of 50/7 (it reads 7.142858426771817; R6's candidates retrace only about their middle) |
+| `audit:check` reads red on `parse5` 8.0.1 | `pnpm audit:check` rc 0 on a lockfile resolving `parse5` 8.1.1 or later, no allowlist, and `pnpm ci:gate` green on that commit, the `tests/**/*.dom.test.ts` suites included |
+| `ci:gate` starts without a working `gh` login | `tools/ci-gate.mjs` refuses before its push, naming the login, when `gh auth status` exits nonzero, a `tests/ci-gate.test.ts` case seen red first; a working login changes nothing |
 
 ## Accepted-open
 

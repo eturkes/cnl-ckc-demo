@@ -91,7 +91,7 @@ describe('g3 codebook', () => {
     for (const [id = '', concept = '', a = '', b = '', cls = '', why = ''] of record) {
       expect(valid.has(a) && valid.has(b) && valid.has(cls), `${id} ${concept}`).toBe(true);
       expect(cls === 'none' ? null : cls, `${id} ${concept}`).toBe(CODEBOOK[concept]);
-      // No reason ⇒ both coders gave the final class; an adjudication or MAIN's cross-slice
+      // No reason → both coders gave the final class; an adjudication or MAIN's cross-slice
       // correction always carries its reason.
       if (why.trim() === '') expect([a, b], `${id} unreasoned`).toEqual([cls, cls]);
     }

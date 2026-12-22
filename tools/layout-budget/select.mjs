@@ -18,7 +18,7 @@ export const MARGIN = 1;
 /** Two-sided percentile tails for m simultaneous contrasts (Bonferroni over a 95 % family). @param {number} m */
 export const tails = (m) => {
   if (!Number.isInteger(m) || m < 1)
-    throw new RangeError(`tails need m ≥ 1 contrasts, got ${String(m)}`);
+    throw new RangeError(`tails need m >= 1 contrasts, got ${String(m)}`);
   const tail = Number((0.025 / m).toPrecision(12));
   return /** @type {const} */ ([tail, Number((1 - tail).toPrecision(12))]);
 };

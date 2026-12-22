@@ -254,7 +254,7 @@ answer panel's grade, qualifier, preference and time marks, one solution per ans
 
 ## Binding a test to real execution
 
-`CLAUDE.md` `Engineering` verification integrity in domain form. A returned fixture value is a
+`.agent/law/late.md` `Engineering` verification integrity in domain form. A returned fixture value is a
 defect anywhere and the non-negotiable itself breaking here, which is why this surface gets an
 overlay probe rather than an assertion.
 

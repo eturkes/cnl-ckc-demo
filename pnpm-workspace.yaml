@@ -1,4 +1,4 @@
-# pnpm ≥ 11 reads its settings here alone: a `pnpm` field in package.json is ignored.
+# pnpm 11 and later reads its settings here alone: a `pnpm` field in package.json is ignored.
 # Each setting's reason → `.claude/rules/toolchain.md` `Package manager`.
 overrides:
   minimatch: ^11.0.3

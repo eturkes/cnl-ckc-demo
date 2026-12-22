@@ -43,7 +43,7 @@ describe('G1 panPlan', () => {
     expect(plan.moves[0]).toEqual([{ x: C.x + 80 - 160 / 480, y: C.y, id: 1 }]);
     expect(plan.moves.at(-1)).toEqual([{ x: C.x - 80, y: C.y, id: 1 }]);
   });
-  it('holds for any segment, speed and step: n = round(duration / step) ≥ 1, equal increments, the end exact', () => {
+  it('holds for any segment, speed and step: n = round(duration / step) >= 1, equal increments, the end exact', () => {
     const point = fc.record({
       x: fc.double({ min: -500, max: 500, noNaN: true }),
       y: fc.double({ min: -500, max: 500, noNaN: true }),

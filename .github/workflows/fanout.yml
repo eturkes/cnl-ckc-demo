@@ -1,6 +1,6 @@
 name: Gate fan-out
 
-# `CLAUDE.md` `Execution` `CI gate`: a `ci/<unit>` push runs every `gate:chain` step as its own
+# `.agent/law/late.md` `CI gate`: a `ci/<unit>` push runs every `gate:chain` step as its own
 # parallel job. `tools/gate.mjs --plan` derives the jobs from `package.json`, so the chain stays
 # the one list of steps.
 on:

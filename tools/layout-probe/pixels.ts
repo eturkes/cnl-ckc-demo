@@ -1,6 +1,6 @@
 // k3st `## layout:check`: Y1–Y3's pixel half on the forced 2D route — a raster wrong under the right calls (an
 // unobserved clip, composite or blit) is refused by its pixels. Witness pixels are the ones a matched path's gold
-// ink alone reaches: each read where the gold's own coverage is near whole (ink) or nil and ≥ 1.2 device px from it
+// ink alone reaches: each read where the gold's own coverage is near whole (ink) or nil and >= 1.2 device px from it
 // (gap), and nothing else drawn — another line, a head, a dot, a label region — lies within CLEAR of it. Expectations
 // come from the gold (`styles.mjs` over `fidelity.mjs`'s R6 primitives), never from fixed thresholds alone.
 import { alphaOf, curve, gridCoverage, gridOf, sdf } from '../layout-budget/fidelity.mjs';

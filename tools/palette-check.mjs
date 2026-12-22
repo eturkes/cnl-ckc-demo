@@ -2,8 +2,8 @@
 // readers included: the linguistic graph's five kind fills (until g7) and the clinical network's
 // concept fills (`CLASS_FILLS`, `.agent/contracts/g3.md`), each table graded on its own.
 //
-// `CLAUDE.md` `Execution` Charts + figures: categorical marks on a map need OKLab ΔE×100 ≥ 15
-// between every pair, and ≥ 8 between every pair under Machado protan and deutan simulation.
+// `.agent/law/design.md`: categorical marks on a map need an OKLab ΔE×100 of at least 15
+// between every pair, and of at least 8 between every pair under Machado protan and deutan simulation.
 // Node kind also rides shape, legend and label, but fill is what a reader scans first.
 // `tools/contrast.mjs` owns the other half of the rule, the 3:1 of each fill against the canvas.
 //
@@ -160,7 +160,7 @@ const chromaHue = (hex) => {
 
 /**
  * A class keeps its colour across themes: each own fill holds one hue (drift ≤ `HUE_DRIFT`)
- * at chroma ≥ `CHROMA_FLOOR` in both themes, and the last fill — the shared one — stays neutral.
+ * at chroma `CHROMA_FLOOR` or more in both themes, and the last fill — the shared one — stays neutral.
  *
  * @param {readonly string[]} fills @param {Map<string, string>} light @param {Map<string, string>} dark
  * @returns {string[]}
@@ -176,18 +176,18 @@ export const gradeHues = (fills, light, dark) => {
     if (at === fills.length - 1) {
       if (Math.max(cl, cd) > NEUTRAL_CEILING)
         failures.push(
-          `${name}: shared fill chroma ${Math.max(cl, cd).toFixed(3)}, need ≤ ${String(NEUTRAL_CEILING)}`,
+          `${name}: shared fill chroma ${Math.max(cl, cd).toFixed(3)}, need <= ${String(NEUTRAL_CEILING)}`,
         );
       return;
     }
     if (Math.min(cl, cd) < CHROMA_FLOOR)
       failures.push(
-        `${name}: chroma ${Math.min(cl, cd).toFixed(3)}, need ≥ ${String(CHROMA_FLOOR)}`,
+        `${name}: chroma ${Math.min(cl, cd).toFixed(3)}, need >= ${String(CHROMA_FLOOR)}`,
       );
     const drift = Math.min(Math.abs(hl - hd), 360 - Math.abs(hl - hd));
     if (drift > HUE_DRIFT)
       failures.push(
-        `${name}: hue drifts ${drift.toFixed(1)}° between themes, need ≤ ${String(HUE_DRIFT)}°`,
+        `${name}: hue drifts ${drift.toFixed(1)}° between themes, need <= ${String(HUE_DRIFT)}°`,
       );
   });
   return failures;
@@ -279,7 +279,7 @@ const main = () => {
   }
   console.log(
     `palette: ${String(kinds.graded + classes.graded)} fill distances pass (${String(FILLS.length)} kind fills + ` +
-      `${String(CLASS_FILLS.length)} concept fills, light + dark, plain ≥ ${String(PLAIN)}, protan + deutan ≥ ` +
+      `${String(CLASS_FILLS.length)} concept fills, light + dark, plain >= ${String(PLAIN)}, protan + deutan >= ` +
       `${String(SIMULATED)}; concept hues held across themes); controls: ${controls.join(', ')}`,
   );
 };

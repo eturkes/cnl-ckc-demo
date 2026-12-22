@@ -233,7 +233,7 @@ const corrupt = (source: Layout, defect: (typeof defects)[number]): Layout => {
 };
 
 // Asset predicates use independent geometry/shaping, not validateLayout's verdict.
-// Asset-wide cases grade every pair and every focus view of the real asset (≈1 s each unloaded);
+// Asset-wide cases grade every pair and every focus view of the real asset (~1 s each unloaded);
 // the bound keeps the gate's load envelope from reading a slow host as a red.
 describe('clinical network layout asset', { timeout: 30_000 }, () => {
   it('G1 structure, metrics, exact concept inventory, incident degree and priority order', () => {

@@ -18,8 +18,8 @@ describe('g4d K5 contrasts', () => {
   it('S1 simultaneous tails = .025/m and 1 − .025/m; m < 1 or fractional refuses', () => {
     expect(tails(1)).toEqual([0.025, 0.975]);
     expect(tails(3)).toEqual([0.00833333333333, 0.991666666667]);
-    expect(() => tails(0)).toThrow('tails need m ≥ 1 contrasts, got 0');
-    expect(() => tails(1.5)).toThrow('tails need m ≥ 1 contrasts, got 1.5');
+    expect(() => tails(0)).toThrow('tails need m >= 1 contrasts, got 0');
+    expect(() => tails(1.5)).toThrow('tails need m >= 1 contrasts, got 1.5');
   });
 
   it('S2 an arm statistic = Σ missed / Σ slots over its blocks', () => {

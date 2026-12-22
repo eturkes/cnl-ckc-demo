@@ -15,7 +15,7 @@
 
 export const PAGE = process.env['CHAT_LIVE_URL'] ?? 'http://localhost:5173/';
 
-/** One model turn takes 15–60 s measured (two tool calls + a search ≈ 17 s). */
+/** One model turn takes 15–60 s measured (two tool calls + a search = ~17 s). */
 export const TURN_MS = 240_000;
 
 /** @param {Page} page @param {string} [url] @returns {Promise<void>} */

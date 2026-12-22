@@ -163,12 +163,12 @@ excludes that glob and `tests/**/*.browser.test.ts`, so `swipl-wasm` keeps its n
 
 Live-engine tests run in the node project: one non-parallel worker, real saved image.
 
-Property tests (`CLAUDE.md` `Engineering` test form) = fast-check through `tests/support/property.ts`
-`holds`, which fixes the seed so a red reruns from committed state; `PROPERTY_RUNS` raises the run
-count while authoring, never in the gate.
+Property tests (`.agent/law/late.md` `Engineering` `Tests`) = fast-check through
+`tests/support/property.ts` `holds`, which fixes the seed so a red reruns from committed state;
+`PROPERTY_RUNS` raises the run count while authoring, never in the gate.
 
-**The step ledger's parser takes no fuzz target** (MAIN ruling on the `CLAUDE.md` `Engineering`
-test form): it reads the runners' own output, never another party's, and
+**The step ledger's parser takes no fuzz target** (MAIN ruling on `.agent/law/late.md`
+`Engineering` `Tests`): it reads the runners' own output, never another party's, and
 `tests/gate-ledger.test.ts` P4–P5 drive every cut of a pending row and arbitrary text through a
 split-and-compare parser whose branches coverage guidance cannot deepen. Readers of untrusted input
 take one (queue row `No reader of untrusted or byte-level input has a coverage-guided fuzz

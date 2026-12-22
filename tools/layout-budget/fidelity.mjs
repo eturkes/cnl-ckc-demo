@@ -571,7 +571,7 @@ export const gridCoverage = (grid, px, py) => {
 /**
  * How far from a pixel centre the band looks for a sample outside a union: 1 px plus the gold lattice's
  * covering radius, so a straight contour 1 px away in any direction meets a sample (the nearest lies at
- * √290 / 16 ≈ 1.064 px). The band can only widen, by under 0.09 px.
+ * √290 / 16 = ~1.064 px). The band can only widen, by under 0.09 px.
  */
 export const BAND_REACH = BOUNDS.band + Math.SQRT2 / (2 * SAMPLES);
 
@@ -1008,8 +1008,8 @@ const outsideCore = (p, x, y) => {
  * guaranteed core of `prims` — a point U2-admitted geometry may leave bare. A quadtree over the square, breadth
  * first: a cell one core holds (a certified depth of `CORE` + its half-diagonal, or a convex core holding its four
  * corners) is safe; a cell centre outside every core is the witness (`seam`); `GAP_FLOOR` or `GAP_BUDGET` leaves the
- * rest `floor` (undecided); `none` = every cell safe. A solid centre of one lone shaft lies ≥ 1 px deep, so its whole
- * square ≥ 1 − √0.5 > `CORE`: never a seam.
+ * rest `floor` (undecided); `none` = every cell safe. A solid centre of one lone shaft lies >= 1 px deep, so its whole
+ * square >= 1 − √0.5 > `CORE`: never a seam.
  *
  * @param {readonly Primitive[]} prims @param {number} x @param {number} y
  * @returns {'seam' | 'none' | 'floor'}

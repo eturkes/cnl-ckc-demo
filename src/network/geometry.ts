@@ -15,7 +15,7 @@ export const METRICS = Object.freeze({
   /** Wrap width of a label line. */
   wrap: 130,
   outline: 3,
-  /** Width allowance over the HarfBuzz advance: Chromium's centred ink + halo keeps ≥ 0.89 px of it per side (g4b). */
+  /** Width allowance over the HarfBuzz advance: Chromium's centred ink + halo keeps at least 0.89 px of it per side (g4b). */
   tolerance: 2,
   dot: 10,
   anchorDot: 18,
