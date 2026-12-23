@@ -35,6 +35,9 @@ const show = vi.fn<(view: unknown) => void>();
 const zoomTo = vi.fn<(zoom: number, at?: { x: number; y: number }) => void>();
 const camera = vi.fn(() => ({ zoom: 0.5, pan: { x: 0, y: 0 }, minZoom: 0.25, maxZoom: 1 }));
 const destroy = vi.fn<() => void>();
+const kinds = vi.fn<(on: readonly string[]) => void>();
+const highlight = vi.fn<(ids: readonly string[] | null) => void>();
+const motion = vi.fn(() => null);
 const open = async (): Promise<void> => {
   expect(
     existsSync(join(ROOT, 'src/network/ClinicalNetwork.svelte')),
@@ -45,7 +48,7 @@ const open = async (): Promise<void> => {
   vi.doMock(canvasPath, () => ({
     mountNetworkCanvas: (_container: HTMLElement, selected: (conceptId: string) => void) => {
       onSelect = selected;
-      return { show, zoomTo, camera, destroy };
+      return { show, highlight, kinds, zoomTo, camera, motion, destroy };
     },
   }));
   // eslint-disable-next-line no-unsanitized/method -- Fixed test-local path; deferred import keeps absent seams inside test execution.
