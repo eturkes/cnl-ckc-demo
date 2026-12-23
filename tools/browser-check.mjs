@@ -15,6 +15,7 @@ import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { copyFile, cp, mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 
 import { expectedAnswer, questionOf } from './answer-oracle.mjs';
 import { failWith, OVERFLOW_PROBE, withBuiltSite } from './browser.mjs';
@@ -97,7 +98,8 @@ const devServer = () =>
     let seen = '';
     child.stdout.on('data', (chunk) => {
       seen += String(chunk);
-      const url = /(http:\/\/127\.0\.0\.1:\d+\/)/.exec(seen)?.[1];
+      // Vite colours the port wherever colour is on, a GitHub runner included.
+      const url = /(http:\/\/127\.0\.0\.1:\d+\/)/.exec(stripVTControlCharacters(seen))?.[1];
       if (url === undefined) return;
       clearTimeout(timer);
       resolve({ url, stop });

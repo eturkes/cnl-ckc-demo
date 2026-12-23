@@ -274,8 +274,9 @@ graded by `tests/mutant-anchors.test.ts`, a survivor ruled specified behaviour a
 - `.github/workflows/campaign.yml` — a lane or a campaign on a runner of its own, one job per command, for a host too
   loaded to run one alone: `git push -f origin HEAD:run/<name>`, then `gh workflow run campaign.yml --ref run/<name> -f
   commands='[{"name":"layout","run":"pnpm layout:check"}]'`, `gh run watch <id> --exit-status` in the background, `gh run
-  download <id>` for each job's `campaign.log` + `reports/`, then `git push origin --delete run/<name>`. Its runner draws in
-  software, so it grades no `layout:budget` run, and its CPU is no host a pinned figure names. The unit's gate stays `pnpm
+  download <id>` for each job's `campaign.log` + `reports/`, then `git push origin --delete run/<name>`. A lane that drives
+  chromiumfish (`smoke`, `browser:check`, `visual-qa`, `test:browser`) sources its browser first: `. tools/chromiumfish-runner.sh &&
+  pnpm smoke`. Its runner draws in software, so it grades no `layout:budget` run, and its CPU is no host a pinned figure names. The unit's gate stays `pnpm
   ci:gate`.
 
 **Never run MAIN's decisive `pnpm gate` while teammates run suites.** Three trees testing at
