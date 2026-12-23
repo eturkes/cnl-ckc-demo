@@ -2723,6 +2723,8 @@ const moveWitness = (name, ends, what, holds) => {
   controlFailed = true;
   log(`CONTROL DID NOT FIRE: ${line}`);
 };
+/** The one fault a film may be taken again for. */
+const NO_FRAME = 'frames: the move drew no ';
 /** b3s S3's cells: B3's targets and B4's sets. @typedef {{ key: string, set: TraceSet | null }} MoveCell */
 /** b3s S3's reading per arm, viewport and cell: why its budgets read diagnostic, null once its frames qualified. @type {Map<string, string | null>} */
 const moveReads = new Map();
@@ -2820,7 +2822,7 @@ const moveCell = async (browser, vp, arm, { key, set }, plant = null) => {
     let ink = 0;
     for (const [role, record] of Object.entries(held)) {
       if (record === null) {
-        faults.push(`frames: the move drew no ${role} frame`);
+        faults.push(`${NO_FRAME}${role} frame`);
         continue;
       }
       const kept = await page.evaluate((seq) => window.budget.reelFrame(seq), record.seq);
@@ -2878,6 +2880,20 @@ const moveCell = async (browser, vp, arm, { key, set }, plant = null) => {
     await context.close();
   }
 };
+/**
+ * A cell's film, taken again — three at most — while its one fault is a role no frame fell on: a slow host draws too few
+ * frames to hold, which says nothing of their pixels. Every other fault stands from its first film.
+ *
+ * @type {typeof moveCell}
+ */
+const filmedCell = async (...cell) => {
+  let film = await moveCell(...cell);
+  for (let again = 0; again < 2; again++) {
+    if (film.faults.length === 0 || !film.faults.every((f) => f.startsWith(NO_FRAME))) break;
+    film = await moveCell(...cell);
+  }
+  return film;
+};
 /** The cells this run's budgets time. @returns {MoveCell[]} */
 const moveCells = () => [
   ...(budgets.includes('B3') ? TARGETS.map((key) => ({ key, set: null })) : []),
@@ -2898,7 +2914,7 @@ const moveReadControlled = async (vp, label) => {
     ['early', /^motion: clock /u],
   ])) {
     const name = `control move ${plant ?? 'clean'} ${label}`;
-    const b = await batch(name, vp, 1, (browser) => moveCell(browser, vp, 'mover', cell, plant), {
+    const b = await batch(name, vp, 1, (browser) => filmedCell(browser, vp, 'mover', cell, plant), {
       untimed: true,
     });
     const unit = b.units[0];
@@ -2935,7 +2951,7 @@ const movesQualified = async (vp, label) => {
     `moves ${label}`,
     vp,
     cells.length,
-    (browser, _p, i) => moveCell(browser, vp, campaignArm, /** @type {MoveCell} */ (cells[i])),
+    (browser, _p, i) => filmedCell(browser, vp, campaignArm, /** @type {MoveCell} */ (cells[i])),
     { untimed: true },
   );
   for (const [i, { key }] of cells.entries()) {

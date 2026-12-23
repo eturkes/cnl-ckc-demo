@@ -292,11 +292,34 @@ const UNPAINTED = { edge: [], ground: [], fill: () => [] };
 /**
  * S4 + S6: the concept whose motion a frame of the move shows at its progress — the first of `travellers` that stands at
  * least 1 device px off its place before and shows at least `INK.pixels` clear of labels and later dots — or null: a dot
- * that moves unseen never stands for the first response. STUB
+ * that moves unseen never stands for the first response.
  *
  * @param {Omit<Move, 'paint'>} move @param {{ width: number, height: number }} size device px
  * @param {readonly { id: string, displacement: number }[]} travellers farthest first
  * @returns {(p: number) => { id: string, displacement: number } | null}
  */
-export const seenMoving = (move, size, travellers) => (p) =>
-  travellers.find((t) => eased(p) * t.displacement >= 1) ?? null;
+export const seenMoving = (move, size, travellers) => {
+  /** One reading a progress: a cell's trials share their view. @type {Map<number, { id: string, displacement: number } | null>} */
+  const read = new Map();
+  return (p) => {
+    const known = read.get(p);
+    if (known !== undefined) return known;
+    const moved = travellers.filter((t) => eased(p) * t.displacement >= 1);
+    /** @type {{ id: string, displacement: number } | null} */
+    let seen = null;
+    if (moved.length > 0) {
+      const { leaving, dots, labels } = moveDots(
+        { ...move, paint: UNPAINTED },
+        p === 1 ? 'end' : p,
+      );
+      const frame = { dots: [...leaving, ...dots], mask: labelMask(labels, size) };
+      seen =
+        moved.find(({ id }) => {
+          const pixels = clearPixels({ ...frame, id }, size);
+          return Array.from({ length: INK.pixels }).every(() => pixels.next().done !== true);
+        }) ?? null;
+    }
+    read.set(p, seen);
+    return seen;
+  };
+};

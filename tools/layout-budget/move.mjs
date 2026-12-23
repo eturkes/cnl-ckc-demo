@@ -102,7 +102,7 @@ export const motionFaults = ({ records, seqs, shows, clock = CLOCK, instant = fa
       const high = progressAt(time, show.before, clock);
       // One start for every moving frame, off by the clock's hold alike; at the cap, a rounding under it included, a
       // frame's time names no start.
-      const implied = p > 0 && p < clock.cap ? time - p * clock.span : null;
+      const implied = p > 0 && p < clock.cap - SLACK ? time - p * clock.span : null;
       if (
         p < low - SLACK ||
         p > high + SLACK ||

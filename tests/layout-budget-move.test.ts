@@ -719,8 +719,27 @@ describe('S3 the gold of a moving frame', () => {
     };
     const none: Parameters<typeof sized> = ['c', 0, 0];
     const clear = seen(none, ['a', 'b']);
-    // e(p) × 113.137: 0.68 px at p = 0.002, 1.02 px at 0.003.
-    expect([0, 0.002, 0.003, 0.5, 1].map(clear)).toEqual([null, null, 'a', 'a', 'a']);
+    expect([0, 0.002, 0.5, 1].map(clear)).toEqual([null, null, 'a', 'a']);
+    // Its first pixels: a at (40, 40) → (120, 120) device px, radius 10. A frame shows it once 4 pixel centres lie inside
+    // the new disk by 1 px and outside the old one by 1 px — 3 px of travel, where 1 px alone shows no new ink.
+    const fresh = (p: number) => {
+      const at = 40 + 80 * (1 - (1 - p) ** 3);
+      let n = 0;
+      for (let y = 20; y < 80; y++)
+        for (let x = 20; x < 80; x++)
+          if (
+            Math.hypot(x + 0.5 - at, y + 0.5 - at) <= 9 &&
+            Math.hypot(x + 0.5 - 40, y + 0.5 - 40) > 11
+          )
+            n += 1;
+      return n;
+    };
+    const steps = Array.from({ length: 120 }, (_, k) => 0.003 + k * 0.0001);
+    expect(steps.map((p) => clear(p) !== null)).toEqual(steps.map((p) => fresh(p) >= INK.pixels));
+    expect(
+      steps.map((p) => fresh(p)).filter((n) => n > 0 && n < INK.pixels).length,
+    ).toBeGreaterThan(0);
+    expect([clear(0.003), clear(0.0147)]).toEqual([null, 'a']);
     expect(seen(none, ['b', 'a'])(0.5)).toBe('b');
     // c's label, 100 × 20 from (5, 45), covers a at (55, 55) half way, b at (155, 55) never; it fades with c, so the
     // end shows a again.
@@ -728,8 +747,8 @@ describe('S3 the gold of a moving frame', () => {
       full: { ...full, nodes: [...full.nodes.slice(0, 2), { id: 'c', x: 55, y: 32 }] },
     };
     const label: Parameters<typeof sized> = ['c', 100, 20];
-    expect([0.003, 0.5, 1].map(seen(label, ['a', 'b'], under))).toEqual(['a', 'b', 'a']);
-    expect([0.003, 0.5, 1].map(seen(label, ['a'], under))).toEqual(['a', null, 'a']);
+    expect([0.02, 0.5, 1].map(seen(label, ['a', 'b'], under))).toEqual(['a', 'b', 'a']);
+    expect([0.02, 0.5, 1].map(seen(label, ['a'], under))).toEqual(['a', null, 'a']);
     // b, painted after a, stops on it: a is gone at the end.
     const met: Views = {
       focus: {
@@ -740,7 +759,7 @@ describe('S3 the gold of a moving frame', () => {
         ],
       },
     };
-    expect([0.003, 1].map(seen(none, ['a'], met))).toEqual(['a', null]);
+    expect([0.02, 1].map(seen(none, ['a'], met))).toEqual(['a', null]);
     expect(seen(none, ['a', 'b'], met)(1)).toBe('b');
     // Its own label hangs clear of its dot.
     expect(seen(['a', 40, 10], ['a'])(0.5)).toBe('a');
