@@ -15,6 +15,8 @@ import { ROOT } from '../tools/kb/paths.mjs';
 
 interface Scenario {
   dirty?: boolean;
+  /** `gh auth status` exits 1: no usable token. */
+  loggedOut?: boolean;
   /** `run list` after the push; nothing is listed before it. */
   listed?: string;
   /** `run list` answers call by call, before and after the push alike; the last one repeats. */
@@ -42,6 +44,11 @@ const args = process.argv.slice(2);
 appendFileSync(process.env.FAKE_LOG, [require('node:path').basename(process.argv[1]), ...args].join(' ') + '\\n');
 const out = (text) => process.stdout.write(text);
 if (args[0] === 'status') out(scenario.dirty ? ' M src/x.ts\\n' : '');
+else if (args[0] === 'auth') {
+  if (!scenario.loggedOut) process.exit(0);
+  process.stderr.write('X Failed to log in to github.com account eturkes (keyring)\\n');
+  process.exit(1);
+}
 else if (args[0] === 'push' && scenario.pushFails) process.exit(1);
 else if (args[0] === 'ls-remote' && scenario.lsRemoteFails) process.exit(128);
 else if (args[0] === 'push' && args[2] === '--delete') appendFileSync(process.env.FAKE_LOG + '.deleted', '');
@@ -323,6 +330,18 @@ describe('ci:gate', () => {
     expect(run.out).toContain('unclassified red: lint (ci:gate 2026-11-04T09:00:00Z, red failure)');
     expect(run.calls.some((call) => call.startsWith('git push'))).toBe(false);
     expect(run.rows).toHaveLength(1);
+  });
+
+  it('a gh login GitHub refuses is refused by name before any push', () => {
+    // Without a token `gh run watch` polls until GitHub's anonymous limit ends it, and the run reads
+    // unreadable while it goes on.
+    const run = gate({ loggedOut: true, listed: '12345', watch: 0, view: green });
+    expect(run.status).toBe(2);
+    expect(run.out).toContain('ci:gate: `gh auth status` failed');
+    expect(run.out).toContain('Failed to log in to github.com account eturkes');
+    expect(run.calls).toContain('gh auth status --active --hostname github.com');
+    expect(run.calls.some((call) => call.startsWith('git push'))).toBe(false);
+    expect(run.rows).toEqual([]);
   });
 
   it('a dirty tree and a bad unit name are refused before any push', () => {

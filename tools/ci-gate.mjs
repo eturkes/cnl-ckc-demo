@@ -38,6 +38,17 @@ if (refusal !== undefined) {
   process.stderr.write(refusal);
   process.exit(2);
 }
+// Without a token `gh run watch` polls until GitHub's anonymous limit ends it, and the run reads
+// unreadable while it goes on.
+const login = spawnSync('gh', ['auth', 'status', '--active', '--hostname', 'github.com'], {
+  cwd: ROOT,
+  encoding: 'utf8',
+});
+if (login.status !== 0) {
+  const why = login.error?.message ?? `${login.stdout}${login.stderr}`.trim();
+  process.stderr.write(`ci:gate: \`gh auth status\` failed, so no run can be watched:\n${why}\n`);
+  process.exit(2);
+}
 const sha = run('git', 'rev-parse', 'HEAD');
 const tree = run('git', 'rev-parse', 'HEAD^{tree}');
 const date = new Date().toISOString();
