@@ -1407,7 +1407,10 @@ describe('R2 highlight', () => {
       ['highlight', ['line:1']],
     ]);
     tap(one('[data-kind-filter="recommendation"]'));
-    expect(canvas.calls.slice(3)).toEqual([['kinds', 'supporting'], ['show', 'focus']]);
+    expect(canvas.calls.slice(3)).toEqual([
+      ['kinds', 'supporting'],
+      ['show', 'focus'],
+    ]);
     canvas.calls.length = 0;
     view('full');
     expect(canvas.calls).toEqual([['show', 'full']]);

@@ -61,6 +61,7 @@ record is `.claude/rules/firing.md`.
 | `visual-qa` | a box planted wider than the viewport | text | `.claude/rules/gate.md Control: a box planted wider than the viewport must read as overflow at each width` |
 | `graph:check` | one edge drawn dashed; `SEPARATION_PX` set to 0 | text | `.claude/rules/firing.md one edge's `line-style` set to `dashed` in the mounted graph` |
 | `layout:check` | a strict reveal comparison, and ten more renderer or page defects; the style rows Y1–Y4 red on the unstyled product (`54015f4`'s `src/network`) by name, beside 28 planted defects on the restyled positive (`tools/layout-probe/restyle.ts`) each refused in the lane by its row | mutate | `inv layout:check: a label shows only past its reveal zoom` |
+| `network:check` | part 1's page (`d129d02`'s `src/network` + `src/i18n`): chips, highlight, strike and a cancelled touch red by name; 17 plants a run | text | `.claude/rules/firing.md selection dropped, a cancelled pointer read as a tap` |
 | `webgl:check` | the pre-part-1 adapter (`5d2bc41`, no WebGL route); the part-1 adapter whose failure kept G's loss listeners (`9d0a5c2`) | commit | `d653ca3 Sole red L13 total-failure-auto: 2 active GL context listeners survive W4/W10` |
 | `layout:budget` | each budget's control: a delayed asset, a busy draw, a busy or early-painting selection, a held layout | text | `.claude/rules/firing.md each budget's control before its real runs` |
 | `mutate` | a mutant its check did not bind | commit | `0273a6a E03 came back GREEN` |
