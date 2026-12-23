@@ -41,3 +41,21 @@ rest = register entries. Rows → `.agent/review.md` `## graph overhaul`.
 | M2 | security (MAIN alone) | engine | a model-written goal reaches no write, no builder, no context change; a trap retires the worker |
 | M3 | security (MAIN alone) | bridge | origin, method, size, turn ownership and child arguments of `server/chat.mjs` |
 | M4 | security (MAIN alone) | intake + CI | the release intake's checks, `campaign.yml`'s command input, pinned downloads, secrets |
+
+## Conformance clauses
+
+`CLAUDE.md` clauses that bind a tracked file, each with what decides it.
+
+| id | clause | decided by |
+|---|---|---|
+| K1 | `.gitignore` current: generated data, caches and scratch untracked | `git ls-files -ci --exclude-standard` empty; `git status --ignored` read |
+| K2 | gate command = the full chain `.claude/rules/` records; every purpose-built check ships its firing | `tests/inventory.test.ts`; each step's control in its success line |
+| K3 | `.claude/rules/`: valid `paths:`, bare files small, area-bound law behind a glob, no origin stories | globs resolved against `git ls-files`; reading |
+| K4 | agent text: one-token symbols, no provenance, no obsolete text | symbol scan over the scope's files; reading |
+| K5 | human-facing text in the ASD-STE100 register | `copy:check`, `readme:check`; reading |
+| K6 | comments = the why alone; one definition per fact | reading of `src/network/`, `tools/kb/`, the lanes |
+| K7 | `.agent/spec.md`: five sections, `Tasks` format, superseded text dead | `spec:lint`, `spec:check`; reading |
+| K8 | `.agent/deferred.md`: an acceptance check a row, index current | `claims:check`; every row holds `Accept` |
+| K9 | template files stay copies | `cmp` against the template source |
+| K10 | a tier per unit contract; a commit per unit, subject `<scope>: <cause> → <fix>` | contract heads; `git log` |
+| K11 | cleanup: no stale artifact, dangling symlink or retired prototype left | `git ls-files -s` symlinks; d1's removals |

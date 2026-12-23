@@ -3,10 +3,11 @@
   // around its reading, a loop as advice about its one concept, then the facts the asset marks —
   // document kind, scope guard, supersession — and each rule the relationship comes from.
   import { messages } from '../i18n/locale.svelte.js';
+  import { webLink } from '../web-link.ts';
 
   import ConceptControl from './ConceptControl.svelte';
   import { lighting, type Light } from './light.ts';
-  import { isoDate, linkOf, type NetworkIndex, type Relation } from './model.ts';
+  import { isoDate, type NetworkIndex, type Relation } from './model.ts';
   import { kindName } from './names.ts';
 
   interface Props {
@@ -33,7 +34,7 @@
           : {
               date: isoDate(relation.superseded.date),
               law: relation.superseded.law,
-              link: linkOf(relation.superseded.url),
+              link: webLink(relation.superseded.url),
             },
       rules: relation.rules.map((rule) => ({
         sentence: rule.sentence,

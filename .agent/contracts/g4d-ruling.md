@@ -26,9 +26,9 @@ Leads rematched by MAIN before ruling; the detail sections stay in the gitignore
   diagnosis first (the shared endpoint stall, mesh work, the GPU); reopening the arm needs a demonstrated renderer miss.
 - **R-P2 one adapter, two geometry backends.** WebGL2 primary, Canvas 2D degraded; one adapter keeps camera, input, view,
   visibility, highlight, motion, the label painter and generations; no second gesture surface. Capability = a real
-  allocation: a 4× RGBA8 multisample renderbuffer (samples read back ≥ 4), both framebuffers complete, a first draw + resolve
+  allocation: a 4× RGBA8 multisample renderbuffer (samples read back >= 4), both framebuffers complete, a first draw + resolve
   without GL error at the real backing size, re-checked at every allocation (resize, DPR, restore); one 4× floor (the draft's
-  "≥ 2" retired). A failure inside a frame callback takes the same path. Context loss: `preventDefault`; the 2D backend draws
+  ">= 2" retired). A failure inside a frame callback takes the same path. Context loss: `preventDefault`; the 2D backend draws
   at once (labels never advance over blank or stale geometry); GL returns only after a complete successful GL draw; no restore
   within 3 s (a policy, unmeasured) or a failed one → 2D latched for that mount; timers cancelled on restore + destroy, late
   restores ignored, resources disposed once. Both backends failing → the drawing notice + list + table. The 2D backend draws
@@ -60,14 +60,14 @@ Leads rematched by MAIN before ruling; the detail sections stay in the gitignore
   B4 into initial feedback and settled focus with a declared settled-focus bound; the move's duration is open (look + budget).
 - **R-P5 dashes.** Arc-length CPU cuts = the reference, adopted only through a styled U7; emitted work bounded — only curve
   intervals meeting a padded viewport expand, phase from the source end, no cap at a clip boundary, pan reuse kept, tile
-  crossings timed; a work census (spans, vertices, bytes, uploads) recorded. 197,733 complete periods at zoom 1 unclipped ≈ 9 MiB
+  crossings timed; a work census (spans, vertices, bytes, uploads) recorded. 197,733 complete periods at zoom 1 unclipped ~9 MiB
   as unindexed quads. R1's on/off = centreline intervals or visible ink (round caps add 0.75 px each end): a look call at the
   contract with a phone screenshot. Rejected: binary per-fragment discard; an analytic coverage-preserving method is the next
   candidate if the CPU path misses, under the same pixel contract.
 - **R-P6 plan changes.** (1) One producer: invalidation keys (scene, view, line order, palette + theme, camera, backing + DPR,
   transient state) defined once, tested on both backends, a same-scene theme flip included. (2) The bounded lifecycle + typed
   witness (R-P2). (3) Hardware evidence expires by bytes (R-P3). (4) A capacity sentinel: near-1 zoom pans across tiles, a dense
-  fan, the largest focus move; the work census; memory admission (4× RGBA8 + resolve = 20 B a device pixel ≈ 25.9 MiB at 343 ×
+  fan, the largest focus move; the work census; memory admission (4× RGBA8 + resolve = 20 B a device pixel ~25.9 MiB at 343 ×
   440 × DPR 3) with a clean fallback. (5) S6 step 1 (the shared 50–90 ms stall) before any styled timing run. **Accepted risks**:
   no promise for phones, other engines or drivers, or the fallback's speed; co-presentation declared; the C2 floor forecasts
   nothing for larger bags (a threshold moves only in its own grader unit); layout geometry unchanged until semantics need a
@@ -167,7 +167,7 @@ and R3's colour stay open as the ruling says.
 
 | id | finding | evidence |
 |---|---|---|
-| P1 | fail(low): keep A provisional, B rival, C not chosen; drop the claimed ≥2× U7 margin and write the observed >50 ms boundary delay into Decisions. | `.agent/contracts/g4d.md:40–54,266–286,300–311`; `.scratch/agents/scientist-18.md:5–10`; `.scratch/g4d/ruling-draft.md:21,76–78`. |
+| P1 | fail(low): keep A provisional, B rival, C not chosen; drop the claimed >=2× U7 margin and write the observed >50 ms boundary delay into Decisions. | `.agent/contracts/g4d.md:40–54,266–286,300–311`; `.scratch/agents/scientist-18.md:5–10`; `.scratch/g4d/ruling-draft.md:21,76–78`. |
 | P2 | fail(med): keep the Canvas fallback only as a shared-state, style-faithful backend; admit real 4× RGBA8 storage, not a context-wide limit, and handle allocation failure after mount. | `.scratch/g4d/ruling-draft.md:49–54,75–77`; `spike:src/network/gl2/geometry-layer.ts:120–124,178–226,272–280`; `src/network/ClinicalNetwork.svelte:72–101`; `src/network/canvas.ts:268–325,482–601`; `.scratch/g5/part2-draft.md:10–16`. |
 | P3 | fail(med): keep hardware C0 + headless GL smoke + forced Canvas checks, but trigger hardware on the effective rendering closure and explicitly preserve displaced R1–R6 coverage. | `.agent/contracts/g4.md:338–404`; `.agent/contracts/g4d.md:26–39,258–264,341–354`; `tools/layout-probe/oracle.ts:236–344`; `.claude/rules/gate.md:196–197,228–230`. |
 | P4 | fail(med): land R1–R4 plus a view-motion seam in g4d; hold the 300 ms R5 implementation until transition semantics and B3/B4 grading agree, before production qualification. | `.scratch/g5/part2-draft.md:10–22`; `.agent/contracts/g4.md:701–729,892–895`; `tools/layout-budget.mjs:1350,1453`; `.agent/spec.md:446–450`. |
@@ -178,7 +178,7 @@ and R3's colour stay open as the ruling says.
 
 | id | finding | evidence |
 |---|---|---|
-| P1 | fail(low): take gl2 provisionally by K5; keep sigma as rival and leave gl2sheet unchosen. Remove the ≥2× margin claim. An inconclusive pilot is not a renderer failure. | `g4d.md:40–54,258–286,300–311`; `g4.md:885–896`; `scientist-18.md:10–11`; `g4d-c0/package.json:97,104` |
+| P1 | fail(low): take gl2 provisionally by K5; keep sigma as rival and leave gl2sheet unchosen. Remove the >=2× margin claim. An inconclusive pilot is not a renderer failure. | `g4d.md:40–54,258–286,300–311`; `g4.md:885–896`; `scientist-18.md:10–11`; `g4d-c0/package.json:97,104` |
 | P2 | fail(med): retain Canvas 2D as capability fallback, not a second adapter. Gate on an actual current-size 4× RGBA8 target and route async GL failure to the same bounded recovery. Require part-2 reading parity or explicitly surface unavailable drawing. | `g4d.md:348–354`; `gl2/geometry-layer.ts:120–129,178–226,265–279`; `ClinicalNetwork.svelte:70–101,758–765`; `canvas.ts:282–348`; `g4.md:919–945` |
 | P3 | fail(med): keep portable release + hardware fidelity split; widen the GL smoke to verify production identity and both layers’ content, and bind hardware reruns to the full renderer/oracle closure, not gl/ alone. | `tools/layout-probe/observe.ts:185–192`; `tools/layout-probe/oracle.ts:337–358`; `tools/layout-budget/arms.mjs:5–27,30–55`; `g4d.md:26–39,258–264,345–354`; `.claude/rules/gate.md:196–197,228–230` |
 | P4 | fail(med): land R1–R5’s renderer effect in g4d, but keep targeting/filter/motion state above the backend and specify R5’s intermediate frames before code. Leave real page interactions in g5p2. | `part2-draft.md:7–26`; `NetworkController.svelte.ts:107–124,208–210`; `g4.md:296–321`; `g7-map.md:79–93,131–133`; layout sample below |

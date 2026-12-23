@@ -8,6 +8,7 @@
   import type { QueryOutcome } from '../engine/client.js';
   import { messages } from '../i18n/locale.svelte.js';
   import ScopeExclusions from '../questions/ScopeExclusions.svelte';
+  import { webLink } from '../web-link.js';
 
   import type {
     AssistantMessage,
@@ -114,21 +115,11 @@
   interface ViewSource {
     id: string;
     url: string;
-    /** `''` for a URL that is not http(s): it shows as text and never becomes a link. */
-    href: string;
+    /** Null for a URL that is no web address: it shows as text and never becomes a link. */
+    href: string | null;
     text: string;
     domain: string;
   }
-
-  /** Only a web page may become a link; a `javascript:` or `data:` URL from a result stays text. */
-  const webHref = (url: string): string => {
-    try {
-      const { protocol } = new URL(url);
-      return protocol === 'https:' || protocol === 'http:' ? url : '';
-    } catch {
-      return '';
-    }
-  };
 
   /**
    * One turn, flattened in the script: ESLint types a `.svelte` import as `any`, so a member
@@ -175,7 +166,7 @@
       return {
         id: sourceId(turn, index),
         url,
-        href: webHref(url),
+        href: webLink(url),
         text: found === undefined || found.title === '' ? url : found.title,
         domain: found?.domain ?? '',
       };
@@ -460,7 +451,7 @@
             <ol>
               {#each view.sources as source (source.url)}
                 <li id={source.id}>
-                  {#if source.href === ''}
+                  {#if source.href === null}
                     <span class="unlinked">{source.text}</span>
                   {:else}
                     <a href={source.href} target="_blank" rel="noreferrer">{source.text}</a>

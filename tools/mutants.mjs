@@ -849,9 +849,9 @@ export const MUTANTS = [
     label: 'inv chat-panel.dom: source links accept every scheme',
     edits: [
       {
-        path: 'src/chat/ChatPanel.svelte',
-        old: "      return protocol === 'https:' || protocol === 'http:' ? url : '';",
-        new: '      return url;',
+        path: 'src/web-link.ts',
+        old: "    return protocol === 'https:' || protocol === 'http:' ? url : null;",
+        new: '    return url;',
       },
     ],
     check: {

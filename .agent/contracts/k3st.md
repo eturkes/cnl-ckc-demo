@@ -81,7 +81,7 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
   - Vacuity (`tests/layout-budget-scene-cases.test.ts` SC3, each canvas): the lit lines and the strike hold clear points
     (2 device px off every dot, shown label and subject block); a lit solid line crosses an unlit one in the clear on
     `drag-lit-settled` (the strike view is a star from its subject: no crossing); C5's fan labelled and re-spread
-    ≥ 5 device px; Y4's recommendation line read before and after it moves.
+    at least 5 device px; Y4's recommendation line read before and after it moves.
 - **The other positives = `glmsaa` + `styles2d`, the isolated roster alone** (part 3; `arms.mjs` `ROSTER_ONLY`, both
   `STYLED`): a fidelity run on one grades its roster — no primitive, fan, scene, matched frame or inventory; `## Controls`'
   forced-2D row plants on `styles2d` at part 4 (its `?fault` refuses until then); `--scenes-only`/`--views` refuse it;
@@ -101,7 +101,7 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
   - `styles2d` = one 2D canvas, no labels, full views alone at `frameFull`'s fit, each group one fill (heads, strike
     bars, dots, an exact retrace's stationary disk) and one butt-capped stroke a width (each dash its own arc cut,
     `subQuadratic`). Measured on the SwiftShader headless shell, a 1.5 px dot: `arc` in one GPU path 81–99 % of its area,
-    one fill each 102–118 %, `arc` on the CPU raster 95 %, a 128-gon on the CPU raster 98.4–101.1 % ⇒ dots are rings within
+    one fill each 102–118 %, `arc` on the CPU raster 95 %, a 128-gon on the CPU raster 98.4–101.1 % → dots are rings within
     the mesh tolerance (`ringOf`) on the CPU raster (`willReadFrequently`). Every filled subpath winds one way: two
     overlapping subpaths of opposite winding cancel under the nonzero rule, which left the roster's `retrace` head empty
     where its strike crossed it (16 → 4 → 0 failing cells at 288: the rings, then the winding; a straight-line stroke
@@ -183,7 +183,7 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     either side — where a raster refuses it; a 400-px crop centred on all moved pieces missed every one at d3.
   - Development reads (never of record): the panel (Intel HD 530, `:7`, `--controls-only`) at 320 light and 375 light: every
     state control refused beyond its clean twin (8 of 8 controls, 12 of 12 view manifests live, every refusal on its
-    manifest's footprint), the 5 clean twins and both matched records pass; the unit ≈ 6.5 min a cell. SwiftShader probe:
+    manifest's footprint), the 5 clean twins and both matched records pass; the unit ~6.5 min a cell. SwiftShader probe:
     glref, glsheet, glmsaa and styles2d roster captures byte-identical to part 4a's (32 of 32 each) after the shared-scene
     change.
   - Landed + localized: a planted view counts once its capture differs from its clean twin's and a band witness marks a
@@ -309,7 +309,7 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
   - Pixels (`tools/layout-probe/pixels.ts` `gradePixels`): each matched path's gold (`styles.mjs` `styledPrimitives` over
     R6) read at witness pixels — run middles + the width either side, gap middles, dot centres, both bars' outer tenths —
     kept only where nothing else drawn (another path's gold, a dot, a label region) lies within 1.5 device px; gold
-    coverage ≥ 0.9 must read ≥ gold − 0.3, gold 0 at ≥ 1.2 device px from its own ink must read ≤ 0.25; a lit path read in
+    coverage >= 0.9 must read >= gold − 0.3, gold 0 at >= 1.2 device px from its own ink must read ≤ 0.25; a lit path read in
     the edge colour is Y3. Expectations come from the gold's coverage, so d1's dots read only where a dot centres on a
     pixel; the rest are state-graded.
   - The leg (`--leg geometry|styles`, default both; the styles leg after the geometry legs, on pages of its own): per
@@ -442,7 +442,7 @@ shader-side arc length would leave it void).
   refined apart), never the gold's `arcLength`/`dashes`/`dots`/`strike`; R6's base path stays `expectLine`. A curved run
   rasterizes exactly — the roots of (p − P(t))·P′(t), split at its critical points — never through the gold's normal
   quads; each paint group draws in one call, each line's primitives kept per shape and moved by a pan (a 1e4-piece table
-  costs ≈ 0.7 ms a line).
+  costs ~0.7 ms a line).
 - `styles2d` (new fixture, the isolated roster alone): Canvas 2D drawing explicit disks at every admitted centre, exact
   tips included, and each dash as an arc-cut sub-quadratic. Native `setLineDash([6, 4])` / `([0, 4])` round is end-exclusive
   at an exact multiple (no dot at 16 on a 16 px path) and off by up to 11.7 % in dot mass at DPR 1: a diagnostic cross-check
@@ -564,7 +564,7 @@ C0 on the Mac.
   records.
 - Lead from part 3 (SwiftShader alone, unconfirmed on a hardware raster): Chrome's Canvas 2D drew a 1.5 px `arc` dot at
   81–99 % of its area on the GPU path and 95 % on the CPU one, outside the dot-mass bound of max(1 device px², 10 %) at
-  DPR ≥ 2 — production's 2D backend and `layout:check`'s Y1 row meet the same dots; confirm on the panel and the Mac first.
+  DPR >= 2 — production's 2D backend and `layout:check`'s Y1 row meet the same dots; confirm on the panel and the Mac first.
 
 ## Part 2 arms
 

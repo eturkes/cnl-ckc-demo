@@ -146,7 +146,7 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   `wip/*` and `worktree-agent-*` branch on `origin`, and a name-bounded search of `.agent/`,
   `docs/`, `.claude/` and every commit body finds no record using `wip/d15`, `wip/mnt2-probe-r2`,
   `wip/mnt2-probe-r3`, `wt/rev-m1u3`, `wt/rev-m1u4`, `wt/rev-m1u7-1`, `wt/tester-d18` or
-  `wt/tester-d21`. Accept: each is named in `.claude/rules/waves.md` with what it evidences, or
+  `wt/tester-d21`. Accept: each is named in `.agent/contracts/evidence-branches.md` with what it evidences, or
   removed locally and from `origin` on the user's go. `pri` low.
 - **The KB offers naloxone to every patient** — release `kb-2026-10-29-rc.1` translates
   Recommendation 8 sentence 4 unconditionally (`Every clinician should incorporate a

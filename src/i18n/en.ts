@@ -156,7 +156,7 @@ export const DESCRIPTIONS = {
   networkLoopNote:
     'Advice about a concept is what a rule states about that concept when the statement ends at no other concept. It is not a relationship of the concept to itself.',
   networkCodebookNote:
-    'The knowledge base states no clinical categories. Two coders assigned these categories by hand for this demo.',
+    'The knowledge base states no clinical categories. Two AI coders assigned these categories for this demo.',
   networkNoClass: 'No category fits this concept.',
   networkSharedNote:
     'This sentence makes one joint claim about its concepts. The network draws no separate line for a part of it.',

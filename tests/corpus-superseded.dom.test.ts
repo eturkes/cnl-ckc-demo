@@ -316,6 +316,17 @@ describe('corpus browser: superseded marks', () => {
     expect(notices(root)).toEqual([]);
   });
 
+  it('D3 a law whose address is no web address shows as text, never as a link', async () => {
+    serve();
+    const hostile = { document: MARKED, sentence: 1, ...ACT, url: 'javascript:alert(1)' };
+    const root = render({ source: sourceOf(() => Promise.resolve(answered([hostile]))) });
+    await browse(root);
+    await openDocument(root, MARKED);
+    const [first] = await items(root, 1);
+    expect(first?.querySelectorAll('a')).toHaveLength(0);
+    expect(first?.querySelector('dd')?.textContent).toContain(ACT.citation);
+  });
+
   it('D4 marks the list rows, states the totals and narrows the list on request', async () => {
     serve();
     const root = render({ source: sourceOf(() => Promise.resolve(answered())) });

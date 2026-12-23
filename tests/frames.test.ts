@@ -181,6 +181,11 @@ describe('sentence frames', () => {
     );
     const planted: Frame = { ...(frames[0] as Frame), heads: [] };
     expect(() => chainOf(planted, "'$guideline_id'(context,'x',1,box(9),[])")).toThrow(FrameError);
+    // A box that is its own outer box reaches no root: the walk refuses, never runs on.
+    const own = "'$guideline_id'(context,'x',1,box(1),[])";
+    const operator = { ...(frames[0] as Frame).heads[0], name: 'guideline_operator' };
+    const looped = { ...planted, heads: [{ ...operator, args: [own, own, 'should'] }] } as Frame;
+    expect(() => chainOf(looped, own)).toThrow(FrameError);
   });
 
   it('F5 negation survives: every \\+ is a NAF item or a scope guard, and body boxes keep their operator', () => {

@@ -660,13 +660,3 @@ export const supersededOf = (
   index: NetworkIndex,
   kinds: ReadonlySet<DocumentKind>,
 ): readonly Relation[] => index.relations.filter((r) => r.superseded !== null && kinds.has(r.kind));
-
-/** M14: a law's address as a link target, only when it is a web address. */
-export const linkOf = (url: string): string | null => {
-  try {
-    const { protocol } = new URL(url);
-    return protocol === 'https:' || protocol === 'http:' ? url : null;
-  } catch {
-    return null;
-  }
-};

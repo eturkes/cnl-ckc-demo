@@ -1152,7 +1152,7 @@ describe('P10 legend', () => {
     expect(EN.DESCRIPTIONS.networkCodebookNote).toMatch(
       /knowledge base states no clinical categor/iu,
     );
-    expect(EN.DESCRIPTIONS.networkCodebookNote).toMatch(/by hand/iu);
+    expect(EN.DESCRIPTIONS.networkCodebookNote).toMatch(/AI coders/u);
   });
 
   it('P10.2 a concept control carries the fill of its class', async () => {

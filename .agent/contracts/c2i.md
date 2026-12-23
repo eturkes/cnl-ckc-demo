@@ -12,10 +12,10 @@ kept, marked); c2m M15 + M16 re-ruled on the new generator (G5). Every other row
 - Cause (source + trace): Chromium 153.0.8010.12 `content/common/input/synthetic_gesture_controller.cc`
   `StartOrUpdateTimer` — "The next deadline is scheduled at the next aligned time which is at least `interval_ / 2` after
   now. `interval_ / 2` is added to avoid playing "catch-up" if wake ups are late." deadline = (now + interval/2) snapped
-  to the vsync grid, interval = vsync / 2, `kPrecise` ⇒ a reschedule more than 4.17 ms past its grid point can skip a tick
+  to the vsync grid, interval = vsync / 2, `kPrecise` → a reschedule more than 4.17 ms past its grid point can skip a tick
   (the dispatch work, timebase and OS cause stay unisolated; scientist-16 S8: the traces support episodic synchronisation
   within slow legs, not exact doubling throughout or the exclusion of outside load). Traced slow legs tick at 16.66–16.68 ms exactly, fast ones ~8.3 ms; the browser main thread
-  0.4 % busy, no task ≥ 2 ms. On the M3 the late wakes come in ~1 min episodes every 3–4 min: an 18 min soak read 51 of 728
+  0.4 % busy, no task >= 2 ms. On the M3 the late wakes come in ~1 min episodes every 3–4 min: an 18 min soak read 51 of 728
   legs slow (7 %), pan legs 14 of 104 (13 %), every arm hit. Not the cause (each probed): task leeway / timer slack flags,
   tracing, the frontmost app, the macOS latency tier (`taskpolicy -l 0 -t 0` 19/336 vs 17/336 slow), external load.
 - Void-and-retry is no way through: R4 retries host-only voids, never generator failures, and at 13 % per pan leg a
@@ -78,20 +78,20 @@ kept, marked); c2m M15 + M16 re-ruled on the new generator (G5). Every other row
 - G7 Docs: g4.md Input amended (the original text kept, marked); c2m.md M15 + M16 marked retired at c2i;
   `.claude/rules/gate.md` `layout:budget` lane (the pooled-preflight and lock re-measure clauses); `pnpm claims:seed` +
   adjudication.
-- G8 Validation on the Mac, M12's order from step 4 on c2i's bytes: `--budget none`; the development C2 (≥ 30 min, clean
+- G8 Validation on the Mac, M12's order from step 4 on c2i's bytes: `--budget none`; the development C2 (>= 30 min, clean
   dominant over its +40 ms self, both planned blocks, P2 linkage per arm, every path witness per leg); T8's sham + plant →
   B; B + T7's cap 4 into `PLAN` + c2r in one byte batch; then step 8 and step 9 unchanged.
 
 - G9 Exposure (S1): before each measured leg (`b2Run`), outside its marks, a seeded uniform dither in [0, T) ms
   (mulberry32, seed `SEED` + the run's own index), so every arm meets one start-phase distribution by design; each leg's
-  window records `longGaps` (distinct-tick gaps ≥ T) beside `maxGap`; the floor stays at 2 T. Sensitivity, declared before
-  the C2 of record (Limits): K5 re-read crediting the slower arm one missed slot per ≥ T gap of its own legs.
+  window records `longGaps` (distinct-tick gaps >= T) beside `maxGap`; the floor stays at 2 T. Sensitivity, declared before
+  the C2 of record (Limits): K5 re-read crediting the slower arm one missed slot per >= T gap of its own legs.
 - G10 Release (S5): a leg ends once the page has seen its release — its pointer releases, `pointerup` or `pointercancel` as
   the renderers read them (`page.ts`'s ownership observers, `canvas.ts` `onUp`), grown by the leg's pointer count (pan 1,
   pinch 2) within the drain's 20 s bound, else `input: leg <i> release never delivered` — before its end mark; an ack is no
   witness. The release queues behind the renderer's own frames, so a 2 s bound refused the Cytoscape arm's first pinch
   (`c2dev-1`, `c2dev-2`); measured there, its releases came 0.3–3.7 s after the stream's last ack, the Canvas arm's in
-  3–60 ms (≈ 210 ms under the 200 ms late-final spin), each as two `pointerup`s, no `pointercancel` (`c2dev-3`). Each
+  3–60 ms (~210 ms under the 200 ms late-final spin), each as two `pointerup`s, no `pointercancel` (`c2dev-3`). Each
   leg's record keeps the two counts and the wait. Every unmeasured leg — a warm-up, a calibration pinch, the pilot's
   zoom-in, a cadence pan — waits for its release too (`settledLeg`), as Chrome's gesture command kept each gesture in step
   with the page: without it the Cytoscape arm's overhead tap landed mid-gesture (`c2dev-3`: `miss: tap selected
@@ -175,7 +175,7 @@ Branch `wip/c2i-red` (off `f50ebd1`):
   its overhead tap mid-gesture (G10, red witnesses above). `c2dev-4` (G10 complete): the C2 lock slot took one measurement,
   its unit a bare schedule; the clock and layer controls fired; the Canvas arm's path preflight fired — 12 per-leg lines each
   for the clean, late and binding runs with lag and `longGaps`, the 40 ms binding run passing the per-leg floor on every leg,
-  3/3 missing frames refused; the Cytoscape arm's preflight then outran the 600 s unit bound at load ≈ 7 (off C2's path, its spike arms
+  3/3 missing frames refused; the Cytoscape arm's preflight then outran the 600 s unit bound at load ~7 (off C2's path, its spike arms
   drawing like the Canvas arm; the closed-lid Mac's pilot of record completed it inside the bound, `g4.md` `### Results`).
 
 ## Rulings (MAIN on scientist-16, `.scratch/agents/scientist-16.md`)
@@ -196,7 +196,7 @@ Branch `wip/c2i-red` (off `f50ebd1`):
   old generator.
 - Reading the C2 of record (declared before it runs, S1): MAIN + the `scientist` withhold a speed ruling on material
   arm-linked phase or gap imbalance (`longGaps`, the sender's lag, by arm × direction × order × half), or when a K5
-  dominance call disappears once the slower arm is credited one missed slot per ≥ T gap of its own legs (a sensitivity,
+  dominance call disappears once the slower arm is credited one missed slot per >= T gap of its own legs (a sensitivity,
   never a correction; K5 unchanged).
 - How that reading is taken (MAIN, declared while the C2 of record runs, before its planned values unseal; its sidecar
   source added after the unseal, on scientist-18's lead): `runArm` returns `{ arm, missed, slots, worst, ends, workload }`

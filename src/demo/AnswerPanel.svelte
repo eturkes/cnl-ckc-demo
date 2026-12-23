@@ -5,6 +5,7 @@
   import type { ProvenanceState } from '../provenance/model.js';
   import { marksView, type MarksState } from '../questions/marks.js';
   import ScopeExclusions from '../questions/ScopeExclusions.svelte';
+  import { webLink } from '../web-link.js';
 
   import type { RecordsState } from '../questions/records.js';
 
@@ -239,6 +240,7 @@
                   <p class="superseded-note">{t.TEXT.supersededNote(group.derived)}</p>
                   <ul class="superseded-statements">
                     {#each group.statements as statement (`${statement.document}:${String(statement.sentence)}`)}
+                      {@const link = webLink(statement.url)}
                       <li>
                         {#if group.derived}
                           <span class="statement">{statement.text}</span>
@@ -251,9 +253,11 @@
                             <dd>
                               <span class="superseded-date" data-superseded-date
                                 >{statement.date}</span
-                              ><a href={statement.url} target="_blank" rel="noreferrer"
-                                >{statement.citation}</a
-                              >
+                              >{#if link === null}{statement.citation}{:else}<a
+                                  href={link}
+                                  target="_blank"
+                                  rel="noreferrer">{statement.citation}</a
+                                >{/if}
                             </dd>
                           </div>
                         </dl>

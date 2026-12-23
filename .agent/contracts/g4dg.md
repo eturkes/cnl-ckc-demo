@@ -1,5 +1,7 @@
 # g4dg — grader unit before g4d part 1
 
+Tier `kernel`.
+
 `.agent/contracts/g4d-ruling.md` `## Unit order` step 2: the production arm into the registry, its fidelity topology and K3
 roster for the unstyled route — a grader change in its own unit, before the code it grades (`CLAUDE.md` `Engineering`
 verification integrity). Part 1's default route turns WebGL (`.agent/contracts/g4.md` `### Geometry backends` W1), so every

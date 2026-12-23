@@ -10,9 +10,9 @@ reading uses (R9).
 
 ## Gap (evidence)
 
-- E1 C2 did not complete in the recorded attempts here: ≥ 37 admitted after-checks (3 overheads + 4 controls + 30 planned) + the lock, one void ends the
+- E1 C2 did not complete in the recorded attempts here: >= 37 admitted after-checks (3 overheads + 4 controls + 30 planned) + the lock, one void ends the
   reading (`c2.mjs` c2Reading: < 30 whole = no conclusion). Measured after-idle pass 10/11 given a passing before-check
-  (recal blocks) ⇒ 2.94 % over 37 iid checks; a quiet window needs ≤ 0.60 % misses for 80 % (scientist-12 S3).
+  (recal blocks) → 2.94 % over 37 iid checks; a quiet window needs ≤ 0.60 % misses for 80 % (scientist-12 S3).
 - E2 The reference did not settle in six attempts with turbo on: six S7 recalibrations, 3 idle misses + 3 spreads 1.036–1.087 > 1.02; ABBA
   probe spread on 1.0903 / 1.0233 vs off 1.0009 / 1.0019 at matched busy (`.scratch/g4c/s7/turbo-probe.log`).
 - E3 BM6 grader defect: g4.md:808 "> 5 % or > 2 ms"; `tools/layout-budget.mjs` overheadOf `median > Math.max(2, 0.05 * untraced)`
@@ -45,7 +45,7 @@ reading uses (R9).
   throttle and reference identity, the causes that would not, are read on every after-check.
 - K2 pass; `unread` gains a non-finite difference and an untraced median ≤ 0.
 - K3 fail(high) adopt: archive any prior reference, stale candidate set aside, per-CPU throttle roster at every bracket,
-  held-out ≥ `gap` after the candidate's write, ±5 % inclusive, promotion by rename, a versioned record, quarantine only
+  held-out >= `gap` after the candidate's write, ±5 % inclusive, promotion by rename, a versioned record, quarantine only
   when a candidate exists, sole idle miss alone retryable (held-out idle included), a non-idle fault outranks a
   simultaneous idle miss, the retry cap across launches. Exclusivity = `--calibrate` takes `host-reference.lock`
   (`wx`; a lock whose pid is gone is set aside, recorded) + every C2 admission compares the reference file's digest with
@@ -80,7 +80,7 @@ reading uses (R9).
 - K4 fail(high) → adopt: the manifest adds the browser version, the GPU renderer string, the network asset's digest and
   the deadline settings; the of-record experiment directory is declared before session 1 (`## Accept` A4) and a second
   one needs a recorded harness defect that voids the first; numeric diagnostics only once a session completes.
-- K5 fail(high) → adopt: an attempt starts only with ≥ its slot's worst case left (units × the unit timeout + 2 min);
+- K5 fail(high) → adopt: an attempt starts only with >= its slot's worst case left (units × the unit timeout + 2 min);
   `session-cap-host` only when the cap falls while waiting on a before-check idle miss or a host void's cooldown,
   otherwise `session-cap` (final).
 - K6 fail(med) → adopt: each attempt's arm values → an immutable `sealed/<slot>-<attempt>.json` written first, then
@@ -277,7 +277,7 @@ refused iff it has an own property `refused` (any value); otherwise its payload 
   `{ exists(name), read(name) → unknown, write(name, value), rename(from, to) }` over names `reference`, `candidate` and
   the set-aside names `reference.archived-<ms>`, `candidate.stale-<ms>`, `candidate.rejected-<ms>` (`<ms>` =
   `now()` at the move, integer). `options` (ms throughout) = `{ settle, gap = 60000, spread = 1.02, tolerance = 0.05,
-  idleMin = 0.9 }`; `settle` required; a non-finite or out-of-domain option (settle, gap ≥ 0; spread > 1; 0 < tolerance < 1;
+  idleMin = 0.9 }`; `settle` required; a non-finite or out-of-domain option (settle, gap >= 0; spread > 1; 0 < tolerance < 1;
   0 < idleMin ≤ 1) throws before any dep is called. Sequence: (1) `candidate` exists → renamed `candidate.stale-<ms>`;
   (2) `reference` exists → renamed `reference.archived-<ms>`; (3) `sleep(settle)`; (4) a BASE snapshot `{ closure(),
   throttle() }`; (5) blocks 1–3, block b starting at `t1 + (b − 1) × gap` (t1 = `now()` after the base snapshot), the
@@ -336,7 +336,7 @@ Dev C2 on d402a9f, turbo off, frozen services, own systemd scope + 1 Hz cgroup s
 after 5 batches (clock, layers, 3 path controls), so no timed block and no last-arm reading (D3 unmeasured). Own-scope CPU
 in the after-check's 5 s window 0.5–1.9 % of the machine (median 1.1 %), foreign 4.4–6.6 %, the next before-window's own
 share 0.8–1.2 %: a steady own baseline (the private X server, the harness), not a teardown spike. Declared rule: D1 needs
-median ≤ 1 % ⇒ D2 → R4's post-close settle. The dev reference under turbo off passed S7 at its second try (the first
+median ≤ 1 % → D2 → R4's post-close settle. The dev reference under turbo off passed S7 at its second try (the first
 missed idle 89.7 %): blocks 452.8 / 452.7 / 453.0 ms, spread 1.0005, held-out −0.02 %.
 
 Disclosure: `.scratch/g4c/traceprobe/run-1` (development, n = 1, admission skipped) printed one block's arm readings; MAIN
@@ -345,7 +345,7 @@ read them before R4–R9 froze. No rule here depends on them; the C2 of record r
 ## Limits
 
 - Replacement keeps the admitted-profile distribution only if voids are exogenous; a slow arm that raises post-batch load
-  can still select (scientist-12 S2 toy: 0 → −4 pp). R5's diagnostics expose it; unexplained outcome-linked voids ⇒ the
+  can still select (scientist-12 S2 toy: 0 → −4 pp). R5's diagnostics expose it; unexplained outcome-linked voids → the
   ruling withholds inference.
 - Turbo off is a host-relative stress profile: no phone, turbo-on or cross-host claim.
 - Before `d9e73ce` an inverted reporter could read early with no refusal (`## A3`: zoom draw 794, 12.507 ms): a timed
@@ -504,7 +504,7 @@ development runs; logs `legs.log`):
   reset. The traced side's only extra = the trace itself + its flush.
 - T2 `--overhead real | sham | plant` (default `real`; `sham` + `plant` = development): `sham` = both sides untraced,
   each through T1's bracket; `plant` = `sham` + 2.5 ms busy in every draw callback of the T side's measurement
-  (`__budgetDrawBusy`), witnessed per T measurement by an `__budgetBusyApplied` span ≥ 2.5 ms, else a refusal `plant:
+  (`__budgetDrawBusy`), witnessed per T measurement by an `__budgetBusyApplied` span >= 2.5 ms, else a refusal `plant:
   never landed`. The T side alternates first/second as today.
 - T3 C2 BM6 over B batches: overhead slots `overhead:<arm>:<b>`, b = 1…B (`PLAN.overheadBatches`; `--overhead-batches`
   = development), round b = the arms rotated left by b − 1 (`overheadSlots`), each slot one batch of `overheadPairs`
@@ -519,19 +519,19 @@ development runs; logs `legs.log`):
 - T6 Summary (`controlsLine`): `controls DID NOT ALL FIRE` when one did not fire; else `controls fired: <names>` and,
   for a C2 session, `; not run: <names>` — its controls (clock, layers, `path:<arm>`, the four-block `control C2`,
   `endpoint:<arm>`) never credited; elsewhere the names are the control claims recorded.
-- T8 B rule, declared before the sham runs: per arm, the sham's pooled pairs (≥ 2 batches) are the null; a bootstrap
+- T8 B rule, declared before the sham runs: per arm, the sham's pooled pairs (>= 2 batches) are the null; a bootstrap
   (10,000 draws of n = 10 B pairs with replacement, seed 20261217) reads each arm's chance of `exceeded`, the three-arm
   false stop = 1 − Π(1 − p); B = the smallest of 3, 5, 10, 15, 20 whose false stop ≤ 5 %, none → no C2 of record until MAIN
   and a `scientist` rule. The plant must read `exceeded` on its own pooled pairs per arm, and its bootstrap at the chosen B
-  ≥ 95 %; else the proxy cannot see 2.5 ms and the same ruling applies. A planning figure, not an error-rate guarantee.
-- T7 Slot cap: 4 stays unless the re-probe under the user's quiet setting reads the miss rate 60–90 s after a pass ≥ ~0.2 or
+  at least 95 %; else the proxy cannot see 2.5 ms and the same ruling applies. A planning figure, not an error-rate guarantee.
+- T7 Slot cap: 4 stays unless the re-probe under the user's quiet setting reads the miss rate 60–90 s after a pass >= ~0.2 or
   clustered; then 8, in this batch.
 
 ## T8b — the Mac's B rule (MAIN + scientist-17, declared before `t8-sham-10` is read)
 
 - T8 fired on the Mac (spike tree `2a49c2f`, c2i's bytes; sham + plant of 2 ten-pair batches an arm, records
   `.scratch/g4c/c2m/g8/t8-{sham,plant}/`): no B — three-arm false stop .784–.785 at B 3–5, .757–.777 at B 10–20
-  (`.scratch/g4c/c2r/bm6/b-from-sham.mjs`), plant power ≥ .982. Cause (scientist-17 S1): the plug-in bootstrap of 20 pairs
+  (`.scratch/g4c/c2r/bm6/b-from-sham.mjs`), plant power >= .982. Cause (scientist-17 S1): the plug-in bootstrap of 20 pairs
   inherits their sample median; with 9 / 10 / 10 of 20 differences strictly above b (.815 / .950 / .790 ms), sigma's and
   gl2sheet's stops tend to .5 as n grows and gl2's to 0 (r2: 9 of 20 leaves its lower median below b), at every B. The sham's 95.86 % median intervals [−2.3, 4.2], [−1.7, 4.0], [−1.2, 1.9] ms
   hold both 0 and b: no evidence of an A/A offset. T8 errs against its intent → T8b replaces it on the Mac, a grader
@@ -541,11 +541,11 @@ development runs; logs `legs.log`):
   set nothing below.
 - T8b (scientist-17 S2, verbatim):
 
-> For B use only the already named, still unread t8-sham-10 (A/A, 10 bound ten-pair selection batches per arm) and the original t8-plant (2 bound ten-pair selection batches per arm; raw T plant +2.5 ms). Same Mac, pinned build, arm, mode and admission protocol as T8; no --n. Require valid diagnostic sessions, controls and complete T3 rosters, matching arm/build/host profile; use only the journal’s bound sealed payloads in scheduled order. No development real data, initial two-batch sham, cadence or void values enter sizing. Record raw R1, D=T−U and order and batch summaries before transformation. For each sham arm let s_j=Σ sign(D) within batch j (ties 0). Compute p as the fraction of all 2¹⁰ vectors ε∈{−1,+1}¹⁰ with |Σ ε_j s_j|≥|Σ s_j|. Any p≤.05/3, invalid input, unread result, or any raw pooled plant arm not exceeded → stop without B.
+> For B use only the already named, still unread t8-sham-10 (A/A, 10 bound ten-pair selection batches per arm) and the original t8-plant (2 bound ten-pair selection batches per arm; raw T plant +2.5 ms). Same Mac, pinned build, arm, mode and admission protocol as T8; no --n. Require valid diagnostic sessions, controls and complete T3 rosters, matching arm/build/host profile; use only the journal’s bound sealed payloads in scheduled order. No development real data, initial two-batch sham, cadence or void values enter sizing. Record raw R1, D=T−U and order and batch summaries before transformation. For each sham arm let s_j=Σ sign(D) within batch j (ties 0). Compute p as the fraction of all 2¹⁰ vectors ε∈{−1,+1}¹⁰ with |Σ ε_j s_j|>=|Σ s_j|. Any p≤.05/3, invalid input, unread result, or any raw pooled plant arm not exceeded → stop without B.
 >
 > Candidates B = 3,5,10,15,20,30,40,50,60 in that order. For arm a=0,1,2 (gl2,sigma,gl2sheet), B and model m below, initialize stats.mjs generator (mulberry32) once to 20261217+1000m+100a+B; draw 20,000 replicates successively. m=0: sample 10B sham pairs with replacement; m=1: sample B intact sham batches with replacement. For each sampled unit use floor(U×roster length) on the next generator uniform, then the next uniform <.5 swaps T,U throughout that unit, otherwise keep; repeated units get independent swaps. Concatenate. Apply unmodified overheadState to all 10B pairs, recomputing **both** lower nearest-rank medians and the strict OR at original precision (p_am = exceeded fraction); on the same draw add 2.5 ms to T alone after orientation and grade again (q_am). m=2: sample 10B original plant pairs with replacement, one uniform per pair, no swap or shift; r_a = exceeded fraction.
 >
-> Select the first B with Σ_a max(p_a0,p_a1) ≤ .05. At this B require every q_a0, q_a1 and r_a ≥ .95. Report the full table; no such B or failed power → no C2 of record pending a new design and ruling, no larger-B rescue or redraw. Otherwise pin that B before requalification. These are per-screen planning targets only. Real C2 keeps T1–T7, unshifted pooled raw R1 once/arm, unread or exceeded final, no statistical repeat or interim look; B3 and K5 unchanged.
+> Select the first B with Σ_a max(p_a0,p_a1) ≤ .05. At this B require every q_a0, q_a1 and r_a >= .95. Report the full table; no such B or failed power → no C2 of record pending a new design and ruling, no larger-B rescue or redraw. Otherwise pin that B before requalification. These are per-screen planning targets only. Real C2 keeps T1–T7, unshifted pooled raw R1 once/arm, unread or exceeded final, no statistical repeat or interim look; B3 and K5 unchanged.
 
 - Implementation: `tools/layout-budget/b-rule.mjs` (sha256 `24f21133de7c69873cd0afba07210075a5171948eafc63f2d71dd88d48ca38d6` at this declaration, `59ced19`; `181901e36c276e4fa43961fe4681d7a8d981d9678e2302a420b80b51aa04cced` after the
   amendment below) +
@@ -581,7 +581,7 @@ development runs; logs `legs.log`):
   - S3 fail(high) accepted → a sham-only null; the development C2's real pairs never enter sizing.
   - S4 fail(med) accepted → BM6 stays the written raw OR, a selection-to-draw tripwire for a large positive median cost;
     it bounds no presentation cost (g4.md BM6), and the +40 ms control never shows 1 pp resolved.
-  - S5 pass → T7's cap 4 stays; B 60 is the ceiling (≈ 5.5 h at 90 s a batch, 58 min headroom under the 7 h cap); no
+  - S5 pass → T7's cap 4 stays; B 60 is the ceiling (~5.5 h at 90 s a batch, 58 min headroom under the 7 h cap); no
     ten-pair real batch is timed on the Mac yet, so step 9 starts only with that headroom checked against the chosen B.
   - S6 fail(med) accepted → MAIN's step-6 reading amended: one `mds_stores` sample of 21.3 % fell inside the clean
     gl2sheet zoom span (0 misses), so zero misses never show a burst absent; c2m's imbalance veto stays. The +40 ms applied

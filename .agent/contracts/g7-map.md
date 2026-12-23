@@ -4,7 +4,7 @@ Status: researcher-9's table (sol, 12-14, read-only, primary tree at `ab6636c`),
 X1–X24), carry 82 / retire 41 / shared 10; owed → g5p2 27, g6 10, g7 12. Every cell = a lead: g5 part 2's contract takes
 its `owed → g5p2` rows, g6's its `owed → g6` rows, and g7's contract rules every row (`Decisions`: MAIN's old-check →
 new-check ruling, no approval ask), each new-check anchor rematched with `rg -Fn` at that time. MAIN rematched X19
-(`src/network/canvas.ts:283` strokes with `--graph-edge` ⇒ that token + its contrast pair outlive g7) and X13 (the kbc
+(`src/network/canvas.ts:283` strokes with `--graph-edge` → that token + its contrast pair outlive g7) and X13 (the kbc
 closure mutant's anchor spans the `graphSchema` line g7 removes) on `4e75298`; M2's stale selector = msel `4e75298`.
 
 ## Table

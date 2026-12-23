@@ -15,10 +15,10 @@ red, or where the measurement cannot reach the registered claim.
   widens there); inside, a centre within 1 px of one primitive's own contour is solid exactly when every
   gold sample (`gridCoverage`'s 8 × 8 lattice) within `BAND_REACH` = 1 + √2/16 px of it lies inside the
   union — 1 px plus the lattice's covering radius, so a straight contour 1 px away in any direction meets a
-  sample (the farthest such nearest sample lies at √290/16 ≈ 1.064 px). Measured against the
+  sample (the farthest such nearest sample lies at √290/16 ~1.064 px). Measured against the
   continuous 1 px rule (scientist-8 r2 D1): the band reads up to 0.09 px wide where a straight contour lies
   just past 1 px (false band), and an exterior region holding no lattice sample — a hole or sliver narrower
-  than about √2/8 ≈ 0.18 px — reads solid (false solid: a correct renderer can then read red there, never
+  than about √2/8 ~0.18 px — reads solid (false solid: a correct renderer can then read red there, never
   green). The rule only moves a pixel from band to solid against the own-contour rule it replaces (B1). Cost:
   1.1× / 1.8× / 2.6× the old rule at DPR 1 / 2 / 3 on 400 lines over 1152 × 660 (0.4–1.4 s a call).
 - **P2 a canvas's place follows the DOM** (GI-7, W4). P1's place cache clears when an element moves or an
@@ -123,7 +123,7 @@ logs `.scratch/g4c/k3u2/devcut/`.
   bounds — `band edge`, `band dots`, `heads` at a few pixels a view (2–2,317), 25–29 codes off. The same three views
   read byte-identical faults at `9d5bd23` (part 1 without part 2) and pass at `0e78b41` (before part 1; band worst 0):
   part 1's union band (GI-6) refuses the K3 positive where a pixel is covered jointly by two primitives of one colour,
-  which a coverage-antialiased rasterizer composites below the union (two halves ≈ 0.75). **The requalification is blocked**
+  which a coverage-antialiased rasterizer composites below the union (two halves ~0.75). **The requalification is blocked**
   until either glref composites each paint group's union (the ruled contract kept; lean) or a non-author ruling amends
   GI-6. A band that leaves jointly covered pixels ungraded (`coversRimAlone`) is parked on `wip/k3u-band-joint`
   `5665b04`: it turns tester-15's three crossing/touching cases and F57 red, so it lands only under such a ruling.
@@ -156,7 +156,7 @@ case pins the grader as it stands, base-green by design: a firing record, uncred
 - **glref composites each paint group's union** (`arm-glref.ts`; r1 S1 supported): each group — the lines with
   their heads, then one per dot fill the scene's classes name, every one, so K3e's inventory deltas stay the
   instances' — rasterizes into a 7 × 7-per-pixel R8 sample mask as a union, then one resolve composites it at alpha
-  n/49. Before, each primitive composited at its own coverage: two same-colour halves read ≈ 0.75 where the union
+  n/49. Before, each primitive composited at its own coverage: two same-colour halves read ~0.75 where the union
   reads 1 (GI-10's 25–29 codes). The stencil retires; `offscreen` composites into a framebuffer nothing shows.
 - **The band waives a missed solid only on a gap of R6 within 1 px** (`fidelity.mjs` `gapWithin`, `stationary`,
   `quadraticHolds`, `quadraticDepth`, `exactOutside`, `exactDepth`, `bandCheck`). The residue after the glref repair

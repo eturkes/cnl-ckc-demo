@@ -20,13 +20,13 @@ consultant-24 (`## Rulings`).
   4203 (0x106B), `glRenderer` `ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Version 26.6.2 (Build 25G83))`,
   `glImplementationParts` `(gl=egl-angle,angle=metal)`, Skia `GraphiteDawnMetal`, display `ANGLE_METAL`; rAF median
   16.70 ms over 120 frames at 375 × 812 DPR 3. The probe's output was read live, never kept: M12 keeps the record.
-- Host quiet (sampler, 12 min, every user process left running): `iostat` 5 s windows ≥ 90 % idle in 143 of 144 (142 of
+- Host quiet (sampler, 12 min, every user process left running): `iostat` 5 s windows >= 90 % idle in 143 of 144 (142 of
   143 without the first, possibly since-boot row; one 89 %, one 90 %), 1-min load 17–35 with no process above one core
   (macOS load counts runnable threads); Spotlight's `mds_stores` ≤ 93 % of one core at a ~120 s cadence, the time tracker
   ≤ 32 % at times. A gross ambient screen: rounded integers, no admission odds (S1).
 - Calibration workload on the M3: 40 runs median 224.4 ms (min 224.3, max 229.6); `--calibrate` (scratch patch) passed:
   reference 224.5 ms, blocks 224.4 / 224.5 / 225.5 / 224.5 / 224.4, spread 1.0046, held-out −0.02 %.
-- Unprivileged reads: `NSProcessInfo.thermalState` through `osascript -l JavaScript` (≈ 50 ms; 0 nominal … 3 critical);
+- Unprivileged reads: `NSProcessInfo.thermalState` through `osascript -l JavaScript` (~50 ms; 0 nominal … 3 critical);
   `pmset -g batt` (`AC Power`), `pmset -g` (`lowpowermode`). No live non-nominal thermal witness.
 - The scratch patch's `--calibrate` first stopped `unread`: `recalibrate` needs a non-empty throttle list (c2r R3), which
   `/sys` gives on Linux alone. Its process inventory read `ps` for discovery but polled `/proc` in the settle, so every
@@ -69,7 +69,7 @@ consultant-24 (`## Rulings`).
 - M4 E5 idle on macOS: a snapshot = `os.cpus()` per CPU `{ user, nice, sys, idle, irq }`; the share between two = Σ idle
   Δ / Σ (user + nice + sys + idle + irq) Δ when both hold the same non-empty CPU count and every counter is finite,
   non-negative and non-decreasing and Σ total Δ > 0, else unread (NaN). `iowait` = `null` on every macOS read (unmeasured,
-  never 0). Predicate idle ≥ 90 % over 5 s. The ticker reduces the same snapshots every 2 s; an unread tick adds no sample.
+  never 0). Predicate idle >= 90 % over 5 s. The ticker reduces the same snapshots every 2 s; an unread tick adds no sample.
   A gross ambient CPU screen: no GPU, I/O or core-placement claim (S1).
 - M5 E5 calibration on macOS: the same workload, median of five, ±5 % of the reference; c2r R3 with M8's premise.
 - M6 Closure on macOS: `{ host, node, workload, platform: 'darwin', ac, lowPowerMode }`. `ac` = `pmset -g batt` holding
@@ -95,7 +95,7 @@ consultant-24 (`## Rulings`).
   BASE must read thermal 0 (else `thermal`) and both power fields (else `unread`), neither retryable; a block whose
   `[thermal]` differs from the BASE's → `throttle`. `referenceUsable` refuses a reference whose closure reads `platform:
   'darwin'` unless every block, the candidate and the held-out read `throttle: [0]` (`inconsistent: thermal`). Read at
-  the admission brackets alone, never in the ticker (a ≈ 50 ms spawn): a sampled pressure guard, not a throttle counter —
+  the admission brackets alone, never in the ticker (a ~50 ms spawn): a sampled pressure guard, not a throttle counter —
   a rise and recovery between brackets goes unseen.
 - M9 Process inventory: one table per read, `pid → { ppid, start, zombie }`. macOS: `ps -axo pid=,ppid=,stat=,lstart=`
   with `LC_ALL=C` + `TZ=UTC`, through `spawnSync` bounded at 5 s, the `ps` child's own pid left out, parsed strictly (a
@@ -126,10 +126,10 @@ consultant-24 (`## Rulings`).
   hosts reads the per-leg floor). Generator on macOS (g4.md Input; scientist-2 r5 E3): scope = the zoom runs of C2's `path:<arm>` preflights on
   darwin, nothing else — the lock, every pan, B1–B4 and `--pilot` keep the per-leg form. Per zoom run and direction (its
   pinch-out legs, its pinch-in legs), never across runs, attempts, arms or directions, the rate and move-count bars read
-  the pool: rate `Σ (ticks − 1) / Σ ((ticks − 1) / rate)` over each leg's own tick span ≥ `0.9 · 2000 / T`, moves `Σ moves ≥
+  the pool: rate `Σ (ticks − 1) / Σ ((ticks − 1) / rate)` over each leg's own tick span >= `0.9 · 2000 / T`, moves `Σ moves >=
   0.9 · Σ locked moves` — a macOS generator that drops ticks moves the gesture as far in the same span, so a slow leg is
-  short of both (legs1 `path:sigma` late run, leg 4: 57 of 64 moves over 527 ms, 106.2 ticks/s). Every leg keeps ≥ 2
-  distinct ticks, a finite positive rate, max gap ≤ 2T and span ≥ 90 % of the lock's. The witness keeps each leg's ticks,
+  short of both (legs1 `path:sigma` late run, leg 4: 57 of 64 moves over 527 ms, 106.2 ticks/s). Every leg keeps >= 2
+  distinct ticks, a finite positive rate, max gap ≤ 2T and span >= 90 % of the lock's. The witness keeps each leg's ticks,
   span, rate and per-leg verdict beside each pool's. Lost guarantee: one leg of a direction may run under 90 % of nominal
   while its pool holds (`[87.5, 120 × 5]` → 113.0 passes); the per-leg stall guard stays. If M12's recorded legs show a
   sustained shortfall rather than spread, MAIN rules again before the C2 of record. Measured (advisor: the under-rate legs
@@ -138,7 +138,7 @@ consultant-24 (`## Rulings`).
   gap ≤ 18.5 ms, and their slow legs fell short of moves in step with rate (106.2 ticks/s ↔ 57 of 64 moves, 108.2 ↔ 54 of
   60), so the moves bar pools with the rate. The lock keeps the per-leg rate; its spread is M16's. The full log
   (`.scratch/g4c/c2m/mac-logs/chain5/legs.jsonl`, `replay-legs.mjs`): 22 zoom runs, 264 legs, 10 under the per-leg bar
-  (85.1–106.2 ticks/s), every pool passing (lowest 110.2), every span ≥ 97.6 % of the lock's, every max gap ≤ 18.8 ms —
+  (85.1–106.2 ticks/s), every pool passing (lowest 110.2), every span >= 97.6 % of the lock's, every max gap ≤ 18.8 ms —
   spread, not a sustained shortfall.
 - M16 **Retired at c2i** (`.agent/contracts/c2i.md` G5: the lock is measured once, the first admitted lock standing).
   The C2 lock on macOS (g4.md Input; MAIN's ruling on M15's open item): scope = C2's `lock` slot on darwin, nothing
@@ -154,13 +154,13 @@ consultant-24 (`## Rulings`).
 - M12 Validation on the Mac, in order, each step's record under `.scratch/g4c/c2m/` (scientist-14 S2 + S3, S7, C9):
   1. the landed code on the Mac clone (spike tree merged, bundle, `pnpm install --frozen-lockfile`, `pnpm kb:build`);
      the pinned launch's `SystemInfo` record kept;
-  2. ambient (c2r T7's macOS form): ≥ 30 min of M4's 5 s windows + thermal + power under the M11 wrapper, no concurrent
+  2. ambient (c2r T7's macOS form): >= 30 min of M4's 5 s windows + thermal + power under the M11 wrapper, no concurrent
      load, timestamps kept; T7's cap from it as T7 defines;
   3. `--calibrate` passes;
   4. `--budget none` exit 0: per viewport the clock anchor and both wrong maps; the layer control's clean opened, arm
      mismatch refused, 7 faults refused by name, `desynchronized` unplantable with its witness;
   5. teardown read-back: a known-live process seen in a `ps` table, then gone after its kill;
-  6. a development C2 (`--n 2 --keep-traces`), ≥ 30 min of the real arms under the wrapper between two `--calibrate` runs:
+  6. a development C2 (`--n 2 --keep-traces`), >= 30 min of the real arms under the wrapper between two `--calibrate` runs:
      lock, clock, layers, every arm's path witness (M15's per-leg + pooled verdicts; from c2i per leg alone on
      clean, late and binding runs, G12), BM6 batches, four control blocks
      with the clean arm dominant over its +40 ms self by K5's rule, both planned blocks; traces read for P2 linkage per arm

@@ -18,7 +18,7 @@ Repo bindings on the state layout `CLAUDE.md` `Session flow` names.
   `pnpm spec:check` + `pnpm spec:lint` grade the format (`.claude/rules/gate.md`).
 - **`Phase` = state alone**: `<PHASE> — <scope>`, then any routed state. Its history goes to
   `.agent/archive/maintain.md`, and the evidence branches it cited stay listed in
-  `.claude/rules/waves.md` `Worktrees`.
+  `.agent/contracts/evidence-branches.md`.
 - **`.agent/deferred.md` = the queue.** It has no size bound and most rows bear on no current
   unit, which is why it is unattached: a row reaches an agent when `spec.md` `Tasks` points at
   it or a rule cites it by row. Every

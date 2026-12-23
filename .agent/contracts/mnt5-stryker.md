@@ -1177,7 +1177,7 @@ limit on a small and a large disk, both bounds inclusive). No defect found: gree
 
 | id | site (old lines) | run | reading |
 | --- | --- | --- | --- |
-| H99 | fidelity.mjs 84:11, 84:21 coverage | fidelity-1-89 | equivalent in results, slower: the sample test then runs on every sample — consultant-16: open (t ≥ 0 vs > 0 at the butt-end plane exactly; coverage leaves the boundary point open) |
+| H99 | fidelity.mjs 84:11, 84:21 coverage | fidelity-1-89 | equivalent in results, slower: the sample test then runs on every sample — consultant-16: open (t >= 0 vs > 0 at the butt-end plane exactly; coverage leaves the boundary point open) |
 | H100 | fidelity.mjs 426:35 runBoxes | fidelity-407-449 | equivalent in results, slower: stretches of no length are filed |
 | H101 | fidelity.mjs 453:7, 453:18 atomsOf | fidelity-450-468 | equivalent in results, slower: a stroke is filed under its whole bounds |
 
@@ -1730,14 +1730,14 @@ carry: a callable with own fields, a fault prefix no reader emits, bytes past an
 | id | site | mutator | replacement | status | reading |
 | --- | --- | --- | --- | --- | --- |
 | Q1 | 238–261 wellFormed, 280–289 census | several | a null or numeric composite, a non-finite or zero box, an entry missing `visible`, kind `other` refused | survived → killed | specified (S1: a record the page could not have written refuses by name, never throws) → T22 |
-| Q2 | 343–346 transferFaults backing | ConditionalExpression, LogicalOperator, EqualityOperator | each axis and the < 1 px bound dropped or moved | survived → killed | specified (S1: backing = round(box × DPR) on each axis, ≥ 1 device px; 1 px legal) → T23, T23b |
+| Q2 | 343–346 transferFaults backing | ConditionalExpression, LogicalOperator, EqualityOperator | each axis and the < 1 px bound dropped or moved | survived → killed | specified (S1: backing = round(box × DPR) on each axis, >= 1 device px; 1 px legal) → T23, T23b |
 | Q3 | 317 transferFaults | MethodExpression | `some` → `every` | survived → killed | specified (S1: a composite outside any callback refuses) → T24 |
 | Q4 | 402–405 census | MethodExpression, LogicalOperator, ConditionalExpression | `every` → `some`, a kind or `visible` check dropped | survived → killed | specified (A1: a census holding an entry the page could not write reads no topology) → T25 |
 | Q5 | 449, 459 geometryMotionFaults | ConditionalExpression, EqualityOperator | the height check dropped, `c < 4` → `c <= 4` | survived → killed | specified (A3: size on each axis; a pixel counted once) → T26 |
 | Q7 | 402–410 census | (consultant-19's probe) | `String(r.kind)` coerced `['webgl']` into a kind | defect → fixed | specified (round 2: a census the page could not write reads not one-surface) → T25's coerced case, red on the round-3 reader (`wip/k3s-red` `4631351`) |
 | Q6 | 480–485 isOneSurface | all | 15 mutants with no case | uncovered → killed | specified (A1: one-surface iff the census is readable and shows one canvas, WebGL) → T27 |
 | S1 | 202:29 | ConditionalExpression | `only !== undefined` → true (topologyOf) | survived | shown.length === 1 implies only is defined: equivalent; consultant-19: pass: equivalent — flatMap emits a dense singleton object array whenever shown.length is 1, so only cannot be undefined |
-| S2 | 209:10 | ConditionalExpression | `shown.length >= 2` → true (topologyOf) | survived | reached only when shown.length !== 1; flat.length === 1 needs one shown 2D canvas, so shown.length >= 2 already: equivalent; consultant-19: pass: equivalent — the singleton branch already returned; flat.length = 1 requires shown.length ≥ 1, hence ≥ 2 at this point |
+| S2 | 209:10 | ConditionalExpression | `shown.length >= 2` → true (topologyOf) | survived | reached only when shown.length !== 1; flat.length === 1 needs one shown 2D canvas, so shown.length >= 2 already: equivalent; consultant-19: pass: equivalent — the singleton branch already returned; flat.length = 1 requires shown.length >= 1, hence >= 2 at this point |
 | S3 | 209:52 | ConditionalExpression | `layer !== undefined` → true (topologyOf) | survived | flat.length === 1 implies layer is defined: equivalent; consultant-19: pass: equivalent — filter emits a dense array; flat.length = 1 ensures layer is its object, never undefined |
 | S4 | 238:23 | ConditionalExpression | `typeof v === 'number'` → true (finite) | survived | Number.isFinite never coerces, so a non-number is false either way: equivalent; consultant-19: pass: equivalent — Number.isFinite rejects every non-number without coercion, including boxed numbers; the prior typeof check cannot change that result |
 | S5 | 242:7 | ConditionalExpression | `typeof c !== 'object'` → false (wellFormed) | survived | a primitive c reads r.canvas undefined, Number.isInteger false, same false; null stays caught by `c === null`: equivalent; consultant-19: pass: open — equivalent for serialized records (non-null primitives have no canvas integer); a Node callable with composite fields distinguishes but cannot reach the reader from page.evaluate |
@@ -1812,7 +1812,7 @@ loop counters decremented, an endless loop), 1 survived — R061 at its new site
 | R029 | `runner.mjs:177:69` | StringLiteral | `""` | Survived | open: Dropping `idleMin` changes only option error text (as R023). |
 | R034 | `runner.mjs:234:11` | EqualityOperator | `wait >= 0` | Survived | open: Interface step 5 states the start time, not whether a zero-length wait calls `sleep(0)` or is elided; as opposed to R033, this never passes a ne |
 | R035 | `runner.mjs:257:28` | UpdateOperator | `k--` | Timeout | detected: Stryker's timeout (a case without a sentinel loops first); the R035 case fails on it by its sentinel, run alone |
-| R053 | `runner.mjs:332:28` | EqualityOperator | `Math.abs(spread - p.spread) >= 1e-12` | Survived | equivalent: Positive block medians imply spread ≥1 (or overflow). Near any finite spread ≥1 two floating values differ by a multiple of 2⁻⁵³ or coarse |
+| R053 | `runner.mjs:332:28` | EqualityOperator | `Math.abs(spread - p.spread) >= 1e-12` | Survived | equivalent: Positive block medians imply spread >=1 (or overflow). Near any finite spread >=1 two floating values differ by a multiple of 2⁻⁵³ or coarse |
 | R055 | `runner.mjs:335:27` | EqualityOperator | `Math.abs(drift - p.drift) >= 1e-12` | Survived | open: Interface does not set a binary64 epsilon for recorded/re-derived drift agreement; the changed case is computed drift 0 vs recorded 1e−12, not t |
 | R056 | `runner.mjs:350:61` | UpdateOperator | `temps--` | Survived | open: Interface requires a sibling temp path with distinct `<n>` per write, not an unsigned or increasing counter; decreasing signed counters keep wri |
 | R061 | `runner.mjs:396:31` | ConditionalExpression | `false` | Survived | equivalent: A successful regexp match always has capture 2 because `[1-9]` is mandatory; a failed match is already refused by the first capture check. |
@@ -1880,7 +1880,7 @@ changed lines.
 | I003 | `input.mjs:76:11` | LogicalOperator | `w.ticks < 2 && w.rate === null` | Survived | equivalent — A sub-two-tick window has a null rate; the combined AND still catches it, and the retained finite-positive guard catches null independently. |
 | I005 | `input.mjs:76:11` | ConditionalExpression | `false` | Survived | equivalent — Removing only the tick test leaves the null-rate test; all trace-derived sub-two-tick windows have null rate. |
 | I007 | `input.mjs:76:26` | ConditionalExpression | `false` | Survived | equivalent — The retained Number.isFinite check rejects null with the same no-rate fault, regardless of tick count. |
-| I010 | `input.mjs:76:74` | EqualityOperator | `w.rate >= 0` | Survived | open — M15 requires a refusal, not its pool diagnostic wording: zero with ≥2 ticks makes the pooled rate 0, still below the positive bar; the per-leg refusal… |
+| I010 | `input.mjs:76:74` | EqualityOperator | `w.rate >= 0` | Survived | open — M15 requires a refusal, not its pool diagnostic wording: zero with >=2 ticks makes the pooled rate 0, still below the positive bar; the per-leg refusal… |
 | L010 | `layers.mjs:74:33` | StringLiteral | `"Stryker was here!"` | Survived | equivalent — The replacement changes only the fallback string for an absent outcome. Neither fallback is a content or endpoint refusal; the miss still prints… |
 | P001 | `profile.mjs:25:32` | OptionalChaining | `found[0][1]` | Survived | equivalent — One result from matchAll guarantees found[0] is a match array; removing optional chaining does not affect the capture or cardinality rule. |
 | P004 | `profile.mjs:46:28` | Regex | `/^[ \t]*lowpowermode[ \t]+(\S)[ \t]*$/gmu` | Survived | open — M6 specifies a single valid 0/1 line and unread values, but leaves mixed output (one valid declaration plus a multi-character invalid declaration) und… |
@@ -2075,3 +2075,33 @@ scientist-24 (`.scratch/agents/scientist-24-r3.md`), a non-author: 14 equivalent
 | S15 | 393 bindingFaults | EqualityOperator | `every > 0` → `every >= 0` | equivalent: as S14 |
 | S16 | 422 reportedFaults | ArrayDeclaration | `values[k] ?? []` | equivalent (uncovered): the run counts match first |
 | S17 | 445 reportedFaults | OptionalChaining | `claim.delays?.` → `claim.delays.` | equivalent: absent delays return earlier |
+
+## g7 — the network suites' cases over the producer lines they hold (`.agent/contracts/g7.md` G7-1…G7-5)
+
+Runs on GitHub runners, `STRYKER_SUITE=tests/network-fields.test.ts` narrowed by `STRYKER_TESTNAME`, then each suite whole:
+
+| lines | cases | killed | survived | timeout | uncovered |
+| --- | --- | --- | --- | --- | --- |
+| `tools/kb/network.mjs` 921–958 (`requireSound`) | G7-5 | 53 | 2 | 0 | 0 |
+| `tools/kb/frames.mjs` 192–224 (`splitGuards`) | G7-1 alone / projection / fields / frames whole | 22 / 21 / 23 / 10 | 39 / 40 / 33 / 51 | 1 / 1 / 6 / 1 | 0 |
+| `network.mjs` 444–490 (`ownedBy`) | G7-2, G7-3 alone | 17 | 64 | 9 | 2 |
+| `frames.mjs` 279–301, `network.mjs` 403–418 + 800–833 | G7-4 alone | 20 | 91 | 1 | 3 |
+| `network.mjs` 444–490, 403–418, 800–833, `frames.mjs` 279–301 | projection / fields whole | 73 / 83 | 120 / 105 | 10 / 14 | 4 / 5 |
+
+G7-5 is red first; its two survivors (925:59, 925:127) are equivalent and it needs no credit. Union of the other runs: 269
+mutants, 128 killed by a case. Of the 141 left, 89 ran no test because the producer refuses the real bag under them (credited,
+`## g2`'s rule), 37 carry a ruling of `## g2` or `## g2r` by source text, column, mutator and replacement, and 15 in
+`frames.mjs` were ruled by consultant-37 (`.scratch/agents/consultant-37-g7-ruling.txt`), a non-author:
+
+| id | site | ruling |
+| --- | --- | --- |
+| Z01 | 202:26 the exclusion group's length test → true | equivalent: the compiler emits an exclusion as a single final group |
+| Z02–Z04 | 208:7 ×2, 209:7 the date literal's own tests → true | equivalent: 212–214 still ask for `satisfies(exactly, V, less, _)` on the date's variable, which only the guard writes |
+| Z05–Z07 | 210:7, 212:7, 213:7 the next literal's tests → true | equivalent: a date literal in a body always has that comparison next |
+| Z08 | 219:7 `index -= 1` | specified: the reader never ends on rec12-imp08 S1; every case over the bag meets it (timeout) |
+| Z09 | 283:9 the operator test → false | equivalent: no other head puts a box in argument 2 |
+| Z10 | 293:27 the walk's body emptied | specified: never ends on a modal chain; F4 meets it (timeout) |
+| Z11, Z12, Z15 | 295:9 ×2, 296:5 the cycle and missing-box refusal | specified: a box that is its own outer box must refuse → F4's looped frame |
+| Z13 | 295:9 the missing-box test → false | specified by F4, which asks for a `FrameError` |
+| Z14 | 295:65 the message emptied | open: F4 pins the error's type alone |
+

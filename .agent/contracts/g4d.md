@@ -79,7 +79,7 @@ pass, independently appraised (review GI-4, closed at k3s S7):
   accepts and F14 passes the scene gold of every K3 view through that oracle's R6 + R3. R6 and the oracle
   state no head direction: the gold takes the last tangent (queue row `layout:check reads no arrowhead
   direction`).
-- **A mixed pair reads under its best standing fan.** `standing` drops a legal fan the capture refutes in ≥ 4
+- **A mixed pair reads under its best standing fan.** `standing` drops a legal fan the capture refutes in >= 4
   solid pixels where two fans differ (`FAN_EVIDENCE`); among those standing the pair is read under the fan
   with the fewest subject-metric faults, then the fewest kept solid misses, then the fewest unresolved ones (k3u
   part 4, consultant-16 r2 F1; was: the fewest solid misses); `pinned` = the fans standing at every
@@ -126,7 +126,7 @@ pass, independently appraised (review GI-4, closed at k3s S7):
   call; the page reads a `drawImage` copy instead. `layout:check`'s probe reads the live canvas (queue row
   `layout:check's bitmap sample reads the live canvas through getImageData`).
 - **The gold's resolution.** 8 × 8 samples a pixel resolve an axis-aligned edge to 1/16 px: exact for the
-  axis-aligned isolated cases (half width 0.75 · DPR, phases on the quarter pixel ⇒ edges on the 1/8 grid),
+  axis-aligned isolated cases (half width 0.75 · DPR, phases on the quarter pixel → edges on the 1/8 grid),
   up to 1/8 px wide off that grid; oblique edges average over a slab (F30: ≤ 0.061 px wide, ≤ 0.029 px off
   centre over 3,000 strokes).
 - **A curve ends at its butt ends.** The gold held a curve as round-jointed pieces and cut only the first and
@@ -251,7 +251,7 @@ gl2 r5's panel misses traced to the mesh itself (below), so the panel's C0 of re
 
 **Mac development C2 (c2i G8, `2a49c2f`, never of record):** 2 blocks, every arm 0 missed of 460–462 slots, each planned
 pan 464–465 draws at p50 16.7 ms — no arm missed a display slot between a leg's presented frames; the +40 ms control −66.07 pp. Every planned leg read
-input → presented 51.382–77.376 ms at recognition and 50.415–77.976 ms at its final update (mark → presented ≈ 39 ms), on
+input → presented 51.382–77.376 ms at recognition and 50.415–77.976 ms at its final update (mark → presented ~39 ms), on
 all three arms alike: over B2's 50 ms criterion, so no B2 verdict on the Mac and g4c's B1–B4 host stays open; a platform or
 display latency until shown otherwise, never subtracted (`.agent/contracts/c2r.md` `## T8b` S6).
 
@@ -319,12 +319,12 @@ painter into a hidden full-size sheet, uploaded + composited in GL, one visible 
 it (`.agent/contracts/k3s.md`, which carries C-L1–C-L5 below as its rows).
 
 scientist-10 (non-author, `.scratch/agents/scientist-10.md`, validator rc 0; probe `scientist-10/floor.mjs`, rerun
-by MAIN byte-identical) on MAIN's staged screen (C2 on A + B first, build C only if a two-layer arm leaves ≥ 1 pp):
+by MAIN byte-identical) on MAIN's staged screen (C2 on A + B first, build C only if a two-layer arm leaves >= 1 pp):
 
 | id | verdict |
 |---|---|
-| Z1 | fail(high): `C ≥ 0` bounds C−X only on the SAME block draws (sharp test there: lower(X−C) > 1.00 pp ⇔ X*₍₈₄₎ > 1.00 % at m = 3, nearest rank); no stage-1 quantile excludes a C win on fresh three-arm blocks (counterexample: stage 1 all fast, U = 0.40 %; a fresh sample of the same law, 5 slow blocks, C dominates both) |
-| Z2 | fail(high): one confirmatory family, one look; a screen = discovery only, no comparative claim; k = K2/C0-ELIGIBLE arms before timing (k = 3 ⇒ m = 3 for A:B too), QUALIFIED = after budgets, never shrinking m |
+| Z1 | fail(high): `C >= 0` bounds C−X only on the SAME block draws (sharp test there: lower(X−C) > 1.00 pp ⇔ X*₍₈₄₎ > 1.00 % at m = 3, nearest rank); no stage-1 quantile excludes a C win on fresh three-arm blocks (counterexample: stage 1 all fast, U = 0.40 %; a fresh sample of the same law, 5 slow blocks, C dominates both) |
+| Z2 | fail(high): one confirmatory family, one look; a screen = discovery only, no comparative claim; k = K2/C0-ELIGIBLE arms before timing (k = 3 → m = 3 for A:B too), QUALIFIED = after budgets, never shrinking m |
 | Z3 | fail(high): two visible layers = the user's default, not evidence C is slower; the g4i ruling opens the faithful full-size sheet (not sprites); build + test C, or the user narrows the decision before record timing |
 | Z4 | fail(high): wording per outcome names stacks, metric, profile, intervals + what stays unmeasured; never "cannot win", "equivalent", "the most performant label path" |
 | Z5 | pass: C enters timing only after C-L1–C-L5 below, qualified on the final tree holding every registered arm; A, B and C C0s rerun there |

@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
 
   import { messages } from '../i18n/locale.svelte.js';
+  import { webLink } from '../web-link.js';
   import { loadCorpusIndex, loadEvidenceDocument } from './assets.js';
   import type { CorpusEntry, EvidenceDocument } from './model.js';
   import PageViewer from './PageViewer.svelte';
@@ -239,13 +240,16 @@
                     <s class="statement">{statement.text}</s>
                     <dl class="superseded-facts">
                       {#each statement.records as record (`${record.date}\n${record.citation}\n${record.url}`)}
+                        {@const link = webLink(record.url)}
                         <div>
                           <dt>{t.LABELS.superseded}</dt>
                           <dd>
                             <span class="superseded-date" data-superseded-date>{record.date}</span
-                            ><a href={record.url} target="_blank" rel="noreferrer"
-                              >{record.citation}</a
-                            >
+                            >{#if link === null}{record.citation}{:else}<a
+                                href={link}
+                                target="_blank"
+                                rel="noreferrer">{record.citation}</a
+                              >{/if}
                           </dd>
                         </div>
                       {/each}

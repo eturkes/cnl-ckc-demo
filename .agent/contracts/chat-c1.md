@@ -125,7 +125,7 @@ Goal positions are walked; every other argument is data and never walked.
   assertz(x)` parses as `g`), so the text after the term may hold layout, comments and one
   full stop alone — a second term would show on the KB card while never running.
 - Goal text longer than `READONLY_GOAL_MAX` UTF-16 code units is refused BEFORE the parse: the
-  parse creates every atom the text spells, outside `stack_limit`. 2048 ≈ 30× the longest
+  parse creates every atom the text spells, outside `stack_limit`. 2048 ~30× the longest
   catalog goal (65).
 - A variable named `_<digits>` or `_G<digits>` is refused: those are the renderer's own names
   for unnamed variables, so the rendered text would merge two distinct variables.
@@ -143,7 +143,7 @@ Goal positions are walked; every other argument is data and never walked.
 | G7 | `readonly: 'true'`, `readonly: 1` and `readonly: false` each settle a `guard` error and run nothing; an unflagged `assertz(probe_c1_open(1))` still succeeds, as today. |
 | G8 | Client: `query(…, { readonly: true })` posts `readonly: true`; `query(goal, budget)` and `AnswerService.ask` post no `readonly` key; a `guard` error reaches the caller as `{ kind: 'error', error: { code: 'guard' } }`; the posted request survives `structuredClone`. |
 | G9 | Every allowlisted builtin stops on the budget, not the runtime: on ONE session under `DEMO_BUDGET`, each case — `findall` of 200 lists of 4M cells; `length(L,N), N > 100000000`; `between(1,inf,N), fail`; a 32-step `string_concat/3` doubling chain; `X is 7**(10**9)`; `copy_term/2` of a 3M-cell list 100 times; `msort/2` of 3M integers; `sort/4` of 3M compounds; `string_codes/2`, `string_upper/2`, `split_string/4`, `text_to_string/2` and `sub_string/5` enumeration over doubled strings; `X = f(X)`; `'$append'(X,Y,Z), fail` — settles `limit`, `failure`, or an `error` whose code is NOT `guard`, read-only, and the engine then reports the manifest's document count. Amended before code from "settles `limit`, `failure` or `error`" (chat-consultant-1 K5): a guard refusing every case would have passed. Control: the same harness, on its own session, runs the `atom_concat/3` chain UNFLAGGED and must observe the runtime abort — the request settles an error whose message starts `Aborted()`, or (once c2 lands) `limit` `'heap'` or error `aborted`. Amended before code from "must report the engine dead afterwards" (`chat-tester-1`): after `Aborted()` the next query died in one Node run and answered 337 documents in another, so liveness after an abort is not a stable reading. |
-| G10 | `guardGoal` alone (pure): agrees with an independent reference reading of this allowlist over generated terms — control nesting to depth ≥ 6 mixing admitted, refused and variable subgoals. |
+| G10 | `guardGoal` alone (pure): agrees with an independent reference reading of this allowlist over generated terms — control nesting to depth >= 6 mixing admitted, refused and variable subgoals. |
 | G11 | Unchanged: `pnpm engine:check` (P6.2's `query(goal, budget, signal?` prefix, P6.5's `terms.ts` export pin) and every existing suite stay green. |
 
 ## Declared limit

@@ -3,7 +3,7 @@
 Cause: `.agent/contracts/g4d.md` `## Lane (d) on the Mac`. The production C0 on the Mac refused one pixel of the 320 canvas
 (288 × 320 @ 2) in `focus-opioid`, `block-pan-held` and `block-pan-settled` — one geometry, translated by the block pan
 (scientist-21 E3): device (330, 301) / (303, 161), 1.270 and 1.644 device px from `line:23`'s and `line:370`'s centrelines
-(half-width 1.5). The ideal strokes overlap there by ≈ 0.07 px, so K3's union rule grades the pixel solid; the shipped mesh
+(half-width 1.5). The ideal strokes overlap there by ~0.07 px, so K3's union rule grades the pixel solid; the shipped mesh
 (sag ≤ 0.05, inside U2's 0.25) leaves 2 of 256 points of it uncovered, and the capture reads [149, 159, 168] over [120, 131,
 143] on [238, 241, 244] — the 3/4 blend, one 4× sample short (compatible with an MSAA miss, not proved: Metal's sample sites
 unmeasured). Ruling (MAIN): a grader defect — K3 demanded full coverage where U2 admits geometry that leaves a point of the
@@ -14,7 +14,7 @@ pixel bare. Tier `kernel`. Appraisal `.scratch/agents/scientist-21-k3e.md` E1–
 | id | row |
 |---|---|
 | S1 | **Guaranteed core.** A shaft's (R6 stroke or curve) core = its ideal eroded by `CORE` = 0.25 device px (U2's admitted contour bound), per whole shaft, never per chord or triangle; a head's and a dot's core = its exact shape. |
-| S2 | **Seam witness.** After the gap rescue reads `none` on a missed solid of group k at pixel centre p: a point of p's pixel square (each coordinate within 0.5) strictly outside every closed core of group k's primitives near p. A lone shaft never yields one: a solid centre lies ≥ 1 px deep, so its square lies ≥ 1 − √0.5 = 0.293 > 0.25 inside (scientist-21 E1). |
+| S2 | **Seam witness.** After the gap rescue reads `none` on a missed solid of group k at pixel centre p: a point of p's pixel square (each coordinate within 0.5) strictly outside every closed core of group k's primitives near p. A lone shaft never yields one: a solid centre lies >= 1 px deep, so its square lies >= 1 − √0.5 = 0.293 > 0.25 inside (scientist-21 E1). |
 | S3 | **Eligible paint.** Group k holds shafts and heads alone near p (no disk), and no lower group comes within 1 px of p: the colour beneath is the background. Background, dot and label misses never take the waiver. |
 | S4 | **Colour guard (one-hole allowance, predeclared).** The pixel reads the group's colour over the background at 3/4 coverage, each channel within 1 code of (3·fg + bg)/4 — one 4× sample short. A wrong colour (a +2-code channel shift), a 2/4 resolve or the bare background stays a fault. |
 | S5 | **One verdict for both readers.** `bandCheck` and `missSplit` (fan ranking) ask one reader per miss: `gap` (k3u GI-10) → waived; `seam` (S2–S4) → waived, counted apart (`seams` counts every one; `seamAt` holds the first 4,096 with their RGB, as `off` keeps its first 4,096); `floor` (a gap or seam search past `GAP_FLOOR` or `GAP_BUDGET`) → `band unresolved`; `none` → kept. A miss the gap search leaves `floor` is never rescued by S2. |

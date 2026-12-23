@@ -34,8 +34,8 @@ const facts = (): Facts => {
     binding.indexOf('const REQUIRED'),
     binding.indexOf('const LIFECYCLE'),
   );
-  const gate = read('.claude/rules/gate.md');
-  const lanes = gate.slice(gate.indexOf('\nOut of the chain'));
+  const rule = read('.claude/rules/lanes.md');
+  const lanes = rule.slice(rule.indexOf('\nOut of the chain'));
   const script = (JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts[
     'gate:chain'
   ];

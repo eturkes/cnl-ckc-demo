@@ -24,7 +24,6 @@ import {
   indexNetwork,
   isoDate,
   labelOrder,
-  linkOf,
   readLayout,
   readNetwork,
   sceneOf,
@@ -35,6 +34,7 @@ import {
   viewOf,
   type ViewSpec,
 } from '../src/network/model.ts';
+import { webLink } from '../src/web-link.ts';
 
 import { LAW, O, TEXT, occurrence, tiny, tinyLayout } from './network-fixture.ts';
 import { holds } from './support/property.js';
@@ -853,8 +853,8 @@ describe('M13 most connected', () => {
 
 describe('M14 law links', () => {
   it('M14.4 a law address is a link only when it is a web address', () => {
-    expect(linkOf('https://example.test/act#s1')).toBe('https://example.test/act#s1');
-    expect(linkOf('http://example.test/act')).toBe('http://example.test/act');
+    expect(webLink('https://example.test/act#s1')).toBe('https://example.test/act#s1');
+    expect(webLink('http://example.test/act')).toBe('http://example.test/act');
     for (const other of [
       'javascript:alert(1)',
       'data:text/html,x',
@@ -862,7 +862,7 @@ describe('M14 law links', () => {
       'act.html',
       '',
     ])
-      expect(linkOf(other), other).toBeNull();
+      expect(webLink(other), other).toBeNull();
   });
 });
 

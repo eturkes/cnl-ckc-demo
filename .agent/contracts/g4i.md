@@ -37,7 +37,7 @@ detector), `tools/layout-budget.mjs` (premise checks, layer controls, the declar
   `returned.desynchronized === false`; any other reading = the control did not fire. The claim names 7 refusals and
   `1 unplantable (desynchronized)` — never 8 fired. On Linux a denied plant still fails.
 - **W2 retired as a timer**: a screencast samples frames and stamps capture time (scientist-5 G1/G2)
-  ⇒ diagnostics for C0 alone.
+  → diagnostics for C0 alone.
 - **Moved to g4d's spike check** (scientist-4 Q2/Q3/Q5, built where a WebGL renderer first exists):
   the C0 fidelity cameras, the GL-primitive + final-pixel oracle against a pinned same-backend
   reference, the C2 tie rule (declared before the first spike grades).

@@ -4,7 +4,7 @@ Every check this repo runs, each beside the record of it refusing a planted wron
 `.agent/law/late.md` `Engineering` verification integrity binds the whole repo
 (`.claude/rules/stack.md` `Demo tier`), and a check that cannot fail and a clean tree emit the same
 green. `tests/inventory.test.ts` grades this file in the gate: one row per `pnpm gate` step, per
-out-of-chain lane in `.claude/rules/gate.md`, and per `tests/*.test.ts`, each record resolving.
+out-of-chain lane in `.claude/rules/lanes.md`, and per `tests/*.test.ts`, each record resolving.
 
 Path: a suite is `answer` IFF `tools/binding-check.mjs` `REQUIRED` names it (the answer-path roll
 call), else `off`. Gate steps and lanes carry no path.
@@ -53,12 +53,12 @@ record is `.claude/rules/firing.md`.
 |---|---|---|---|
 | `kb:reproduce` | one asset digest changed in the second manifest | text | `.claude/rules/firing.md one asset digest changed in the second manifest` |
 | `kb:fetch` | `--verify`: a flipped byte in a copy of the vendored archive | text | `.claude/rules/firing.md a copy of the vendored archive with its last byte flipped` |
-| `engine:probe` | a reset cycle without its reset | text | `.claude/rules/gate.md Control: a cycle without its reset must be refused` |
+| `engine:probe` | a reset cycle without its reset | text | `.claude/rules/lanes.md Control: a cycle without its reset must be refused` |
 | `test:browser` | the typeahead window shortened to 100 ms | mutate | `inv test:browser: the typeahead window shortened to 100 ms` |
 | `smoke` | the build served without its hashed PVM, and four more | text | `.claude/rules/firing.md the same build served with its hashed `kb-*.pvm` removed` |
 | `readme:check` | `## Run locally` renamed; the module count off by one | text | `.claude/rules/firing.md the real README with `## Run locally` renamed` |
 | `browser:check` | the Japanese faces renamed, and six more | text | `.claude/rules/firing.md the same build served with its Japanese `woff2` files renamed` |
-| `visual-qa` | a box planted wider than the viewport | text | `.claude/rules/gate.md Control: a box planted wider than the viewport must read as overflow at each width` |
+| `visual-qa` | a box planted wider than the viewport | text | `.claude/rules/lanes.md Control: a box planted wider than the viewport must read as overflow at each width` |
 | `layout:check` | a strict reveal comparison, and ten more renderer or page defects; the style rows Y1–Y4 red on the unstyled product (`54015f4`'s `src/network`) by name, beside 28 planted defects on the restyled positive (`tools/layout-probe/restyle.ts`) each refused in the lane by its row | mutate | `inv layout:check: a label shows only past its reveal zoom` |
 | `network:check` | part 1's page (`d129d02`'s `src/network` + `src/i18n`): chips, highlight, strike and a cancelled touch red by name; 18 plants a run | text | `.claude/rules/firing.md selection dropped, a cancelled pointer read as a tap` |
 | `webgl:check` | the pre-part-1 adapter (`5d2bc41`, no WebGL route); the part-1 adapter whose failure kept G's loss listeners (`9d0a5c2`) | commit | `d653ca3 Sole red L13 total-failure-auto: 2 active GL context listeners survive W4/W10` |
@@ -204,7 +204,7 @@ record is `.claude/rules/firing.md`.
 | `tests/layout-budget-b-rule.test.ts` | off | a stub `b-rule.mjs` whose every export throws | text | `.agent/contracts/c2r.md b-rule suite red: 8 of 8` |
 | `tests/layout-budget-move.test.ts` | off | B3 and B4's one endpoint before the split: the focus generation's first presentation, no motion record, clock, anchor or moving gold read | commit | `a05b4a6 33/34 red` |
 | `tests/layout-budget-motion.dom.test.ts` | off | a P1 keeping no motion record, finished-draw signal or motion-preference latch | commit | `a05b4a6 preference latch 5/5 red on d00abac` |
-| `tests/layout-budget-cadence.test.ts` | off | B2 graded the touch delays, read a frozen span as an interval and credited a late update by a ≥ revision match | commit | `fbc5b02 Red at this commit: pnpm exec vitest run tests/layout-budget-cadence.test.ts tests/layout-budget-layers.dom.test.ts → 13 failed` |
+| `tests/layout-budget-cadence.test.ts` | off | B2 graded the touch delays, read a frozen span as an interval and credited a late update by an at-least revision match | commit | `fbc5b02 Red at this commit: pnpm exec vitest run tests/layout-budget-cadence.test.ts tests/layout-budget-layers.dom.test.ts → 13 failed` |
 | `tests/layout-budget-layers.test.ts` | off | the original layer grading with no unplantable reading | text | `.agent/contracts/c2m.md layers suite red: 3 of 7` |
 | `tests/layout-budget-host-darwin.test.ts` | off | a darwin host stubbed over the base host: no macOS reader, no pressure, no process table; an admission without the thermal state | text | `.agent/contracts/c2m.md host-darwin suite red: 11 of 13` |
 | `tests/layout-budget-host-system.test.ts` | off | the host's default system readers dropped, re-keyed or left running (default-operator mutants of host.mjs) | text | `.agent/contracts/mnt5-stryker.md host-system suite alone: 122 killed` |

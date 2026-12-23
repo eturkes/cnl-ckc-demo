@@ -15,21 +15,21 @@ and this Close, amended).
   `Ranged minimum`: a `range` preposition "pairs with the one `at least` interval on the same
   event … The pair emits `guideline_range(Context, Low, High)` beside the interval clause";
   `guideline_range` = "the minimum that the interval quantity `Low` states lies from the count of
-  `Low` to the count of `High`". ⇒ `Low` may be an antecedent referent (W2), and the range belongs
+  `Low` to the count of `High`". → `Low` may be an antecedent referent (W2), and the range belongs
   with the interval that names `Low`.
 - `Order`: "its object is a plain referent. The object may come from the antecedent or from an
   earlier sentence." `Proof traces`: "A clause that cites an earlier sentence's referent still
-  names its own sentence." ⇒ a head of sentence S may name `'$guideline_id'(product, D, S', ref(N),
+  names its own sentence." → a head of sentence S may name `'$guideline_id'(product, D, S', ref(N),
   Deps)` with S' < S in the same document D; that referent is S′'s, never S's own `ref(N)`.
 - `Deps` (README-dist 161–171): "Both variants of a split mint the same `ref(N)`, distinguished by
-  `Deps`" ⇒ an earlier referent's identity = (S′, `ref(N)`, `Deps`); its noun = S′'s `ref(N)` noun.
-  `Deps` "is the concatenation of every curried antecedent segment's top-level referents" ⇒ a
+  `Deps`" → an earlier referent's identity = (S′, `ref(N)`, `Deps`); its noun = S′'s `ref(N)` noun.
+  `Deps` "is the concatenation of every curried antecedent segment's top-level referents" → a
   `Deps` entry is a referent — a variable or an id term — never a data atom.
 - `Proof traces`: a trace "names the resolved clause by its document and by the `% S<n>:` block that
-  holds the clause's line" ⇒ a clause's sentence = its `% S` block, whichever sentence its head's
+  holds the clause's line" → a clause's sentence = its `% S` block, whichever sentence its head's
   first id names. `Context ::= actual | '$guideline_id'(context, DocId, S, box(B), Deps)`, `box(B)`
   numbering "a sentence's operator boxes"; witness terms "carry the document's own document,
-  sentence, and variant coordinates" ⇒ only a `product` id may name another sentence.
+  sentence, and variant coordinates" → only a `product` id may name another sentence.
 
 ## Shapes (constructed bags, `tests/support/network-subject.ts` `synthetic`)
 

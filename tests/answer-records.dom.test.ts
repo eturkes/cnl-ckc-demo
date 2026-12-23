@@ -447,6 +447,13 @@ describe('n3 records — panel', () => {
     expect(rows(groups[1])).toEqual([expectRow(1, true), expectRow(3, true)]);
   });
 
+  it('S2 a law whose address is no web address shows as text, never as a link', () => {
+    showPanel(active(ready([]), ready([{ ...statement(1, false), url: 'javascript:alert(1)' }])));
+    const row = panelRoot.querySelector('.superseded-statements > li');
+    expect(row?.querySelectorAll('a')).toHaveLength(0);
+    expect(text(row?.querySelector('dd') ?? null)).toContain('Act 1');
+  });
+
   it('F1 an unavailable read says so and never reads as none', () => {
     showPanel(active({ kind: 'unavailable' }, { kind: 'unavailable' }));
     const { TEXT } = messages.current;

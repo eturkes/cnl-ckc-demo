@@ -266,6 +266,11 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   its entry here, and its line in the session's final message. MAIN's reading, told to the user: g7's
   old-check → new-check mapping is of this kind. Direction, taste and `Intent` questions still go to the
   user.
+- **Four pins moved with the code they grade** (found by r1's V2 row): K1.7 (`tests/layout-budget-arms.test.ts`) admits
+  `moves`, b3s's arm list; `layout:budget`'s content control reads the generation its refusal names, a tightening; the `layout:check`
+  mutants' anchors follow the adapter's code, each still killed (`pnpm mutate 'inv layout:check'` 11/11); P10.1
+  (`tests/network-page.dom.test.ts`) reads `AI coders` where it pinned `by hand`, which the coding record refutes
+  (GR-F7) — its original firing = `expected 'The knowledge base states no clinical…' to match /by hand/iu`.
 - **The missing-annotations notice says the annotations could not be shown** — never that the
   knowledge base returned none — and that no statement shows annotations from the documents
   concerned, because `missing` also counts marks that returned unusable, and a statement shared
@@ -871,7 +876,7 @@ variant alike.
   its suites, lane, census rows, mutants and rule file gone; each of its 133 checks ruled in `.agent/contracts/g7.md`.
 - [x] ef5c782 cfr gate defect: `browser:check` read vite's URL through its colour codes on a runner, and no runner could start
   chromiumfish → the URL is read plain, and `tools/chromiumfish-runner.sh` brings the browser.
-- [ ] srt mutation lane defect: Stryker's worker processes share one sandbox and one `.vite`, so two that finish pre-bundling at once
+- [x] 675eb11 srt mutation lane defect: Stryker's worker processes share one sandbox and one `.vite`, so two that finish pre-bundling at once
   rename onto one directory and the dry run dies `ENOTEMPTY` (runs 51320075103, 51322914508). Fix: a cache per process.
   Accept: `tests/stryker-config.test.ts` SK6, seen red. `pnpm ci:gate srt`.
 - [ ] r1 closing review → `.agent/review.md` rows, none open.
