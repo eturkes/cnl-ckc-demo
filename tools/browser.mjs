@@ -31,12 +31,14 @@ import { ROOT } from './kb/paths.mjs';
  * @property {(fn: string, arg?: unknown, options?: object) => Promise<unknown>} waitForFunction
  * @property {(selector: string) => Locator} locator
  * @property {(role: string, options?: object) => Locator} getByRole
- * @property {(event: string, handler: (value: Error) => void) => void} on
+ * @property {{(event: 'pageerror', handler: (value: Error) => void): void, (event: 'request', handler: (value: PageRequest) => void): void}} on
  * @property {(fn: string, arg?: unknown) => Promise<unknown>} evaluate
  * @property {(options: { path: string }) => Promise<unknown>} screenshot
  * @property {() => Promise<void>} close
  * @property {(script: string) => Promise<void>} addInitScript
  * @property {(url: string, handler: (route: Route) => Promise<void>) => Promise<void>} route
+ *
+ * @typedef {{ url: () => string, serviceWorker: () => unknown }} PageRequest
  *
  * @typedef {object} Route
  * @property {(response: { status: number, contentType?: string, body: string }) => Promise<void>} fulfill

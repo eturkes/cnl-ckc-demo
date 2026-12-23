@@ -33,7 +33,7 @@
   import { NETWORK_ASSET_URL, NETWORK_LAYOUT_URL } from './urls.ts';
 
   interface Props {
-    /** The settled answer's live proof, or null. */
+    /** The selected source's live proof, or null. */
     trace?: NetworkTrace | null;
     /** A count the app raises to open the trace view. */
     traceRequest?: number;
@@ -59,11 +59,14 @@
     });
   });
   let handled = 0;
+  /** A request still owes the reader its landing: the asset may load first. */
+  let landing = $state(false);
   $effect(() => {
     const request = traceRequest;
     if (request === handled) return;
     handled = request;
     untrack(() => {
+      landing = controller.trace !== null;
       controller.requestTrace();
     });
   });
@@ -140,7 +143,16 @@
 
   // A view opened from a list replaces the control the reader used: focus goes to its heading.
   let heading = $state<HTMLElement | null>(null);
+  let page = $state<HTMLElement | null>(null);
   let query = $state('');
+  // The request came from elsewhere on the page: the network's top comes into view with its drawing,
+  // while the focus goes to the trace's heading, which a narrow screen holds below the drawing.
+  $effect(() => {
+    if (!landing || controller.spec.kind !== 'trace' || heading === null) return;
+    landing = false;
+    page?.scrollIntoView({ block: 'start' });
+    heading.focus({ preventScroll: true });
+  });
   const arrive = async (): Promise<void> => {
     query = '';
     await tick();
@@ -308,6 +320,7 @@
     spec.kind === 'trace' && controller.trace !== null
       ? {
           question: controller.trace.question,
+          source: t.TEXT.networkTraceSource(controller.trace.source),
           date: t.TEXT.answerDate(controller.trace.evaluationDate),
           // Nothing with every kind on: the proof used no rule the network draws.
           unused: empty && controller.kinds.size === DOCUMENT_KINDS.length,
@@ -452,7 +465,7 @@
   {/if}
 {/snippet}
 
-<section class="network" aria-labelledby="{uid}-heading">
+<section class="network" aria-labelledby="{uid}-heading" tabindex="-1" bind:this={page}>
   <h2 id="{uid}-heading">{t.LABELS.networkHeading}</h2>
   <p class="intro">{t.DESCRIPTIONS.networkIntro}</p>
 
@@ -729,6 +742,7 @@
               </h3>
               <p class="label">{t.LABELS.networkQuestion}</p>
               <blockquote data-trace-question>{tracePanel.question}</blockquote>
+              <p class="meta" data-trace-source>{tracePanel.source}</p>
               <p class="meta" data-trace-date>{tracePanel.date}</p>
               {#if tracePanel.unused}
                 <p class="note" data-trace-empty>{t.DESCRIPTIONS.networkTraceEmpty}</p>
@@ -811,13 +825,23 @@
 </section>
 
 <style>
+  /* `--page-top`: the height of the header the page pins over its top (`App.svelte`). */
   .network {
     min-width: 0;
+    scroll-margin-top: calc(var(--page-top) + 0.75rem);
+  }
+
+  .network:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 3px;
   }
 
   h2 {
-    margin: 0.2rem 0 0.5rem;
-    font-size: 1.35rem;
+    margin: 0 0 0.5rem;
+    font-size: clamp(1.35rem, 3vw, 2rem);
+    font-weight: 650;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
     overflow-wrap: anywhere;
   }
 
@@ -965,8 +989,10 @@
     overflow: hidden;
   }
 
-  /* The three canvases the layout was built for: 288 x 320, 343 x 440 and 1152 x 660. */
+  /* The three canvases the layout was built for: 288 x 320, 343 x 440 and 1152 x 660. The position is
+     stated here because the adapter puts its own, at a priority no rule beats, on a static host. */
   .canvas {
+    position: relative;
     height: 320px;
   }
 
@@ -994,23 +1020,24 @@
 
     /* The drawing, its kinds and its legend fit one screen, so the pinned block never cuts them. */
     .canvas {
-      height: clamp(20rem, calc(100vh - 13rem), 660px);
+      height: clamp(20rem, calc(100vh - 13rem - var(--page-top)), 660px);
     }
   }
 
-  @media (min-width: 64rem) and (min-height: 34rem) {
+  @media (min-width: 64rem) and (min-height: 38rem) {
     .pinned {
       position: sticky;
-      top: 0.75rem;
+      top: calc(var(--page-top) + 0.75rem);
     }
   }
 
   /* The boundaries diagram takes the canvas's place. The canvas keeps its box, so the adapter never
-     measures a canvas of no size. */
+     measures a canvas of no size. The geometry canvas states its own visibility: the opacity hides it. */
   .stage.covered .canvas {
     position: absolute;
     inset: 0 0 auto;
     visibility: hidden;
+    opacity: 0;
   }
 
   .notice {

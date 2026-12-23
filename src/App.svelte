@@ -10,16 +10,13 @@
   import CorpusBrowser from './provenance/CorpusBrowser.svelte';
   import { controllerSource } from './provenance/superseded.js';
   import ThemeToggle from './demo/ThemeToggle.svelte';
-  import {
-    SemanticGraph,
-    type GraphFocus as SemanticGraphFocus,
-    type SemanticGraphNode,
-  } from './graph/index.js';
+  import type { NetworkTrace } from './network/NetworkController.svelte.js';
+  import NetworkSection from './network/NetworkSection.svelte';
   import type { PlSolution } from './engine/protocol.js';
   import { ChatController } from './chat/ChatController.svelte.js';
   import ChatPanel from './chat/ChatPanel.svelte';
   import { HttpChatClient } from './chat/client.js';
-  import { proofClauses, type GraphFocus as ProvenanceGraphFocus } from './provenance/model.js';
+  import { proofCites } from './provenance/model.js';
   import { QUESTION_CATALOG, type QuestionId } from './questions/catalog.js';
   import QuestionCombobox from './questions/QuestionCombobox.svelte';
   import { questionFromUrl, urlForQuestion } from './questions/link.js';
@@ -44,9 +41,7 @@
   // The corpus browser reads the knowledge base's supersession records through this controller.
   const supersessions = controllerSource(demo);
 
-  let graphFocus = $state.raw<SemanticGraphFocus | null>(null);
-  let graphFocusRequest = $state(0);
-  let graphSelection = $state.raw<SemanticGraphNode | null>(null);
+  let traceRequest = $state(0);
   let graphRegion = $state<HTMLElement>();
 
   const linkedQuestion = questionFromUrl(location.href);
@@ -135,29 +130,32 @@
     viewState.kind === 'boot-error' ||
       (viewState.kind === 'settled' && viewState.result.kind === 'error'),
   );
-  const proofDocuments = $derived(
-    new Set(
-      demo.provenance.kind === 'ready'
-        ? proofClauses(demo.provenance.steps).flatMap((step) =>
-            step.document === undefined ? [] : [step.document],
-          )
-        : [],
-    ),
-  );
+  /**
+   * The selected source's live proof as the network traces it (`.agent/contracts/g6.md` A2). It stands
+   * while the next source of the same answer is being proved, so a reader who compares sources keeps
+   * the trace view.
+   */
+  let held: { result: unknown; trace: NetworkTrace } | null = null;
+  const trace = $derived.by((): NetworkTrace | null => {
+    const { provenance, runDate } = demo;
+    if (viewState.kind !== 'settled') return null;
+    const { result } = viewState;
+    if (provenance.kind === 'ready') {
+      const { document, lines } = proofCites(provenance.steps);
+      held =
+        document === undefined
+          ? null
+          : {
+              result,
+              trace: { question: activeQuestion, source: document, lines, evaluationDate: runDate },
+            };
+    } else if (provenance.kind !== 'loading') held = null;
+    return held?.result === result ? held.trace : null;
+  });
 
-  const showInGraph = (focus: ProvenanceGraphFocus): void => {
-    const answer = rows[demo.solutionIndex]?.label;
-    graphFocus = {
-      ...focus,
-      ...(focus.sentences === undefined ? {} : { sentences: [...focus.sentences] }),
-      ...(focus.lines === undefined ? {} : { lines: [...focus.lines] }),
-      ...(activeQuestion === '' ? {} : { question: activeQuestion }),
-      ...(answer === undefined || answer === '' ? {} : { answer }),
-    };
-    graphFocusRequest += 1;
-    graphSelection = null;
+  const findInGraph = (): void => {
+    traceRequest += 1;
     graphRegion?.scrollIntoView({ block: 'start' });
-    graphRegion?.querySelector<HTMLElement>('.graph-shell')?.focus({ preventScroll: true });
   };
 </script>
 
@@ -273,30 +271,13 @@
           onSelect={(index: number) => {
             demo.selectSolution(index);
           }}
-          onGraphFocus={showInGraph}
+          onFindInGraph={findInGraph}
         />
       </div>
     </section>
 
     <div id="graph" class="graph-region" bind:this={graphRegion}>
-      <SemanticGraph
-        focus={graphFocus}
-        focusRequest={graphFocusRequest}
-        onSelect={(node: SemanticGraphNode) => {
-          graphSelection = node;
-        }}
-      />
-      {#if graphSelection?.document !== undefined}
-        <p class="graph-selection-note">
-          {t.LABELS.graphSelectedBefore} <code>{graphSelection.document}</code>{t.LABELS
-            .graphSelectedAfter}
-          {#if proofDocuments.has(graphSelection.document)}
-            <a href="#trace-heading">{t.LABELS.compareWithProof}</a>.
-          {:else}
-            {t.INSTRUCTIONS.graphCompareRun}
-          {/if}
-        </p>
-      {/if}
+      <NetworkSection {trace} {traceRequest} />
       <CorpusBrowser source={supersessions} />
     </div>
 
@@ -347,7 +328,10 @@
     display: none;
   }
 
+  /* The sticky header's own height, for whatever pins or lands under it (`ClinicalNetwork.svelte`). */
   .site-shell {
+    --page-top: calc(3.75rem + 1px);
+
     min-height: 100vh;
   }
 
@@ -538,16 +522,6 @@
 
   .graph-region {
     scroll-margin-top: 5rem;
-  }
-
-  .graph-selection-note {
-    margin: 0.75rem 1rem 0;
-    color: var(--text-muted);
-    font-size: 0.85rem;
-  }
-
-  .graph-selection-note code {
-    font-family: var(--font-code);
   }
 
   #about,

@@ -27,7 +27,6 @@ export const INSTRUCTIONS = {
     '結果を選択するとマップが移動します。「経路」を選択すると最短の意味的なつながりを表示します。',
   graphExpandHint:
     '表示は読みやすさのために制限されています。「展開」を選択すると範囲が広がります。',
-  graphCompareRun: '上にある用意された質問を実行すると、グラフと実行時の証明を比較できます。',
   chatAsk: 'オピオイドの処方や疼痛ケアについて、ご自身の言葉で質問してください。',
   chatPrivacy: '氏名、日付など、患者を特定できる情報は入力しないでください。',
   chatOrPick: 'または、下にある用意された質問を選択してください。',
@@ -148,6 +147,9 @@ export const DESCRIPTIONS = {
     'このデモは Atkinson Hyperlegible Next、Atkinson Hyperlegible Mono、Literata、BIZ UDPGothic で文字を組んでいます。' +
     '各書体は SIL Open Font License 1.1 で提供されています。',
 
+  networkInvite:
+    'ガイドラインの規則が、痛みの種類、治療、リスク、安全対策などの臨床概念をどのように関係付けるかを確認できます。回答のもとになった規則を見るには、その根拠で「グラフで表示」を選択します。',
+  networkLoadNote: 'この操作または「グラフで表示」を選択すると、ネットワークを読み込みます。',
   networkIntro:
     '点は臨床概念を表します。線は、ガイドラインの規則が述べる1つの関係を表します。このページの一覧にも同じ関係があります。',
   networkLoading: '臨床概念ネットワークを読み込んでいます。',
@@ -178,8 +180,8 @@ export const DESCRIPTIONS = {
   networkSupersededNote:
     '知識ベースは置き換えを固定の事実として記録しているので、これらの印は評価日によって変わりません。',
   networkNoSuperseded: '選択した種類の文書には、置き換えられた関係はありません。',
-  networkTraceNote: 'これらの関係は、この回答の証明が使った規則から来ています。',
-  networkTraceEmpty: 'この回答の証明は、ネットワークが描く規則を使っていません。',
+  networkTraceNote: 'これらの関係は、この出典の証明が使った規則から来ています。',
+  networkTraceEmpty: 'この出典の証明は、ネットワークが描く規則を使っていません。',
   networkScopeRuleNote: 'この規則には、ガイドラインの適用除外が当てはまります。',
 } as const;
 
@@ -250,7 +252,6 @@ export const LABELS = {
   guidelinePage: 'ガイドラインのページ',
   loadPageViewer: 'ページビューアを読み込む',
   openPageTab: 'ページを新しいタブで開く',
-  compareWithProof: '現在の証明と比較する',
 
   graphEyebrow: 'グラフ',
   graphHeading: '意味知識グラフ',
@@ -291,9 +292,6 @@ export const LABELS = {
   graphNodeIndex: 'この表示範囲にあるノード',
   graphNoPath: 'つながる経路は見つかりませんでした。',
 
-  graphSelectedBefore: '',
-  graphSelectedAfter: 'から選択しました。',
-
   chatLabel: 'あなたの質問',
   chatSend: '送信',
   chatStop: '停止',
@@ -308,6 +306,7 @@ export const LABELS = {
   chatGoal: 'ゴール',
 
   networkHeading: '臨床概念ネットワーク',
+  networkExplore: 'ネットワークを探索',
   networkViews: 'ネットワークの表示',
   networkFull: 'ネットワーク全体',
   networkBoundaries: '境界',
@@ -563,6 +562,7 @@ export const TEXT = {
   networkLoadFailed: (message: string) => `臨床概念ネットワークを読み込めませんでした。${message}`,
   networkDrawingUnavailable: (message: string) =>
     `図を表示できません。下の一覧と表に同じ関係があります。${message}`,
+  networkTraceSource: (document: string) => `出典: ${document}`,
   networkCategory: (name: string) => `カテゴリ: ${name}`,
   networkFromHeading: (label: string, n: number) => `${label} から始まる線 ${String(n)}件`,
   networkAboutHeading: (label: string, n: number) => `${label} についての助言 ${String(n)}件`,

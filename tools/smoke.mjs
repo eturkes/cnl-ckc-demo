@@ -15,7 +15,14 @@ import { join } from 'node:path';
 
 import { expectedAnswer } from './answer-oracle.mjs';
 import { failWith, withBuiltSite } from './browser.mjs';
-import { FALLBACK_REQUEST, FULL_ENGINE_MARKER, fallbackSplit } from './bundle.mjs';
+import {
+  askedAssets,
+  FALLBACK_REQUEST,
+  FULL_ENGINE_MARKER,
+  fallbackSplit,
+  NETWORK_LAZINESS_CONTROLS,
+  networkLaziness,
+} from './bundle.mjs';
 import { requireFiring } from './control.mjs';
 import { sha256, verifyBag } from './kb/bag.mjs';
 import { loadManifest, payloadSource, ROOT } from './kb/paths.mjs';
@@ -107,6 +114,33 @@ const engineSplit = (dist, read = (path) => readFileSync(path, 'latin1')) => {
     failures.push(`expected one worker chunk carrying the engine, found ${String(workers.length)}`);
   }
   return failures;
+};
+
+/**
+ * The trace against the proof: the relations the network joins to the clause lines the ladder prints,
+ * each listed once, computed here from the asset.
+ *
+ * @param {readonly string[]} listed @param {readonly number[]} cited
+ * @returns {string | undefined}
+ */
+const gradeTrace = (listed, cited) => {
+  const parsed = /** @type {unknown} */ (
+    JSON.parse(readFileSync(join(ROOT, 'kb/generated/graph/clinical-network.json'), 'utf8'))
+  );
+  const asset = /** @type {import('../src/network/asset.ts').NetworkAsset} */ (parsed);
+  const used = new Set(
+    asset.occurrences
+      .filter((row) => row.lines.some((line) => cited.includes(line)))
+      .map((row) => row.key),
+  );
+  const owed = [...asset.lines, ...asset.loops]
+    .filter((relation) => relation.occurrences.some((key) => used.has(key)))
+    .map((relation) => relation.id)
+    .sort();
+  if (owed.length === 0) return 'the proof cites no relation of the network';
+  return JSON.stringify([...listed].sort()) === JSON.stringify(owed)
+    ? undefined
+    : `the trace lists ${[...listed].sort().join(' ')}, its proof cites ${owed.join(' ')}`;
 };
 
 const expected = expectedAnswer(QUESTION, fail);
@@ -207,6 +241,7 @@ await withBuiltSite(
     page.on('pageerror', (error) => {
       raised ??= `page raised ${error.message}`;
     });
+    const asked = askedAssets(page);
 
     // Control first, on the lane's own grader: a build whose saved state is gone must be refused.
     const stripped = join(root, STRIPPED);
@@ -269,47 +304,71 @@ await withBuiltSite(
     if ((await page.locator('[data-engine="error"]').count()) > 0)
       fail('the engine reported an error');
 
-    // The proof-to-graph action is itself explicit graph activation. One click
-    // must load the lazy asset, move to the graph, and isolate the controlled
-    // sentences behind the selected answer contribution.
-    const graphAsset = /semantic-graph-.+\.json$/u;
-    if (log.some((entry) => graphAsset.test(entry.path)))
-      fail('the semantic graph loaded before the proof-to-graph action');
+    // Find in graph is itself the reader's ask for the network: one click loads it, opens the trace of
+    // the selected source's live proof and lands on it (`.agent/contracts/g6.md` A3, A7).
     const findInGraph = page.locator('[data-action="find-in-graph"]');
     await findInGraph.waitFor({ timeout: 45_000 });
+    const texts = async (/** @type {string} */ selector, /** @type {string} */ read) =>
+      /** @type {string[]} */ (
+        await page.evaluate(
+          `[...document.querySelectorAll(${JSON.stringify(selector)})].map((node) => ${read})`,
+        )
+      );
+    const cited = (await texts('.proof-steps:not(.premises) li span', 'node.textContent')).map(
+      (label) => Number(/\d+/u.exec(label)?.[0]),
+    );
+    if (cited.length === 0 || cited.some(Number.isNaN))
+      fail(`the ladder names no clause line: ${cited.join(' ')}`);
+    const before = [...asked];
     await findInGraph.click();
-    const graphFocus = page.locator('.graph-shell .evidence-focus');
-    await graphFocus.waitFor({ timeout: 45_000 });
-    await page.waitForSelector('.graph-shell .evidence-focus:focus', { timeout: 45_000 });
-    const focusText = (await graphFocus.textContent()) ?? '';
-    if (!/opioid therapy is the primary concept/iu.test(focusText))
-      fail('the graph did not identify opioid therapy as the primary answer concept');
-    if (!/Orange paths are the [1-9]\d*\s+relationships?/u.test(focusText))
-      fail('the graph did not explain the proof-backed answer highlight');
-    if (!(await page.locator('.graph-shell .view-status').textContent())?.includes('highlighted'))
-      fail('the graph opened without a highlighted answer path');
-    const selectedConcept = (
-      (await page.locator('.graph-shell .selection-card h3').textContent()) ?? ''
-    ).trim();
-    if (selectedConcept !== 'opioid therapy')
-      fail(`the graph selected ${selectedConcept || 'nothing'} instead of opioid therapy`);
-    const selectedKind = (
-      (await page.locator('.graph-shell .selection-card .kind').textContent()) ?? ''
-    ).trim();
-    if (selectedKind !== 'Primary concept') fail('the graph did not mark its primary focus');
-    const nodeIndex = (await page.locator('.graph-shell .node-index').textContent()) ?? '';
-    if (/\bshould\b/iu.test(nodeIndex)) fail('the concept map exposed a grammatical modality node');
-    if ((await page.locator('[data-action="explore-graph"]').count()) !== 0)
-      fail('the proof-to-graph action stopped at the graph activation prompt');
-    if (!log.some((entry) => graphAsset.test(entry.path)))
-      fail('the proof-to-graph action requested no semantic graph data');
-    const focusTop = Number(
-      await page.evaluate(
-        "document.querySelector('.graph-shell .evidence-focus').getBoundingClientRect().top",
+    await page.waitForSelector('[data-network][data-view="trace"]', { timeout: 45_000 });
+    // The page draws a trace once it laid it out: no notice, and the last frame is this view's.
+    await page.waitForFunction(
+      `(() => {
+        const canvas = document.querySelector('[data-network-canvas] canvas:last-of-type');
+        return document.querySelector('[data-network-notice]') === null &&
+          canvas?.dataset.drawnGeneration !== undefined &&
+          canvas.dataset.drawnGeneration === canvas.dataset.viewGeneration;
+      })()`,
+      undefined,
+      { timeout: 45_000 },
+    );
+    const traced = await texts('[data-network-panel] [data-relation]', 'node.dataset.relation');
+    const traceFault = gradeTrace(traced, cited);
+    if (traceFault !== undefined) fail(traceFault);
+    staleControls.push(
+      requireFiring(
+        'smoke',
+        { mutation: 'one traced relation dropped', expect: ['the trace lists'] },
+        () => [gradeTrace(traced.slice(1), cited) ?? ''].filter((fault) => fault !== ''),
       ),
     );
-    if (focusTop < 50 || focusTop > 180)
-      fail(`the answer evidence focus did not land below the header (${String(focusTop)}px)`);
+    const sourceName = (
+      (await page.locator('.source-heading .document-id').textContent()) ?? ''
+    ).trim();
+    const traceSource = (await page.locator('[data-trace-source]').textContent()) ?? '';
+    if (sourceName === '' || !traceSource.includes(sourceName))
+      fail(`the trace names ${traceSource}, the selected source is ${sourceName}`);
+    const landing = /** @type {{top: number, header: number, focused: boolean, route: string}} */ (
+      await page.evaluate(`(() => ({
+        top: document.querySelector('.network').getBoundingClientRect().top,
+        header: document.querySelector('header').getBoundingClientRect().bottom,
+        focused: document.activeElement === document.querySelector('[data-network-heading]'),
+        route: document.querySelector('[data-network-canvas] canvas:last-of-type').dataset.geometry,
+      }))()`)
+    );
+    if (landing.top < landing.header || landing.top > landing.header + 40)
+      fail(
+        `the network landed at ${String(landing.top)} px, the header ends at ${String(landing.header)}`,
+      );
+    if (!landing.focused) fail('Find in graph left the focus off the trace');
+    const seen = { before, after: asked, trace: true };
+    const eager = networkLaziness(dist, seen);
+    if (eager.length > 0) fail(eager.join('; '));
+    for (const { mutation, expect, plant } of NETWORK_LAZINESS_CONTROLS)
+      staleControls.push(
+        requireFiring('smoke', { mutation, expect }, () => networkLaziness(dist, plant(seen))),
+      );
 
     const taken = log.filter((entry) => FALLBACK_REQUEST.test(entry.path));
     if (taken.length > 0) {
@@ -327,6 +386,7 @@ await withBuiltSite(
       `smoke: ok — ${url} combined ${String(expected.rows)} Prolog solutions into ` +
         `${String(bullets)} cited deterministic statements, ` +
         `${served} nested requests served, none of them the lazy QLF fallback (${engineChunk}), ` +
+        `Find in graph traced ${String(traced.length)} relations of ${sourceName} by ${landing.route}, ` +
         `saved state current with bag input ` +
         `${inputDigest.slice(0, 12)}; controls: ${staleControls.join(', ')}, a pvm-stripped copy refused at boot`,
     );

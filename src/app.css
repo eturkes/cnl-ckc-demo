@@ -135,6 +135,8 @@
   --action-text: #ffffff;
   --warn: #873b19;
   --focus-ring: #171b21;
+  /* The height of what a page pins over its top; the app's header sets its own (`App.svelte`). */
+  --page-top: 0rem;
 
   /* The graph is painted on a `<canvas>`, so `src/graph/canvas.ts` resolves these
    * through `getComputedStyle` on its container instead of inheriting them. The

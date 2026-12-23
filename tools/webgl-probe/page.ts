@@ -1,7 +1,6 @@
 import '../../src/app.css';
 import './probe.css';
 
-import { mount } from 'svelte';
 import type { LayoutAsset, NetworkAsset } from '../../src/network/asset.ts';
 import { mountNetworkCanvas } from '../../src/network/canvas.ts';
 import { type Frame } from '../../src/network/geometry.ts';
@@ -253,9 +252,10 @@ const API = {
   moveCase,
   async page(fail: boolean) {
     I.setFault(fail ? 'double' : '');
-    const { ClinicalNetwork, NETWORK_ASSET_URL, NETWORK_LAYOUT_URL } =
-      await import('../../src/network/index.ts');
-    mount(ClinicalNetwork, { target: root });
+    const { NETWORK_ASSET_URL, NETWORK_LAYOUT_URL } = await import('../../src/network/urls.ts');
+    const { mountLaneApp } = await import('../app-lane.ts');
+    mountLaneApp(root);
+    root.querySelector<HTMLElement>('[data-action="explore-graph"]')?.click();
     const ok = await until(
       () =>
         document.querySelector('[data-network][data-view="pain"][data-pain="acute-pain"]') !== null,

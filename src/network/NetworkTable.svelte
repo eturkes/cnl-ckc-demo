@@ -32,32 +32,40 @@
       })),
     })),
   );
+  const columns = $derived([
+    t.LABELS.networkColFrom,
+    t.LABELS.networkColSays,
+    t.LABELS.networkColTo,
+    t.LABELS.networkColKind,
+    t.LABELS.networkColRule,
+  ]);
   const more = $derived(
     relations.length > shown ? t.TEXT.networkShowMore(shown, relations.length) : null,
   );
 </script>
 
 <div class="scroll">
-  <table>
-    <thead>
-      <tr>
-        <th scope="col">{t.LABELS.networkColFrom}</th>
-        <th scope="col">{t.LABELS.networkColSays}</th>
-        <th scope="col">{t.LABELS.networkColTo}</th>
-        <th scope="col">{t.LABELS.networkColKind}</th>
-        <th scope="col">{t.LABELS.networkColRule}</th>
+  <!-- Each part states the role it has: a phone's layout takes the table display off, and some browsers the
+       roles with it. -->
+  <!-- svelte-ignore a11y_no_redundant_roles -->
+  <table role="table">
+    <thead role="rowgroup">
+      <tr role="row">
+        {#each columns as column (column)}
+          <th scope="col" role="columnheader">{column}</th>
+        {/each}
       </tr>
     </thead>
-    <tbody>
+    <tbody role="rowgroup">
       {#each rows as row (row.id)}
-        <tr data-table-row={row.id} {...lighting(row.id, light)}>
-          <td>{row.from}</td>
-          <td>
+        <tr role="row" data-table-row={row.id} {...lighting(row.id, light)}>
+          <td role="cell" data-column={columns[0]}>{row.from}</td>
+          <td role="cell" data-column={columns[1]}>
             {#if row.struck}<s>{row.says}</s>{:else}{row.says}{/if}
           </td>
-          <td>{row.to}</td>
-          <td>{row.kind}</td>
-          <td>
+          <td role="cell" data-column={columns[2]}>{row.to}</td>
+          <td role="cell" data-column={columns[3]}>{row.kind}</td>
+          <td role="cell" data-column={columns[4]}>
             {#each row.rules as rule (rule.sentence)}
               <button
                 type="button"
@@ -108,6 +116,47 @@
   th {
     color: var(--text-muted);
     font-weight: 700;
+  }
+
+  /* Five columns leave a phone no room for a word: each row reads as a block, its cells named. */
+  @media (max-width: 40rem) {
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    table,
+    tbody,
+    tr,
+    td {
+      display: block;
+    }
+
+    tr {
+      border-bottom: 1px solid var(--border);
+      padding-block: 0.5rem;
+    }
+
+    td {
+      display: grid;
+      grid-template-columns: 7rem minmax(0, 1fr);
+      gap: 0 0.75rem;
+      border-bottom: 0;
+      padding: 0.1rem 0;
+    }
+
+    td::before {
+      content: attr(data-column);
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    td button {
+      grid-column: 2;
+    }
   }
 
   td button {

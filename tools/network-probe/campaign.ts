@@ -49,12 +49,17 @@ interface Open {
   readonly touch?: boolean;
   readonly theme?: 'light' | 'dark';
   readonly lang?: 'en' | 'ja';
+  /** The header's height as the page declares it, in place of its own. */
+  readonly header?: string;
   /** The asset route the server breaks. */
   readonly broken?: 'network' | 'layout' | 'mismatch';
 }
 const DESK: Open = { width: 1280, height: 900, dpr: 1 };
-/** For the rows that read a 1.5 px line's own ink: its middle pixel lies whole inside it wherever the canvas snaps. */
-const FINE: Open = { ...DESK, dpr: 3 };
+/**
+ * For the rows that read a 1.5 px line's own ink: its middle pixel lies whole inside it wherever the canvas snaps. The
+ * header's height gives the drawing a fractional one: a canvas the browser stretches over it reads no line's own colour.
+ */
+const FINE: Open = { ...DESK, dpr: 3, header: '60.8px' };
 const PHONE: Open = { width: 375, height: 812, dpr: 3, touch: true };
 
 type Rgb = readonly [number, number, number];
@@ -71,6 +76,8 @@ interface Reading {
   /** The canvas in the viewport, CSS px. */
   readonly left: number;
   readonly top: number;
+  /** The lower edge of the header the page pins over its top. */
+  readonly header: number;
   readonly stage: Stage;
 }
 
@@ -131,6 +138,7 @@ class Session {
         overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         left: rect.left,
         top: rect.top,
+        header: document.querySelector('header')?.getBoundingClientRect().bottom ?? 0,
         stage: {
           width: host?.clientWidth ?? 0,
           height: host?.clientHeight ?? 0,
@@ -148,12 +156,23 @@ class Session {
     });
   }
 
-  /** Brings the canvas to the top of the viewport, whole. */
+  /** Brings the canvas under the page's header, whole. */
   async stage(): Promise<Reading> {
     await this.page.locator('[data-network-canvas]').evaluate((host) => {
-      window.scrollBy(0, Math.floor(host.getBoundingClientRect().top) - 8);
+      const header = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+      window.scrollBy(0, Math.floor(host.getBoundingClientRect().top - header) - 8);
     });
     return this.read();
+  }
+
+  /** An answer resting on one document's proof, its explanation open as a reader opens it. */
+  async answer(document: string, lines: readonly number[]): Promise<void> {
+    await this.page.evaluate((proof) => window.networkLane.answer(proof), { document, lines });
+    await this.page.locator('.explanation > summary').click();
+  }
+
+  findInGraph(): Promise<Reading> {
+    return this.click('[data-action="find-in-graph"]');
   }
 
   async colour(token: string): Promise<Rgb> {
@@ -170,7 +189,7 @@ class Session {
   /** The canvas as the screen shows it: a colour read at a canvas point, and its bytes. */
   async shot(at: Reading) {
     const view = this.page.viewportSize();
-    if (view === null || at.top < 0 || at.top + at.stage.height > view.height)
+    if (view === null || at.top < at.header || at.top + at.stage.height > view.height)
       throw new Error('the canvas is not whole on the screen');
     const { width, rgba } = decodePng(await this.page.screenshot({ timeout: PATIENCE }));
     const dpr = width / view.width;
@@ -305,12 +324,8 @@ const STATES: readonly {
     name: 'trace',
     view: 'trace',
     open: async (s) => {
-      const { lines } = traceOf(TRACED);
-      await s.page.evaluate((held) => {
-        window.networkLane.trace(held);
-        window.networkLane.request();
-      }, lines);
-      return s.read();
+      await s.answer(TRACED, traceOf(TRACED).lines);
+      return s.findInGraph();
     },
   },
   {
@@ -354,15 +369,54 @@ const sweep =
       if (at.notice !== notice)
         here.push(`${name}: the notice reads ${String(at.notice)}, wanted ${String(notice)}`);
       if (at.route !== 'gl') here.push(`${name}: drew by ${at.route}, not WebGL`);
+      const { shown, below } = await s.page.evaluate(() => {
+        const top = (selector: string) =>
+          document.querySelector(selector)?.getBoundingClientRect().top ?? 0;
+        return {
+          shown: [...document.querySelectorAll('[data-network-canvas] canvas')].filter((canvas) =>
+            canvas.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+          ).length,
+          below: top('[data-boundary-target]') - top('.stage'),
+        };
+      });
+      if (name === 'table') {
+        const [split] = await s.page.evaluate(() =>
+          [...document.querySelectorAll('[data-network-table] td')].flatMap((cell) => {
+            const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+            const words: string[] = [];
+            for (let text = walker.nextNode(); text !== null; text = walker.nextNode())
+              for (const { 0: word, index } of (text.textContent ?? '').matchAll(/[^\s-]+/gu)) {
+                const range = document.createRange();
+                range.setStart(text, index);
+                range.setEnd(text, index + word.length);
+                if (range.getClientRects().length > 1) words.push(word);
+              }
+            return words;
+          }),
+        );
+        if (split !== undefined) here.push(`table: a line breaks inside "${split}"`);
+      }
+      const canvases = name === 'boundaries' ? 0 : 2;
+      if (shown !== canvases)
+        here.push(`${name}: ${String(shown)} canvases show, wanted ${String(canvases)}`);
+      if (name === 'boundaries' && below > 40)
+        here.push(`${name}: the diagram starts ${String(Math.round(below))} px down its frame`);
       if (name === 'first view') {
-        const { fromHeading, height } = await s.page.evaluate(() => ({
-          fromHeading:
-            (document.querySelector('[data-network-canvas]')?.getBoundingClientRect().top ?? 0) -
-            (document.querySelector('.network h2')?.getBoundingClientRect().top ?? 0),
-          height: window.innerHeight,
-        }));
-        if (fromHeading + 200 > height)
-          here.push(`first screen: the canvas starts ${String(Math.round(fromHeading))} px down`);
+        // Where Find in graph lands: the network's top under the page's header.
+        const { heading, canvas, header, height } = await s.page.evaluate(() => {
+          document.querySelector('.network')?.scrollIntoView({ block: 'start' });
+          const box = (selector: string) =>
+            document.querySelector(selector)?.getBoundingClientRect() ?? new DOMRect();
+          return {
+            heading: box('.network h2').top,
+            canvas: box('[data-network-canvas]').top,
+            header: box('header').bottom,
+            height: window.innerHeight,
+          };
+        });
+        if (heading < header) here.push('first screen: the page header covers the heading');
+        if (canvas + 200 > height)
+          here.push(`first screen: the canvas starts ${String(Math.round(canvas))} px down`);
       }
       if (axe) here.push(...(await axeFaults(s)).map((fault) => `${name}: ${fault}`));
       faults.push(...here);
@@ -701,15 +755,17 @@ const noDrawing =
 const trace = async (s: Session): Promise<string[]> => {
   const faults: string[] = [];
   const { lines, relations, rows } = traceOf(TRACED);
-  await s.page.evaluate((held) => {
-    window.networkLane.trace(held);
-  }, lines);
+  await s.answer(TRACED, lines);
   faults.push(...expectView((await s.read()).view, PAIN, 'a trace held'));
-  await s.page.evaluate(() => {
-    window.networkLane.request();
-  });
-  const at = await s.read();
+  const at = await s.findInGraph();
   faults.push(...expectView(at.view, 'trace', 'the trace asked for'));
+  const landing = await s.page.evaluate(() => ({
+    top: document.querySelector('.network')?.getBoundingClientRect().top ?? 0,
+    focused: document.activeElement === document.querySelector('[data-network-heading]'),
+  }));
+  if (landing.top < at.header || landing.top > at.header + 40)
+    faults.push(`the trace asked for: the network's top lands at ${String(landing.top)} px`);
+  if (!landing.focused) faults.push('the trace asked for: the heading holds no focus');
   const listed = await s.page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>('[data-network-panel] li[data-relation]')].map(
       (item) => item.dataset['relation'],
@@ -723,9 +779,7 @@ const trace = async (s: Session): Promise<string[]> => {
     faults.push(
       `drew ${String(drawn.length)} label rows for the ${String(rows.length)} of the traced concepts`,
     );
-  await s.page.evaluate(() => {
-    window.networkLane.trace(null);
-  });
+  await s.page.evaluate(() => window.networkLane.answer(null));
   faults.push(...expectView((await s.read()).view, PAIN, 'the trace taken back'));
   return faults;
 };
@@ -791,6 +845,7 @@ export const CONTROLS: readonly {
   { plant: 'wide', row: 'N1 states 1280 en', fault: /px past the viewport$/u },
   { plant: 'low', row: 'N1 states 320 ja', fault: /^first screen: /u },
   { plant: 'refetch', row: 'N1 states 320 ja', fault: /network\.json fetched 2 times$/u },
+  { plant: 'refetch', row: 'N1 states 1280 en', fault: /network\.json asked for before /u },
   { plant: 'pale', row: 'N1 states 320 en', fault: /^first view: axe: color-contrast /u },
   { plant: 'mislabel', row: 'N2 labels 1280', fault: /rows out of place: "/u },
   { plant: 'deaf', row: 'N3 selection by mouse', fault: /^a tap on a dot: opened / },
@@ -822,7 +877,16 @@ export const runRow = async (
 ): Promise<string[]> => {
   const row = ROWS[name];
   if (row === undefined) throw new Error(`no row ${name}`);
-  const { width, height, dpr, touch = false, theme = 'light', lang = 'en', broken } = row.open;
+  const {
+    width,
+    height,
+    dpr,
+    touch = false,
+    theme = 'light',
+    lang = 'en',
+    header,
+    broken,
+  } = row.open;
   const context = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: dpr,
@@ -835,6 +899,10 @@ export const runRow = async (
     const errors: string[] = [];
     const requests = new Map<string, number>();
     page.on('pageerror', (error) => errors.push(error.message));
+    page.on('requestfailed', (request) => {
+      if (broken === undefined)
+        errors.push(`${request.url()} failed: ${String(request.failure()?.errorText)}`);
+    });
     page.on('console', (message) => {
       if (message.type() === 'error' && broken === undefined) errors.push(message.text());
     });
@@ -861,10 +929,25 @@ export const runRow = async (
       });
     await page.addInitScript(`(${install.toString()})()`);
     const query = new URLSearchParams({ theme, lang, ...(plant === null ? {} : { plant }) });
-    await page.goto(`${url}?${query.toString()}`, { waitUntil: 'load', timeout: PATIENCE });
-    await page.waitForFunction(() => 'networkLane' in window, undefined, { timeout: PATIENCE });
+    // A host whose interfaces change while a page loads aborts its requests: the page loads again.
+    for (let left = 3; ; left -= 1) {
+      await page.goto(`${url}?${query.toString()}`, { waitUntil: 'load', timeout: PATIENCE });
+      if (await page.evaluate(() => 'networkLane' in window)) break;
+      const [first = 'no page error'] = errors;
+      if (left === 0 || !errors.some((error) => error.includes('ERR_NETWORK_CHANGED')))
+        throw new Error(`the page never started: ${first}`);
+      errors.length = 0;
+      requests.clear();
+    }
     const session = new Session(page, await context.newCDPSession(page), errors, requests);
-    const faults = await row.run(session);
+    const early = [...requests.keys()].map((asset) => `${asset} asked for before the reader did`);
+    if (header !== undefined)
+      await page.locator('.site-shell').evaluate((shell: HTMLElement, value) => {
+        shell.style.setProperty('--page-top', value);
+      }, header);
+    await page.locator('[data-action="explore-graph"]').click();
+    await page.waitForSelector('.network', { timeout: PATIENCE });
+    const faults = [...early, ...(await row.run(session))];
     return [...faults, ...errors.map((error) => `page error: ${error.split('\n', 1)[0] ?? ''}`)];
   } finally {
     await context.close();

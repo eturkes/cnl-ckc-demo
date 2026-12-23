@@ -41,10 +41,7 @@ const checkWordmark = (read) =>
  * The two before/after pairs `.claude/rules/i18n.md` declares: each wraps a `<code>` element a
  * returned string cannot carry.
  */
-const DECLARED_PAIRS = [
-  ['LABELS.graphSelectedBefore', 'LABELS.graphSelectedAfter'],
-  ['TEXT.graphHighlightOriginBefore', 'TEXT.graphHighlightOriginAfter'],
-];
+const DECLARED_PAIRS = [['TEXT.graphHighlightOriginBefore', 'TEXT.graphHighlightOriginAfter']];
 
 /** Words the project bans outright. */
 const FILLER = ['simply', 'robust', 'seamlessly', 'leverage'];

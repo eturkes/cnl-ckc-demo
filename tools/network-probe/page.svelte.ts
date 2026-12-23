@@ -1,18 +1,16 @@
-// The network page the lane drives (`.agent/contracts/g5.md` R7): the shipped component over the shipped assets, its two
-// props in the lane's hands, on a page of its own until g6 mounts it in `App.svelte`.
+// The page the lane drives (`.agent/contracts/g5.md` R7, `g6.md` A7): the shipped app over the shipped assets, its answers in
+// the lane's hands (`tools/app-lane.ts`).
 
-import { flushSync, mount, unmount } from 'svelte';
+import { unmount } from 'svelte';
 
 import '../../src/app.css';
 import { locale } from '../../src/i18n/locale.svelte.js';
-import ClinicalNetwork from '../../src/network/ClinicalNetwork.svelte';
 import { NETWORK_ASSET_URL } from '../../src/network/urls.ts';
+import { mountLaneApp, type LaneProof } from '../app-lane.ts';
 
 export interface NetworkLane {
-  /** Hands the page a trace over a proof's clause lines, or takes it back. */
-  trace(lines: readonly number[] | null): void;
-  /** Raises the page's trace request. */
-  request(): void;
+  /** Settles an answer resting on this proof, or starts a run that never settles. */
+  answer(proof: LaneProof | null): Promise<void>;
   unmount(): Promise<void>;
   /** A colour token as the canvas resolves it, `#rrggbb`. */
   colour(token: string): string;
@@ -29,12 +27,7 @@ document.documentElement.dataset['theme'] = query.get('theme') ?? 'light';
 locale.set(query.get('lang') === 'ja' ? 'ja' : 'en');
 const target = document.getElementById('app');
 if (target === null) throw new Error('no #app');
-
-const props = $state<{
-  trace: { question: string; lines: readonly number[]; evaluationDate: string | null } | null;
-  traceRequest: number;
-}>({ trace: null, traceRequest: 0 });
-const mounted = mount(ClinicalNetwork, { target, props });
+const { app, answer } = mountLaneApp(target);
 
 const plant = query.get('plant');
 const BOXES: Readonly<Record<string, string>> = {
@@ -43,30 +36,31 @@ const BOXES: Readonly<Record<string, string>> = {
   pale: 'color: #bbb; background: #fff',
 };
 const css = plant === null ? undefined : BOXES[plant];
-if (css !== undefined) {
-  const box = document.createElement('p');
-  box.style.cssText = css;
-  box.textContent = plant;
-  target.querySelector('h2')?.after(box);
-}
+if (css !== undefined)
+  // Under the network's heading, once the reader has asked for it.
+  new MutationObserver((_records, observer) => {
+    const heading = target.querySelector('.network h2');
+    if (heading === null) return;
+    observer.disconnect();
+    const box = document.createElement('p');
+    box.style.cssText = css;
+    box.textContent = plant;
+    heading.after(box);
+  }).observe(target, { childList: true, subtree: true });
+if (plant === 'no-request')
+  addEventListener(
+    'click',
+    (event) => {
+      if (event.target instanceof Element && event.target.closest('[data-action="find-in-graph"]'))
+        event.stopImmediatePropagation();
+    },
+    true,
+  );
 const ink = document.createElement('canvas').getContext('2d');
 
 window.networkLane = {
-  trace(lines) {
-    flushSync(() => {
-      props.trace =
-        lines === null
-          ? null
-          : { question: 'What does the lane trace?', lines, evaluationDate: null };
-    });
-  },
-  request() {
-    if (plant === 'no-request') return;
-    flushSync(() => {
-      props.traceRequest += 1;
-    });
-  },
-  unmount: () => unmount(mounted),
+  answer,
+  unmount: () => unmount(app),
   colour(token) {
     if (ink === null) throw new Error('no 2D context');
     ink.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(token).trim();

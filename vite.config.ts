@@ -17,7 +17,7 @@ const offlineCache = (): Plugin => {
       outDir = config.build.outDir;
     },
     closeBundle() {
-      writeServiceWorker(outDir);
+      process.stdout.write(`${writeServiceWorker(outDir)}\n`);
     },
   };
 };

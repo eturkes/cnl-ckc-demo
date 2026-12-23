@@ -61,7 +61,7 @@ record is `.claude/rules/firing.md`.
 | `visual-qa` | a box planted wider than the viewport | text | `.claude/rules/gate.md Control: a box planted wider than the viewport must read as overflow at each width` |
 | `graph:check` | one edge drawn dashed; `SEPARATION_PX` set to 0 | text | `.claude/rules/firing.md one edge's `line-style` set to `dashed` in the mounted graph` |
 | `layout:check` | a strict reveal comparison, and ten more renderer or page defects; the style rows Y1–Y4 red on the unstyled product (`54015f4`'s `src/network`) by name, beside 28 planted defects on the restyled positive (`tools/layout-probe/restyle.ts`) each refused in the lane by its row | mutate | `inv layout:check: a label shows only past its reveal zoom` |
-| `network:check` | part 1's page (`d129d02`'s `src/network` + `src/i18n`): chips, highlight, strike and a cancelled touch red by name; 17 plants a run | text | `.claude/rules/firing.md selection dropped, a cancelled pointer read as a tap` |
+| `network:check` | part 1's page (`d129d02`'s `src/network` + `src/i18n`): chips, highlight, strike and a cancelled touch red by name; 18 plants a run | text | `.claude/rules/firing.md selection dropped, a cancelled pointer read as a tap` |
 | `webgl:check` | the pre-part-1 adapter (`5d2bc41`, no WebGL route); the part-1 adapter whose failure kept G's loss listeners (`9d0a5c2`) | commit | `d653ca3 Sole red L13 total-failure-auto: 2 active GL context listeners survive W4/W10` |
 | `layout:budget` | each budget's control: a delayed asset, a busy draw, a busy or early-painting selection, a held layout | text | `.claude/rules/firing.md each budget's control before its real runs` |
 | `mutate` | a mutant its check did not bind | commit | `0273a6a E03 came back GREEN` |
@@ -232,6 +232,7 @@ record is `.claude/rules/firing.md`.
 | `tests/network-layer.test.ts` | off | a highlighted run meshed at the plain width | mutate | `inv network-layer: a highlighted run is meshed at the plain width` |
 | `tests/network-motion.test.ts` | off | a linear clock, a move that never cuts, leaving parts read as the common ones, a strict reveal, a truncating mix | text | `.agent/contracts/g4.md motion 8 of 8 red` |
 | `tests/network-pattern.test.ts` | off | runs 7 px on, exclusive ties, strikes at ±45°, a solid curve as its chord, a pattern restarted at the region | text | `.agent/contracts/g4.md pattern 5 of` |
+| `tests/network-section.dom.test.ts` | off | an app that drops the trace while the next source is proved | mutate | `inv network-section.dom: the trace goes while the next source is proved` |
 | `tests/network-view.test.ts` | off | fans keeping the hidden slots, `kinds` reaching a focus view, no id check, an unfilled class on its own token | text | `.agent/contracts/g4.md view 5 of 5` |
 | `tests/network-strokes.test.ts` | off | `fanOffsets` + `lineShape` stubs returning zeros and `false` (tester-19, blind from `g4.md` `### Geometry backends` U3) | commit | `1b9cb8e 14/14 collected assertion-red (R1=1 R2=1 R3=2 R4=1 R5=2 R6=1 R7=1 R8=2 R9=3)` |
 | `tests/page-viewer.dom.test.ts` | off | failed page draw leaves retry button disabled | mutate | `C3 a failed page draw keeps Load page viewer disabled` |
@@ -245,7 +246,7 @@ record is `.claude/rules/firing.md`.
 | `tests/proof-guard.test.ts` | answer | an interpreter naming 19 of the 22 indicators passes every scope guard | text | `.agent/contracts/rel-u1.md 5/5 RED at base` |
 | `tests/proof-identity.test.ts` | off | a provenance chunk keys a clause by the wrong line | mutate | `inv proof-identity: a provenance chunk keys a clause by the wrong line` |
 | `tests/proof-live.test.ts` | off | inference exhaustion is misclassified as depth exhaustion | mutate | `inv proof-live: inference exhaustion reported as depth` |
-| `tests/provenance-ladder.dom.test.ts` | off | graph focus omits the selected proof's source lines | mutate | `inv provenance-ladder.dom: graph focus drops proof lines` |
+| `tests/provenance-ladder.dom.test.ts` | off | the proof's citation omits its source lines | mutate | `inv provenance-ladder.dom: graph focus drops proof lines` |
 | `tests/provenance-model.test.ts` | off | alignment validator admits overlapping spans | mutate | `inv provenance-model: overlapping spans are accepted` |
 | `tests/question-combobox.browser.test.ts` | off | open combobox never exposes its active descendant | mutate | `inv question-combobox.browser: active descendant never exposed` |
 | `tests/question-combobox.dom.test.ts` | off | closed ArrowUp opens at selection instead of last option | mutate | `I07 closed ArrowUp opens at the selection` |

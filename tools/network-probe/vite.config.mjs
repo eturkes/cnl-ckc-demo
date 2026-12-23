@@ -2,6 +2,8 @@ import { fileURLToPath } from 'node:url';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vite';
 
+import { appLane } from '../app-lane.mjs';
+
 /** @param {string} path */
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -17,6 +19,7 @@ export default defineConfig({
           ? here('canvas-plant.ts')
           : null,
     },
+    appLane(),
     svelte(),
   ],
   cacheDir: here('../../.vite/network-probe'),

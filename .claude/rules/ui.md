@@ -183,7 +183,7 @@ once-per-document-run grade included, and the script maps it to label/value pair
 
 ## Corpus browser
 
-- The explore area's third view (`CorpusBrowser.svelte`), below the graph and its list: every
+- The explore area's second part (`CorpusBrowser.svelte`), below the clinical network: every
   document's coverage row, filterable by document, region or section. Opening one resolves its
   evidence through the ladder's `loadEvidenceDocument` and its page through `PageViewer`.
 - Nothing loads until the reader selects Browse every document: the list
@@ -274,6 +274,11 @@ read out of the vendored bag **at run time** through `verifyBag`.
   (`pnpm build && pnpm preview`, or `pnpm dev`) with the click path to each changed state, and
   record the review owed until the user rules. Capture folders feed `pnpm visual-qa` and
   `reviewer` passes.
+- The clinical network, on the page's Graph section (`.agent/contracts/g5.md` `## Look` holds its four look
+  questions): Explore the network → the acute pain view; the other pain types, Full network, Boundaries; search `opioid
+  therapy`, then a rule from its list; a document kind off and on; the table; run "When should clinicians consider opioid
+  therapy for pain?", open its explanation, select Find in graph, then source 2 with the trace open. Repeat in Japanese,
+  in the dark theme and at phone width.
 - The ladder's checked-comparisons list has no catalog path: `pnpm dev` serves it on `/review.html`,
   the shipped ladder over a live proof that passes `guideline_satisfies/6` (n19, user ruling). The
   build leaves the page out.

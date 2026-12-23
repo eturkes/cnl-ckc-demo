@@ -10,16 +10,16 @@
     proofComparisons,
     proofContext,
     type EvidenceDocument,
-    type GraphFocus,
     type ProvenanceState,
   } from './model.js';
 
   interface Props {
     state: ProvenanceState;
-    onGraphFocus?: (focus: GraphFocus) => void;
+    /** The reader asks the network for this proof. */
+    onFindInGraph?: () => void;
   }
 
-  let { state: provenanceState, onGraphFocus = () => undefined }: Props = $props();
+  let { state: provenanceState, onFindInGraph = () => undefined }: Props = $props();
 
   const t = $derived(messages.current);
 
@@ -36,7 +36,7 @@
     provenanceState.kind === 'ready' ? proofClauses(provenanceState.steps) : [],
   );
   // Granted, not quoted: these two arms carry no compiled line by construction, so they
-  // stay out of every line-keyed derivation below and out of the graph focus payload.
+  // stay out of every line-keyed derivation below.
   const premises = $derived(
     provenanceState.kind === 'ready' ? proofAssumptions(provenanceState.steps) : [],
   );
@@ -50,19 +50,6 @@
     provenanceState.kind === 'ready' ? proofComparisons(provenanceState.steps) : [],
   );
   const documentId = $derived(steps.find((step) => step.document !== undefined)?.document);
-  const documentSteps = $derived(
-    documentId === undefined ? [] : steps.filter((step) => step.document === documentId),
-  );
-  const sentences = $derived(
-    [
-      ...new Set(
-        documentSteps.flatMap((step) => (step.sentence === undefined ? [] : [step.sentence])),
-      ),
-    ].sort((left, right) => left - right),
-  );
-  const proofSourceLines = $derived(
-    [...new Set(documentSteps.map((step) => step.line))].sort((left, right) => left - right),
-  );
   const proofLines = $derived(new Set(steps.map((step) => step.line)));
   const clauses = $derived(evidence?.clauses.filter((clause) => proofLines.has(clause.line)) ?? []);
   const aceSegments = $derived(
@@ -145,17 +132,8 @@
       <h2 id="trace-heading">{t.LABELS.evidenceHeading}</h2>
     </div>
     {#if documentId !== undefined}
-      <button
-        class="graph-link"
-        data-action="find-in-graph"
-        type="button"
-        onclick={() => {
-          onGraphFocus({
-            document: documentId,
-            ...(sentences[0] === undefined ? {} : { sentence: sentences[0], sentences }),
-            ...(proofSourceLines.length === 0 ? {} : { lines: proofSourceLines }),
-          });
-        }}>{t.LABELS.findInGraph} <span aria-hidden="true">↗</span></button
+      <button class="graph-link" data-action="find-in-graph" type="button" onclick={onFindInGraph}
+        >{t.LABELS.findInGraph} <span aria-hidden="true">↗</span></button
       >
     {/if}
   </div>

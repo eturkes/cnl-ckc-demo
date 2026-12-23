@@ -80,9 +80,10 @@ these land with g2.
 ## Network component (g5)
 
 - `src/network/ClinicalNetwork.svelte`, props `{ trace?: NetworkTrace | null; traceRequest?:
-  number }`, `NetworkTrace = { question: string; lines: readonly number[]; evaluationDate: string
-  | null }` (exported from `src/network/index.ts`) — the live proof's clause lines of a settled
-  answer; it loads its asset itself, lazily.
+  number }`, `NetworkTrace = { question: string; source: string; lines: readonly number[]; evaluationDate:
+  string | null }` (exported from `src/network/index.ts`) — one source of a settled answer: its document and
+  its live proof's clause lines; it loads its asset itself. The app mounts it through
+  `src/network/NetworkSection.svelte`, which imports it once the reader asks (g6).
 - `src/network/canvas.ts` is the network's renderer, its own Canvas 2D drawing (g4b; Cytoscape
   enters the page only through `src/network/focus.ts`'s headless fcose, for a trace's view); it
   exports `mountNetworkCanvas(container: HTMLElement, onSelect: (conceptId: string) => void, options?: {

@@ -175,6 +175,7 @@ const select = (id: string): void => {
 const t = () => messages.current;
 const TRACE: NetworkTrace = {
   question: 'Which rules does this proof cite?',
+  source: 'r1',
   lines: [10, 30],
   evaluationDate: '2020-01-31',
 };
@@ -190,11 +191,14 @@ beforeEach(() => {
   canvas.zooms.length = 0;
   focus.fail = '';
   focus.inputs.length = 0;
+  // jsdom lays nothing out, so it has none; where a request lands is `network-section`'s A3.
+  Element.prototype.scrollIntoView = () => undefined;
 });
 afterEach(async () => {
   if (app !== undefined) await unmount(app);
   app = undefined;
   root.remove();
+  Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
   vi.unstubAllGlobals();
   locale.set('en');
   localStorage.clear();
@@ -1078,7 +1082,12 @@ describe('P9 trace input', () => {
     props.traceRequest = 2;
     flushSync();
     expect(network().getAttribute('data-view')).toBe('trace');
-    props.trace = { question: 'Another question?', lines: [90], evaluationDate: null };
+    props.trace = {
+      question: 'Another question?',
+      source: 'i1',
+      lines: [90],
+      evaluationDate: null,
+    };
     flushSync();
     expect(network().getAttribute('data-view')).toBe('trace');
     expect(text(one('[data-trace-question]'))).toContain('Another question?');

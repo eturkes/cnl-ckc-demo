@@ -73,12 +73,20 @@ paths:
   model `src/network/model.ts` (contract `.agent/contracts/g5.md`, the model `kernel`): text first —
   every relationship the canvas draws is also a list item and a table row, so a failed drawing costs
   the picture, never the content. The canvas's scene type (`asset.ts` `CanvasNetwork`) holds only the
-  fields the canvas reads; the page's whole asset is one. `App.svelte` switches to it at g6.
+  fields the canvas reads; the page's whole asset is one.
   Order at the adapter: `kinds(on)` first — at the mount and at each chip toggle — then any `show` that toggle causes,
   which only a view other than the full one gets; `highlight` comes from the pointer or focus on a relation's item or
   row, never from a touch (`light.ts`).
 - **`pnpm network:check` grades the whole page** in a real browser (`g5.md` `## Campaign rows`): real input in; the DOM,
   the label canvas's Canvas 2D calls and screenshots out, against what Node computes from the assets. A jsdom suite
   mocks the canvas, so a page whose drawing never answers passes there.
-- The linguistic graph (`tools/kb/graph.mjs`, `.claude/rules/graph.md`) ships beside the network
-  until g7 retires it.
+- **The app mounts the network on demand** (`src/network/NetworkSection.svelte`, contract `.agent/contracts/g6.md`): its
+  component is a chunk of its own, imported when the reader selects Explore or Find in graph, so nothing of the network
+  enters the first load or the precache. `App.svelte` hands it one source's live proof (`proofCites`) and raises
+  `traceRequest`; the page lands the reader itself. `--page-top` (`App.svelte`) is the height of the sticky header: what
+  pins or lands under it subtracts it.
+- A host of a fractional size stays sharp because the adapter sizes each canvas to its own backing ÷ DPR; the page's `.canvas`
+  states its position, because the adapter puts an `!important` one on a static host, and the boundaries view hides it by opacity,
+  because the geometry canvas states its own visibility.
+- The linguistic graph (`tools/kb/graph.mjs`, `src/graph/`, `.claude/rules/graph.md`) is off the page: its asset still
+  builds, and `pnpm graph:check` alone mounts its component, until g7 retires both.

@@ -37,13 +37,6 @@ export interface EvidenceDocument {
   clauses: EvidenceClause[];
 }
 
-export interface GraphFocus {
-  document: string;
-  sentence?: number;
-  sentences?: readonly number[];
-  lines?: readonly number[];
-}
-
 export type ProvenanceState =
   | { kind: 'idle' }
   | { kind: 'loading'; solution: number }
@@ -247,6 +240,17 @@ export const flattenProof = (steps: readonly ProofStep[]): ProofStep[] => {
 /** The source-bearing steps alone — the only arm that names a compiled line. */
 export const proofClauses = (steps: readonly ProofStep[]): ProofClause[] =>
   flattenProof(steps).filter((step): step is ProofClause => step.kind === 'clause');
+
+/** What a proof cites: the document it opens in and every compiled line it used, each once, ascending. */
+export const proofCites = (
+  steps: readonly ProofStep[],
+): { document: string | undefined; lines: number[] } => {
+  const clauses = proofClauses(steps);
+  return {
+    document: clauses.find((step) => step.document !== undefined)?.document,
+    lines: [...new Set(clauses.map((step) => step.line))].sort((left, right) => left - right),
+  };
+};
 
 /**
  * The distinct literals the derivation was granted, in first-appearance order.

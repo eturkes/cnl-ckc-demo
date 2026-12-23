@@ -2,7 +2,7 @@
   import type { PlSolution } from '../engine/protocol.js';
   import { messages } from '../i18n/locale.svelte.js';
   import ProvenanceLadder from '../provenance/ProvenanceLadder.svelte';
-  import type { GraphFocus, ProvenanceState } from '../provenance/model.js';
+  import type { ProvenanceState } from '../provenance/model.js';
   import { marksView, type MarksState } from '../questions/marks.js';
   import ScopeExclusions from '../questions/ScopeExclusions.svelte';
 
@@ -22,7 +22,8 @@
     serialized: string;
     onSelect: (index: number) => void;
     provenance?: ProvenanceState;
-    onGraphFocus?: (focus: GraphFocus) => void;
+    /** The reader asks the network for the selected source's proof. */
+    onFindInGraph?: () => void;
     /** The answer's solutions in `rows` order: the marks join keys on each one's `Source`. */
     solutions?: readonly PlSolution[];
     /** The knowledge base's marks on this answer (`DemoController.marks`). */
@@ -42,7 +43,7 @@
     serialized,
     onSelect,
     provenance = { kind: 'idle' },
-    onGraphFocus = () => undefined,
+    onFindInGraph = () => undefined,
     solutions = [],
     marks = { kind: 'idle' },
     records = { kind: 'idle' },
@@ -328,7 +329,7 @@
                   {/if}
 
                   {#if provenance.kind !== 'idle'}
-                    <ProvenanceLadder state={provenance} {onGraphFocus} />
+                    <ProvenanceLadder state={provenance} {onFindInGraph} />
                   {/if}
                 </div>
               </details>

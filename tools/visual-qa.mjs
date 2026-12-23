@@ -2,8 +2,8 @@
 // measured for horizontal overflow. JSON report on stdout, one PNG per state in `.probe/`,
 // exit 1 when any state overflows. Outside `pnpm gate`: it needs a real browser.
 // `browser:check` measures 320 px alone, in both locales; this walk adds the wider viewports,
-// every boot phase, a run mid-stream, every catalog question's answer, a cancelled run, the graph,
-// the corpus browser with one document open and with its superseded marks, a failed boot, and the
+// every boot phase, a run mid-stream, every catalog question's answer, a cancelled run, the network's
+// views, the corpus browser with one document open and with its superseded marks, a failed boot, and the
 // chat answered and failed.
 
 import { mkdirSync } from 'node:fs';
@@ -75,6 +75,17 @@ const runAndSettle = async (page, cancel) =>
   );
 
 /**
+ * The network at a view, drawn, its top under the page's header where the capture shows it.
+ *
+ * @param {import('./browser.mjs').Page} page @param {string} view @returns {Promise<void>}
+ */
+const networkAt = async (page, view) => {
+  await page.waitForSelector(`[data-network][data-view="${view}"]`, { timeout: TIMEOUT });
+  await page.waitForSelector('[data-network-notice]', { state: 'detached', timeout: TIMEOUT });
+  await page.evaluate("document.querySelector('.network').scrollIntoView({ block: 'start' })");
+};
+
+/**
  * @param {import('./browser.mjs').Browser} browser @param {string} url @param {number} width
  * @returns {Promise<void>}
  */
@@ -86,6 +97,8 @@ const walk = async (browser, url, width) => {
   await page.goto(url, { waitUntil: 'load', timeout: TIMEOUT });
   await page.waitForSelector('[data-engine="ready"]', { timeout: TIMEOUT });
   await measure(page, width, 'idle');
+  await page.evaluate("document.querySelector('#graph').scrollIntoView({ block: 'start' })");
+  await measure(page, width, 'network invite');
 
   const combobox = page.locator('[role="combobox"]');
   await combobox.click();
@@ -120,6 +133,9 @@ const walk = async (browser, url, width) => {
       await page.locator(`${scope} summary`).click();
       await page.locator('details.about summary').click();
       await measure(page, width, 'every disclosure open');
+      await page.locator('[data-action="find-in-graph"]').click();
+      await networkAt(page, 'trace');
+      await measure(page, width, 'network trace');
     }
   }
 
@@ -128,9 +144,17 @@ const walk = async (browser, url, width) => {
     fail(`${String(width)}px: the run settled before its cancel: ${status}`);
   await measure(page, width, 'run cancelled');
 
-  await page.locator('[data-action="explore-graph"]').click();
-  await page.waitForSelector('.graph-shell .counts', { timeout: TIMEOUT });
-  await measure(page, width, 'graph explored');
+  // The first answer's trace went with its run, so the network stands at its first view.
+  for (const view of ['acute-pain', 'full', 'boundaries']) {
+    await page.locator(`[data-view-control="${view}"]`).click();
+    await networkAt(page, view === 'acute-pain' ? 'pain' : view);
+    await measure(page, width, `network ${view}`);
+  }
+  await page.locator('[data-network-search]').fill('opioid therapy');
+  await page.locator('[data-search-result]').first().click();
+  await networkAt(page, 'concept');
+  await page.locator('[data-network-table] summary').click();
+  await measure(page, width, 'network concept');
 
   await page.locator('[data-action="browse-corpus"]').click();
   await page.waitForSelector('.corpus-browser [data-documents]', { timeout: TIMEOUT });

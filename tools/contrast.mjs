@@ -228,7 +228,10 @@ const main = () => {
   const failures = gradePairs(themes);
 
   const unused = [...light.keys()].filter(
-    (name) => !name.startsWith('--font-') && !PAIRS.some((p) => p.fg === name || p.bg === name),
+    (name) =>
+      !name.startsWith('--font-') &&
+      name !== '--page-top' &&
+      !PAIRS.some((p) => p.fg === name || p.bg === name),
   );
   if (unused.length > 0) failures.push(`colour tokens in no pair: ${unused.join(', ')}`);
 

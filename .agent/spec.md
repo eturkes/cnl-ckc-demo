@@ -277,6 +277,12 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
 - **`layout:check` reads a subject's block under the kinds on at its `show`** (`tools/layout-probe/probe.ts` `blocksUnder`), an approved
   edit (g5 part 2, `.agent/contracts/g5.md` R4): its original firing = `R2: 288x320@2/styles/style/show/concept:evidence-based-medication-treatment/…/block/0:
   missing/duplicate/wrong line` on part 2's adapter.
+- **Find in graph carries no payload** (`tests/provenance-ladder.dom.test.ts` `links the proof …`, C4/C6, K7), approved edits (g6): the app
+  hands the network the live proof itself, so the ladder only raises the request, and the lines each case pinned are read off
+  `proofCites`; their original firing = 3 of 3 `expected [] to deeply equal [ { …(4) } ]` on g6's ladder.
+- **The root-token pin and the colour census admit `--page-top`** (`tests/m1u7-port.test.ts` T1, `tools/contrast.mjs`'s unpaired-colour
+  rule), approved edits (g6): the root states the height of what a page pins over its top, a layout role that no colour pair
+  holds; their original firing = T1 `expected [ '--page-top' ] to deeply equal []` and `colour tokens in no pair: --page-top`.
 - **The controller API pin admits `scope`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an approved
   edit (n4, user 12-07): the chat's exclusion read under a turn's own date is the one member n4 declares.
 - **The read-only guard admits `clinical_record_text/3`**, its 32nd KB entry point, an approved edit (n4,
@@ -798,7 +804,7 @@ variant alike.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md`, its `Session flow` IMPLEMENT orientation + `Engineering` keys → `.agent/law/late.md` (resume body: "Continue the
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit.
   - Order (MAIN): every edit to `src/network/`, `src/app.css` or `tools/layout-budget*` lands before the ONE Mac session, because each moves lane (d)'s rendering closure
-    (`tools/layout-budget/closure.mjs`): g6 → g7 →
+    (`tools/layout-budget/closure.mjs`): g7 →
     k3st part (6) → the Mac session → r1 → d1. Until it, the panel's development runs carry the risk.
   - The Mac session: k3st's qualification of record (`--fidelity` on `canvas`, `glref`, `glsheet`, `glmsaa`, `styles2d`), the styled production C0 (`--arm webgl`, `.agent/contracts/g4d-closure.json`
     written from it), styled U7 (≤ 4 ms median rebuild, 375 × 812 at DPR 3), then B1–B4 of record after a fresh `--calibrate` (g4d step 7 = g4c). The user uses the Mac: before any run an `AskUserQuestion`
@@ -907,23 +913,8 @@ variant alike.
     A1 without its evaluation-date exemption, and the answer panel names a superseded statement
     and its source, its live review owed. `pri` low. **User ruling**: carry the semantics through,
     queue the surfacing.
-- [ ] g5 network UI (`src/network/`, the one Cytoscape importer) + its rendered grader before any
-  app switch: pain first view (acute default), full network, trace from the live proof, one rule,
-  one concept, loops, examples beside their rule, document-kind chips + line styles, codebook
-  legend, boundaries view, table view, both locales, the graph on a phone's first screen; a
-  `graph:check` campaign over the new component (rendered label = asset label, shown labels never
-  overlap, reveal zoom honoured, interactions on both sides of the seam, fill read-back, failure
-  fallbacks).
-  - g4b's R4 captures (`pnpm layout:check --shots <dir>`) leave three look questions to g5 and its
-    live review: a many-line pair's parallel fan (10 px a line) bulges past the phone fit frame; the
-    full fit's top-left is dense; focus lines cross the subject's readings, their halos alone
-    keeping them legible.
-  - Part 1 (`.agent/contracts/g5.md` M1–M16, P1–P13, F1–F3; `wip/g5-page` `b5cc3f5`) landed on `main`; its
-    owed passes landed as g5b (`g5.md` `## Part 1 credit (g5b)`: reviewer-35, tester-16's blind suite merged, every
-    `model.ts` survivor ruled in `mnt5-stryker.md` `## g5`, ruled by a non-author in `## consultant-16 r2`, review GI-9
-    closed). Part 2 (`g5.md` `## Part 2 rows` R1–R8: the kinds and the highlight on the canvas, the key to the lines, the
-    struck loop reading, a cancelled pointer; the page's campaign `pnpm network:check`) lands with this commit; its look
-    questions and click paths → `g5.md` `## Look`, for the live review once g6 mounts the page.
+- [x] 8a6c025 g5 network UI (`src/network/`) + its rendered grader `pnpm network:check`: contract `.agent/contracts/g5.md`, its look
+  questions and click paths `## Look` for the live review.
 - [x] 0a9369c n4 chat: the guide lands the `high` queue row (`The chat guide names guideline_document/4's
   digests as prose`) and the prototype's draft; supersession facts as KB parts; each turn keeps its
   captured date; the exclusion line under a reply with a KB part.
@@ -967,4 +958,3 @@ IMPLEMENT — the graph overhaul, with scope exclusions and superseded statement
 > How far the overhaul may go: Everything open
 > Against n30: Close n30, then graph; at the n30 IMPLEMENT paste: Route to graph PROTOTYPE now
 Suspended: MAINTAIN — the whole product, free-text intake and answer-panel annotations folded in
-

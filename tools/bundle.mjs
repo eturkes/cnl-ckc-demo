@@ -3,6 +3,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { plan } from './offline-sw.mjs';
+
 /**
  * Bytes only the full `swipl-bundle` carries: the library it embeds for QLF loading. The
  * saved-state engine (`swipl-bundle-no-data`) has none, so the marker separates the two.
@@ -74,3 +76,88 @@ export const fallbackSplit = (dist, edit = (_name, code) => code) => {
   }
   return { failures, chunk };
 };
+
+/** What the clinical network loads: its component, its two assets and, for a trace, its layout engine. */
+const NETWORK = {
+  component: /^ClinicalNetwork-[^/]+\.js$/u,
+  styles: /^ClinicalNetwork-[^/]+\.css$/u,
+  network: /^clinical-network-(?!layout-)[^/]+\.json$/u,
+  layout: /^clinical-network-layout-[^/]+\.json$/u,
+  engine: /^focus-[^/]+\.js$/u,
+};
+
+/**
+ * The hashed assets a page itself asks for, in order: a service worker's own precache fetches, which
+ * the server log mixes in, never count.
+ *
+ * @param {import('./browser.mjs').Page} page @returns {string[]}
+ */
+export const askedAssets = (page) => {
+  /** @type {string[]} */
+  const names = [];
+  page.on('request', (request) => {
+    const name = /\/assets\/([^/?]+)$/u.exec(request.url())?.[1];
+    if (name !== undefined && request.serviceWorker() === null) names.push(name);
+  });
+  return names;
+};
+
+/**
+ * Why the network is not loaded on demand (`.agent/contracts/g6.md` A1, A6): part of it asked for
+ * before the reader did, a part never asked for, the layout engine outside a trace, or a part the
+ * service worker precaches at boot.
+ *
+ * @param {string} dist
+ * @param {{before: readonly string[], after: readonly string[], trace: boolean, precache?: readonly string[]}} seen
+ * @returns {string[]}
+ */
+export const networkLaziness = (
+  dist,
+  {
+    before,
+    after,
+    trace,
+    precache = plan(readdirSync(join(dist, 'assets')).map((name) => `assets/${name}`)).precache,
+  },
+) =>
+  Object.entries(NETWORK).flatMap(([part, name]) => {
+    const wanted = part !== 'engine' || trace;
+    const asked = after.filter((asset) => name.test(asset));
+    return [
+      ...before
+        .filter((asset) => name.test(asset))
+        .map((asset) => `${asset} loaded before the reader asked for the network`),
+      ...(wanted && asked.length === 0 ? [`the network's ${part} was never requested`] : []),
+      ...(wanted ? [] : asked.map((asset) => `${asset} loaded without a trace`)),
+      ...precache
+        .filter((asset) => name.test(asset.slice('assets/'.length)))
+        .map((asset) => `the service worker precaches ${asset}`),
+    ];
+  });
+
+/** The firing inputs of `networkLaziness`: each real reading broken one way, and the refusal it owes. */
+export const NETWORK_LAZINESS_CONTROLS = [
+  {
+    mutation: 'the network asset read as asked for at boot',
+    expect: ['loaded before the reader asked'],
+    /** @param {Parameters<typeof networkLaziness>[1]} seen */
+    plant: (seen) => ({ ...seen, before: [...seen.before, ...seen.after] }),
+  },
+  {
+    mutation: 'the network layout never asked for',
+    expect: ["the network's layout was never requested"],
+    /** @param {Parameters<typeof networkLaziness>[1]} seen */
+    plant: (seen) => ({ ...seen, after: seen.after.filter((name) => !NETWORK.layout.test(name)) }),
+  },
+  {
+    mutation: 'the network component precached',
+    expect: ['the service worker precaches assets/ClinicalNetwork-'],
+    /** @param {Parameters<typeof networkLaziness>[1]} seen */
+    plant: (seen) => ({
+      ...seen,
+      precache: seen.after
+        .filter((name) => NETWORK.component.test(name))
+        .map((name) => `assets/${name}`),
+    }),
+  },
+];

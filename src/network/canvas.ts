@@ -350,11 +350,13 @@ export const mountNetworkCanvas = (
     const resized =
       deviceWidth !== backing.width || deviceHeight !== backing.height || dpr !== backing.dpr;
     if (resized) {
-      element.width = deviceWidth;
-      element.height = deviceHeight;
-      if (layer?.isConnected === true) {
-        layer.width = deviceWidth;
-        layer.height = deviceHeight;
+      for (const canvas of layer?.isConnected === true ? [element, layer] : [element]) {
+        canvas.width = deviceWidth;
+        canvas.height = deviceHeight;
+        // The backing's own size, never the host's: a host of a fractional size would have the
+        // browser resample the whole drawing.
+        canvas.style.width = `${String(deviceWidth / dpr)}px`;
+        canvas.style.height = `${String(deviceHeight / dpr)}px`;
       }
       backing = { width: deviceWidth, height: deviceHeight, dpr };
     }

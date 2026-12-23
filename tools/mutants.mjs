@@ -1238,14 +1238,28 @@ export const MUTANTS = [
     label: 'inv provenance-ladder.dom: graph focus drops proof lines',
     edits: [
       {
-        path: 'src/provenance/ProvenanceLadder.svelte',
-        old: '            ...(proofSourceLines.length === 0 ? {} : { lines: proofSourceLines }),\n',
-        new: '',
+        path: 'src/provenance/model.ts',
+        old: '    lines: [...new Set(clauses.map((step) => step.line))].sort((left, right) => left - right),',
+        new: '    lines: [],',
       },
     ],
     check: {
       test: 'tests/provenance-ladder.dom.test.ts',
       name: 'links the proof to the graph and pairs keyboard-selected alignment spans',
+    },
+  },
+  {
+    label: 'inv network-section.dom: the trace goes while the next source is proved',
+    edits: [
+      {
+        path: 'src/App.svelte',
+        old: "    } else if (provenance.kind !== 'loading') held = null;",
+        new: '    } else held = null;',
+      },
+    ],
+    check: {
+      test: 'tests/network-section.dom.test.ts',
+      name: 'A2.4 the next source keeps the trace view while its proof runs, then shows in place',
     },
   },
   {

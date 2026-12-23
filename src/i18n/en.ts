@@ -26,7 +26,6 @@ export const INSTRUCTIONS = {
   graphSearchHelp:
     'Select a result to move the map. Select Path to show the shortest semantic connection.',
   graphExpandHint: 'The view is capped for readability. Select Expand to reveal more.',
-  graphCompareRun: 'Run a prepared question above to compare the graph with a live proof.',
   chatAsk: 'Ask a question about opioid prescribing or pain care in your own words.',
   chatPrivacy: 'Leave out names, dates and other details that identify a patient.',
   chatOrPick: 'Or select a prepared question below.',
@@ -156,6 +155,9 @@ export const DESCRIPTIONS = {
     'This demo sets text in Atkinson Hyperlegible Next, Atkinson Hyperlegible Mono, Literata and BIZ UDPGothic. ' +
     'Each typeface ships under the SIL Open Font License 1.1.',
 
+  networkInvite:
+    'See how the rules of the guideline relate clinical concepts: pain types, treatments, risks and safeguards. To see the rules behind an answer, select Find in graph in its evidence.',
+  networkLoadNote: 'The network loads when you select this control or Find in graph.',
   networkIntro:
     'Each dot is a clinical concept. Each line is one relationship that a rule of the guideline states. The lists on this page hold the same relationships.',
   networkLoading: 'Loading the clinical concept network.',
@@ -187,8 +189,8 @@ export const DESCRIPTIONS = {
   networkSupersededNote:
     'The knowledge base records each supersession as a fixed fact, so these marks do not depend on the evaluation date.',
   networkNoSuperseded: 'No relationship of the selected document kinds is superseded.',
-  networkTraceNote: 'These relationships come from the rules that the proof of this answer used.',
-  networkTraceEmpty: 'The proof of this answer used no rule that the network draws.',
+  networkTraceNote: 'These relationships come from the rules that the proof of this source used.',
+  networkTraceEmpty: 'The proof of this source used no rule that the network draws.',
   networkScopeRuleNote: 'The scope exclusions of the guideline apply to this rule.',
 } as const;
 
@@ -267,7 +269,6 @@ export const LABELS = {
   guidelinePage: 'Guideline page',
   loadPageViewer: 'Load page viewer',
   openPageTab: 'Open page in a new tab',
-  compareWithProof: 'Compare with the current proof',
 
   graphEyebrow: 'Graph',
   graphHeading: 'Semantic knowledge graph',
@@ -310,8 +311,6 @@ export const LABELS = {
 
   // Split around a `<code>` element: English leads with the phrase, Japanese
   // trails it. A single returned string cannot carry the element.
-  graphSelectedBefore: 'Selected from',
-  graphSelectedAfter: '.',
 
   chatLabel: 'Your question',
   chatSend: 'Send',
@@ -327,6 +326,7 @@ export const LABELS = {
   chatGoal: 'Goal',
 
   networkHeading: 'Clinical concept network',
+  networkExplore: 'Explore the network',
   networkViews: 'Network view',
   networkFull: 'Full network',
   networkBoundaries: 'Boundaries',
@@ -607,6 +607,7 @@ export const TEXT = {
   networkLoadFailed: (message: string) => `The clinical concept network did not load. ${message}`,
   networkDrawingUnavailable: (message: string) =>
     `The drawing is unavailable. The lists and the table below hold the same relationships. ${message}`,
+  networkTraceSource: (document: string) => `Source: ${document}`,
   networkCategory: (name: string) => `Category: ${name}`,
   networkFromHeading: (label: string, n: number) => `Lines from ${label} (${String(n)})`,
   networkAboutHeading: (label: string, n: number) => `Advice about ${label} (${String(n)})`,

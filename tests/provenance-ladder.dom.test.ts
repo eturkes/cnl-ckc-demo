@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { locale } from '../src/i18n/locale.svelte.js';
 import ProvenanceLadder from '../src/provenance/ProvenanceLadder.svelte';
-import type { GraphFocus, ProvenanceState } from '../src/provenance/model.js';
+import { proofCites, type ProvenanceState } from '../src/provenance/model.js';
 import type { RenderedPage } from '../src/provenance/pdf-viewer.js';
 
 import { EVIDENCE_FIXTURE } from './provenance-fixture.js';
@@ -24,16 +24,18 @@ let cleanup: (() => void) | undefined;
 
 const render = (
   state: ProvenanceState,
-  onGraphFocus: (focus: GraphFocus) => void = () => undefined,
+  onFindInGraph: () => void = () => undefined,
 ): HTMLElement => {
   host = document.createElement('div');
   document.body.append(host);
-  const app = mount(ProvenanceLadder, { target: host, props: { state, onGraphFocus } });
+  const app = mount(ProvenanceLadder, { target: host, props: { state, onFindInGraph } });
   cleanup = () => void unmount(app);
   return host;
 };
 
-const ready: ProvenanceState = {
+type Ready = Extract<ProvenanceState, { kind: 'ready' }>;
+
+const ready: Ready = {
   kind: 'ready',
   solution: 0,
   steps: [
@@ -54,7 +56,7 @@ const ready: ProvenanceState = {
  * repeat inside one clause. That repetition is the real shape (`.claude/rules/proof.md` counts
  * the leaves and the distinct literals), so a display that forgets to dedup fails here.
  */
-const mixed: ProvenanceState = {
+const mixed: Ready = {
   kind: 'ready',
   solution: 0,
   steps: [
@@ -197,18 +199,15 @@ describe('proof-to-source provenance ladder', () => {
       'fetch',
       vi.fn(async () => Promise.resolve(new Response(JSON.stringify(EVIDENCE_FIXTURE)))),
     );
-    const focuses: GraphFocus[] = [];
-    const root = render(ready, (focus) => focuses.push(focus));
+    const find = vi.fn();
+    const root = render(ready, find);
 
     clickNamed(root, 'Find in graph ↗');
-    expect(focuses).toEqual([
-      {
-        document: 'cdc2022-opioid-rec01-imp01',
-        sentence: 1,
-        sentences: [1],
-        lines: [77],
-      },
-    ]);
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(proofCites(ready.steps)).toEqual({
+      document: 'cdc2022-opioid-rec01-imp01',
+      lines: [77],
+    });
     await openEvidence(root);
 
     const ace = root.querySelector<HTMLButtonElement>('[data-side="ace"] button');
@@ -258,8 +257,8 @@ describe('proof-to-source provenance ladder', () => {
       'fetch',
       vi.fn(async () => Promise.resolve(new Response(JSON.stringify(EVIDENCE_FIXTURE)))),
     );
-    const focuses: GraphFocus[] = [];
-    const root = render(mixed, (focus) => focuses.push(focus));
+    const find = vi.fn();
+    const root = render(mixed, find);
 
     // C4: the two lineless arms reach neither the step list nor the graph payload.
     const clauses = rowsOf(root, 'proof-steps').filter(
@@ -271,9 +270,11 @@ describe('proof-to-source provenance ladder', () => {
     ]);
     expect(root.textContent).toContain('2 proof steps');
     clickNamed(root, 'Find in graph ↗');
-    expect(focuses).toEqual([
-      { document: 'cdc2022-opioid-rec01-imp01', sentence: 1, sentences: [1], lines: [77, 78] },
-    ]);
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(proofCites(mixed.steps)).toEqual({
+      document: 'cdc2022-opioid-rec01-imp01',
+      lines: [77, 78],
+    });
 
     // C6: the accepted ladder is unchanged — same six rungs, same summary.
     await openEvidence(root);
@@ -290,7 +291,7 @@ describe('proof-to-source provenance ladder', () => {
       host?.remove();
       host = undefined;
     };
-    const compared: ProvenanceState = {
+    const compared: Ready = {
       kind: 'ready',
       solution: 0,
       steps: [
@@ -318,8 +319,8 @@ describe('proof-to-source provenance ladder', () => {
         },
       ],
     };
-    const focuses: GraphFocus[] = [];
-    const root = render(compared, (focus) => focuses.push(focus));
+    const find = vi.fn();
+    const root = render(compared, find);
     const checked = rowsOf(root, 'premises').filter((row) =>
       row.textContent?.includes('checked by the schema'),
     );
@@ -332,9 +333,11 @@ describe('proof-to-source provenance ladder', () => {
     expect(root.textContent).toContain('The comparison belongs to the knowledge-base schema');
     expect(root.textContent).toContain('2 proof steps');
     clickNamed(root, 'Find in graph ↗');
-    expect(focuses).toEqual([
-      { document: 'cdc2022-opioid-rec01-imp01', sentence: 1, sentences: [1], lines: [77, 78] },
-    ]);
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(proofCites(compared.steps)).toEqual({
+      document: 'cdc2022-opioid-rec01-imp01',
+      lines: [77, 78],
+    });
     reset();
 
     locale.set('ja');

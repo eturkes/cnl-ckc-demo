@@ -13,8 +13,11 @@ export const CACHE_PREFIX = 'cnl-ckc-';
  * install. The Japanese faces stay here so precaching never puts them on an English page.
  */
 export const LAZY = [
-  /^assets\/semantic-graph-/u,
-  /^assets\/cytoscape/u,
+  // The network's component, its two assets and its trace layout load when the reader asks for the
+  // network (`NetworkSection.svelte`), fcose for a trace alone.
+  /^assets\/ClinicalNetwork-/u,
+  /^assets\/clinical-network-/u,
+  /^assets\/focus-/u,
   /^assets\/guideline-[^/]*\.pdf$/u,
   // PDF.js and its worker load only when the reader opens a page (`ProvenanceLadder.svelte`).
   /^assets\/pdf-viewer-/u,
@@ -27,6 +30,16 @@ export const LAZY = [
   /^assets\/swipl-bundle-/u,
   /^assets\/kb-[^/]+\.qlf$/u,
 ];
+
+/**
+ * `LAZY` entries no built file matches: a renamed chunk would enter the precache unseen.
+ *
+ * @param {string[]} files dist-relative paths @returns {string[]}
+ */
+export const lazyFaults = (files) =>
+  LAZY.filter((lazy) => !files.some((file) => lazy.test(file))).map(
+    (lazy) => `offline cache: LAZY entry ${String(lazy)} matches no built file`,
+  );
 
 /** @param {string[]} files dist-relative paths @returns {{version: string, precache: string[]}} */
 export const plan = (files) => ({
@@ -106,8 +119,18 @@ const walk = (dir) =>
     .filter((entry) => entry.isFile())
     .map((entry) => relative(dir, join(entry.parentPath, entry.name)));
 
-/** Writes `sw.js` into a finished build directory. @param {string} outDir */
+/** Writes `sw.js` into a finished build directory. @param {string} outDir @returns {string} */
 export const writeServiceWorker = (outDir) => {
   const files = walk(outDir).filter((file) => file !== 'sw.js');
+  const [first] = LAZY;
+  // Control: the real list without the files of its first entry must be refused by that entry.
+  const planted = lazyFaults(files.filter((file) => first?.test(file) !== true));
+  if (first === undefined || !planted.some((fault) => fault.includes(String(first))))
+    throw new Error(
+      'offline cache: control did not fire on a file list without its first LAZY entry',
+    );
+  const faults = lazyFaults(files);
+  if (faults.length > 0) throw new Error(faults.join('\n'));
   writeFileSync(join(outDir, 'sw.js'), serviceWorker(files));
+  return `offline cache: ${String(LAZY.length)} lazy entries, each matching a built file; control: a list without the first refused`;
 };

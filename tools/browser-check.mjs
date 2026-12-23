@@ -18,7 +18,13 @@ import { join } from 'node:path';
 
 import { expectedAnswer, questionOf } from './answer-oracle.mjs';
 import { failWith, OVERFLOW_PROBE, withBuiltSite } from './browser.mjs';
-import { FALLBACK_REQUEST } from './bundle.mjs';
+import {
+  askedAssets,
+  FALLBACK_REQUEST,
+  NETWORK_LAZINESS_CONTROLS,
+  networkLaziness,
+} from './bundle.mjs';
+import { requireFiring } from './control.mjs';
 import {
   CATALOG,
   cmapOf,
@@ -799,6 +805,7 @@ await withBuiltSite({ tool: 'browser', fail, nested: NESTED, refuse }, async (si
     });
     const builtUrl = site.url;
     await builtPage.addInitScript(BOOT_RECORDER);
+    const asked = askedAssets(builtPage);
     await builtPage.goto(builtUrl, { waitUntil: 'load', timeout: TIMEOUT });
     const builtDocuments = await readDocuments(builtPage, 'built');
     const bootEvents = await builtPage.evaluate('window.__bootEvents');
@@ -811,20 +818,22 @@ await withBuiltSite({ tool: 'browser', fail, nested: NESTED, refuse }, async (si
     if (!String(gradeBootPhases(dropped)).includes('start → fetch → verify → ready')) {
       fail('control did not fire: a boot recording without its load phase graded clean');
     }
-    if (log.some((entry) => /semantic-graph-.+\.json$/u.test(entry.path))) {
-      fail('built: semantic graph data loaded before activation');
-    }
-    if (log.some((entry) => /cytoscape(?:-fcose|\.esm)-.+\.js$/u.test(entry.path))) {
-      fail('built: graph renderer loaded before activation');
-    }
+    // The network loads on demand: nothing of it before Explore, then its component and both assets, its
+    // layout engine for a trace alone, none of them in the precache (`.agent/contracts/g6.md` A1, A6).
+    const boot = [...asked];
     await builtPage.locator('[data-action="explore-graph"]').click();
-    await builtPage.waitForSelector('.graph-shell .counts', { timeout: TIMEOUT });
-    if (!log.some((entry) => /semantic-graph-.+\.json$/u.test(entry.path))) {
-      fail('built: graph activation requested no semantic graph data');
-    }
-    if (!log.some((entry) => /cytoscape(?:-fcose|\.esm)-.+\.js$/u.test(entry.path))) {
-      fail('built: graph activation requested no visual renderer');
-    }
+    await builtPage.waitForSelector('[data-network][data-view="pain"]', { timeout: TIMEOUT });
+    await builtPage.waitForSelector('[data-network-notice]', {
+      state: 'detached',
+      timeout: TIMEOUT,
+    });
+    const seen = { before: boot, after: asked, trace: false };
+    const eager = networkLaziness(join(ROOT, 'dist'), seen);
+    if (eager.length > 0) fail(`built: ${eager.join('; ')}`);
+    for (const { mutation, expect, plant } of NETWORK_LAZINESS_CONTROLS)
+      requireFiring('browser-check', { mutation, expect }, () =>
+        networkLaziness(join(ROOT, 'dist'), plant(seen)),
+      );
     const viewer = await pageViewerLeg(browser, builtUrl, log);
     const corpus = await corpusLeg(browser, builtUrl, log);
 
@@ -982,7 +991,7 @@ await withBuiltSite({ tool: 'browser', fail, nested: NESTED, refuse }, async (si
 
     console.log(
       `browser-check: ok — dev ${dev.url} and built ${builtUrl} both report ${String(documents)} ` +
-        `documents; the built boot announced ${BOOT_PHASES} once each; graph and evidence ` +
+        `documents; the built boot announced ${BOOT_PHASES} once each; the network and the evidence ` +
         `stay lazy; PDF.js stayed unrequested until a page opened, then drew ${viewer.document}'s ` +
         `page ${viewer.page} with ${String(viewer.marks)} marked runs holding its passage; ` +
         `the corpus browser fetched its list only when opened, listed ${String(corpus.listed)} ` +
@@ -998,7 +1007,8 @@ await withBuiltSite({ tool: 'browser', fail, nested: NESTED, refuse }, async (si
         `${String(parity)} catalog code points identically to their originals; a second visit ` +
         `booted ${String(offline.documents)} documents with ${String(offline.refused)} requests ` +
         `severed, and a renamed PVM left no stale copy cached once ${CACHE_PREFIX}${offline.version} ` +
-        `activated; controls: a boot recording without its load phase refused, a page viewer ` +
+        `activated; controls: a boot recording without its load phase refused, a network asked for at boot, half ` +
+        `loaded or precached refused, a page viewer ` +
         `with no marked text refused, a corpus passage the evidence does not hold refused, a build ` +
         `without its Japanese woff2 refused, a cut without AUTOFIT rasterized differently, the ` +
         `same rename under the old sw.js kept the stale PVM, a build with no sw.js did not boot ` +
