@@ -326,6 +326,8 @@ export const restyle = (
     },
     kinds(on) {
       style.kinds(on);
+      // A subject's block follows the kinds (g5 R4), drawn by the product under this form's lines.
+      adapter.kinds(on as Parameters<NetworkCanvas['kinds']>[0]);
       if (plant === 'kind-refit' && view) adapter.show(view);
       redraw();
     },
