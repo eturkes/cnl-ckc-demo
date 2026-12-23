@@ -26,7 +26,11 @@ export async function withPage(
   body: BrowserCase,
   error: (message: string) => void,
 ): Promise<void> {
-  const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: CANVAS.dpr });
+  const page = await browser.newPage({
+    viewport: VIEW,
+    deviceScaleFactor: CANVAS.dpr,
+    reducedMotion: 'reduce',
+  });
   page.on('pageerror', (e) => error(e.message));
   try {
     // ToString keeps the init script independent of transformed module imports.
@@ -573,4 +577,62 @@ export async function campaign(browser: Browser, url: string, check: Recorder): 
       );
     });
   }
+
+  await run('L18 styles', async (p) => {
+    await call(p, 'fixture', 'styles', 'auto', '');
+    const still = await call(p, 'styled');
+    check('L18 styles', still.length === 0, find(still));
+    await call(p, 'held', true);
+    const lit = ['dotted', 'fan-solid', 'dashed'];
+    const set = await call(p, 'style', 'highlight', lit);
+    const bright = await call(p, 'styled', lit);
+    check('L18 highlight', set === '' && bright.length === 0, find([set, ...bright]));
+    const refusal = await call(p, 'style', 'highlight', ['fan-dotted', 'no-such-line']);
+    await call(p, 'tick');
+    const kept = await call(p, 'styled', lit);
+    check(
+      'L18 highlight-refused',
+      refusal.includes('no-such-line') && kept.length === 0,
+      find([refusal, ...kept]),
+    );
+    const lost = await call(p, 'lose');
+    await call(p, 'tick');
+    const fallback = await call(p, 'reasons');
+    const restored = await call(p, 'recovery');
+    await call(p, 'tick');
+    const back = await call(p, 'styled', lit);
+    check(
+      'L18 highlight-restored',
+      lost && restored && fallback.route === '2d' && back.length === 0,
+      find([JSON.stringify({ lost, restored, fallback: fallback.route }), ...back]),
+    );
+    const cleared = await call(p, 'style', 'highlight', null);
+    const off = await call(p, 'held', false);
+    check(
+      'L18 highlight-cleared',
+      cleared === '' && off === 0,
+      cleared + ' ' + String(off) + ' bytes differ from the frame never lit',
+    );
+  });
+  await run('L18 kinds', async (p) => {
+    await call(p, 'fixture', 'kinds', 'auto', '');
+    const all = await call(p, 'styled');
+    check('L18 kinds-all', all.length === 0, find(all));
+    const lit = await call(p, 'style', 'highlight', ['dotted', 'fan-dashed']);
+    const on = await call(p, 'style', 'kinds', ['recommendation', 'supporting']);
+    const some = await call(p, 'styled', ['dotted'], ['dotted', 'fan-solid', 'fan-dotted']);
+    check('L18 kinds', lit === '' && on === '' && some.length === 0, find([lit, on, ...some]));
+    const refusal = await call(p, 'style', 'kinds', ['supporting', 'no-such-kind']);
+    const restored = await call(p, 'style', 'kinds', [
+      'recommendation',
+      'implementation',
+      'supporting',
+    ]);
+    const again = await call(p, 'styled', ['dotted', 'fan-dashed']);
+    check(
+      'L18 kinds-restored',
+      refusal.includes('no-such-kind') && restored === '' && again.length === 0,
+      find([refusal, restored, ...again]),
+    );
+  });
 }

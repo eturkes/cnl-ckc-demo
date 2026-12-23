@@ -51,6 +51,8 @@ import {
   strikeFault,
 } from '../tools/layout-probe/styles.ts';
 import { dashInk, ringDisk } from '../tools/layout-probe/pieces.ts';
+import { canCullAll } from '../tools/layout-probe/path.ts';
+import { normalizePath } from '../tools/layout-probe/shape.ts';
 import type { Call, State } from '../tools/layout-probe/observe.ts';
 import { grade, type Line } from '../tools/layout-probe/oracle.ts';
 import { goldOf, gradePixels } from '../tools/layout-probe/pixels.ts';
@@ -1009,6 +1011,114 @@ describe('k3st layout:check R3 + R6 without a style state (the geometry leg): on
       at.delete('z');
       index.delete('z');
     }
+  });
+});
+
+describe('g4d part 2: the pieces of a retraced path (bundles.ts, shape.ts)', () => {
+  // P runs out from (0, 0) to its turnaround at (0, 25) and back: s ≤ 25 lies at y = s, s > 25 at y = 50 − s.
+  const cand = () => {
+    const c = candidateOf('s', 't', { x: 0, y: 0 }, { x: 6, y: 0 }, 6, 25, {
+      run: true,
+      disk: true,
+      bar: false,
+    });
+    if (!c) throw new Error('no path');
+    return c;
+  };
+  const y = (s: number) => (s <= 25 ? s : 50 - s);
+  const t = (s: number) => {
+    const out = (1 - Math.sqrt(1 - y(s) / 25)) / 2;
+    return s <= 25 ? out : 1 - out;
+  };
+  const state: State = { ...base, transform: [1, 0, 0, 1, 0, 0], stroke: EDGE };
+  const run = (s0: number, s1: number): Sub => ({
+    // Past the turnaround a run is a quadratic reaching beyond its own ends: P's blossom there.
+    p: {
+      a: { x: 0, y: y(s0) },
+      c: s0 < 25 && s1 > 25 ? { x: 0, y: (t(s0) + t(s1) - 2 * t(s0) * t(s1)) * 50 } : null,
+      b: { x: 0, y: y(s1) },
+    },
+    ...{ length: NaN, state, width: 1.5, order: 1 },
+  });
+  const disk = (s: number): Disk => ({ c: { x: 0, y: y(s) }, r: 0.75, colour: EDGE, order: 1 });
+  it('B20 a run out, back or round the turnaround and a disk on the way back each read at their own place on the pattern', () => {
+    const runs = [0, 10, 20, 30, 40].map((s) => run(s, s + 6));
+    const disks = Array.from({ length: 13 }, (_, k) => disk(4 * k));
+    const { bundles, stray, pool } = classify({ subs: runs, polys: [], disks }, [cand()], false);
+    expect([stray, pool]).toEqual([[], []]);
+    const ink = [...bundles.values()].flatMap((b) => b.ink);
+    const rounded = (v: number) => Math.round(v * 1e3) / 1e3;
+    expect(
+      ink.filter((i) => i.cap === 'butt').map(({ s0, s1 }) => [rounded(s0), rounded(s1)]),
+    ).toEqual([0, 10, 20, 30, 40].map((s) => [s, s + 6]));
+    expect(ink.filter((i) => i.cap === 'disk').map(({ s0 }) => rounded(s0))).toEqual(
+      disks.map((_, k) => 4 * k),
+    );
+  });
+  it('B21 a run that turns short of the turnaround, one off the pattern both ways and a disk off it both ways are strays', () => {
+    const short = run(20, 26);
+    const bent = { ...short, p: { ...short.p, c: { x: 0, y: 26 } } };
+    const { bundles, stray } = classify(
+      { subs: [bent, run(3, 9), run(41, 47)], polys: [], disks: [disk(5), disk(43)] },
+      [cand()],
+      false,
+    );
+    expect(bundles.size).toBe(0);
+    expect(stray.map(({ what }) => what)).toEqual([
+      'stroked subpath',
+      'stroked subpath',
+      'stroked subpath',
+      'line disk',
+      'line disk',
+    ]);
+  });
+  it('B22 one quadratic reaching past its own ends along their line is itself, its control kept; two of them are no path', () => {
+    const [a, b] = [
+      { x: 0, y: 20 },
+      { x: 0, y: 24 },
+    ];
+    const control = { x: 0, y: 27.2 };
+    expect(normalizePath(a, [{ control, end: b }])).toEqual({ end: b, control, valid: true });
+    expect(normalizePath(a, [{ control: { x: 0, y: 22 }, end: b }])).toEqual({
+      ...{ end: b, control: null, valid: true },
+    });
+    expect(
+      normalizePath(a, [
+        { control: { x: 0, y: 15 }, end: { x: 0, y: 18 } },
+        { control: null, end: b },
+      ]).valid,
+    ).toBe(false);
+  });
+});
+
+describe('g4d part 2: a missing path of a patterned line (path.ts)', () => {
+  const across = (left: number, right: number): Rect => ({ left, right, top: -20, bottom: 20 });
+  const missing = (kind: string, screen: Rect, offset = 0, superseded = false) =>
+    canCullAll(
+      [offset],
+      [{ source: { x: 0, y: 0 }, target: { x: 100, y: 0 }, radius: 5, kind, superseded }],
+      screen,
+    );
+  it('C1 a canvas that shows a stretch between two of its pieces alone excuses it, one that holds a piece or part of one does not', () => {
+    // Dots at 40 and 44, 0.75 px round each; runs [40, 46] and [50, 56].
+    expect(missing('supporting', across(41, 43))).toBe(true);
+    expect(missing('supporting', across(41, 43.3))).toBe(false);
+    expect(missing('supporting', across(40.7, 43))).toBe(false);
+    expect(missing('implementation', across(47, 49))).toBe(true);
+    expect(missing('implementation', across(46.7, 49))).toBe(false);
+    expect(missing('implementation', across(42, 44))).toBe(false);
+    expect(missing('recommendation', across(47, 49))).toBe(false);
+    expect(missing('recommendation', across(41, 43))).toBe(false);
+  });
+  it('C2 a strike bar or the head on the canvas shows the path, and a bent path reads both its sides', () => {
+    // P runs to its tip at 94: its middle at 47, its bars 4 px either way at ±60°, its head from 87.
+    expect(missing('implementation', across(47, 49), 0, true)).toBe(false);
+    expect(missing('supporting', across(89, 91))).toBe(false);
+    const above: Rect = { left: 47, right: 48.4, top: 9, bottom: 11 };
+    // Bent 10 px to either side, one side of the canvas empty: the empty side excuses it.
+    expect(missing('recommendation', above, 10)).toBe(true);
+    const both: Rect = { left: 46.2, right: 47.8, top: -30, bottom: 30 };
+    expect(missing('recommendation', both, 10)).toBe(false);
   });
 });
 
@@ -2274,6 +2384,52 @@ describe('k3st part (6) the style faults (styles.ts)', () => {
         "ink on several collinear lines' common stretch belongs to no line's pattern (s t 0 | s w 0)",
       ],
     ]);
+  });
+});
+
+describe('g4d part 2: a path the pool alone draws (styles.ts over bundles.ts)', () => {
+  it('Z15 two collinear lines from one source, both heads off the canvas: each needs its own disk at every step it shares, and no other', () => {
+    const from = { x: 0, y: 0 };
+    const cands = [
+      candidateOf('s', 't', from, { x: 100, y: 0 }, 5, 0),
+      candidateOf('s', 'w', from, { x: 200, y: 0 }, 5, 0),
+    ].flatMap((c) => (c ? [c] : []));
+    const errsOf = (disks: Disk[]) => {
+      const errs: string[] = [];
+      gradeStyles({
+        classified: classify({ subs: [], polys: [], disks }, cands),
+        lines: [
+          { id: 'a', source: 's', target: 't', kind: 'supporting' },
+          { id: 'b', source: 's', target: 'w', kind: 'supporting' },
+        ],
+        hidden: [],
+        lit: new Set(),
+        points: new Map([
+          ['s', from],
+          ['t', { x: 100, y: 0 }],
+          ['w', { x: 200, y: 0 }],
+        ]),
+        rimOf: () => 5,
+        screen: { left: -20, right: 50, top: -10, bottom: 10 },
+        colours: { '--graph-edge': EDGE, '--graph-highlight': HL },
+        texts: [],
+        firstDot: 1e9,
+        req: (ok, rule, detail) => {
+          if (!ok) errs.push(`${rule}: ${detail}`);
+        },
+      });
+      return errs;
+    };
+    const row = Array.from({ length: 14 }, (_, k) => ({
+      ...{ c: { x: 4 * k, y: 0 }, r: 0.75, colour: EDGE, order: 1 },
+    }));
+    expect(errsOf([...row, ...row])).toEqual([]);
+    expect(errsOf([...row, ...row, ...row.slice(5, 6)])).toEqual([
+      "Y1: ink on several collinear lines' common stretch belongs to no line's pattern (s t 0 | s w 0)",
+    ]);
+    // One line drawn, the other not: the lines' common ink serves one of them.
+    expect(errsOf(row).every((e) => e.startsWith('Y1: '))).toBe(true);
+    expect(errsOf(row).length).toBeGreaterThan(0);
   });
 });
 

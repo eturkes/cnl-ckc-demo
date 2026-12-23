@@ -4,8 +4,14 @@ import type {
   NetworkLine,
   NetworkScene,
 } from '../../src/network/asset.ts';
-import { frameFocus, METRICS, type Frame, type Size } from '../../src/network/geometry.ts';
-import { BG, EDGE, TEXT, type Colour, type Palette, type Point } from './oracle.ts';
+import {
+  frameFocus,
+  frameFull,
+  METRICS,
+  type Frame,
+  type Size,
+} from '../../src/network/geometry.ts';
+import { BG, EDGE, HIGHLIGHT, TEXT, type Colour, type Palette, type Point } from './oracle.ts';
 
 export const CANVAS = { width: 282, height: 216, dpr: 3 };
 export const PAGE_CANVAS = { width: 343, height: 440, dpr: 3 };
@@ -14,6 +20,7 @@ export const FONTSPEC = "600 13px 'Atkinson Hyperlegible Next'";
 export const TOKENS = [
   BG,
   EDGE,
+  HIGHLIGHT,
   TEXT,
   '--concept-other',
   '--concept-condition',
@@ -26,32 +33,56 @@ export const TOKENS = [
 ];
 export type Nodes = readonly (readonly [id: string, x: number, y: number])[];
 export type View = {
-  kind: 'focus';
+  kind: 'focus' | 'full';
   scene: NetworkScene;
   nodes: Nodes;
   lines: readonly string[];
   subject: string | null;
 };
-export type Fixture = 'straight' | 'fan';
+export type Fixture = 'straight' | 'fan' | 'styles' | 'kinds';
 
-const lineOf = (id: string, source: string, target: string): NetworkLine => ({
+/** A solid line unless told: the geometry rows read shafts that Y1 leaves whole. */
+const lineOf = (
+  id: string,
+  source: string,
+  target: string,
+  kind: NetworkLine['kind'] = 'recommendation',
+  superseded = false,
+): NetworkLine => ({
   id,
   source,
   target,
   reading: 'fixture',
-  kind: 'supporting',
-  superseded: false,
+  kind,
+  superseded,
   guarded: false,
   occurrences: [],
 });
 
+/** Every kind straight and curved, a dashed line and a solid one struck, each over its own ground. */
+const styledLines = (): NetworkLine[] => [
+  lineOf('dashed', 'a', 'b', 'implementation', true),
+  lineOf('dotted', 'c', 'd', 'supporting'),
+  lineOf('fan-solid', 'e', 'f', 'recommendation', true),
+  lineOf('fan-dashed', 'f', 'e', 'implementation'),
+  lineOf('fan-dotted', 'e', 'f', 'supporting'),
+];
+
 export function fixture(kind: Fixture, shift = 0): View {
+  const styled = kind === 'styles' || kind === 'kinds';
   const ab: Nodes = [
     ['a', 0, 0],
     ['b', 150, 0],
   ];
-  const nodes: Nodes =
-    kind === 'fan'
+  const rows: Nodes = [
+    ['c', 0, 40],
+    ['d', 153, 40],
+    ['e', 0, 90],
+    ['f', 150, 97],
+  ];
+  const nodes: Nodes = styled
+    ? [...ab, ...rows]
+    : kind === 'fan'
       ? ab
       : [...ab, ['acute-pain', 64 + shift, 76], ['chronic-pain', 78 + shift, 76], ['solo', 30, 76]];
   const classes = ['condition', 'opioid', 'care'].map((id) => ({ id, filled: true }));
@@ -60,8 +91,9 @@ export function fixture(kind: Fixture, shift = 0): View {
     label: ['Alpha', 'Beta', 'I', 'I', 'I'][index] ?? id,
     class: [null, 'condition', 'opioid', 'care'][index] ?? null,
   }));
-  const lines =
-    kind === 'fan'
+  const lines = styled
+    ? styledLines()
+    : kind === 'fan'
       ? [
           lineOf('fan-a', 'a', 'b'),
           lineOf('fan-b', 'b', 'a'),
@@ -89,7 +121,7 @@ export function fixture(kind: Fixture, shift = 0): View {
     focus: {},
   };
   return {
-    kind: 'focus',
+    kind: kind === 'kinds' ? 'full' : 'focus',
     scene: { network, layout },
     nodes,
     subject: null,
@@ -98,6 +130,7 @@ export function fixture(kind: Fixture, shift = 0): View {
 }
 
 export function expectedFrame(view: View, size: { width: number; height: number }): Frame {
+  if (view.kind === 'full') return frameFull(view.scene.layout, size);
   const sizes = new Map<string, Size>(
     view.scene.layout.nodes.map((n) => [n.id, { W: n.W, H: n.H }]),
   );
