@@ -21,6 +21,7 @@ import {
   R6,
   bandCheck,
   bandFaults,
+  beyondMoved,
   bounds,
   curveSlabs,
   expectLine,
@@ -1335,6 +1336,20 @@ export const sheetOf = async (h, scene, view) => {
 };
 
 /**
+ * One view's settled capture alone, ungraded: the Canvas 2D reference's bytes a candidate's are measured against, whose
+ * own reading is that arm's run.
+ *
+ * @param {SceneHarness} h @param {NetworkScene} scene @param {View} view
+ */
+export const captureOf = async (h, scene, view) => {
+  const { box, release } = await command(h, scene, view);
+  const clip = { x: box.x, y: box.y, width: box.width, height: box.height };
+  const image = decodePng(await h.page.screenshot({ type: 'png', scale: 'device', clip }));
+  await release();
+  return image;
+};
+
+/**
  * One whole-scene view through the arm: command it, predict its camera, capture the composite twice
  * (A/A), and grade the geometry against R6's expectation. A mixed-direction pair's slots are R6's to
  * leave open: `pinned` holds the fans the capture's solids have refuted at no camera of the cell so far
@@ -1811,6 +1826,25 @@ export const sceneCase = async (
     ...(styled ? [h.gold('--graph-highlight')] : []),
     ...dotGroups.map((g) => g.colour),
   ];
+  /** The whole image's expectation under the fans chosen so far: a pair's options part from it near its own lines alone. */
+  const wholeSolids = () =>
+    solidsOf(image.width, image.height, { x: 0, y: 0 }, [
+      ...lineLayers(geometry().placedAll),
+      ...dotGroups,
+    ]);
+  /** @type {Int16Array | null} */
+  let whole = null;
+  /** @type {WeakMap<Primitive, ReturnType<typeof bounds>>} */
+  const boxes = new WeakMap();
+  /** @param {Primitive} prim */
+  const boxOf = (prim) => {
+    let box = boxes.get(prim);
+    if (box === undefined) {
+      box = bounds(prim);
+      boxes.set(prim, box);
+    }
+    return box;
+  };
   for (const [key, p] of pairs) {
     if (!searched(p)) continue;
     const options = optionsOf(p);
@@ -1833,7 +1867,7 @@ export const sceneCase = async (
     if (right <= left || bottom <= top) continue;
     /** @param {Primitive} prim */
     const hits = (prim) => {
-      const b = bounds(prim);
+      const b = boxOf(prim);
       return (
         b.right >= left - 2 && b.left <= right + 2 && b.bottom >= top - 2 && b.top <= bottom + 2
       );
@@ -1860,8 +1894,21 @@ export const sceneCase = async (
       ...lineLayers([...rest, ...placed(p, fan)]),
       ...localDots,
     ]);
-    const solids = optionGroups.map((groups) =>
-      solidsOf(local.width, local.height, { x: left, y: top }, groups),
+    whole ??= wholeSolids();
+    const map = new Int16Array(local.width * local.height);
+    for (let y = top; y < bottom; y++)
+      map.set(
+        whole.subarray(y * image.width + left, y * image.width + right),
+        (y - top) * local.width,
+      );
+    const at = { x: left, y: top };
+    const standingNow = (drawnPairs.get(key) ?? []).flatMap((x) => x.prims);
+    const drawnBy = options.map((fan) => placed(p, fan).flatMap((x) => x.prims));
+    const solids = optionGroups.map((groups, k) =>
+      solidsOf(local.width, local.height, at, groups, {
+        map,
+        moved: [...standingNow, ...(drawnBy[k] ?? [])],
+      }),
     );
     // A styled fan is U3 or its mirror whatever the view's membership, so the pin names which.
     const texts = options.map((o) =>
@@ -1882,7 +1929,19 @@ export const sceneCase = async (
     // fewest unresolved.
     const own =
       subjectIds !== null && [...p.forward, ...p.reverse].some((id) => subjectIds.has(id));
-    const ranked = (kept.length > 0 ? kept : stood)
+    const candidates = kept.length > 0 ? kept : stood;
+    // The split ranks alone, so it reads no pixel the candidates share, and none at all for a lone one.
+    const unranked =
+      candidates.length > 1
+        ? beyondMoved(
+            local.width,
+            local.height,
+            at,
+            [...standingNow, ...drawnBy.flat()],
+            localExempt,
+          )
+        : new Uint8Array(localExempt.length).fill(1);
+    const ranked = candidates
       .map((text) => {
         const k = texts.indexOf(text);
         const fan = options[k] ?? NONE;
@@ -1891,14 +1950,22 @@ export const sceneCase = async (
           text,
           fan,
           metric: own ? subjectRead().faults.length : 0,
-          ...missSplit(local, solidColours, /** @type {Int16Array} */ (solids[k]), localExempt, {
-            offset: { x: left, y: top },
+          ...missSplit(local, solidColours, /** @type {Int16Array} */ (solids[k]), unranked, {
+            offset: at,
             groups: optionGroups[k] ?? [],
           }),
         };
       })
       .sort(fanRank);
     choose(key, p, ranked[0]?.fan ?? NONE);
+    const chosen = solids[texts.indexOf(ranked[0]?.text ?? '')];
+    if (chosen === undefined) whole = null;
+    else
+      for (let y = top; y < bottom; y++)
+        whole.set(
+          chosen.subarray((y - top) * local.width, (y - top + 1) * local.width),
+          y * image.width + left,
+        );
     fans.set(key.replace('\u0000', '|'), ranked[0]?.text ?? '');
     if (own) subjectFan = ranked[0]?.text ?? null;
   }

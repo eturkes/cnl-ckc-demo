@@ -342,6 +342,23 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     (30 on 288 × 320 @ 2, 3 on each other canvas) each as due, the product Y1–Y4 red on every canvas. Before the fixes above the first run read two of them
     false: a dash of `line:793` filed on `line:705` (the column) and four retraces at `contact/line:7` read as two.
 
+- **Part 7 = the reference painter's kinds + the grader's cost** (`k3p`, before the qualification of record; the panel's dress
+  rehearsal found both).
+  - glref and glsheet handed `kinds` to their lines alone. The shipped painter reads a focus view's subject block by the kinds on
+    at its `show` (g5 R4), so `seq-focus`, shown with a kind off, painted 8 text calls against the reference sheet's 6 and its clean
+    twin refused itself: `labels sheet: 5493 px`, `labels calls: 8 text calls for the reference's 6`, `labels composite: 1798 px`
+    (panel, 320 light, `2d73aa4`'s arm) — every glref and glsheet cell of a qualification would have. They now pass `kinds` on;
+    `clean seq-focus: pass`.
+  - The fan search graded every option of a pair over the pair's whole box, neighbours included: 1.58 M rim reads for three
+    views at 320. The gold's values stay, reached by less work: `gridOf` `covers` (a covered point read off one primitive, the
+    last one first), `solidsOf` `known` (a map patched within `STILL` = 2 px of what an option moves, over the view's one whole
+    map), `beyondMoved` (a ranking that skips the pixels its candidates share, past `SETTLED` = 8 px; none read for a lone
+    candidate), `captureOf` (the Canvas 2D reference bytes, whose grade nobody read). Differential on the panel: 3,339,810 rim
+    reads and 1,866 patched maps against the old reads, 0 apart; every scene and control line of a three-view canvas cell
+    byte-identical. `tests/layout-budget-solids.test.ts` K7.1–K7.6.
+  - A full glref cell still outlasts the untimed guard on the panel (its GPU draws the 7× sample mask in ~15 s a frame), so a
+    panel rehearsal raises `UNTIMED_TIMEOUT` in its own worktree; the Mac's unstyled cell took 450 s whole.
+
 ## Appraisal rulings
 
 Every row's remedy is adopted; each lands where the right column says. Re-review round (r2, `.scratch/agents/consultant-32-r2.md`): C1 C2 C4 C9 C10 resolved; C3 C5 C6 C7's residuals adopted in
@@ -678,3 +695,5 @@ the lane's rows red on the unstyled product by name, its 28 plants and two clean
 `glref`, `glsheet`, `styles2d`, `glmsaa`).
 Part 6 = the mutation credit of every case above that was green at its base: counts and runs → `mnt5-stryker.md` `## k3st`, the
 non-author rulings on what stays alive → `k3st-mutants.md`. Its cases carry `(6…)`, a row id or `consultant-37` in their names.
+Part 7's shortcuts (`tests/layout-budget-solids.test.ts` K7.1–K7.6) at `bcd466f` (6 of 6 red: a last atom trusted unasked, patches stopping
+0.5 px off, a ranking cut at the moved ink); its `captureOf` case holds the bytes to `sceneCase`'s own capture.

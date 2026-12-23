@@ -20,6 +20,7 @@
 // ONE_MINUS_SRC_ALPHA, alpha kept 1) — one visible canvas. The painter's canvas sits in the host at opacity 0
 // (gestures and pointer log real), or with `?sheet=detached` in a container of the host's size off the host
 // (still views alone). `?fault=` plants one of `SHEET_FAULTS`.
+import type { DocumentKind } from '../../src/network/asset.ts';
 import type { NetworkCanvasView } from '../../src/network/canvas.ts';
 import { mountFault } from './arm-faults.ts';
 import {
@@ -1172,6 +1173,10 @@ const mountWith =
       /** Y4: the kinds the full view draws; a focus view draws every line it names. */
       kinds: (on: unknown) => {
         lineStyle.kinds(on);
+        // The labels' own part of Y4: a focus view's loop block reads by the kinds on at its `show`.
+        routed(() => {
+          painter.kinds(on as readonly DocumentKind[]);
+        });
         // kind-refit: `kinds` refits the painter's camera, the one both layers draw at.
         if (statePlant === 'kind-refit' && view !== null) {
           const shown = view;

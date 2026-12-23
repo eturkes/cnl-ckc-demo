@@ -49,6 +49,7 @@ import {
   fanRank,
   loadAssets,
   sceneCase,
+  captureOf,
   sheetOf,
   subjects,
   viewModel,
@@ -3702,6 +3703,11 @@ describe('g4d K3d gestures', () => {
       expect(sheet.camera.pan.x).toBeCloseTo(dragged.pan.x, 9);
       expect([sheet.width, sheet.height]).toEqual([canvas.width * dpr, canvas.height * dpr]);
       expect(reference.state.order.at(-1)).toBe('touchEnd');
+      // k3p: the Canvas 2D bytes a candidate's are measured against = the same view's settled capture, taken once.
+      const bare = arm({ paint: () => dragged });
+      const bytes = await captureOf(bare.h, scene, held);
+      expect(bytes).toEqual((await graded(arm({ paint: () => dragged }), held, dragged)).image);
+      expect(bare.state.order.slice(-2)).toEqual(['shot', 'touchEnd']);
       await expect(
         sheetOf(arm({ paint: () => dragged, report: () => fit }).h, scene, held),
       ).rejects.toThrow('input: the reference renderer sits off the predicted camera');

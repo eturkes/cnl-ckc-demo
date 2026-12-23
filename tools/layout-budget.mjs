@@ -143,6 +143,7 @@ import {
   matchedViews,
   sceneCase,
   sceneGold,
+  captureOf,
   sheetOf,
   stateManifest,
   subjects,
@@ -3877,7 +3878,11 @@ const coreCell = async (vp, theme) => {
       const legacy =
         campaignArm === 'canvas' || rosterOnly
           ? []
-          : (await cases('canvas', undefined, (h) => scenes(h, everyView))).map((c) => c.image);
+          : await cases('canvas', undefined, async (h) => {
+              const out = [];
+              for (const v of sceneViews) out.push(await captureOf(h, assets, v));
+              return out;
+            });
       const scenePositives = rosterOnly
         ? []
         : await cases(campaignArm, undefined, (h) => scenes(h, everyView, legacy, labelled));
