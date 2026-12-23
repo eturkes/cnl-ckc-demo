@@ -16,7 +16,7 @@ import { centreFault, commonX, ease, opaque, phase, placesFault, strand } from '
 type Route = 'gl' | '2d';
 type Geometry = 'auto' | '2d';
 type Motion = { generation: number; serial: number; p: number; finished: boolean; route: Route };
-// The red tree lacks these methods; the lane must still load there and grade each row.
+// Y3/Y4 require runtime refusals even for strings outside the static kind set.
 type Features = {
   motion(): Motion | null;
   kinds(values: readonly string[]): void;
@@ -117,7 +117,7 @@ export async function moveCase(id: string, geometry: Geometry, restart = false) 
     adapter = mountNetworkCanvas(host, (id) => picks.push(id), {
       ...(geometry === 'auto' ? {} : { geometry }),
       onFailure: (e) => failures.push(e.message),
-    }) as typeof adapter & Features;
+    });
   }
   function surface() {
     const l = host.querySelector('canvas:last-of-type');
