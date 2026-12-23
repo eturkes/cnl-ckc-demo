@@ -19,6 +19,16 @@ import {
   type Point,
 } from '../tools/webgl-probe/oracle.ts';
 import { CANVAS, expectedFrame, fixture } from '../tools/webgl-probe/fixtures.ts';
+import {
+  centreFault,
+  commonX,
+  ease,
+  opaque,
+  phase,
+  placesFault,
+  strand,
+} from '../tools/webgl-probe/move-gold.ts';
+import { BOX, crossings, trip } from '../tools/webgl-probe/move-fixtures.ts';
 import { holds } from './support/property.ts';
 
 const BLACK: Colour = [0, 0, 0, 255];
@@ -33,6 +43,82 @@ function bitmap(width: number, height: number, at: (x: number, y: number) => Col
     for (let x = 0; x < width; x++) data.set(at(x, y), (y * width + x) * 4);
   return { width, height, data };
 }
+
+describe('webgl:check Y5 oracle', () => {
+  it('O10 clamps the RAF clock and reaches the pinned interior places', () => {
+    expect([-50, 0, 75, 150, 299, 300, 400].map(phase)).toEqual([
+      0,
+      0,
+      1 / 4,
+      1 / 2,
+      299 / 300,
+      1,
+      1,
+    ]);
+    expect([-50, 0, 75, 150, 300, 400].map((t) => commonX(ease(t)))).toEqual([
+      64, 64, 175, 232, 256, 256,
+    ]);
+    for (const { first, next } of [trip(), crossings()]) {
+      expect(expectedFrame(first, BOX)).toEqual({ zoom: 1, pan: { x: 0, y: 0 } });
+      expect(expectedFrame(next, BOX)).toEqual({ zoom: 1, pan: { x: 17, y: 11 } });
+    }
+    holds(
+      fc.property(fc.integer({ min: 0, max: 300 }), (dt) => {
+        const e = ease(dt);
+        expect(1 - e).toBeCloseTo((300 - dt) ** 3 / 300 ** 3, 12);
+        expect(strand(e, true).mid).toEqual([161, 173]);
+        expect(strand(e).mid[0]).toBeCloseTo(161 + 10 * e);
+        expect(strand(e).mid[1]).toBeCloseTo(163 + 48 * e);
+      }),
+    );
+  });
+  it('O11 rounds each mixed channel, never alpha-blends', () => {
+    expect(opaque(RED, BLUE, 0.5)).toEqual([128, 0, 128, 255]);
+    holds(
+      fc.property(
+        fc.integer({ min: 0, max: 255 }),
+        fc.integer({ min: 0, max: 255 }),
+        fc.integer({ min: 0, max: 64 }),
+        (a, b, t) => {
+          expect(opaque([a, b, 120, 255], [b, a, 120, 255], t / 64)).toEqual([
+            Math.floor((a * (64 - t) + b * t + 32) / 64),
+            Math.floor((b * (64 - t) + a * t + 32) / 64),
+            120,
+            255,
+          ]);
+        },
+      ),
+    );
+  });
+  it('O12 moving dot centroid rejects a missing or late disk; the places windows reject each wrong length', () => {
+    const d = 3,
+      e = 1;
+    const render = (dx = 0, r = 5, h = 0.75, length = 7) =>
+      bitmap(BOX.width * d, BOX.height * d, (x, y) => {
+        const u = (x + 0.5) / d,
+          v = (y + 0.5) / d;
+        if (Math.hypot(u - 256 - dx, v - 80) < r) return RED;
+        if (
+          u > 76 &&
+          u <= 266 &&
+          (Math.abs(v - 211) < h ||
+            (u >= 266 - length && Math.abs(v - 211) < (3 * (266 - u)) / length))
+        )
+          return BLACK;
+        return WHITE;
+      });
+    const centre = (im: Image) => centreFault(im, d, [256, 80], RED);
+    const places = (im: Image) => placesFault(im, d, e, WHITE, BLACK, RED);
+    const im = render();
+    expect(centre(im)).toBeNull();
+    expect(places(im)).toBeNull();
+    expect(centre(render(1))).toMatch(/centre/);
+    expect(centre(render(0, 0))).toMatch(/no interior/);
+    expect(places(render(0, 6))).toMatch(/dot/);
+    expect(places(render(0, 5, 1.5))).toMatch(/shaft/);
+    expect(places(render(0, 5, 0.75, 4))).toMatch(/head/);
+  });
+});
 
 describe('webgl:check blind oracle', () => {
   it('O1 grades circle interior/contour/exterior under every generated translation', () => {
