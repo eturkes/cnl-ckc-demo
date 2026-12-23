@@ -278,3 +278,8 @@ export const proofComparisons = (steps: readonly ProofStep[]): string[] => [
     flattenProof(steps).flatMap((step) => (step.kind === 'comparison' ? [step.goal] : [])),
   ),
 ];
+
+/** Stub: g6's red witness. */
+export const proofCites = (
+  _steps: readonly ProofStep[],
+): { document: string | undefined; lines: number[] } => ({ document: undefined, lines: [] });

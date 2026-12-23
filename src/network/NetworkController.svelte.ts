@@ -26,9 +26,11 @@ import {
   type ViewSpec,
 } from './model.ts';
 
-/** A settled answer's live proof, as the page hands it over (gi-interfaces.md). */
+/** One source of a settled answer with its live proof, as the page hands it over (gi-interfaces.md). */
 export interface NetworkTrace {
   readonly question: string;
+  /** The document the proof rests on: an answer can rest on several, each with its own proof. */
+  readonly source: string;
   /** The proof's clause lines. */
   readonly lines: readonly number[];
   readonly evaluationDate: string | null;
