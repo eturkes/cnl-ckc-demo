@@ -171,16 +171,11 @@ describe('pattern', () => {
       for (const kind of ['implementation', 'supporting', 'recommendation'] as const) {
         const all = pieces(shape, kind);
         const some = pieces(shape, kind, region);
-        const key = (v: unknown) =>
-          JSON.stringify(v, (_, x: unknown) => (typeof x === 'number' ? Math.round(x * 500) : x));
-        const whole = new Set([...all.runs, ...all.dots].map(key));
-        // The interpolation's knots move with the region, by far less than the rounding here except on its edge.
-        const strays = [...some.runs, ...some.dots].filter((v) => !whole.has(key(v)));
-        for (const stray of strays) {
-          const at = 'a' in stray ? stray.a : stray;
-          const twin = [...all.runs.map((r) => r.a), ...all.dots].some((q) => apart(q, at) < 5e-3);
-          expect(twin).toBe(true);
-        }
+        // To the last bit: a mesh cut for another region would move a pixel's sample by any less.
+        const whole = new Set([...all.runs, ...all.dots].map((v) => JSON.stringify(v)));
+        expect([...some.runs, ...some.dots].filter((v) => !whole.has(JSON.stringify(v)))).toEqual(
+          [],
+        );
         const starts = [...some.runs.map((r) => r.a), ...some.dots];
         for (const run of all.runs)
           if ([0, 0.25, 0.5, 0.75, 1].some((t) => holdsPoint(pointAt(run, t)))) {

@@ -9,7 +9,7 @@ import type { NetworkCamera, NetworkCanvasView } from '../../src/network/canvas.
 import type { FocusSet } from '../../src/network/focus.ts';
 import { type Arm, resolveArm } from './arms.mjs';
 import type { MoverPlant } from './arm-mover.ts';
-import type { PointerSample } from './k3-gesture.mjs';
+import { hovering, type PointerSample } from './k3-gesture.mjs';
 import { type TextCall, topologyOf } from './k3-labels.mjs';
 import type { Motion, MotionRecord, Show } from './move.mjs';
 
@@ -228,6 +228,7 @@ if (params.get('record') === 'labels') {
     host.addEventListener(
       name,
       (e) => {
+        if (hovering(e)) return;
         const r = host.getBoundingClientRect();
         pointerLog.push({ type, id: e.pointerId, x: e.clientX - r.left, y: e.clientY - r.top });
       },
