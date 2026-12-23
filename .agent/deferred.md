@@ -127,21 +127,11 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   a job lacking its conclusion re-reads the record (bounded) before grading, a case in
   `tests/ci-gate.test.ts` holding that a job conclusion arriving on the re-read grades green and one
   that never arrives still grades red, seen red on the current wrapper first. `pri` med.
-- **The graph-overhaul capture script reads a cold page as a failed state** —
-  `prototype/graph-overhaul/capture.mjs` retries one navigation when Vite's dependency optimizer
-  reloads the page during `goto`/ready, but a reload after ready lands in the overflow
-  `page.evaluate` (`Execution context was destroyed`, builder-34 + builder-35), and a variant's first
-  compile can exceed `goto`'s 30 s (j2: overview + trace 1280 light red, 10/10 on the immediate
-  rerun). Accept: a cold dev server with a never-loaded variant captures 10/10 on the first run, and
-  a page reloaded after ready is re-driven once rather than reported. `pri` low.
-- **The README predates the one-idea sentence register** — `CLAUDE.md` `Authoring` `Human-facing`
-  asks for short sentences, one idea each; `README.md` still packs several into one, e.g. its
-  second sentence names four things the demo does (`It runs SWI-Prolog in a web worker, combines
-  …, traces …, and exposes …`). The UI catalogs `src/i18n/en.ts` + `ja.ts` are unswept. Accept: a
-  consistency pass over `README.md` and both catalogs splits each multi-idea sentence,
-  `pnpm readme:check` and `pnpm copy:check` stay green, and a copy change that alters an accepted
-  surface's layout stops for the user's ruling (`.agent/spec.md` `Decisions`, accepted surfaces).
-  `pri` low.
+- **The UI catalogs predate the one-idea sentence register** — `CLAUDE.md` `Authoring`
+  `Human-facing` asks for short sentences, one idea each; `src/i18n/en.ts` + `ja.ts` are unswept
+  (the README is swept, d1). Accept: a consistency pass over both catalogs splits each multi-idea
+  sentence, `pnpm copy:check` stays green, and a copy change that alters an accepted surface's
+  layout stops for the user's ruling (`.agent/spec.md` `Decisions`, accepted surfaces). `pri` low.
 - **Eight evidence branches are cited nowhere** — the machine-move ruling kept every `wt/*`,
   `wip/*` and `worktree-agent-*` branch on `origin`, and a name-bounded search of `.agent/`,
   `docs/`, `.claude/` and every commit body finds no record using `wip/d15`, `wip/mnt2-probe-r2`,

@@ -275,6 +275,11 @@ read out of the vendored bag **at run time** through `verifyBag`.
   therapy`, then a rule from its list; a document kind off and on; the table; run "When should clinicians consider opioid
   therapy for pain?", open its explanation, select Find in graph, then source 2 with the trace open. Repeat in Japanese,
   in the dark theme and at phone width.
+- The answer's evaluation date, exclusion line and superseded group: leave **Evaluation date** empty, run "How should
+  clinicians treat opioid use disorder?" → three struck statements under "No longer applying: superseded statements", each with
+  its `Superseded` line; open the exclusion line under the answer; set the date to 2022-12-28 and run again → the same three,
+  unstruck, under "Statements derived for this evaluation date"; set 2022-12-29 → struck again. Repeat in Japanese, in the dark
+  theme and at phone width.
 - The ladder's checked-comparisons list has no catalog path: `pnpm dev` serves it on `/review.html`,
   the shipped ladder over a live proof that passes `guideline_satisfies/6` (n19, user ruling). The
   build leaves the page out.

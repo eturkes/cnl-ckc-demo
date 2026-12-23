@@ -20,7 +20,7 @@ A close adds the ones its records cite.
   (round-1 variants, removed from the tree), `wt/builder-11` + `wt/builder-11-r2` (integrated page),
   `wt/builder-12` + `wt/builder-12-r2` (combined graph).
 - Graph overhaul PROTOTYPE variant branches, each cited by the `proto(graph g1)` commit body:
-  `wt/builder-13`…`wt/builder-27`, one per variant in `prototype/graph-overhaul/variants/`.
+  `wt/builder-13`…`wt/builder-27`, one per variant in `prototype/graph-overhaul/variants/` (tag `prototype-graph-overhaul`).
 - Graph overhaul ITERATE round-1 layout branches, each cited by the `proto(graph r1)` commit body:
   `wt/builder-28` `0d7c7a3` (i2), `wt/builder-29` `de6052f` (i3).
 - Graph overhaul ITERATE round-2 content branches, each cited by the `proto(graph r2)` commit body:
