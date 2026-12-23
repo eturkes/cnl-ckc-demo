@@ -485,6 +485,12 @@ const atomSdf = (a, x, y) => (a.kind === 'piece' ? pieceSdf(a.s, x, y) : sdf(a, 
 export const gridOf = (prims, reach, region) => {
   /** @type {Map<number, ReturnType<typeof atomsOf>>} */
   const cells = new Map();
+  /** The atom that covered the last covered point, by its cell's list: the next point is mostly inside it too. */
+  /** @type {{ list: ReturnType<typeof atomsOf>, at: number } | null} */
+  let last = null;
+  /** @param {ReturnType<typeof atomsOf>[number]} atom @param {number} x @param {number} y */
+  const beyond = ({ box }, x, y) =>
+    x < box.left - reach || x > box.right + reach || y < box.top - reach || y > box.bottom + reach;
   for (const p of prims)
     for (const atom of atomsOf(p, reach, region)) {
       const x0 = Math.floor((atom.box.left - reach) / CELL);
@@ -507,32 +513,36 @@ export const gridOf = (prims, reach, region) => {
       let d = Infinity;
       /** One primitive's stretches sit together in a cell's list: its distance is read once. @type {unknown} */
       let read = null;
-      for (const { p, box } of list) {
-        if (
-          p === read ||
-          x < box.left - reach ||
-          x > box.right + reach ||
-          y < box.top - reach ||
-          y > box.bottom + reach
-        )
-          continue;
-        read = p;
-        d = Math.min(d, atomSdf(p, x, y));
+      for (const atom of list) {
+        if (atom.p === read || beyond(atom, x, y)) continue;
+        read = atom.p;
+        d = Math.min(d, atomSdf(atom.p, x, y));
       }
       return d;
+    },
+    /** `!(sdf(x, y) > 0)`: whether the union covers the point, read off one atom that does. @param {number} x @param {number} y */
+    covers: (x, y) => {
+      const list = cells.get(Math.floor(y / CELL) * 65536 + Math.floor(x / CELL));
+      if (list === undefined) return false;
+      const again = last?.list === list ? list[last.at] : undefined;
+      if (again !== undefined && !beyond(again, x, y)) return true;
+      /** @type {unknown} */
+      let read = null;
+      for (const [at, atom] of list.entries()) {
+        if (atom === again || atom.p === read || beyond(atom, x, y)) continue;
+        read = atom.p;
+        if (atomSdf(atom.p, x, y) > 0) continue;
+        last = { list, at };
+        return true;
+      }
+      return false;
     },
     /** The primitives filed within the grid's reach of (x, y) — a curve for its pieces. @param {number} x @param {number} y @returns {Primitive[]} */
     near: (x, y) => {
       /** @type {Set<Primitive>} */
       const out = new Set();
-      for (const { p, box } of cells.get(Math.floor(y / CELL) * 65536 + Math.floor(x / CELL)) ?? [])
-        if (
-          x >= box.left - reach &&
-          x <= box.right + reach &&
-          y >= box.top - reach &&
-          y <= box.bottom + reach
-        )
-          out.add(p.kind === 'piece' ? p.of : p);
+      for (const atom of cells.get(Math.floor(y / CELL) * 65536 + Math.floor(x / CELL)) ?? [])
+        if (!beyond(atom, x, y)) out.add(atom.p.kind === 'piece' ? atom.p.of : atom.p);
       return [...out];
     },
   };
@@ -575,6 +585,36 @@ export const gridCoverage = (grid, px, py) => {
  */
 export const BAND_REACH = BOUNDS.band + Math.SQRT2 / (2 * SAMPLES);
 
+/** Past this distance from a pixel's centre a primitive changes nothing `solidsOf` reads there (`BAND_REACH` and a margin). */
+const STILL = 0.5;
+
+/**
+ * Past this distance, device px, a line's primitive changes no verdict on a missed pixel either: a gap or a seam is sought
+ * within √2 px of the centre, and a drawn dot of a line (its radius under 5 px) counts by its box, grown 1 px.
+ */
+const SETTLED = 0;
+
+/**
+ * `exempt` with every pixel farther than `SETTLED` from all of `moved` added: what `missSplit` may leave out when it only
+ * ranks scenes that differ in `moved`, since each such pixel counts alike in all of them.
+ *
+ * @param {number} width @param {number} height @param {Offset} offset @param {readonly Primitive[]} moved @param {Uint8Array} exempt
+ */
+export const beyondMoved = (width, height, offset, moved, exempt) => {
+  const grid = gridOf(moved, SETTLED, {
+    left: offset.x,
+    top: offset.y,
+    right: offset.x + width,
+    bottom: offset.y + height,
+  });
+  return exempt.map((v, p) =>
+    v === 1 ||
+    grid.sdf((p % width) + offset.x + 0.5, Math.floor(p / width) + offset.y + 0.5) > SETTLED
+      ? 1
+      : 0,
+  );
+};
+
 /** The gold samples (`gridCoverage`'s lattice) within `BAND_REACH` of a pixel centre, farthest first. */
 const RIM = (() => {
   /** @type {{ x: number, y: number, r: number }[]} */
@@ -607,7 +647,7 @@ const RIM = (() => {
 const coversRim = (grid, x, y, depth) => {
   for (const o of RIM) {
     if (o.r < depth) return true;
-    if (grid.sdf(x + o.x, y + o.y) > 0) return false;
+    if (!grid.covers(x + o.x, y + o.y)) return false;
   }
   return true;
 };
@@ -621,10 +661,15 @@ const coversRim = (grid, x, y, depth) => {
  * primitives' own distances read a lower bound on its depth, so a centre within 1 px of one inside is solid
  * exactly when every gold sample within `BAND_REACH` of it lies inside the union.
  *
+ * `known` = the map of the same pixels for the same groups but the primitives `moved`, which holds both the ones only
+ * that scene draws and the ones only this one does. A pixel reads primitives within `BAND_REACH` of its centre alone, so
+ * one farther than `STILL` from all of `moved` keeps its value unread.
+ *
  * @param {number} width @param {number} height @param {Offset} offset @param {readonly Group[]} groups
+ * @param {{ map: Int16Array, moved: readonly Primitive[] }} [known]
  * @returns {Int16Array}
  */
-export const solidsOf = (width, height, offset, groups) => {
+export const solidsOf = (width, height, offset, groups, known) => {
   const region = {
     left: offset.x,
     top: offset.y,
@@ -634,11 +679,13 @@ export const solidsOf = (width, height, offset, groups) => {
   const layers = groups
     .map((g, k) => ({ grid: gridOf(g.prims, 1, region), index: k + 1 }))
     .reverse();
-  const out = new Int16Array(width * height);
+  const out = known === undefined ? new Int16Array(width * height) : Int16Array.from(known.map);
+  const moved = known === undefined ? null : gridOf(known.moved, STILL, region);
   for (let py = 0; py < height; py++)
     for (let px = 0; px < width; px++) {
       const x = px + offset.x + 0.5;
       const y = py + offset.y + 0.5;
+      if (moved !== null && moved.sdf(x, y) > STILL) continue;
       let want = 0;
       for (const layer of layers) {
         const d = layer.grid.sdf(x, y);
