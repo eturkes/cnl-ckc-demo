@@ -10,6 +10,7 @@ import { createServer } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 
 import { ROOT } from './kb/paths.mjs';
 
@@ -81,6 +82,16 @@ const TYPES = {
   '.wasm': 'application/wasm',
   '.woff2': 'font/woff2',
 };
+
+/**
+ * The local URL a server's output names, undefined until it names one. Vite colours the port wherever
+ * colour is on, a GitHub runner included, so the output is read without its control sequences.
+ *
+ * @param {string} output
+ * @returns {string | undefined}
+ */
+export const localUrl = (output) =>
+  /http:\/\/(?:localhost|127\.0\.0\.1):\d+\//u.exec(stripVTControlCharacters(output))?.[0];
 
 /**
  * @param {string} tool

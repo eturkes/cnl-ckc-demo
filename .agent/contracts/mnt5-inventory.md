@@ -227,6 +227,7 @@ record is `.claude/rules/firing.md`.
 | `tests/network-section.dom.test.ts` | off | an app that drops the trace while the next source is proved | mutate | `inv network-section.dom: the trace goes while the next source is proved` |
 | `tests/network-view.test.ts` | off | fans keeping the hidden slots, `kinds` reaching a focus view, no id check, an unfilled class on its own token | text | `.agent/contracts/g4.md view 5 of 5` |
 | `tests/network-strokes.test.ts` | off | `fanOffsets` + `lineShape` stubs returning zeros and `false` (tester-19, blind from `g4.md` `### Geometry backends` U3) | commit | `1b9cb8e 14/14 collected assertion-red (R1=1 R2=1 R3=2 R4=1 R5=2 R6=1 R7=1 R8=2 R9=3)` |
+| `tests/local-url.test.ts` | off | a spawned server's URL read through its colour codes, so the lane waits out its timeout on a runner | commit | `ace13ff rcu red witness: localUrl over the raw output → pnpm exec vitest run tests/local-url.test.ts → 1 failed` |
 | `tests/offline-worker.test.ts` | off | a store that refuses an asset fails its request; a partial answer stored as the asset | mutate | `inv offline-worker: a store that refuses an asset fails its request` |
 | `tests/page-viewer.dom.test.ts` | off | failed page draw leaves retry button disabled | mutate | `C3 a failed page draw keeps Load page viewer disabled` |
 | `tests/palette-check.test.ts` | off | protan simulated with the identity matrix | mutate | `inv palette-check: protan simulated with the identity matrix` |

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # chromiumfish on a GitHub runner, for the lanes that drive it (`smoke`, `browser:check`, `visual-qa`,
-# `test:browser`): `. tools/chromiumfish-runner.sh && pnpm smoke` in a campaign job
+# `test:browser`, `readme:check`): `. tools/chromiumfish-runner.sh && pnpm smoke` in a campaign job
 # (`.claude/rules/gate.md` `## CI`). Its Linux build ships no `chrome_crashpad_handler`, and Chromium aborts
 # without one, so the handler comes from the Chrome for Testing build of the same MAJOR.MINOR.BUILD.
 set -euo pipefail

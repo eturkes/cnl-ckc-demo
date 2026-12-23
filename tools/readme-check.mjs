@@ -14,7 +14,7 @@ import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 
-import { failWith, launch } from './browser.mjs';
+import { failWith, launch, localUrl } from './browser.mjs';
 import { requireFiring } from './control.mjs';
 import { loadManifest, ROOT } from './kb/paths.mjs';
 
@@ -165,7 +165,7 @@ const served = async (command, use) => {
         /** @param {unknown} chunk */
         const read = (chunk) => {
           seen += String(chunk);
-          const found = /(http:\/\/(?:localhost|127\.0\.0\.1):\d+\/)/u.exec(seen)?.[1];
+          const found = localUrl(seen);
           if (found === undefined) return;
           clearTimeout(timer);
           resolve(found);
