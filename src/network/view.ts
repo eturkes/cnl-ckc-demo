@@ -28,10 +28,22 @@ export interface ModelLine {
   readonly superseded: boolean;
 }
 
+interface ModelReading {
+  readonly lines: readonly string[];
+  readonly loops: readonly { readonly kind: DocumentKind; readonly superseded: boolean }[];
+}
+
 /** Dots of one fill token. */
 export interface DotGroup {
   readonly token: string;
   readonly nodes: readonly number[];
+}
+
+/** One reading of a subject's loop block. */
+export interface BlockReading {
+  readonly lines: readonly string[];
+  /** Every loop that states it is superseded: it shows struck through. */
+  readonly struck: boolean;
 }
 
 /** A scene's arrays, built once per `NetworkScene` identity. */
@@ -46,7 +58,8 @@ export interface Model {
   readonly radius: Float64Array;
   readonly labels: readonly (readonly string[])[];
   readonly sizes: ReadonlyMap<string, Size>;
-  readonly blocks: ReadonlyMap<string, Size & { readonly lines: readonly string[] }>;
+  /** Each concept's loop block, a reading beside the loops of the concept that state it. */
+  readonly blocks: ReadonlyMap<string, Size & { readonly readings: readonly ModelReading[] }>;
   readonly lines: readonly ModelLine[];
   readonly lineIndex: ReadonlyMap<string, number>;
   /** Every dot, per fill token in first-appearance (layout) order. */
@@ -76,6 +89,11 @@ export const modelOf = (scene: NetworkScene): Model => {
     if (members === undefined) fills.set(token, [i]);
     else members.push(i);
   }
+  const loops = new Map<string, ModelReading['loops'][number][]>();
+  for (const { concept, reading, kind, superseded } of network.loops) {
+    const key = `${concept}\0${reading}`;
+    loops.set(key, [...(loops.get(key) ?? []), { kind, superseded }]);
+  }
   return {
     scene,
     ids,
@@ -89,7 +107,20 @@ export const modelOf = (scene: NetworkScene): Model => {
     ),
     labels: layout.nodes.map((n) => n.label),
     sizes: new Map(layout.nodes.map((n) => [n.id, { W: n.W, H: n.H }])),
-    blocks: new Map(layout.blocks.map((b) => [b.id, { W: b.W, H: b.H, lines: b.readings.flat() }])),
+    blocks: new Map(
+      layout.blocks.map((b) => [
+        b.id,
+        {
+          W: b.W,
+          H: b.H,
+          // The layout wraps a reading at its spaces alone, so its lines joined name its loops.
+          readings: b.readings.map((rows) => ({
+            lines: rows,
+            loops: loops.get(`${b.id}\0${rows.join(' ')}`) ?? [],
+          })),
+        },
+      ]),
+    ),
     lines,
     lineIndex: new Map(lines.map((l, i) => [l.id, i])),
     fills: [...fills].map(([token, nodes]) => ({ token, nodes })),
@@ -115,7 +146,27 @@ export interface State {
   /** A focus view forces every member's label; the full view reveals by zoom. */
   readonly forced: boolean;
   readonly subject: number;
+  /** The subject's loop readings of the kinds switched on at the `show`. */
+  readonly block: readonly BlockReading[];
 }
+
+/**
+ * A superseded reading drawn plain would read as advice in force, and one of a switched-off kind would outlive its chip. A
+ * reading no loop states (a hand-made scene) always shows.
+ */
+const blockOf = (
+  model: Model,
+  subject: string | null,
+  kinds: ReadonlySet<DocumentKind>,
+): readonly BlockReading[] => {
+  const shown: BlockReading[] = [];
+  for (const { lines, loops } of model.blocks.get(subject ?? '')?.readings ?? []) {
+    const on = loops.filter(({ kind }) => kinds.has(kind));
+    if (loops.length === 0 || on.length > 0)
+      shown.push({ lines, struck: on.length > 0 && on.every(({ superseded }) => superseded) });
+  }
+  return shown;
+};
 
 /** Y4: the same view drawing the lines of `kinds` alone, each pair's fan spread over them. */
 export const withKinds = (state: State, kinds: ReadonlySet<DocumentKind>): State => {
@@ -149,6 +200,7 @@ export const stateOf = (
         fills: model.fills,
         forced: false,
         subject: -1,
+        block: [],
       },
       kinds,
     );
@@ -193,6 +245,7 @@ export const stateOf = (
       fills,
       forced: true,
       subject,
+      block: blockOf(model, view.subject, kinds),
     },
     kinds,
   );

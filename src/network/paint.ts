@@ -5,7 +5,7 @@
 import { METRICS, boxOf, type Size } from './geometry.ts';
 import { shaftPieces, strikeAxes, type PieceSink, type Region } from './pattern.ts';
 import { ARROW_LENGTH, lineShape } from './strokes.ts';
-import type { Layer, Model, ModelLine } from './view.ts';
+import type { BlockReading, Layer, Model, ModelLine } from './view.ts';
 
 const { font, outline, radius, labelGap } = METRICS;
 
@@ -114,14 +114,19 @@ export const paintLayer = (ctx: CanvasRenderingContext2D, layer: Layer, size: Re
   }
 };
 
-/** One concept's words at its dot's place: its label and its loop block, each at its own strength (0 = not drawn). */
+/** One concept's words at its dot's place: its label and its loop readings, each at its own strength (0 = not drawn). */
 export interface Words {
   readonly node: number;
   readonly x: number;
   readonly y: number;
   readonly label: number;
   readonly block: number;
+  readonly readings: readonly BlockReading[];
 }
+
+/** A struck row's bar: through the middle of the face's lower case, which stands 6.5 px tall at 13 px. */
+const STRUCK_RISE = 3.2;
+const STRUCK_WIDTH = 1.2;
 
 /** The words below their dots; each halo is stroked before its text, covering the lines beneath. */
 export const paintWords = (
@@ -154,7 +159,7 @@ export const paintWords = (
     for (const [k, row] of rows.entries()) ctx.strokeText(row, px, top + BASELINE + k * LINE_STEP);
     for (const [k, row] of rows.entries()) ctx.fillText(row, px, top + BASELINE + k * LINE_STEP);
   };
-  for (const { node, x: px, y: py, label, block } of words) {
+  for (const { node, x: px, y: py, label, block, readings } of words) {
     const id = model.ids[node] as string;
     const own = model.sizes.get(id) as Size;
     const loop = block > 0 ? model.blocks.get(id) : undefined;
@@ -169,7 +174,25 @@ export const paintWords = (
     // The label box's top (its halo's top) sits `R + labelGap` below the point, as the model's.
     const top = py + radius + labelGap + outline;
     if (label > 0) text(model.labels[node] ?? [], px, top, '--text', label);
-    if (loop !== undefined) text(loop.lines, px, top + own.H + labelGap, '--text-muted', block);
+    if (loop === undefined || readings.length === 0) continue;
+    const first = top + own.H + labelGap;
+    text(
+      readings.flatMap(({ lines }) => lines),
+      px,
+      first,
+      '--text-muted',
+      block,
+    );
+    let k = 0;
+    for (const { lines, struck } of readings)
+      for (const row of lines) {
+        if (struck) {
+          const wide = ctx.measureText(row).width;
+          const middle = first + BASELINE + k * LINE_STEP - STRUCK_RISE;
+          ctx.fillRect(px - wide / 2, middle - STRUCK_WIDTH / 2, wide, STRUCK_WIDTH);
+        }
+        k += 1;
+      }
   }
   if (alpha !== 1) ctx.globalAlpha = 1;
 };

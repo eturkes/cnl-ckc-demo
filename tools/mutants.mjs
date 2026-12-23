@@ -2282,8 +2282,8 @@ export const MUTANTS = [
     edits: [
       {
         path: 'src/network/view.ts',
-        old: 'lines: b.readings.flat() }',
-        new: 'lines: b.readings.flat().slice(0, 3) }',
+        old: 'readings: b.readings.map((rows)',
+        new: 'readings: b.readings.slice(0, 3).map((rows)',
       },
     ],
     check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],

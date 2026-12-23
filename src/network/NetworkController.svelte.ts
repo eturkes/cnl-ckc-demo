@@ -6,11 +6,13 @@ import { SvelteSet } from 'svelte/reactivity';
 
 import type { DocumentKind, NetworkScene } from './asset.ts';
 import type { NetworkCanvasView } from './canvas.ts';
+import type { Light } from './light.ts';
 import {
   ALL_KINDS,
   DOCUMENT_KINDS,
   PAINS,
   canvasOf,
+  drawsLine,
   focusInputOf,
   indexNetwork,
   readLayout,
@@ -85,7 +87,7 @@ const sameSpec = (a: ViewSpec, b: ViewSpec): boolean => {
   }
 };
 
-export class NetworkController {
+export class NetworkController implements Light {
   network = $state.raw<NetworkLoad>({ status: 'loading' });
   spec = $state.raw<ViewSpec>({ kind: 'full' });
   trace = $state.raw<NetworkTrace | null>(null);
@@ -95,6 +97,9 @@ export class NetworkController {
   #drawing = $state.raw<DrawingLoad>({ status: 'loading' });
   #arranged = $state.raw<Arrangement>({ status: 'none' });
   #drawFailure = $state.raw<string | null>(null);
+  /** R2: the relation under the pointer, and the one holding focus. */
+  #pointed = $state.raw<string | null>(null);
+  #held = $state.raw<string | null>(null);
   /** The pain view last opened: where an emptied trace view returns. */
   #pain: PainId = 'acute-pain';
   /** A trace request made before the asset was ready. */
@@ -122,6 +127,15 @@ export class NetworkController {
     if (spec.kind !== 'trace') return canvasOf(spec, view, scene);
     const arranged = this.#arranged;
     return canvasOf(spec, view, scene, arranged.status === 'ready' ? arranged.nodes : null);
+  });
+  /** R1: the kinds the adapter draws on the full view, in their one order. */
+  readonly drawnKinds = $derived(DOCUMENT_KINDS.filter((kind) => this.kinds.has(kind)));
+  /** R2: the line the canvas lights: the pointer's relation, else the focused one, while the canvas draws it. */
+  readonly lit = $derived.by((): string | null => {
+    const relation = this.#pointed ?? this.#held;
+    const view = this.canvasView;
+    if (relation === null || view === null || this.#drawFailure !== null) return null;
+    return drawsLine(view, relation) ? relation : null;
   });
   readonly notice = $derived.by((): NetworkNotice | null => {
     const drawing = this.#drawing;
@@ -195,6 +209,7 @@ export class NetworkController {
     if (!known) return;
     if (spec.kind === 'pain') this.#pain = spec.pain;
     if (sameSpec(spec, this.spec)) return;
+    this.#unlight();
     this.spec = spec;
     this.#drawFailure = null;
     void this.#arrange();
@@ -216,6 +231,7 @@ export class NetworkController {
     this.#run += 1;
     this.#arranged = { status: 'none' };
     if (this.spec.kind !== 'trace') return;
+    this.#unlight();
     this.#drawFailure = null;
     if (trace !== null) this.spec = { kind: 'trace', lines: trace.lines };
     else if (this.index?.concepts.has(this.#pain) === true)
@@ -229,6 +245,20 @@ export class NetworkController {
     if (this.trace === null) return;
     if (this.index === null) this.#wanted = true;
     else this.open({ kind: 'trace', lines: this.trace.lines });
+  }
+
+  point(relation: string | null): void {
+    this.#pointed = relation;
+  }
+
+  hold(relation: string | null): void {
+    this.#held = relation;
+  }
+
+  /** A view that goes takes its items with it, and an element removed reports no leave. */
+  #unlight(): void {
+    this.#pointed = null;
+    this.#held = null;
   }
 
   /** The adapter's verdict on the last `show`: its error, or null once it drew. */

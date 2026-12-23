@@ -80,6 +80,52 @@ describe('view', () => {
     ]);
   });
 
+  it('V6 a subject block shows the readings of the kinds switched on, struck where every such loop is superseded', () => {
+    const base = scene();
+    const loop = (
+      id: string,
+      reading: string,
+      kind: 'recommendation' | 'implementation' | 'supporting',
+      superseded: boolean,
+      concept = 'b',
+    ) => ({ id, concept, reading, kind, superseded, guarded: false, occurrences: [] });
+    const made = {
+      ...base,
+      network: {
+        ...base.network,
+        loops: [
+          loop('p0', 'one', 'recommendation', true),
+          loop('p1', 'one', 'supporting', false),
+          loop('p2', 'two three', 'implementation', true),
+          // Another concept's loop of the same words marks nothing here.
+          loop('p3', 'two three', 'supporting', false, 'c'),
+        ],
+      },
+    };
+    const looped = modelOf(made);
+    const block = (kinds: readonly ('recommendation' | 'implementation' | 'supporting')[]) =>
+      stateOf(
+        { kind: 'focus', scene: made, subject: 'b', nodes: [['b', 0, 0]], lines: [] },
+        looped,
+        new Set(kinds),
+      ).block;
+    expect(block(DOCUMENT_KINDS)).toEqual([
+      { lines: ['one'], struck: false },
+      { lines: ['two', 'three'], struck: true },
+    ]);
+    expect(block(['recommendation'])).toEqual([{ lines: ['one'], struck: true }]);
+    expect(block(['supporting'])).toEqual([{ lines: ['one'], struck: false }]);
+    expect(block(['implementation'])).toEqual([{ lines: ['two', 'three'], struck: true }]);
+    expect(block([])).toEqual([]);
+    // No subject and the full view hold no block; a reading no loop states always shows, plain.
+    expect(focus([], null).block).toEqual([]);
+    expect(full.block).toEqual([]);
+    expect(focus([]).block).toEqual([
+      { lines: ['one'], struck: false },
+      { lines: ['two', 'three'], struck: false },
+    ]);
+  });
+
   it('V5 a still shape paints the unlit lines at 1.5 px, then the lit ones at 2.5 px, then the dots', () => {
     const shape = stillShape(
       withKinds(full, new Set(['recommendation', 'supporting'])),

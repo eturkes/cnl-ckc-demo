@@ -271,6 +271,12 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   hold the scene at their record. The controls run on `arm-mover.ts`, production's renderer on its default WebGL route under a clock of
   its own: Canvas 2D's GPU raster leaves a few exact solid pixels off, so the pixel bar refused the clean move there. Original firing: B3's busy
   handler and early paint read `fail` by p95 ≤ 200 ms, B4's held layout by p95 ≤ 1,000 ms.
+- **The acceptance suite's canvas mock carries the adapter's whole surface** (`tests/acceptance-gi-network.dom.test.ts` A8 + A9.2), an
+  approved edit (g5 part 2): the mock gains `kinds`, `highlight` and `motion`, which part 2's page calls or the type declares; every
+  assertion stays; its original firing = 5 of 5 on part 2's page, each `TypeError: get(...)?.kinds is not a function`.
+- **`layout:check` reads a subject's block under the kinds on at its `show`** (`tools/layout-probe/probe.ts` `blocksUnder`), an approved
+  edit (g5 part 2, `.agent/contracts/g5.md` R4): its original firing = `R2: 288x320@2/styles/style/show/concept:evidence-based-medication-treatment/…/block/0:
+  missing/duplicate/wrong line` on part 2's adapter.
 - **The controller API pin admits `scope`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an approved
   edit (n4, user 12-07): the chat's exclusion read under a turn's own date is the one member n4 declares.
 - **The read-only guard admits `clinical_record_text/3`**, its 32nd KB entry point, an approved edit (n4,
@@ -792,15 +798,16 @@ variant alike.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md`, its `Session flow` IMPLEMENT orientation + `Engineering` keys → `.agent/law/late.md` (resume body: "Continue the
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit.
   - Order (MAIN): every edit to `src/network/`, `src/app.css` or `tools/layout-budget*` lands before the ONE Mac session, because each moves lane (d)'s rendering closure
-    (`tools/layout-budget/closure.mjs`): b3s → g5 part 2 (holding branch `wip/g5-part2`, worktree `.scratch/worktrees/g5p2`, state = the last section of `.scratch/g5/plan.md`) → g6 → g7 →
+    (`tools/layout-budget/closure.mjs`): g6 → g7 →
     k3st part (6) → the Mac session → r1 → d1. Until it, the panel's development runs carry the risk.
   - The Mac session: k3st's qualification of record (`--fidelity` on `canvas`, `glref`, `glsheet`, `glmsaa`, `styles2d`), the styled production C0 (`--arm webgl`, `.agent/contracts/g4d-closure.json`
     written from it), styled U7 (≤ 4 ms median rebuild, 375 × 812 at DPR 3), then B1–B4 of record after a fresh `--calibrate` (g4d step 7 = g4c). The user uses the Mac: before any run an `AskUserQuestion`
     for its go (user: "Bring up AskUserQuestion when you need it again"); keep its clone, `~/.cache/c2m` and Playwright's Chrome for Testing; wrapper + bundle recipe `CLAUDE.local.md` `C2 host`.
-  - Owed on a quiet host, each alone: `pnpm mutate 'inv layout:check'` + `'g4b'` (their anchors moved at `d129d02`; a run starved at a 1-min load of 25) and k3st part (6)'s Stryker reruns.
+  - A loaded host runs its lanes and campaigns on a runner (`.github/workflows/campaign.yml`, `.claude/rules/gate.md` `## CI`); `pnpm mutate 'inv layout:check'` 11/11 and `'g4b'` 4/4 killed there at `e3a5082`,
+    k3st part (6)'s Stryker reports → `.scratch/campaign/k3st6/<job>/reports/mutation/mutation.json`.
   - Records that stay: `.scratch/g4c/c2m/` (g8, m12, mac-logs), `.scratch/g4c/c2i/`, `.scratch/g4c/c2rec/`, `.scratch/g4c/s7/recal-*`, `.scratch/g4c/c2r/a3/`, `.scratch/g4d/`, the panel's detail sections
-    (`.scratch/agents/scientist-18.md`, `consultant-{28,29,30}.md`). Worktrees, clean: `g4d-c0` (`wip/g4d-spikes-k3u`), `g4d-spikes` (`wip/g4d-spikes`), `n5` (`wip/g5-page`), `builder-44`, `builder-45`, `builder-46`;
-    `p2` = this unit's (`wip/g4d-p2`). Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*` branch absent from `origin`).
+    (`.scratch/agents/scientist-18.md`, `consultant-{28,29,30}.md`). Worktrees, clean: `g4d-c0` (`wip/g4d-spikes-k3u`), `g4d-spikes` (`wip/g4d-spikes`), `n5` (`wip/g5-page`), `builder-44`, `builder-45`, `builder-46`,
+    `p2` (`wip/g4d-p2`), `g5p2` (`wip/g5-part2`). Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*` branch absent from `origin`).
 - [x] 62161a1 c2r `kernel` C2 runner on a shared host (contract `.agent/contracts/c2r.md`, scientist-12 ruled), a grader change in its
   own unit before C2 grades: BM6 = the written OR; turbo-off mode lock; `--calibrate` = the Recalibration protocol with
   candidate + promotion; host-only slot replacement (≤ 4 per slot) with a post-close settle; per-attempt journal +
@@ -911,15 +918,12 @@ variant alike.
     live review: a many-line pair's parallel fan (10 px a line) bulges past the phone fit frame; the
     full fit's top-left is dense; focus lines cross the subject's readings, their halos alone
     keeping them legible.
-  - Canvas adapter clauses `pnpm layout:check` leaves ungraded, g5's campaign to grade: pinch, wheel
-    zoom, the clamps under input, the tap thresholds (6 px, 600 ms, radius + 6 px), a container
-    resize's refit, `destroy()`, a `pointercancel` read as a release (`src/network/canvas.ts` `onUp`: a
-    cancelled short touch may read as a tap).
   - Part 1 (`.agent/contracts/g5.md` M1–M16, P1–P13, F1–F3; `wip/g5-page` `b5cc3f5`) landed on `main`; its
     owed passes landed as g5b (`g5.md` `## Part 1 credit (g5b)`: reviewer-35, tester-16's blind suite merged, every
     `model.ts` survivor ruled in `mnt5-stryker.md` `## g5`, ruled by a non-author in `## consultant-16 r2`, review GI-9
-    closed). Part 2 = the R rows after g4d's ruling. Look questions + a deferred-row candidate (a rule
-    view shows no annotation payload) → `.scratch/g5/plan.md`.
+    closed). Part 2 (`g5.md` `## Part 2 rows` R1–R8: the kinds and the highlight on the canvas, the key to the lines, the
+    struck loop reading, a cancelled pointer; the page's campaign `pnpm network:check`) lands with this commit; its look
+    questions and click paths → `g5.md` `## Look`, for the live review once g6 mounts the page.
 - [x] 0a9369c n4 chat: the guide lands the `high` queue row (`The chat guide names guideline_document/4's
   digests as prose`) and the prototype's draft; supersession facts as KB parts; each turn keeps its
   captured date; the exclusion line under a reply with a KB part.

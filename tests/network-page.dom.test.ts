@@ -26,6 +26,8 @@ const canvas = vi.hoisted(() => ({
   onSelect: undefined as ((id: string) => void) | undefined,
   fail: '',
   shown: [] as unknown[],
+  /** Every call but the camera's, in order. */
+  calls: [] as unknown[][],
   zooms: [] as number[],
   destroyed: 0,
   camera: { zoom: 0.4, pan: { x: 0, y: 0 }, minZoom: 0.25, maxZoom: 1 },
@@ -38,7 +40,10 @@ vi.mock('../src/network/canvas.ts', () => ({
       show: (view: unknown) => {
         if (canvas.fail !== '') throw new Error(canvas.fail);
         canvas.shown.push(view);
+        canvas.calls.push(['show', (view as { kind: string }).kind]);
       },
+      kinds: (on: readonly string[]) => canvas.calls.push(['kinds', ...on]),
+      highlight: (ids: readonly string[] | null) => canvas.calls.push(['highlight', ids]),
       zoomTo: (zoom: number) => canvas.zooms.push(zoom),
       camera: () => canvas.camera,
       destroy: () => {
@@ -181,6 +186,7 @@ beforeEach(() => {
   fetched = [];
   Object.assign(canvas, { mounts: 0, onSelect: undefined, fail: '', destroyed: 0 });
   canvas.shown.length = 0;
+  canvas.calls.length = 0;
   canvas.zooms.length = 0;
   focus.fail = '';
   focus.inputs.length = 0;
@@ -1289,6 +1295,189 @@ describe('P12 canvas calls', () => {
     expect(fourth).toBe(0.25);
     view('acute-pain');
     none('[data-action="network-zoom-in"]');
+  });
+});
+
+describe('R1 kinds on the canvas', () => {
+  const chip = (kind: string): void => tap(one(`[data-kind-filter="${kind}"]`));
+
+  it('R1.1 hands the adapter every kind at the mount, before the first view', async () => {
+    await open();
+    expect(canvas.calls).toEqual([
+      ['kinds', 'recommendation', 'implementation', 'supporting'],
+      ['show', 'focus'],
+    ]);
+  });
+
+  it('R1.2 on the full view a chip filters through the adapter and shows nothing again', async () => {
+    await open();
+    view('full');
+    canvas.calls.length = 0;
+    chip('implementation');
+    expect(canvas.calls).toEqual([['kinds', 'recommendation', 'supporting']]);
+    chip('recommendation');
+    chip('supporting');
+    chip('recommendation');
+    expect(canvas.calls.slice(1)).toEqual([
+      ['kinds', 'supporting'],
+      ['kinds'],
+      ['kinds', 'recommendation'],
+    ]);
+  });
+
+  it('R1.3 on a focus view the kinds reach the adapter before the view they filter', async () => {
+    await open();
+    canvas.calls.length = 0;
+    chip('supporting');
+    expect(canvas.calls).toEqual([
+      ['kinds', 'recommendation', 'implementation'],
+      ['show', 'focus'],
+    ]);
+  });
+});
+
+describe('R2 highlight', () => {
+  const pointer = (node: HTMLElement, type: string, pointerType = 'mouse'): void => {
+    const event = new MouseEvent(type, { bubbles: false });
+    Object.defineProperty(event, 'pointerType', { value: pointerType });
+    node.dispatchEvent(event);
+    flushSync();
+  };
+  const item = (id: string): HTMLElement => one(`[data-relation="${id}"]`);
+  const lights = (): unknown[] =>
+    canvas.calls.filter(([name]) => name === 'highlight').map(([, ids]) => ids);
+
+  it('R2.1 a list item under the pointer lights its line until the pointer leaves', async () => {
+    await open();
+    expect(lights()).toEqual([]);
+    pointer(item('line:2'), 'pointerenter');
+    expect(lights()).toEqual([['line:2']]);
+    pointer(item('line:2'), 'pointerleave');
+    expect(lights()).toEqual([['line:2'], null]);
+  });
+
+  it('R2.2 focus inside an item lights its line, and the pointer wins while it points', async () => {
+    await open();
+    const [control] = all('button', item('line:1'));
+    control?.focus();
+    flushSync();
+    expect(lights()).toEqual([['line:1']]);
+    pointer(item('line:4'), 'pointerenter');
+    pointer(item('line:4'), 'pointerleave');
+    expect(lights()).toEqual([['line:1'], ['line:4'], ['line:1']]);
+    control?.blur();
+    flushSync();
+    expect(lights().at(-1)).toBeNull();
+  });
+
+  it('R2.3 a table row lights its line on the full view', async () => {
+    await open();
+    view('full');
+    one<HTMLDetailsElement>('[data-network-table]').open = true;
+    one('[data-network-table]').dispatchEvent(new Event('toggle'));
+    flushSync();
+    canvas.calls.length = 0;
+    pointer(one('[data-table-row="line:3"]'), 'pointerenter');
+    expect(lights()).toEqual([['line:3']]);
+    pointer(one('[data-table-row="line:3"]'), 'pointerleave');
+    pointer(one('[data-table-row="loop:1"]'), 'pointerenter');
+    expect(lights()).toEqual([['line:3'], null]);
+  });
+
+  it('R2.4 a loop, a touch, and a view without a drawing light nothing', async () => {
+    await open();
+    pointer(item('line:1'), 'pointerenter', 'touch');
+    select('naloxone');
+    expect(notice()).toBe('nothing');
+    pointer(item('line:3'), 'pointerenter');
+    pointer(item('loop:1'), 'pointerenter');
+    view('boundaries');
+    pointer(item('loop:2'), 'pointerenter');
+    expect(lights()).toEqual([]);
+  });
+
+  it('R2.5 a new view starts unlit, and a chip that redraws the view lights the held item again', async () => {
+    await open();
+    pointer(item('line:1'), 'pointerenter');
+    canvas.calls.length = 0;
+    tap(one('[data-kind-filter="implementation"]'));
+    expect(canvas.calls).toEqual([
+      ['kinds', 'recommendation', 'supporting'],
+      ['show', 'focus'],
+      ['highlight', ['line:1']],
+    ]);
+    tap(one('[data-kind-filter="recommendation"]'));
+    expect(canvas.calls.slice(3)).toEqual([
+      ['kinds', 'supporting'],
+      ['show', 'focus'],
+    ]);
+    canvas.calls.length = 0;
+    view('full');
+    expect(canvas.calls).toEqual([['show', 'full']]);
+  });
+
+  it('R2.6 a drawing that failed takes no highlight', async () => {
+    await open();
+    canvas.fail = 'no palette';
+    view('full');
+    expect(notice()).toBe('failed');
+    view('acute-pain');
+    pointer(item('line:1'), 'pointerenter');
+    expect(lights()).toEqual([]);
+    canvas.fail = '';
+  });
+});
+
+describe('R3 key to the lines', () => {
+  const strokes = (within: HTMLElement): (string | null)[][] =>
+    all<SVGLineElement>('line', within).map((l) => [
+      l.getAttribute('stroke-width'),
+      l.getAttribute('stroke-dasharray'),
+      l.getAttribute('stroke-linecap'),
+    ]);
+
+  it('R3.1 each chip carries its kind of line as the canvas draws it', async () => {
+    await open();
+    const samples = ['recommendation', 'implementation', 'supporting'].map((kind) =>
+      one('[data-line-sample]', one(`[data-kind-filter="${kind}"]`)),
+    );
+    // Y1: solid; 6 px on, 4 px off; a dot 1.5 px wide every 4 px. Each 1.5 px wide.
+    expect(samples.map(strokes)).toEqual([
+      [['1.5', null, 'butt']],
+      [['1.5', '6 4', 'butt']],
+      [['1.5', '0 4', 'round']],
+    ]);
+    for (const sample of samples) expect(sample.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('R3.2 the key names the struck line and the heavy one beside the categories', async () => {
+    await open();
+    const legend = one('details[data-network-legend]');
+    const rows = all('[data-legend-line]', legend);
+    expect(rows.map((row) => [row.getAttribute('data-legend-line'), text(row)])).toEqual([
+      ['superseded', t().LABELS.networkLineSuperseded],
+      ['highlight', t().LABELS.networkLineHighlight],
+    ]);
+    const [struck, heavy] = rows;
+    if (struck === undefined || heavy === undefined) throw new Error('rows');
+    // Y2: two 8 px bars through the middle at 60 degrees either way. Y3: 2.5 px wide.
+    const [line, ...bars] = all<SVGLineElement>('line', struck);
+    const at = (l: Element | undefined, name: string): number => Number(l?.getAttribute(name));
+    const middle = (at(line, 'x1') + at(line, 'x2')) / 2;
+    expect(bars).toHaveLength(2);
+    for (const [k, bar] of bars.entries()) {
+      const [dx, dy] = [at(bar, 'x2') - at(bar, 'x1'), at(bar, 'y2') - at(bar, 'y1')];
+      expect(Math.hypot(dx, dy)).toBeCloseTo(8, 9);
+      expect(dy / dx).toBeCloseTo((k === 0 ? 1 : -1) * Math.sqrt(3), 9);
+      expect((at(bar, 'x1') + at(bar, 'x2')) / 2).toBeCloseTo(middle, 9);
+      expect((at(bar, 'y1') + at(bar, 'y2')) / 2).toBeCloseTo(at(line, 'y1'), 9);
+      expect(bar.getAttribute('stroke-width')).toBe('1.5');
+    }
+    expect(strokes(heavy)).toEqual([['2.5', null, 'butt']]);
+    expect(all('h3', legend).map(text)).toEqual([
+      t().LABELS.networkLegendClasses,
+      t().LABELS.networkLegendLines,
+    ]);
   });
 });
 

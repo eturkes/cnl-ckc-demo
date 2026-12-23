@@ -401,7 +401,9 @@ const planted = (
         if (prop === 'stroke' || prop === 'fill') return () => undefined;
         if (prop === 'fillRect')
           return (x: number, y: number, w: number, h: number) => {
-            real.clearRect(x, y, w, h);
+            // The frame's own fill opens at the canvas's corner; a struck reading's bar is label ink.
+            if (x === 0 && y === 0) real.clearRect(x, y, w, h);
+            else real.fillRect(x, y, w, h);
           };
       }
       if (prop === 'setTransform')

@@ -81,7 +81,10 @@ export interface NetworkCanvas {
   show(view: NetworkCanvasView): void;
   /** Draws the view's named lines highlighted; null clears. An id outside the view throws by name. */
   highlight(lines: readonly string[] | null): void;
-  /** The document kinds whose lines the full view draws, now and at each later `show`; a focus view draws its own lines. */
+  /**
+   * The document kinds whose lines the full view draws, now and at each later `show`; a focus view draws its own lines,
+   * and its subject's loop readings by the kinds on at its `show`.
+   */
   kinds(on: readonly DocumentKind[]): void;
   /** Zoom about a canvas point (default: its centre), clamped to the view's limits. */
   zoomTo(zoom: number, at?: { readonly x: number; readonly y: number }): void;
@@ -250,6 +253,7 @@ export const mountNetworkCanvas = (
           y: y[node] as number,
           label: 1,
           block: node === s.subject ? 1 : 0,
+          readings: s.block,
         };
   };
 
@@ -269,6 +273,7 @@ export const mountNetworkCanvas = (
         y: place.y[node] as number,
         label: !stays && from.labelled.has(node) ? 1 - e : 0,
         block,
+        readings: from.state.block,
       };
     }
     for (const node of at.state.nodes)
@@ -278,6 +283,7 @@ export const mountNetworkCanvas = (
         y: at.y[node] as number,
         label: common.has(node) && from.labelled.has(node) ? 1 : e,
         block: node !== is ? 0 : was === is ? 1 : e,
+        readings: at.state.block,
       };
   };
 
@@ -637,7 +643,9 @@ export const mountNetworkCanvas = (
   };
   const onUp = (event: PointerEvent) => {
     if (!pointers.has(event.pointerId)) return;
+    // A cancelled pointer (the browser took the touch) ends the gesture and is never a tap.
     const tapped =
+      event.type === 'pointerup' &&
       pointers.size === 1 &&
       gesture !== null &&
       !gesture.moved &&

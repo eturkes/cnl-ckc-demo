@@ -242,6 +242,7 @@ const boot = async (input: {
     adapter = restyle(adapter, host, scene, form, plant as Plant | null);
   }
   styles = { lit: null, on: null };
+  shownOn = null;
   full();
   canvas = host.querySelector('canvas') as HTMLCanvasElement;
   await document.fonts.ready;
@@ -726,6 +727,20 @@ const reset = () => {
 // style state the leg commanded. The product's missing `highlight` / `kinds` is refused by its predicate, by name.
 let styles: { lit: string[] | null; on: string[] | null } = { lit: null, on: null };
 const styled = () => adapter as NetworkCanvas & Partial<Pick<Styled, 'highlight' | 'kinds'>>;
+/** g5 R4: a subject's block under the kinds on at its `show` — the readings one of their loops states, closed up; one no loop states always. */
+const blocksUnder = (on: readonly string[] | null) =>
+  on === null
+    ? scene.layout.blocks
+    : scene.layout.blocks.map((b) => ({
+        ...b,
+        readings: b.readings.filter((rows) => {
+          const stated = scene.network.loops.filter(
+            (l) => l.concept === b.id && l.reading === rows.join(' '),
+          );
+          return stated.length === 0 || stated.some((l) => on.includes(l.kind));
+        }),
+      }));
+let shownOn: string[] | null = null;
 const KINDS = ['recommendation', 'implementation', 'supporting'];
 const drawnLines = () =>
   styles.on !== null && subject === null && nodes === scene.layout.nodes
@@ -742,7 +757,7 @@ const styleRead = (at: string) => {
     nodes,
     lines: drawnLines(),
     subject,
-    blocks: scene.layout.blocks,
+    blocks: blocksUnder(shownOn),
     camera: camera(),
     ...size(),
     dpr: devicePixelRatio,
@@ -843,6 +858,7 @@ const styleShow = async (key: string) => {
     focus(set);
   }
   styles.lit = null;
+  shownOn = styles.on;
   await paint();
   styleRead(`style/show/${key}`);
 };
