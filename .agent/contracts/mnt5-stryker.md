@@ -2105,3 +2105,39 @@ mutants, 128 killed by a case. Of the 141 left, 89 ran no test because the produ
 | Z13 | 295:9 the missing-box test → false | specified by F4, which asks for a `FrameError` |
 | Z14 | 295:65 the message emptied | open: F4 pins the error's type alone |
 
+Rerun over the two `frames.mjs` ranges with F4's looped frame (`tests/frames.test.ts` whole, run 51332927596): Z11–Z13 killed,
+Z08, Z10 and Z15 timed out, Z09 and Z14 alive as ruled.
+
+## k3st — the styled gold, the roster, the scenes and layout:check's styled reading (`.agent/contracts/k3st.md` part 6)
+
+Each run = one suite, default operators, `STRYKER_TEST_TIMEOUT` 30–60 s, the large ones on GitHub runners; a module's kills are the union of its
+runs, because its suite only gained cases after each. Timeouts beside the kills are mutants that never end. Every mutant left alive was ruled by a
+non-author, consultant-33…37 (sol; 37 astra), row by row → `.agent/contracts/k3st-mutants.md`; each witness a row calls specified is a case now, and
+its mutant died by an assertion.
+
+| module | suite | killed | timeout | left alive | rulings |
+| --- | --- | --- | --- | --- | --- |
+| `tools/layout-budget/styles.mjs` (the gold) | `layout-budget-styles` | 836 | 58 | 78 | consultant-35 S1–S10 |
+| `raster-prims.ts` | `layout-budget-raster-prims` | 386 | 36 | 24 | consultant-33 R1–R10, Q1–Q4 |
+| `arms.mjs` | `layout-budget-arms` | 76 | 2 | 0 | — |
+| `glref-styles.ts` style state (101–133) | `layout-budget-style-api` + `layout-budget-state` | 79 | 0 | 0 | consultant-33 R11 (two cases) |
+| `k3-scene.mjs` 80–696 | `layout-budget-scene-cases` | 740 | 0 | 154 | consultant-36, -37 S1 |
+| `k3-scene.mjs` control tables | `layout-budget-state` | 70 | 4 | 6 | consultant-35 S11, -37 S1: labels |
+| `k3-roster.mjs` | `layout-budget-roster`, alive in both of its two runs (every case but T5; T5 on one canvas) | all but 160, then 81 of those | — | 79 | consultant-37 R1–R4 |
+| `tools/layout-probe/{bundles,styles,pixels,pieces}.ts` | `layout-probe-styles` | 1897, then 79 of 187 | 18 | 229 | consultant-34, -37 P1–P5 |
+| `oracle.ts`, the lines part 5 and g4d part 2 changed | `layout-probe-styles` | — | — | 35 + 3 | consultant-34 P6, -37 O1 |
+
+- `exemptOf` (`k3-scene.mjs` 697–760) is credited by `layout-budget-fidelity` P12, run alone over it: its five uncovered mutants of the scene run die there.
+- **A value held over between cases hides their coverage**: the scene suite built its subjects once for all cases, so Stryker, which runs for a
+  mutant the cases that executed its line, left out every case after the first; 58 mutants, most of them the gesture and lit-view scripts, read alive that its later cases kill. The suite
+  now builds them per case.
+- `oracle.ts` outside those lines keeps `pnpm layout:check` and its `inv layout:check` mutants as its firing record, never this credit.
+- Last runs, 12-23: 51335015111, 51336665295, 51337788178, 51340086148.
+
+## b3s — the motion record's reader, its gold and P1's motion read (`.agent/contracts/b3s.md`)
+
+| module | suite | killed | timeout | left alive | rulings |
+| --- | --- | --- | --- | --- | --- |
+| `tools/layout-budget/move.mjs` | `layout-budget-move` | 422 + 6 | 0 | 5 | consultant-37 V1 + its second message |
+| `move-gold.mjs` | `layout-budget-move` | 348 + 4 | 4 | 18 | consultant-37 V2 |
+| `p1.mjs`, the lines b3s added | `layout-budget-motion.dom`, `layout-budget-layers.dom` L5 | 52 | 0 | 5 | consultant-37 V3: equivalent in the pinned Chromium, two since removed |

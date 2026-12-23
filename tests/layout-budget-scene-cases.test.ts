@@ -4,7 +4,7 @@
 // on a scripted page (`matchedFrame`).
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { ANCHORS, METRICS, focusSets } from '../src/network/geometry.ts';
 import { gestureCamera } from '../tools/layout-budget/k3-gesture.mjs';
 import { c0Summary, c0Verdict } from '../tools/layout-budget/k3.mjs';
@@ -24,10 +24,17 @@ import {
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const scene = loadAssets(ROOT);
 // The subjects and views build per case, so a mutant that throws there fails the cases using them, never the collection.
+// Each case builds its own: Stryker runs for a mutant the cases that executed its line, so a value held over would leave
+// every later case out.
+const resets: (() => void)[] = [];
 const once = <T>(f: () => T) => {
   let held: { value: T } | undefined;
+  resets.push(() => (held = undefined));
   return () => (held ??= { value: f() }).value;
 };
+beforeEach(() => {
+  for (const reset of resets) reset();
+});
 const named = once(() => subjects(scene));
 const list = once(() => views(named()));
 const byKey = once(() => new Map(list().map((v) => [v.key, v])));
@@ -1074,6 +1081,31 @@ describe("k3st part (6e) consultant-36's specified rows: the scene subjects and 
     for (const f of [s2.fan26, s2.fan31]) expect(endsOf(f.lines).size).toBe(2);
   });
 
+  it('SC17 (S1) a pair of two lines never stands for the lone arrow or the entering line: ahead of every record, one short and isolated, one longer than every chord; each stands once it holds one line', () => {
+    const place = (id: string, x: number): Node => ({ ...first, id, x, y: 1e7 });
+    const ends = [place('p', 1e7), place('q', 1e7 + 100), place('r', -1e7), place('s', -1e7 + 1e4)];
+    const chords = scene.network.lines.map((l) => {
+      const [a, b] = [at(l.source), at(l.target)];
+      return Math.hypot(b.x - a.x, b.y - a.y);
+    });
+    expect(Math.max(...chords)).toBeLessThan(1e4);
+    const ahead = (each: readonly string[]) =>
+      subjects({
+        ...withLines([
+          ...each.flatMap((n) => [
+            synthetic('short:' + n, 'p', 'q', 'implementation'),
+            synthetic('long:' + n, 'r', 's', 'implementation'),
+          ]),
+          ...scene.network.lines,
+        ]),
+        layout: { ...scene.layout, nodes: [...ends, ...scene.layout.nodes] },
+      });
+    const two = ahead(['1', '2']);
+    expect([two.arrow, two.entering]).toEqual([named().arrow, named().entering]);
+    const one = ahead(['1']);
+    expect([one.arrow.lines, one.entering.lines]).toEqual([['short:1'], ['long:1']]);
+  });
+
   it("SC10 (W2) the strike line: the fewest-line view holding every kind, whatever the records' order; a view lacking a kind never stands. C5's pair: the most lines among mixed two-way pairs with two lines one way, a 2+1 pair admitted; its commonest kind hidden", () => {
     const sup = scene.network.lines.filter((l) => l.superseded);
     const rest = scene.network.lines.filter((l) => !l.superseded);
@@ -1353,6 +1385,15 @@ describe("k3st part (6e) consultant-36's specified rows: the scene subjects and 
           s.points.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y)),
         );
         expect([finite, steps.length > 1], tag + ' ' + key).toEqual([true, true]);
+        // Every script opens with its pointers down and keeps them on the canvas.
+        expect([steps[0]?.type, (steps[0]?.points ?? []).length > 0], tag + ' ' + key).toEqual([
+          'touchStart',
+          true,
+        ]);
+        expect(
+          steps.flatMap((s) => s.points).filter((p) => !inside(canvas, p, 1)),
+          tag + ' ' + key,
+        ).toEqual([]);
         const lifted = steps.at(-1)?.type === 'touchEnd';
         expect(lifted, tag + ' ' + key).toBe(!key.endsWith('-held'));
       }
@@ -1394,6 +1435,7 @@ describe("k3st part (6e) consultant-36's specified rows: the scene subjects and 
       ).toBeLessThan(0);
       const dragStart = startOf(viewOf('drag-held'), canvas);
       expect(poseOf(viewOf('drag-held'), canvas).camera.pan).not.toEqual(dragStart.pan);
+      expect(viewOf('resize').show).toBe('full');
       // The pinches: two pointers; out widens and zooms in, in narrows it back, the floor clamps at the fit.
       const fit = viewModel(scene, { kind: 'full' }, canvas).camera;
       const pOut = stepsOf('pinch-out-held', canvas);
@@ -1512,6 +1554,69 @@ describe("k3st part (6e) consultant-36's specified rows: the scene subjects and 
     expect(kp(0.01)).toBeCloseTo(0.3, 12);
   });
 
+  it("SC18 (W1–W3) decoys in every order: a wider pair running both ways is no one-way fan; a concept on the arrow's chord bars it; a struck line of a lit kind stands beside two others; the commonest kind goes, listed first or last; a label revealed at the maximum zoom alone is no reveal subject", () => {
+    const mixed = Array.from({ length: 27 }, (_, i) => {
+      const [s, t] = i === 0 ? ['y', 'x'] : ['x', 'y'];
+      return synthetic('both:' + String(i), s ?? '', t ?? '', 'implementation');
+    });
+    const wide = {
+      ...withLines([...mixed, ...scene.network.lines]),
+      layout: { ...scene.layout, nodes: [...scene.layout.nodes, ...far(['x', 'y'])] },
+    };
+    expect([subjects(wide).fan26.lines, subjects(wide).fan31.lines]).toEqual([
+      named().fan26.lines,
+      ids(mixed),
+    ]);
+
+    const { at: chord, lines: arrow } = named().arrow;
+    const bystander = {
+      ...first,
+      id: 'bystander',
+      x: chord.x + 0.45 * (chord.target.x - chord.source.x),
+      y: chord.y + 0.45 * (chord.target.y - chord.source.y),
+    };
+    const barred = subjects({
+      ...scene,
+      layout: { ...scene.layout, nodes: [...scene.layout.nodes, bystander] },
+    }).arrow;
+    expect(barred.lines).not.toEqual(arrow);
+
+    const struck = line(named().strike.line);
+    for (const kind of ['recommendation', 'supporting'] as const) {
+      const same = subjects(
+        withLines([{ ...struck, kind }, ...scene.network.lines.filter((l) => l.id !== struck.id)]),
+      ).strike;
+      expect([same.line, new Set(same.lit).size, same.lit[0]], kind).toEqual([
+        struck.id,
+        3,
+        struck.id,
+      ]);
+    }
+
+    const fan = named().seq.lines.map(line);
+    const others = scene.network.lines.filter((l) => !fan.includes(l));
+    const lone = fan.filter(
+      (l) => l.kind === fan.find((x) => fan.filter((y) => y.kind === x.kind).length === 1)?.kind,
+    );
+    expect([fan.length, lone.length]).toEqual([4, 1]);
+    const most = fan.filter((l) => !lone.includes(l));
+    for (const order of [
+      [...lone, ...most],
+      [...most, ...lone],
+    ])
+      expect(subjects(withLines([...order, ...others])).seq.off, ids(order).join()).toEqual(
+        named().seq.every.filter((k) => k !== most[0]?.kind),
+      );
+
+    const top = { ...first, id: 'top', x: 1e7, y: 1e7, reveal: METRICS.maxZoom };
+    const under = scene.layout.nodes.map((n) => (n.reveal > 0.99 ? { ...n, reveal: 0.9 } : n));
+    const last = subjects({
+      ...scene,
+      layout: { ...scene.layout, nodes: [...under, top] },
+    }).reveals;
+    expect([last.length > 0, last.some((r) => r.id === 'top')]).toEqual([true, false]);
+  });
+
   it("SC15 (W7, W8) the named views: zoom1.25 and zoom1.6-off off the fit and off zoom 1, the latter off the centre and clipping a patterned line; three distinct focus views, the rule's subject-null; each subject view names its subject and tips. The matched frames: six distinct roles. R6's pairs: one per unordered pair of concepts, a 3/1 pair's eight fans", () => {
     for (const canvas of CANVASES) {
       const fit = viewModel(scene, { kind: 'full' }, canvas).camera;
@@ -1533,6 +1638,16 @@ describe("k3st part (6e) consultant-36's specified rows: the scene subjects and 
       );
       expect(clipped.length, tag).toBeGreaterThan(0);
     }
+    expect(
+      list()
+        .filter((v) => v.zoom !== undefined)
+        .map((v) => [v.key, v.show]),
+    ).toEqual(
+      list()
+        .filter((v) => v.zoom !== undefined)
+        .map((v) => [v.key, 'full']),
+    );
+    expect(viewOf('fit').show).toBe('full');
     const focus = ['focus-acute', 'focus-opioid', 'focus-rule'].map((k) => viewOf(k).show);
     expect(focus).toEqual([
       { focus: 'concept:acute-pain' },

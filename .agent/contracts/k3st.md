@@ -637,17 +637,15 @@ table: 2/2 red). The styled scene gold (`tests/layout-budget-scene-styles.test.t
 at `30451da` (U3's sign by each pair's first line, highlighted lines at the ordinary width, the unstyled search on one-way
 pairs: 3/3 red). The isolated roster (`tests/layout-budget-roster.test.ts`) at `eef9221` (18/90 leaves red on a
 present-but-wrong `k3-roster.mjs`: T1–T3 on each canvas, T4 on the fans whose lines differ, T5) and `ede565b` (T4's read-count
-rule, 33/108: every dash-bearing case); its other clean cases and T6 (the controls' clean twins, an in-suite control) await
-Stryker at part (6). The whole-scene cases (`tests/layout-budget-scene-cases.test.ts`, `tests/layout-budget-style-api.test.ts`)
+rule, 33/108: every dash-bearing case); its other clean cases and T6 (the controls' clean twins, an in-suite control) credited by Stryker at part (6). The whole-scene cases (`tests/layout-budget-scene-cases.test.ts`, `tests/layout-budget-style-api.test.ts`)
 at `2561dd7` (10/14 red on present-but-wrong `k3-scene.mjs`, `k3.mjs` and `glref-styles.ts`: the first qualifying strike
 view, unlabelled 2.5 × fit poses, style steps on every arm, no kinds restore, dot interiors unread, an unstable
 instrument read as a fault, two absent label sheets read as a change, no instrument bucket, state written before
-validation; one run); SC2, SC3 (1152), A3 and A4 await
-Stryker at part (6). The other positives' primitives and registry (`tests/layout-budget-raster-prims.test.ts`,
+validation; one run); SC2, SC3 (1152), A3 and A4 credited by Stryker at part (6). The other positives' primitives and registry (`tests/layout-budget-raster-prims.test.ts`,
 `tests/layout-budget-arms.test.ts` K1.10) at `1e88892` (14/25 red on present-but-wrong `raster-prims.ts`, `arms.mjs` and
 7bdd6ec's page and harness: a sub-quadratic's control at P's midpoint, 8-gon disks, naive quads, one stroke for every
 width, zero-length strokes kept, mixed winding, `ROSTER_ONLY` short of `styles2d`, `OWN_FIT` empty, no loaders, no roster
-gate; it supersedes `8ed4318`, cut while the withdrawn straight-line split stood); R3 and K1.1, K1.2, K1.4–K1.9 await Stryker at part (6). The
+gate; it supersedes `8ed4318`, cut while the withdrawn straight-line split stood); R3 and K1.1, K1.2, K1.4–K1.9 credited by Stryker at part (6). The
 control plants (`tests/layout-budget-plants.test.ts` P1–P5, roster T5, fidelity `k3st M1`) at `9114aed` (28 red: P1, P2 ×3,
 P3, P4, P5 ×3, T5 ×18, M1 on a `k3-plants.mjs` painting no plant, its pattern plants dropping the strike, its table short of
 `dot-extra`; glref's dash phase 1 CSS px late; `dash-end+` +2 device px on both sides; strike-colour leaving the strike in its
@@ -664,7 +662,7 @@ nothing, glref's phase branch off, `groupsOf` + `paintGroups` ignoring `hl-under
 `c6354f0`'s harness: T5 ×47, T7 ×6, P5 ×3, P4, K1.13; P2 green — both constructions plant nothing alike). K1.11's old text fires on this tree's harness (`expected '#!/usr/bin/env node …' to match /if \(!flag\('--controls-only'\)\)
 aw…/`). Part 4b2b's whole-scene style rows (`tests/layout-budget-plants.test.ts` P6 + P7, `tests/layout-budget-state.test.ts`
 S8–S10, K1.12) at `d781c42` (30 red on stubs: `sceneGold` blind to a scene plant, glref's `phase-clip` never restarting,
-`afb65a8`'s harness: K1.12, P6 ×3, P7, S10, S8 ×24; S9 green, the table sitting in the stub: it awaits Stryker at part (6)) and `bb97137` (both
+`afb65a8`'s harness: K1.12, P6 ×3, P7, S10, S8 ×24; S9 green, the table sitting in the stub: credited by Stryker at part (6)) and `bb97137` (both
 constructions reading the entry at the crossing itself: P6 ×3 red) and `4141277` (glref's styled cache keying `phase-clip`
 like any other plant: P7 red at its kept-cache assertion). Part 4c's forced-2D unit (`tests/layout-budget-forced2d.test.ts`
 F1–F6, `tests/layout-budget-arms.test.ts` K1.11 + K1.14) at `40232bb` (45 of 59 red on stubs: `nativeCalls` ignoring its plant
@@ -678,3 +676,5 @@ line disk admitted) and `3867bb4` (G4 red on `1cbd512`'s classifier: four retrac
 first stub red, superseded by `5e99711`'s final suite);
 the lane's rows red on the unstyled product by name, its 28 plants and two clean forms its in-lane controls. Controls: each refused on the Mac's qualification of record (`canvas`,
 `glref`, `glsheet`, `styles2d`, `glmsaa`).
+Part 6 = the mutation credit of every case above that was green at its base: counts and runs → `mnt5-stryker.md` `## k3st`, the
+non-author rulings on what stays alive → `k3st-mutants.md`. Its cases carry `(6…)`, a row id or `consultant-37` in their names.

@@ -753,14 +753,13 @@ variant alike.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md`, its `Session flow` IMPLEMENT orientation + `Engineering` keys → `.agent/law/late.md` (resume body: "Continue the
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit.
   - Order (MAIN): every edit to `src/network/`, `src/app.css` or `tools/layout-budget*` lands before the ONE Mac session, because each moves lane (d)'s rendering closure
-    (`tools/layout-budget/closure.mjs`): k3st part (6) → r1's reading + fixes
-    (`.agent/contracts/review-gi.md`) → d1's README + prototype retirement → the Mac session → the closing commit. Until it, the panel's
+    (`tools/layout-budget/closure.mjs`): d1's README + prototype retirement → the Mac session → the closing commit. Until it, the panel's
     development runs carry the risk.
   - The Mac session: k3st's qualification of record (`--fidelity` on `canvas`, `glref`, `glsheet`, `glmsaa`, `styles2d`), the styled production C0 (`--arm webgl`, `.agent/contracts/g4d-closure.json`
     written from it), styled U7 (≤ 4 ms median rebuild, 375 × 812 at DPR 3), then B1–B4 of record after a fresh `--calibrate` (g4d step 7 = g4c). The user uses the Mac: before any run an `AskUserQuestion`
     for its go (user: "Bring up AskUserQuestion when you need it again"); keep its clone, `~/.cache/c2m` and Playwright's Chrome for Testing; wrapper + bundle recipe `CLAUDE.local.md` `C2 host`.
   - A loaded host runs its lanes and campaigns on a runner (`.github/workflows/campaign.yml`, `.claude/rules/gate.md` `## CI`); `pnpm mutate 'inv layout:check'` 11/11 and `'g4b'` 4/4 killed there at `e3a5082`,
-    k3st part (6)'s Stryker reports → `.scratch/campaign/k3st6/<job>/reports/mutation/mutation.json`.
+    k3st part (6)'s Stryker reports → `.scratch/campaign/k3st6*/`.
   - Records that stay: `.scratch/g4c/c2m/` (g8, m12, mac-logs), `.scratch/g4c/c2i/`, `.scratch/g4c/c2rec/`, `.scratch/g4c/s7/recal-*`, `.scratch/g4c/c2r/a3/`, `.scratch/g4d/`, the panel's detail sections
     (`.scratch/agents/scientist-18.md`, `consultant-{28,29,30}.md`). Worktrees, clean: `g4d-c0` (`wip/g4d-spikes-k3u`), `g4d-spikes` (`wip/g4d-spikes`), `n5` (`wip/g5-page`), `builder-44`, `builder-45`, `builder-46`,
     `p2` (`wip/g4d-p2`), `g5p2` (`wip/g5-part2`). Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*` branch absent from `origin`).
@@ -830,10 +829,8 @@ variant alike.
   membership, U3 slots); whole-scene views unmasked + the isolated roster's per-piece witnesses; positives `glref`/`glsheet`
   (own arc length), `styles2d` (explicit disks), `glmsaa`; the controls on their named cells; `layout:check`'s 2D Y1–Y4 on
   pixels + state; the qualification of record on the Mac.
-  Parts 1–5 and the shipped adapter's arms landed (`5c0d71b`). Open: part (6) = the mutation credit — the touched runs again,
-  each alone in the primary (rosterB, probe, styles, statefull, scenefull; rosterA read; a mutant is alive only if it survives
-  both roster runs; recipe + logs `.scratch/k3st/stryker/`), one `consultant` for the residue, records → `mnt5-stryker.md`
-  `## k3st` — then the qualification of record in the Mac session.
+  Parts 1–6 and the shipped adapter's arms landed; the mutation credit → `mnt5-stryker.md` `## k3st`, its rulings
+  → `k3st-mutants.md`. Open: the qualification of record in the Mac session.
 - [x] cc29178 b2r `kernel` B2's touch delay reported (user 12-18, `Decisions`), a grader change in its own unit: `g4.md`'s B2 and the
   pilot's freeze clause read frame gaps and missed frames alone, the recognition and final stalls `measured`; each B2 control
   re-derived so a graded predicate still refuses it by B2's name; original firing = the pilot of record's `stop: investigate —

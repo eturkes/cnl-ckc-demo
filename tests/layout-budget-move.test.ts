@@ -209,6 +209,11 @@ describe('S1 the motion record', () => {
       changed(records, 5, { p: 1.01, finished: true }),
       'misread end (draw 15)',
     ],
+    [
+      'a progress past 1 it calls unfinished',
+      changed(records, 5, { p: 1.1, finished: false }),
+      'misread end (draw 15)',
+    ],
     ['a progress no number', changed(records, 1, { p: NaN }), 'misread end (draw 11)'],
   ])('refuses %s', (_, planted, fault, seqs) => {
     expect(
@@ -240,6 +245,32 @@ describe('S1 the motion record', () => {
     const long = generation(TIMES, { clock: MOVER_CLOCKS.long });
     expect(faultsOf(long.records, [long.show], { clock: MOVER_CLOCKS.long })).toEqual([]);
     expect(faultsOf(long.records, [long.show])).not.toEqual([]);
+  });
+
+  it("a declared hold is part of the clock, a cap's rounding is not a step under it, and a start reads to 1e-6 ms", () => {
+    // Held at 0 for 300 ms, then half way at 450: the start those frames share is the show's.
+    const frozen = generation([1100, 1290, 1450, 1600], { read: 1000, clock: MOVER_CLOCKS.frozen });
+    expect(frozen.records.map((r) => r.motion?.p)).toEqual([0, 0, 0.5, 1]);
+    expect(faultsOf(frozen.records, [frozen.show], { clock: MOVER_CLOCKS.frozen })).toEqual([]);
+    const at = (p: number, time: number, clock: Clock): string[] =>
+      motionFaults({
+        records: [
+          {
+            seq: 10,
+            gen: GEN,
+            time,
+            motion: { generation: GEN, serial: 1, p, finished: false, route: 'gl' },
+          },
+        ],
+        seqs: [10],
+        shows: [{ gen: GEN, kind: 'focus', before: 0, after: 0 }],
+        clock,
+      });
+    // At 400 ms the cap has held for 100 ms: 1e-6 under it is 3e-4 ms of the clock, 300 times the slack.
+    expect(at(0.999, 400, MOVER_CLOCKS.unfinished)).toEqual([]);
+    expect(at(0.999 - 1e-6, 400, MOVER_CLOCKS.unfinished)).toEqual(['clock (draw 10)']);
+    expect(at(0, 1e-6, CLOCK)).toEqual([]);
+    expect(at(0, 2e-6, CLOCK)).toEqual(['clock (draw 10)']);
   });
 
   it('reads the draws in their own order, and names every defect of one record', () => {
@@ -443,6 +474,9 @@ describe('S4 S5 S7 the two ends of a trial', () => {
     const tick = { seq: 2, gen: -1, mark: us(880), beginFrame: 0, presented: us(890) };
     expect(moveEnds({ ...t, draws: [...t.draws].reverse().concat(tick) })).toEqual(moveEnds(t));
     expect(moveEnds(trial({ start: us(1032) })).onset).toBe(us(1048));
+    // Generation 0 is a view, no tick: its draw owes a record like any other.
+    const zero = { seq: 4, gen: 0, mark: us(880), beginFrame: 0, presented: us(890) };
+    refuses({ draws: [zero, ...t.draws] }, 'motion: missing (draw 4)');
   });
 
   it('S7 names what it refuses: a focus never presented, a later view, every fault it holds up to three', () => {
@@ -528,6 +562,9 @@ describe('S4 S5 S7 the two ends of a trial', () => {
     expect(picked(at(0, 0, 0))).toEqual([null, null, null]);
     // A subject that travels one device px in all moves at its end.
     expect(heldFrames(all, GEN, movedBy(1)).onset?.seq).toBe(15);
+    // A draw whose adapter kept no motion is refused by its record, never by a throw while its frame is picked.
+    const lost = records.map((r, i) => (i === 1 ? { ...r, motion: null } : r));
+    expect(() => heldFrames([full.record, ...lost], GEN, movedBy(181))).not.toThrow();
     expect(heldFrames([full.record], GEN, movedBy(181))).toEqual({
       prior: full.record,
       before: null,
@@ -814,6 +851,12 @@ describe('S3 the gold of a moving frame', () => {
       },
     };
     expect([seen(none, ['a'], stacked)(1), seen(none, ['c'], stacked)(1)]).toEqual([null, 'c']);
+    // A fill is its three channels: 1, 23, 4 and 12, 3, 4 are two.
+    const spelled = (id: string) => (id === 'b' ? [12, 3, 4] : [1, 23, 4]);
+    const move = { scene: synthetic, full, focus, subject: null, dpr: 2 };
+    expect(
+      moveGold({ ...move, paint: { ...paint, fill: spelled } }, 'before').dots.map((d) => d.id),
+    ).toEqual(['a', 'c', 'b']);
     // Where b stood before the tap, a's blue is nothing new; on c's red place it is.
     const onto = (x: number, y: number): Views => ({
       focus: { ...focus, nodes: [{ id: 'a', x: x - 10, y }], order: [] },
@@ -950,6 +993,8 @@ describe('S3 the gold of a moving frame', () => {
     expect([
       ...labelMask([{ left: 9, top: 0, right: 12, bottom: 1 }], { width: 3, height: 1 }),
     ]).toEqual([0, 0, 0]);
+    const left = labelMask([{ left: -8, top: 0, right: -4, bottom: 1 }], { width: 10, height: 5 });
+    expect([...left].every((v) => v === 0)).toBe(true);
   });
 
   it('S3 counts only fresh ink of the subject: not its old place, a label, a later dot or a rim', () => {
@@ -1044,6 +1089,23 @@ describe('S3 the gold of a moving frame', () => {
     expect(
       changedInk(image([[24, 20]]), before, subject({ prior: [{ ...stood, fill: 'g' }] })),
     ).toBe(count(24, 20, 9));
+    // A disk of its fill stood 19.5 px off: with its 1 px it reaches one of the 253 pixel centres.
+    const field = (rgb: readonly number[]) => {
+      const rgba = new Uint8Array(4 * 60 * 60);
+      for (let i = 0; i < rgba.length; i += 4) rgba.set(rgb, i);
+      return { width: 60, height: 60, rgba };
+    };
+    const one = { id: 'a', c: { x: 20.5, y: 20.5 }, r: 10, fill: 'f' };
+    const fresh = (prior: (typeof one)[]) =>
+      changedInk(field([0, 80, 160]), field([240, 240, 240]), {
+        dots: [one],
+        mask: new Uint8Array(3600),
+        id: 'a',
+        fill: [0, 80, 160],
+        prior,
+      });
+    expect(fresh([])).toBe(253);
+    expect(fresh([{ ...one, id: 'b', c: { x: 40, y: 20.5 } }])).toBe(252);
     // 15 codes off the frame before is no change, 16 is.
     const near = (codes: number) => {
       const b = image([[24, 20]]);

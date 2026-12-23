@@ -3333,3 +3333,410 @@ describe("k3st part (6e) consultant-34's specified rows: the classification, the
     });
   });
 });
+
+describe("k3st part (6f) consultant-37's specified rows: the geometry leg, the style faults and the culled paths", () => {
+  const q = (x: number, y: number): Point => ({ x, y });
+  const state: State = { ...base, transform: [1, 0, 0, 1, 0, 0] };
+  const SUP = { run: false, disk: true, bar: false };
+  const IMP = { run: true, disk: false, bar: false };
+  /** A line's centreline: rim 6, `length` px of shaft from `a` at `angle`. */
+  const lineFrom = (a: Point, angle: number, length: number, name: string, pieces = SUP) =>
+    candidateOf(
+      name,
+      `${name}t`,
+      a,
+      q(a.x + (length + 6) * Math.cos(angle), a.y + (length + 6) * Math.sin(angle)),
+      6,
+      0,
+      pieces,
+    ) as Candidate;
+  const between = (a: Point, b: Point, o = 0, pieces = SUP, name = 's') =>
+    candidateOf(name, `${name}t`, a, b, 6, o, pieces) as Candidate;
+  const disk = (c: Point, order = 1): Disk => ({ c, r: 0.75, colour: EDGE, order });
+  const sub = (a: Point, b: Point, c: Point | null = null, dash: number[] = []): Sub => ({
+    p: { a, c, b },
+    length: NaN,
+    state: { ...state, dash },
+    width: 1.5,
+    order: 1,
+  });
+  const VIEW: Rect = { left: 0, top: 0, right: 287, bottom: 319 };
+  /** What the geometry leg makes of a frame's pieces: per path the arc lengths it holds, the shared pieces' paths, the strays. */
+  const geometry = (
+    input: { subs?: Sub[]; polys?: Poly[]; disks?: Disk[] },
+    cands: Candidate[],
+    within?: Rect,
+  ) => {
+    const r = classify({ subs: [], polys: [], disks: [], ...input }, cands, false, within);
+    return {
+      ink: [...r.bundles.values()].map((b) => [
+        b.cand.source,
+        ...b.ink.map((i) => Number(i.s0.toFixed(6))),
+      ]),
+      pool: r.pool.map((p) => [...p.inks.keys()].map((key) => key.split('\0')[0]).sort()),
+      stray: r.stray.length,
+    };
+  };
+  const held = (...s0: number[]) => ({ ink: [['s', ...s0]], pool: [], stray: 0 });
+
+  it("B23 (P1) an index bound to the canvas finds a disk on every line near or past its edges, at a bent path's far turn and between a slanted line's samples", () => {
+    const along = (a: Point, b: Point, s: number) => {
+      const c = between(a, b);
+      return geometry({ disks: [disk(pointAt(c.p, s / c.length))] }, [c], VIEW);
+    };
+    // 1 px inside the left and top edges; in the last cells, past the right and bottom edges but short of the cells' ends.
+    expect(along(q(1, 30), q(1, 156), 0)).toEqual(held(0));
+    expect(along(q(30, 1), q(156, 1), 0)).toEqual(held(0));
+    expect(along(q(287.5, 30), q(287.5, 156), 4)).toEqual(held(4));
+    expect(along(q(30, 335), q(156, 335), 4)).toEqual(held(4));
+    // Past the filled cells on each side: every candidate is read.
+    expect(along(q(-1, 30), q(-1, 156), 4)).toEqual(held(4));
+    expect(along(q(30, -1), q(156, -1), 4)).toEqual(held(4));
+    expect(along(q(288.5, 30), q(288.5, 156), 4)).toEqual(held(4));
+    expect(along(q(30, 336.5), q(156, 336.5), 4)).toEqual(held(4));
+    // A canvas whose own origin lies left of or above 0.
+    const back = (within: Partial<Rect>, a: Point, b: Point) => {
+      const c = between(a, b);
+      return geometry({ disks: [disk(a)] }, [c], { ...VIEW, ...within });
+    };
+    expect(back({ left: -48 }, q(-30, 30), q(96, 30))).toEqual(held(0));
+    expect(back({ top: -48 }, q(30, -30), q(30, 96))).toEqual(held(0));
+    // A path at its contact zoom runs 80 px out and back over a chord of no length.
+    for (const [b, far] of [
+      [q(36, 30), q(30, 110)],
+      [q(30, 36), q(110, 30)],
+    ] as const) {
+      const c = between(q(30, 30), b, b.x > 30 ? 80 : -80);
+      expect(geometry({ disks: [disk(far)] }, [c], VIEW)).toEqual(held(80));
+    }
+    const slant = between(q(3, 5), q(41, 43));
+    expect(geometry({ disks: [disk(pointAt(slant.p, 28 / slant.length))] }, [slant], VIEW)).toEqual(
+      held(28),
+    );
+  });
+
+  it('B24 (P2) lines on one line of the plane share the pieces they hold alike, whatever lies between them in angle or list, their axes meeting across the half turn; a line at another angle never joins', () => {
+    const on = (c: Candidate, s: number) => disk(pointAt(c.p, s / c.length));
+    const [origin, angle] = [q(30, 30), 0.4];
+    const back = (d: number) => q(30 - d * Math.cos(angle), 30 - d * Math.sin(angle));
+    const L = lineFrom(origin, angle, 120, 'l');
+    // S starts 20 px behind L, T 40: L's s = 8 is their 28 and 48.
+    const S = lineFrom(back(20), angle, 100, 's');
+    const T = lineFrom(back(40), angle, 80, 't');
+    const X = lineFrom(origin, 1.2, 120, 'x');
+    const two = { ink: [['l', 112]], pool: [['l', 's']], stray: 0 };
+    for (const list of [
+      [L, S],
+      [S, L],
+      [L, X, S],
+      [X, S, L],
+      [S, X, L],
+    ])
+      expect(
+        geometry({ disks: [on(L, 112), on(L, 8)] }, list),
+        list.map((c) => c.source).join(''),
+      ).toEqual(two);
+    for (const list of [
+      [L, S, T],
+      [T, S, L],
+      [S, L, T],
+      [S, T, L],
+    ])
+      expect(
+        geometry({ disks: [on(L, 112), on(L, 8)] }, list),
+        list.map((c) => c.source).join(''),
+      ).toEqual({ ...two, pool: [['l', 's', 't']] });
+    // One origin, both axes along −x to 2e−7 either side of the half turn; then opposite axes.
+    for (const [u, v] of [
+      [Math.PI - 2e-7, -(Math.PI - 2e-7)],
+      [0, Math.PI],
+      [Math.PI, 0],
+    ] as const) {
+      const [U, V] = [lineFrom(q(200, 50), u, 120, 'l'), lineFrom(q(200, 50), v, 100, 's')];
+      expect(geometry({ disks: [on(U, 112), on(U, 0)] }, [U, V]), String(u)).toEqual(two);
+    }
+    // Three on one upright line, whichever is listed first: the first drawn finds both others.
+    const upright = (name: string, y: number, length: number) =>
+      lineFrom(q(30, y), Math.PI / 2, length, name);
+    const [N, M, K] = [upright('l', 40, 120), upright('s', 20, 100), upright('t', 0, 80)];
+    for (const list of [
+      [N, M, K],
+      [N, K, M],
+      [M, N, K],
+      [K, M, N],
+    ])
+      expect(
+        geometry({ disks: [on(N, 112), on(N, 8)] }, list),
+        list.map((c) => c.source).join(''),
+      ).toEqual({ ...two, pool: [['l', 's', 't']] });
+    // At the bounds: axes 1e−6 rad apart, then a line 0.01 px off L's axis at both its ends, crossing it at L's start.
+    const [level, turned] = [
+      between(q(0, 0), q(126, 0), 0, SUP, 'l'),
+      lineFrom(q(0, 0), 1e-6, 100, 's'),
+    ];
+    expect(Math.atan2(turned.axis.y, turned.axis.x)).toBe(1e-6);
+    expect(geometry({ disks: [on(level, 112), on(level, 0)] }, [level, turned])).toEqual(two);
+    const across = between(q(-20_000, -0.01), q(20_006, 0.010003), 0, SUP, 's');
+    expect(geometry({ disks: [on(level, 112), on(level, 0)] }, [level, across])).toEqual(two);
+    // 25,000 px long at 5e−7 rad, its far end 0.0125 px off L's axis and its start on it: they share their start.
+    const flat = lineFrom(q(0, 0), 0, 120, 'l');
+    const far = lineFrom(q(0, 0), 5e-7, 25_000, 's');
+    expect(geometry({ disks: [on(flat, 112), on(flat, 0)] }, [flat, far]).pool).toEqual([
+      ['l', 's'],
+    ]);
+  });
+
+  it('B25 (P3, P4) a direction of solid lines paints no run, disk or bar; a whole stroke keeps its path across a rounded key and on a retrace; an all-zero dash list paints, an odd one does not cover', () => {
+    const points = new Map([
+      ['s', q(0, 0)],
+      ['t', q(106, 0)],
+    ]);
+    const line = (over: Partial<LineIn>): LineIn => ({
+      id: 'l',
+      source: 's',
+      target: 't',
+      kind: 'recommendation',
+      superseded: false,
+      ...over,
+    });
+    const bar = (c: Candidate) => goldBars(c, 1.5)[0] ?? { a: q(0, 0), b: q(0, 0) };
+    const piecesOn = (over: Partial<LineIn>) => {
+      const cands = candidatesOf([line(over)], points, () => 6);
+      const [c] = cands;
+      if (c === undefined) throw new Error('no candidate');
+      const { a, b } = bar(c);
+      return [
+        geometry({ subs: [sub(q(10, 0), q(16, 0))] }, cands).stray,
+        geometry({ disks: [disk(q(4, 0))] }, cands).stray,
+        geometry({ subs: [sub(a, b)] }, cands).stray,
+      ];
+    };
+    expect(piecesOn({})).toEqual([1, 1, 1]);
+    expect(piecesOn({ kind: 'implementation' })).toEqual([0, 1, 1]);
+    expect(piecesOn({ kind: 'supporting' })).toEqual([1, 0, 1]);
+    expect(piecesOn({ superseded: true })).toEqual([1, 1, 0]);
+    // A path and its stroke's ends 0.8e−6 px apart across a boundary of the ends' rounded lookup, on either axis.
+    for (const [dx, dy] of [
+      [4e-7, 0],
+      [-4e-7, 0],
+      [0, 4e-7],
+      [0, -4e-7],
+    ] as const) {
+      const c = between(q(0.0005 + dx, 0.0005 + dy), q(106.0005 + dx, 0.0005 + dy));
+      const whole = sub(q(0.0005 - dx, 0.0005 - dy), q(100.0005 - dx, 0.0005 - dy));
+      expect(geometry({ subs: [whole] }, [c]).stray, `${String(dx)}, ${String(dy)}`).toBe(0);
+    }
+    // P out to (0, 25) and back, drawn whole and measured.
+    const retrace = between(q(0, 0), q(6, 0), 25, IMP);
+    expect(retrace.p.c).not.toBeNull();
+    const drawn = classify(
+      { subs: [sub(retrace.p.a, retrace.p.b, retrace.p.c)], polys: [], disks: [] },
+      [retrace],
+    );
+    expect([drawn.stray.length, [...drawn.bundles.values()].map((b) => b.ink.length)]).toEqual([
+      0,
+      [1],
+    ]);
+    const imp = lineFrom(q(0, 0), 0, 100, 's', IMP);
+    const dashed = (dash: number[]) =>
+      geometry({ subs: [sub(q(10, 0), q(16, 0), null, dash)] }, [imp]);
+    expect(dashed([0, 0])).toEqual(held(10));
+    expect(dashed([3, 3]).stray).toBe(1);
+  });
+
+  it("B26 (P4) a disk a hair past the tip or inside either end keeps its place, one off a level line does not; a chord drawn for a bent run, a run that overshoots its own end and one that turns short of the retrace's turn are strays", () => {
+    const level = (length: number, at: Point) =>
+      geometry({ disks: [disk(at)] }, [lineFrom(q(0, 0), 0, length, 's')]);
+    expect(level(24, q(24 + 5e-7, 0))).toEqual(held(24));
+    expect(level(4000, q(2e-6, 0))).toEqual(held(0.000002));
+    expect(level(4000, q(4000 - 2e-6, 0)).stray).toBe(0);
+    expect(level(100, q(4, 2)).stray).toBe(1);
+    // P from (0, 0) to (100, 0) through its control (50, 10): its first six px of arc drawn as their chord.
+    const bent = candidateOf('s', 'st', q(0, 0), q(106, 0), 6, 5, IMP) as Candidate;
+    expect(bent.p.c?.x).toBeCloseTo(50, 9);
+    expect(bent.p.c?.y).toBeCloseTo(10, 9);
+    const end = pointAt(bent.p, atLength(bent.p, 6));
+    const own = blossom({ ...bent.p, c: bent.p.c ?? q(NaN, NaN) }, 0, atLength(bent.p, 6));
+    expect(geometry({ subs: [sub(q(0, 0), end, own)] }, [bent])).toEqual(held(0));
+    expect(geometry({ subs: [sub(q(0, 0), end)] }, [bent]).stray).toBe(1);
+    const imp = lineFrom(q(0, 0), 0, 100, 's', IMP);
+    expect(geometry({ subs: [sub(q(10, 0), q(16, 0), q(19, 0))] }, [imp]).stray).toBe(1);
+    // P(t) = 100 t (1 − t) down the y axis turns at y = 25: a straight stroke from 20 to 24 is no run [20, 26].
+    const retrace = between(q(0, 0), q(6, 0), 25, IMP);
+    expect(geometry({ subs: [sub(q(0, 20), q(0, 24))] }, [retrace]).stray).toBe(1);
+  });
+
+  it('Z17 (P5) a dot at s = 0 or a shared one 0.01 off serves a 2 px supporting line; a shared piece that paints nothing covers no solid line; a bar painted to 0.01 of either end, or one forward end 0.01 off, passes', () => {
+    const wide: Rect = { left: -10, right: 100, top: -10, bottom: 100 };
+    const two = { cand: lineFrom(q(0, 0), 0, 2, 's'), ink: [], bars: [], heads: [], order: 0 };
+    const dot = (s: number): PathInk => ({
+      s0: s,
+      s1: s,
+      cap: 'disk',
+      r: 0.75,
+      width: 1.5,
+      colour: EDGE,
+      order: 0,
+    });
+    const why = (b: Bundle, kind: string, shared: PathInk[][] = []) =>
+      patternFault(b, kind, 1.5, wide, shared).why;
+    expect(why({ ...two, ink: [dot(0)] }, 'supporting')).toBeNull();
+    expect(patternFault(two, 'supporting', 1.5, wide, [[dot(0.01)]])).toEqual({
+      why: null,
+      needs: [[0]],
+    });
+    expect(why(two, 'recommendation', [[]])).toBe(
+      'unpainted [0.000, 2.000] of a solid line [0, 2.000]',
+    );
+    // One gold bar's start and the other's end on y = 0, where 0.01 px off is exact.
+    const rise = 4 * Math.sin(Math.PI / 3);
+    const c = candidateOf('s', 'st', q(0, rise), q(6, rise), 6, 0) as Candidate;
+    const [f, g] = goldBars(c, 1.5);
+    if (!f || !g) throw new Error('no gold bars');
+    const bar = (a: Point, b: Point, from = 0, to = 8): Bar => ({
+      a,
+      b,
+      ink: [{ from, to, cap: 'butt' }],
+      corners: null,
+      width: 1.5,
+      colour: EDGE,
+      order: 0,
+    });
+    const strike = (bars: Bar[]) =>
+      strikeFault({ cand: c, ink: [], bars, heads: [], order: 0 }, true, 1.5);
+    expect(strike([bar(f.a, f.b, 0.01, 8), bar(g.a, g.b, 0, 7.99)])).toBeNull();
+    expect(
+      strike([bar({ ...f.a, y: f.a.y + 0.01 }, f.b), bar(g.a, { ...g.b, y: g.b.y + 0.01 })]),
+    ).toBeNull();
+  });
+
+  describe('R6 (O1) a path or head the canvas shows is missing unless drawn', () => {
+    const call = (name: string, args: number[] = [], over: Partial<State> = {}): Call => ({
+      name,
+      args,
+      state: { ...state, ...over },
+    });
+    const ring = (c: Point, r: number, fill: string) => [
+      call('beginPath'),
+      call('arc', [c.x, c.y, r, 0, 2 * Math.PI]),
+      call('fill', [], { fill }),
+    ];
+    const node = (id: string, p: Point) => ({ id, ...p, W: 10, H: 10, label: [], reveal: 2 });
+    /** The R6 errors of a frame holding `ops` and the nodes' dots. */
+    const r6 = (
+      ns: Record<string, Point>,
+      lines: [string, string, Kind][],
+      size: { width: number; height: number },
+      ops: Call[],
+    ) => {
+      const nodes = Object.entries(ns).map(([id, p]) => node(id, p));
+      const shown = nodes.filter(
+        (n) => n.x + 5 >= 0 && n.y + 5 >= 0 && n.x - 5 <= size.width && n.y - 5 <= size.height,
+      );
+      return (
+        grade({
+          calls: [
+            call('setTransform'),
+            call('fillRect', [0, 0, size.width, size.height]),
+            ...ops,
+            ...shown.flatMap((n) => ring(n, 5, DOT)),
+          ],
+          nodes,
+          lines: lines.map(([source, target, kind], k) => ({
+            id: `l${String(k)}`,
+            source,
+            target,
+            kind,
+            superseded: false,
+          })),
+          subject: null,
+          blocks: [],
+          camera: { zoom: 1, pan: { x: 0, y: 0 }, minZoom: 0.1, maxZoom: 1 },
+          ...size,
+          dpr: 1,
+          font: 'f',
+          colours: {
+            '--graph-edge': EDGE,
+            '--graph-highlight': HL,
+            ...Object.fromEntries(nodes.map((v) => [v.id, DOT])),
+          },
+          ink: {},
+          at: 'case',
+        }).errors['R6'] ?? []
+      );
+    };
+
+    it('O2 a head across any edge of the canvas is owed; one wholly past it is not', () => {
+      const shaft = (a: Point, b: Point) => {
+        const c = between(a, b);
+        return [
+          call('beginPath'),
+          call('moveTo', [c.p.a.x, c.p.a.y]),
+          call('lineTo', [c.p.b.x, c.p.b.y]),
+          call('stroke'),
+        ];
+      };
+      const size = { width: 100, height: 100 };
+      const one = (a: Point, b: Point) =>
+        r6({ a, b }, [['a', 'b', 'recommendation']], size, shaft(a, b));
+      for (const [a, b] of [
+        [q(10, 50), q(109, 50)],
+        [q(90, 50), q(-9, 50)],
+        [q(50, 10), q(50, 109)],
+        [q(50, 90), q(50, -9)],
+      ] as const)
+        expect(one(a, b), JSON.stringify(b)).toEqual([
+          expect.stringContaining('arrowhead missing'),
+        ]);
+      expect(one(q(10, 50), q(120, 50))).toEqual([]);
+    });
+
+    it('O3 lines sharing a stretch owe every piece of it the canvas shows, a run as well as a disk, and the head it shows', () => {
+      const [s, near, far] = [q(0, 40), q(106, 40), q(146, 40)];
+      const dots = (...at: number[]) => at.flatMap((x) => ring(q(x, 40), 0.75, EDGE));
+      const pair = (width: number, ops: Call[]) =>
+        r6(
+          { s, near, far },
+          [
+            ['s', 'near', 'supporting'],
+            ['s', 'far', 'supporting'],
+          ],
+          { width, height: 80 },
+          ops,
+        );
+      expect(pair(11, dots(0, 4, 8))).toEqual([]);
+      expect(pair(11, dots(0)).length).toBeGreaterThan(0);
+      expect(pair(1, dots(0.01))).toEqual([]);
+      // Two kinds one way: both paths start with a disk's or a run's place, the disk alone supplies no run [0, 6].
+      const mixed = r6(
+        { s, near },
+        [
+          ['s', 'near', 'supporting'],
+          ['s', 'near', 'implementation'],
+        ],
+        { width: 1, height: 80 },
+        dots(0),
+      );
+      expect(mixed.length).toBeGreaterThan(0);
+      // The canvas corner cuts a → b at s = 16 on both its bends and c → d, which crosses the upper one there at its own
+      // s = 200. One disk at that crossing is a dot of either: it is no run [10, 16], though it ends at the same s.
+      const k = Math.SQRT1_2;
+      const lift = 20 * 0.016 * 0.984 * k;
+      const at = (u: number, v = 0) => q(1 + v + k * u, 1 + v - k * u);
+      const corner = r6(
+        { a: at(-16), b: at(990), c: at(-200, lift), d: at(200, lift) },
+        [
+          ['a', 'b', 'supporting'],
+          ['a', 'b', 'implementation'],
+          ['c', 'd', 'supporting'],
+        ],
+        { width: 288, height: 320 },
+        ring(at(0, lift), 0.75, EDGE),
+      );
+      expect(corner).toEqual([expect.stringContaining('a/b: missing path')]);
+      // Every disk the canvas shows, the nearer line's head across its right edge left out.
+      const all = dots(...Array.from({ length: 26 }, (_, k) => 4 * k));
+      expect(pair(100, all).length).toBeGreaterThan(0);
+    });
+  });
+});

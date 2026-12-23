@@ -4,12 +4,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { METRICS, frameFull } from '../src/network/geometry.ts';
+import { gridOf } from '../tools/layout-budget/fidelity.mjs';
 import {
   CELL,
   ROSTER,
   ROSTER_PHASES,
   ZOOMED,
   cellGold,
+  endWitness,
   maskPieces,
   readCell,
   rosterScenes,
@@ -398,4 +400,394 @@ describe('k3st tier I roster', () => {
       }
     },
   );
+});
+
+describe("k3st part (6f) consultant-37's specified rows: the roster's gold, masks and witnesses", () => {
+  type Case = Cell['case'];
+  type CaseLine = Case['lines'][number];
+  const [D2, , D1] = CANVASES;
+  const lineOf = (o: Partial<CaseLine> = {}): CaseLine => ({
+    source: 's',
+    target: 't',
+    kind: 'implementation',
+    superseded: false,
+    lit: false,
+    isolated: true,
+    ...o,
+  });
+  /** One case alone on a canvas, its source's point in device px. */
+  const alone = (canvas: (typeof CANVASES)[number], phase: number, c: Case) => {
+    const [scene] = rosterScenes(canvas, canvas.dpr, phase, [c]);
+    const cell = scene?.cells[0];
+    const s = c.nodes[0];
+    if (scene === undefined || cell === undefined || s === undefined) throw new Error(c.name);
+    const at = (p: Point) => ({
+      x: (cell.origin.x + p.x) * canvas.dpr + phase,
+      y: (cell.origin.y + p.y) * canvas.dpr + phase,
+    });
+    const gold = (option: 'u3' | 'mirror' = 'u3') => goldOf(scene, cell, canvas.dpr, option);
+    return { scene, cell, at, source: at(s), gold };
+  };
+  const caseOf = (name: string): Case => {
+    const c = ROSTER.find((x) => x.name === name);
+    if (c === undefined) throw new Error(`no roster case ${name}`);
+    return c;
+  };
+  const pieceOf = (gold: Gold, id: string) => {
+    const p = gold.pieces.find((x) => x.id.endsWith(id));
+    if (p === undefined) throw new Error(`no piece ${id}`);
+    return p;
+  };
+  /** Each window's causes of one piece, by the window's name. */
+  const causesOf = (masked: ReturnType<typeof maskPieces>, id: string) => {
+    const m = masked.find((x) => x.piece.id.endsWith(id));
+    if (m === undefined) throw new Error(`no piece ${id}`);
+    return {
+      status: m.status,
+      ...Object.fromEntries(m.windows.map((w) => [w.name, [...w.causes].sort()])),
+    };
+  };
+
+  it.each(CANVASES)(
+    'T8 (R1) the gold places a fan in U3, its mirror across the chord, every node dot at its point; it is fanned where a pair holds two lines ($width×$height @ $dpr)',
+    (canvas) => {
+      const { dpr } = canvas;
+      for (const phase of ROSTER_PHASES) {
+        const c = caseOf('struck-curved');
+        const { at, source, gold } = alone(canvas, phase, c);
+        // R6: two lines' middles sit 5 CSS px off the chord, a quadratic's control twice that; U3 puts the first above.
+        for (const [option, side] of [
+          ['u3', -1],
+          ['mirror', 1],
+        ] as const) {
+          const g = gold(option);
+          expect(g.fanned).toBe(true);
+          expect(g.lines.map((l) => (l.path.c?.y ?? NaN) - source.y)).toEqual([
+            expect.closeTo(side * 10 * dpr, 9),
+            expect.closeTo(-side * 10 * dpr, 9),
+          ]);
+          const dots = g.nodeDisks.map((d) => (d.kind === 'disk' ? [d.c.x, d.c.y, d.r] : []));
+          expect(dots.map((d) => d.length)).toEqual([3, 3]);
+          for (const [k, n] of c.nodes.entries())
+            for (const [j, v] of [at(n).x, at(n).y, R * dpr].entries())
+              expect(dots[k]?.[j]).toBeCloseTo(v, 9);
+        }
+        expect(alone(canvas, phase, caseOf('struck-rec')).gold().fanned).toBe(false);
+      }
+    },
+  );
+
+  /** Tier I's lobe windows at a pixel centre: 0 < |x| ≤ 5d, h + 1 < |y| ≤ 5d in the strike's local tangent frame. */
+  const lobe = (p: Point, centre: Point, t: Point, h: number, dpr: number) => {
+    const x = (p.x - centre.x) * t.x + (p.y - centre.y) * t.y;
+    const y = (p.y - centre.y) * t.x - (p.x - centre.x) * t.y;
+    return x !== 0 && Math.abs(x) <= 5 * dpr && Math.abs(y) > h + 1 && Math.abs(y) <= 5 * dpr;
+  };
+  /** Every pixel centre within 12 CSS px of a point. */
+  const around = (c: Point, dpr: number) => {
+    const n = 12 * dpr;
+    return Array.from({ length: (2 * n + 1) ** 2 }, (_, i) => ({
+      x: Math.floor(c.x) + (i % (2 * n + 1)) - n + 0.5,
+      y: Math.floor(c.y) + Math.floor(i / (2 * n + 1)) - n + 0.5,
+    }));
+  };
+  const inBox = (b: Region, p: Point) =>
+    p.x >= b.left && p.x <= b.right && p.y >= b.top && p.y <= b.bottom;
+
+  it.each(CANVASES)(
+    "T9 (R1) a strike's window holds exactly the four lobes of its tangent's frame, on a level, a 45° and a zero-length vertical line ($width×$height @ $dpr)",
+    (canvas) => {
+      const { dpr } = canvas;
+      const h = (METRICS.lineWidth / 2) * dpr;
+      const struck = (name: string, s: Point, t: Point): Case => ({
+        name,
+        nodes: [
+          { id: 's', ...s },
+          { id: 't', ...t },
+        ],
+        lines: [lineOf({ kind: 'recommendation', superseded: true })],
+      });
+      const rim = R + 1;
+      const root = Math.SQRT1_2;
+      const cases = [
+        // |P| = 104: the strike 52 CSS px along it.
+        { c: caseOf('struck-rec'), tangent: { x: 1, y: 0 }, along: 52 },
+        // Points 30√2 apart: the tip R + 1 short of the target.
+        {
+          c: struck('diagonal', { x: 7, y: 7 }, { x: 37, y: 37 }),
+          tangent: { x: root, y: root },
+          along: (30 * Math.SQRT2 - rim) / 2,
+        },
+        // |P| = 0: the source → target direction stands for the tangent.
+        {
+          c: struck('zero-vertical', { x: 40, y: 20 }, { x: 40, y: 20 + rim }),
+          tangent: { x: 0, y: 1 },
+          along: 0,
+        },
+      ];
+      for (const phase of ROSTER_PHASES)
+        for (const { c, tangent, along } of cases) {
+          const { source, gold } = alone(canvas, phase, c);
+          const piece = pieceOf(gold(), '#strike');
+          const where = `${c.name} @ ${String(phase)}`;
+          const centre = {
+            x: source.x + along * dpr * tangent.x,
+            y: source.y + along * dpr * tangent.y,
+          };
+          for (const k of ['x', 'y'] as const) {
+            expect(piece.strike?.centre[k], where).toBeCloseTo(centre[k], 9);
+            expect(piece.strike?.tangent[k], where).toBeCloseTo(tangent[k], 9);
+          }
+          const [w] = piece.windows;
+          if (w === undefined) throw new Error(where);
+          // A pixel centre standing on a bound to rounding is either's; the pinned count below decides the bounds.
+          const near = (p: Point) => {
+            const x = Math.abs((p.x - centre.x) * tangent.x + (p.y - centre.y) * tangent.y);
+            const y = Math.abs((p.y - centre.y) * tangent.x - (p.x - centre.x) * tangent.y);
+            return [x, x - 5 * dpr, y - h - 1, y - 5 * dpr].some((v) => Math.abs(v) < 1e-6);
+          };
+          const clear = around(centre, dpr).filter((p) => !near(p));
+          const want = clear.filter((p) => lobe(p, centre, tangent, h, dpr));
+          expect(want.length, where).toBeGreaterThan(0);
+          expect(
+            clear.filter((p) => w.test(p.x, p.y)),
+            where,
+          ).toEqual(want);
+          expect(
+            want.filter((p) => !inBox(w.box, p)),
+            where,
+          ).toEqual([]);
+          // d1, the strike's centre on a pixel's own: x = ±1…±5 beside y = ±2…±5, the far bounds in. A quarter px down,
+          // y = 1.75 = h + 1 stands on the near bound and stays out.
+          if (dpr === 1 && c.name === 'struck-rec' && (phase === 0.5 || phase === 0.75)) {
+            const held = around(centre, dpr).filter((p) => w.test(p.x, p.y));
+            const [xs, ys] =
+              phase === 0.5
+                ? [
+                    [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5],
+                    [-5, -4, -3, -2, 2, 3, 4, 5],
+                  ]
+                : [
+                    [-4.25, -3.25, -2.25, -1.25, -0.25, 0.75, 1.75, 2.75, 3.75, 4.75],
+                    [-4.25, -3.25, -2.25, 2.75, 3.75, 4.75],
+                  ];
+            expect(new Set(held.map((p) => p.x - centre.x)), where).toEqual(new Set(xs));
+            expect(new Set(held.map((p) => p.y - centre.y)), where).toEqual(new Set(ys));
+            expect(held.length, where).toBe(xs.length * ys.length);
+          }
+        }
+    },
+  );
+
+  it.each(CANVASES)(
+    "T10 (R1) a highlighted core reads the shaft's 64 middle CSS px; a line is short exactly where its shaft is under 6 CSS px ($width×$height @ $dpr)",
+    (canvas) => {
+      const { dpr } = canvas;
+      const { source, gold } = alone(canvas, 0.5, caseOf('hl-core'));
+      const core = pieceOf(gold(), '#core').windows[0];
+      if (core === undefined) throw new Error('no core window');
+      const on = [19.9, 20.1, 52, 80, 83.9, 84.1].map((s) =>
+        core.test(source.x + s * dpr, source.y),
+      );
+      expect(on).toEqual([false, true, true, true, true, false]);
+      for (const s of [20.1, 83.9])
+        expect(inBox(core.box, { x: source.x + s * dpr, y: source.y })).toBe(true);
+      const of = (len: number): Case => ({
+        name: `len-${String(len)}`,
+        nodes: [
+          { id: 's', x: 7, y: 22 },
+          { id: 't', x: 7 + len + R + 1, y: 22 },
+        ],
+        lines: [lineOf({ superseded: true })],
+      });
+      for (const [len, short] of [
+        [0, true],
+        [4, true],
+        [5.9, true],
+        [6.1, false],
+        [104, false],
+      ] as const)
+        expect(alone(canvas, 0.5, of(len)).gold().lines[0]?.short, String(len)).toBe(short);
+    },
+  );
+
+  it('T11 (R2) each window names the causes that reach it: the source dot and the target dot, its own head, strike and other runs, its sibling, a crossing line; unresolved unless a dot or the head reaches every window', () => {
+    const at = (canvas: (typeof CANVASES)[number], c: Case, phase = 0.5) => {
+      const { cell, gold } = alone(canvas, phase, c);
+      return maskPieces(gold(), region(cell, canvas.dpr));
+    };
+    // |P| = 104, d1: the source dot covers s ≤ 5, the head s ≥ 97, the target dot s ≥ 105.
+    const straight = at(D1, caseOf('straight-imp'));
+    expect(causesOf(straight, '#run0')).toEqual({
+      status: 'hidden',
+      core: ['node'],
+      rear: ['node'],
+    });
+    expect(causesOf(straight, '#run1')).toEqual({
+      status: 'measured',
+      core: [],
+      front: [],
+      rear: [],
+    });
+    expect(causesOf(straight, '#run9')).toEqual({
+      status: 'measured',
+      core: [],
+      front: [],
+      rear: ['head'],
+    });
+    // The dot at s = 52 lies under its own strike.
+    expect(causesOf(at(D1, caseOf('struck-sup')), '#dot13')).toEqual({
+      status: 'unresolved',
+      disk: ['strike'],
+    });
+    // Four lines on a chord of no length: an outer one runs 15 CSS px out and back, its run [20, 26] over the last 2 px of
+    // its run [0, 6]; an inner one runs 5 px out beside both. Two bent siblings never read as each other's own shaft.
+    const four = at(D2, {
+      name: 'four-retrace',
+      nodes: caseOf('zero-length').nodes,
+      lines: [lineOf(), lineOf(), lineOf(), lineOf()],
+    });
+    const outer = four.filter((m) => m.piece.line === 'l0');
+    expect(causesOf(outer, '#run0')).toMatchObject({
+      core: ['head', 'node', 'shaft', 'sibling'],
+    });
+    const bent = at(D2, caseOf('curved-imp')).flatMap((m) => m.windows.flatMap((w) => w.causes));
+    expect([...new Set(bent)].sort()).toEqual(['head', 'node', 'sibling']);
+    // A vertical line of another pair through the run [50, 56] of an ordinary dashed one.
+    const cross = caseOf('hl-cross');
+    const crossing = at(D2, {
+      ...cross,
+      name: 'imp-cross',
+      lines: [lineOf(), ...cross.lines.slice(1)],
+    });
+    expect(causesOf(crossing, 'l0#run5')).toMatchObject({ core: ['crossing'] });
+    // A dot over the run [10, 16]'s front and a vertical line through its rear: only the front is a dot's, so the run
+    // reads unresolved, never hidden.
+    const half = at(D1, {
+      name: 'half-hidden',
+      nodes: [
+        { id: 's', x: 7, y: 22 },
+        { id: 't', x: 117, y: 22 },
+        { id: 'o', x: 15, y: 22 },
+        { id: 'u1', x: 23, y: 5 },
+        { id: 'u2', x: 23, y: 39 },
+      ],
+      lines: [
+        lineOf(),
+        { ...lineOf({ kind: 'recommendation', isolated: false }), source: 'u1', target: 'u2' },
+      ],
+    });
+    expect(causesOf(half, 'l0#run1')).toEqual({
+      status: 'unresolved',
+      core: ['crossing', 'node'],
+      front: ['node'],
+      rear: ['crossing'],
+    });
+  });
+
+  it('T12 (R2) a crop cutting a window on any side masks it by the edge; one leaving it whole does not', () => {
+    const { cell, source, gold } = alone(D1, 0.5, caseOf('straight-imp'));
+    const g = gold();
+    const whole = region(cell, 1);
+    // The run [30, 36]: its windows read s 28.5 to 37.5, within h + 3 = 3.75 px of the shaft.
+    const [x, y] = [source.x + 33, source.y];
+    const cuts: Partial<Region>[] = [{ left: x }, { right: x }, { top: y }, { bottom: y }];
+    for (const cut of cuts)
+      expect(
+        causesOf(maskPieces(g, { ...whole, ...cut }), '#run3'),
+        JSON.stringify(cut),
+      ).toMatchObject({ core: ['edge'] });
+    const about = { left: x - 5, right: x + 5, top: y - 4, bottom: y + 4 };
+    expect(causesOf(maskPieces(g, about), '#run3')).toEqual({
+      status: 'measured',
+      core: [],
+      front: [],
+      rear: [],
+    });
+  });
+
+  it('T13 (R3) a cell counts its masked windows by cause, keeps its worst width and centre, and bounds each core slab by itself', () => {
+    const straight = named(D1, 'straight-imp');
+    const clean = read(
+      D1,
+      straight.scene,
+      straight.cell,
+      capture(D1, straight.gold, straight.cell),
+    );
+    // The source dot covers run 0's core and rear, the target dot the last run's rear; the head run 9's rear and both ends of run 10.
+    expect(clean.masks).toEqual({ node: 3, head: 3 });
+
+    const { scene, cell, source, gold } = alone(D1, 0.5, caseOf('hl-core'));
+    const g = gold();
+    /** The core with its first slab (s 20–28) repainted: `rows` full pixels at normals −1, 0, 1, 2, none elsewhere. */
+    const slab = (rows: readonly number[]) => {
+      const image = capture(D1, g, cell);
+      for (let n = -6; n <= 6; n++)
+        for (let k = 0; k < 8; k++) {
+          const i = (Math.floor(source.y) + n) * image.width + Math.floor(source.x) + 20 + k;
+          const full = k < (rows[n + 1] ?? 0);
+          (full ? PAINT.highlight : PAINT.surface).forEach((v, c) => (image.rgba[4 * i + c] = v));
+        }
+      return read(D1, scene, cell, image);
+    };
+    const core = (r: ReturnType<typeof slab>) => r.faults.filter((f) => f.startsWith('core '));
+    // Mass 20 = 8 × the 2.5 px width; the centre (−3 + 6 + 6) / 20 = .45, then (−2 + 7 + 6) / 20 = .55 past the bound.
+    const at45 = slab([3, 8, 6, 3]);
+    expect(core(at45)).toEqual([]);
+    expect(at45.worst.width).toBeLessThan(0.01);
+    expect(at45.worst.centre).toBeCloseTo(0.45, 9);
+    const at55 = slab([2, 8, 7, 3]);
+    expect(core(at55)).toEqual([expect.stringMatching(/#core slab 0 centre off 0\.550 px$/u)]);
+    expect(at55.worst.centre).toBeCloseTo(0.55, 9);
+
+    // A disk left out reads its lost mass, never a centroid it does not have.
+    const sup = named(D1, 'straight-sup');
+    const lost = pieceOf(sup.gold, '#dot13').disk;
+    const without = read(
+      D1,
+      sup.scene,
+      sup.cell,
+      capture(D1, sup.gold, sup.cell, (l) =>
+        l.prims.filter((p) => p.kind !== 'disk' || Math.abs(p.c.x - (lost?.c.x ?? NaN)) > 0.5),
+      ),
+    );
+    expect(without.faults.filter((f) => f.startsWith('dot '))).toEqual([
+      expect.stringMatching(/#dot13: mass off -1\.77 px²$/u),
+    ]);
+  });
+
+  it('T14 (R4) an end witness weighs one pixel by its foot on a tilted line: the blue channel alone, signed, over the width', () => {
+    const { source, gold } = alone(D1, 0.5, caseOf('tilt-imp'));
+    const g = gold();
+    const [l] = g.lines;
+    const run = pieceOf(g, '#run1');
+    const rear = run.windows.find((w) => w.name === 'rear');
+    if (l === undefined || rear === undefined) throw new Error('no rear window');
+    const [fg, bg] = [
+      [0, 0, 255],
+      [0, 0, 0],
+    ];
+    // The pixel 17 right and 2 below the source, P along (8, 1): s = (8 × 17 + 2) / √65, 1/√65 off P.
+    const [px, py] = [Math.floor(source.x) + 17, Math.floor(source.y) + 2];
+    const offset = { x: Math.floor(source.x) - 8, y: Math.floor(source.y) - 8 };
+    const [width, height] = [40, 24];
+    const image = (on: boolean) => {
+      const rgba = new Uint8Array(4 * width * height);
+      for (let i = 0; i < width * height; i++) rgba[4 * i + 3] = 255;
+      if (on) rgba[4 * ((py - offset.y) * width + px - offset.x) + 2] = 255;
+      return { width, height, rgba };
+    };
+    const area = {
+      left: offset.x,
+      top: offset.y,
+      right: offset.x + width,
+      bottom: offset.y + height,
+    };
+    const own = gridOf(l.prims, 0, area);
+    const at = (on: boolean) => endWitness(image(on), offset, l.path, 16, l.h, own, rear, fg, bg);
+    const s = (8 * 17 + 2) / Math.sqrt(65);
+    const want = (1.5 - Math.abs(s - 16)) / METRICS.lineWidth;
+    expect(want).toBeCloseTo(0.25547108446, 9);
+    expect(at(true) - at(false)).toBeCloseTo(want, 9);
+  });
 });
