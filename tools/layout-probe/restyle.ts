@@ -1,8 +1,8 @@
 // k3st `## layout:check` positive: the shipped forced-2D adapter with its line drawing replaced by glref's own styled
 // geometry (`glref-styles.ts`, its own numeric arc length — never `styles.mjs`, the oracle's gold), drawn natively
 // (`raster-prims.ts` `nativeCalls`: one stroke of R6's path under setLineDash) or explicitly (each run, disk and bar
-// its own piece). The frame, camera, dots and labels stay the product's: the shim swaps the frame's first stroke (the
-// lines) and the fill after it (the heads) for its own calls. Plants: glref's style + state plants, the forced-2D
+// its own piece). The frame, camera, dots and labels stay the product's: the shim draws its own lines at the frame's
+// first line stroke and drops every stroke and fill of the product's up to its first concept dot. Plants: glref's style + state plants, the forced-2D
 // plants, `halo-dash` (a dash left set for the labels' halos).
 import { expectLine } from '../layout-budget/fidelity.mjs';
 import {
@@ -25,6 +25,7 @@ import {
 import type { NetworkScene } from '../../src/network/asset.js';
 import type { NetworkCanvas, NetworkCanvasView } from '../../src/network/canvas.js';
 import { fanOffsets } from '../../src/network/strokes.js';
+import { LINE_DISK_MAX } from './bundles.js';
 
 export const SHIM_PLANTS = ['halo-dash'] as const;
 export type Plant = Forced2dPlant | StylePlant | StatePlant | (typeof SHIM_PLANTS)[number];
@@ -55,10 +56,15 @@ export const restyle = (
   const ctx = canvas?.getContext('2d');
   if (!canvas || !ctx) throw new Error('restyle: the forced-2D adapter drew no 2D canvas');
   const proto = CanvasRenderingContext2D.prototype;
-  // eslint-disable-next-line @typescript-eslint/unbound-method -- each runs on ctx through Reflect.apply
-  const [stroke, fill, fillRect] = [proto.stroke, proto.fill, proto.fillRect] as unknown as ((
-    ...args: unknown[]
-  ) => unknown)[];
+  /* eslint-disable @typescript-eslint/unbound-method -- each runs on ctx through Reflect.apply */
+  const [stroke, fill, fillRect, beginPath, arc] = [
+    proto.stroke,
+    proto.fill,
+    proto.fillRect,
+    proto.beginPath,
+    proto.arc,
+  ] as unknown as ((...args: unknown[]) => unknown)[];
+  /* eslint-enable @typescript-eslint/unbound-method -- the calls below go through Reflect.apply */
   const call = (f: ((...args: unknown[]) => unknown) | undefined, args: unknown[] = []) =>
     Reflect.apply(f ?? (() => undefined), ctx, args);
   const style = lineStyles(
@@ -242,8 +248,10 @@ export const restyle = (
     ctx.restore();
     if (plant === 'halo-dash') ctx.setLineDash([6, 4]);
   };
-  // The product's frame: background fillRect, the lines' stroke, the heads' fill, then dots and labels.
-  let phase: 'idle' | 'lines' | 'heads' = 'idle';
+  // The product's frame: background fillRect, its lines (strokes, heads, their disks), then concept dots and labels.
+  let phase: 'idle' | 'lines' | 'swapped' = 'idle';
+  /** The widest arc of the current path: a line's disk is under LINE_DISK_MAX, a concept's dot over it. */
+  let widest = 0;
   /** Until the Y leg's first step the product's own lines draw: the boot's frames are graded by no Y row. */
   let armed = false;
   Object.defineProperty(ctx, 'fillRect', {
@@ -253,22 +261,38 @@ export const restyle = (
       return call(fillRect, args);
     },
   });
+  Object.defineProperty(ctx, 'beginPath', {
+    configurable: true,
+    value: () => {
+      widest = 0;
+      return call(beginPath);
+    },
+  });
+  Object.defineProperty(ctx, 'arc', {
+    configurable: true,
+    value: (...args: unknown[]) => {
+      widest = Math.max(widest, Number(args[2]));
+      return call(arc, args);
+    },
+  });
   Object.defineProperty(ctx, 'stroke', {
     configurable: true,
     value: (...args: unknown[]) => {
-      if (phase !== 'lines' || !armed) return call(stroke, args);
-      phase = 'heads';
-      paint();
-      ctx.beginPath();
+      if (phase === 'idle' || !armed) return call(stroke, args);
+      if (phase === 'lines') {
+        phase = 'swapped';
+        paint();
+        ctx.beginPath();
+      }
       return undefined;
     },
   });
   Object.defineProperty(ctx, 'fill', {
     configurable: true,
     value: (...args: unknown[]) => {
-      if (phase !== 'heads') return call(fill, args);
+      if (phase === 'swapped' && widest < LINE_DISK_MAX) return undefined;
       phase = 'idle';
-      return undefined;
+      return call(fill, args);
     },
   });
   const redraw = () => {

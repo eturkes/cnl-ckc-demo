@@ -531,6 +531,9 @@ const newPage = async (
     isMobile: true,
     hasTouch: true,
     serviceWorkers: 'block',
+    // The budgets time the page as most readers have it, its move into a focus view included; the pixel half reads
+    // still frames, which a view change under reduced motion cuts to.
+    reducedMotion: throttle ? 'no-preference' : 'reduce',
   });
   await context.addInitScript(P1);
   const page = await context.newPage();

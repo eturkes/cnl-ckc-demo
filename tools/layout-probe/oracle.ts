@@ -7,6 +7,7 @@ import {
   pairKey,
   slots,
   type Bundle,
+  type Candidate,
   type Classified,
   type Disk,
   type LineIn,
@@ -81,6 +82,12 @@ export const inside = (a: Rect, b: Rect) =>
   b.bottom <= a.bottom + TOL;
 export const meets = (a: Rect, b: Rect) =>
   a.left <= b.right && b.left <= a.right && a.top <= b.bottom && b.top <= a.bottom;
+const boundsOf = (ps: readonly Point[]): Rect => ({
+  left: Math.min(...ps.map((p) => p.x)),
+  right: Math.max(...ps.map((p) => p.x)),
+  top: Math.min(...ps.map((p) => p.y)),
+  bottom: Math.max(...ps.map((p) => p.y)),
+});
 export const point = (n: Point, camera: Camera) => ({
   x: n.x * camera.zoom + camera.pan.x,
   y: n.y * camera.zoom + camera.pan.y,
@@ -168,7 +175,7 @@ export const grade = (input: {
   at: string;
   overlap?: boolean;
   failFast?: boolean;
-  /** k3st: grade Y1–Y4 beside R1–R6; without it the lines read as R6 alone. */
+  /** k3st: grade Y1–Y4 beside R1–R6; without it the lines read as R3 + R6 alone. */
   styles?: StyleState;
 }): Result & {
   texts: TextReading[];
@@ -268,8 +275,8 @@ export const grade = (input: {
         const p = transform(arc.state, { x: Number(arc.args[0]), y: Number(arc.args[1]) }, dpr);
         const r = (Number(arc.args[2]) * Math.hypot(m[0] ?? 0, m[1] ?? 0)) / dpr;
         const whole = Math.abs(Number(arc.args[4]) - Number(arc.args[3])) >= 2 * Math.PI - TOL;
-        // A line disk is a style (Y1's dots): the unstyled reading files every arc as a concept's dot (R3).
-        if (input.styles && r < LINE_DISK_MAX) {
+        // A line disk (Y1's dots) is no concept's dot.
+        if (r < LINE_DISK_MAX) {
           req(whole, 'R6', `line disk at ${JSON.stringify(p)} is not a whole circle`);
           disks.push({ c: p, r, colour: call.state.fill, order });
           continue;
@@ -535,7 +542,7 @@ export const grade = (input: {
   const lit = new Set(input.styles?.lit ?? []);
   const points = new Map(proposals.map(({ n, p }) => [n.id, p]));
   const cands = candidatesOf(lines, points, (id) => radius(id) + 1);
-  const classified = classify({ subs, polys, disks }, cands, input.styles !== undefined);
+  const classified = classify({ subs, polys, disks }, cands, input.styles !== undefined, screen);
   const styled = input.styles
     ? gradeStyles({
         classified,
@@ -576,7 +583,12 @@ export const grade = (input: {
       'R6',
       `${name}: line colour differs from token`,
     );
-    req(b.heads.length > 0, 'R6', `${name}: arrowhead missing`);
+    // A head whose whole box lies off the canvas may stay undrawn, as any other piece.
+    req(
+      b.heads.length > 0 || !meets(screen, boundsOf(b.cand.head)),
+      'R6',
+      `${name}: arrowhead missing`,
+    );
     for (const h of b.heads)
       req(h.colour === look?.colour, 'R6', `${name}: arrow colour differs from token`);
     const group = byPair.get(b.cand.pair) ?? [];
@@ -584,6 +596,19 @@ export const grade = (input: {
     byPair.set(b.cand.pair, group);
     add('paths');
   }
+  // Ink several paths hold alike: a path drawn nowhere else, its head off the canvas, shows by two pieces of it (one is
+  // a crossing or a source the paths share); which line owes it is Y1's.
+  const shared = new Map<string, Candidate[]>();
+  const tally = new Map<string, number>();
+  for (const key of classified.pool.flatMap((p) => [...p.inks.keys()]))
+    tally.set(key, (tally.get(key) ?? 0) + 1);
+  for (const c of tally.size ? cands : [])
+    if (
+      (tally.get(c.key) ?? 0) >= 2 &&
+      !classified.bundles.has(c.key) &&
+      !meets(screen, boundsOf(c.head))
+    )
+      shared.set(c.pair, [...(shared.get(c.pair) ?? []), c]);
   const groups = new Map<string, Line[]>();
   for (const line of lines) {
     const k = pairKey(line.source, line.target);
@@ -607,10 +632,19 @@ export const grade = (input: {
       req(i >= 0, 'R6', `${name}: unexpected direction count`);
       if (i >= 0) remaining.splice(i, 1);
     }
+    for (const c of shared.get(k) ?? []) {
+      const slot = expectedOffsets.findIndex((v) => near(v, Math.abs(c.o)));
+      const line = remaining.findIndex((l) => l.source === c.source);
+      if (slot < 0 || line < 0) continue;
+      expectedOffsets.splice(slot, 1);
+      remaining.splice(line, 1);
+    }
     const directions = remaining.map((line) => ({
       source: proposalMap.get(line.source)?.p as Point,
       target: proposalMap.get(line.target)?.p as Point,
       radius: radius(line.target),
+      kind: line.kind,
+      superseded: line.superseded,
     }));
     req(
       canCullAll(expectedOffsets, directions, screen),

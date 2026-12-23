@@ -40,10 +40,18 @@ export interface Candidate {
   readonly length: number;
   /** The source → target unit direction (Y2's strike axis at |P| = 0). */
   axis: Point;
+  readonly pieces: Pieces;
   /** R6's head: tip, then its two base corners. */
   readonly head: [Point, Point, Point];
   readonly box: Rect;
 }
+/** What the lines of one direction may draw besides one whole stroke: dash runs, line disks, strike bars (Y1–Y2). */
+export interface Pieces {
+  readonly run: boolean;
+  readonly disk: boolean;
+  readonly bar: boolean;
+}
+const SOLID: Pieces = { run: false, disk: false, bar: false };
 /** One stroked subpath, in CSS px, with the state it is stroked under. */
 export interface Sub {
   p: Path;
@@ -94,6 +102,8 @@ export interface Bundle {
 /** A piece lying on several centrelines and fitting the pattern of more than one: its ink as each would read it. */
 export interface Shared {
   inks: Map<string, PathInk[]>;
+  /** The centrelines `inks` names. */
+  cands?: readonly Candidate[];
 }
 export interface Classified {
   bundles: Map<string, Bundle>;
@@ -111,9 +121,14 @@ export const ON_TOL = 1e-6;
 export const STRIKE_NEAR = 5;
 /** A filled arc or ring under this radius is a line's disk; at or over it, a concept's dot. */
 export const LINE_DISK_MAX = 3;
+/** Radians and CSS px within which two straight centrelines read as one line of the plane (over-wide costs a test). */
+const COLUMN_TURN = 1e-6;
+const COLUMN_OFF = 1e-2;
 const STEP = 10;
 const ARROW = { length: 7, half: 3 };
-const CELL = 64;
+const CELL = 24;
+/** CSS px off a centreline a point may lie and still belong to it: past a strike bar's reach (`box`). */
+const REACH = 6;
 
 export const pairKey = (a: string, b: string) => [a, b].sort().join('\0');
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -126,6 +141,7 @@ export const candidateOf = (
   b: Point,
   rim: number,
   o: number,
+  pieces: Pieces = SOLID,
 ): Candidate | null => {
   const chord = Math.hypot(b.x - a.x, b.y - a.y);
   if (chord === 0) return null;
@@ -160,12 +176,11 @@ export const candidateOf = (
     const xs = [a.x, e.x, ...(c ? [c.x] : []), ...h.map((q) => q.x)];
     const ys = [a.y, e.y, ...(c ? [c.y] : []), ...h.map((q) => q.y)];
     // A strike bar reaches 4 CSS px + half its width past the centreline.
-    const reach = 6;
     return (box = {
-      left: Math.min(...xs) - reach,
-      right: Math.max(...xs) + reach,
-      top: Math.min(...ys) - reach,
-      bottom: Math.max(...ys) + reach,
+      left: Math.min(...xs) - REACH,
+      right: Math.max(...xs) + REACH,
+      top: Math.min(...ys) - REACH,
+      bottom: Math.max(...ys) + REACH,
     });
   };
   let length: number | undefined;
@@ -181,6 +196,7 @@ export const candidateOf = (
       return (length ??= arcLength(p));
     },
     axis: { x: ux, y: uy },
+    pieces,
     get head() {
       return headOf();
     },
@@ -205,6 +221,16 @@ export const candidatesOf = (
     const k = pairKey(l.source, l.target);
     counts.set(k, (counts.get(k) ?? 0) + 1);
   }
+  const held = new Map<string, Pieces>();
+  for (const l of lines) {
+    const direction = `${l.source}\0${l.target}`;
+    const p = held.get(direction) ?? SOLID;
+    held.set(direction, {
+      run: p.run || l.kind === 'implementation',
+      disk: p.disk || l.kind === 'supporting',
+      bar: p.bar || l.superseded === true,
+    });
+  }
   const magnitudes = new Map<number, number[]>();
   const done = new Set<string>();
   const out: Candidate[] = [];
@@ -220,28 +246,109 @@ export const candidatesOf = (
     if (!ms) magnitudes.set(n, (ms = [...new Set(slots(n))]));
     for (const m of ms)
       for (const o of m === 0 ? [0] : [m, -m]) {
-        const c = candidateOf(l.source, l.target, a, b, rimOf(l.target), o);
+        const c = candidateOf(l.source, l.target, a, b, rimOf(l.target), o, held.get(direction));
         if (c) out.push(c);
       }
   }
   return out;
 };
 
-/** A candidate index over boxes: the candidates whose box holds a point. */
-export const indexOf = (cands: readonly Candidate[]) => {
+/**
+ * A candidate index: the candidates whose centreline passes within REACH of a point, and perhaps some beside it, by the
+ * cells each one crosses. `within` bounds the cells filled (a full view at zoom 1 spans thousands of px round a phone
+ * canvas); a point past them reads every candidate.
+ */
+export const indexOf = (
+  cands: readonly Candidate[],
+  within: Rect = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity },
+) => {
   const cells = new Map<number, Candidate[]>();
-  for (const c of cands)
-    for (let y = Math.floor(c.box.top / CELL); y <= Math.floor(c.box.bottom / CELL); y++)
-      for (let x = Math.floor(c.box.left / CELL); x <= Math.floor(c.box.right / CELL); x++) {
-        const k = y * 1048576 + x;
-        const list = cells.get(k);
-        if (list) list.push(c);
-        else cells.set(k, [c]);
-      }
-  return (q: Point) =>
-    (cells.get(Math.floor(q.y / CELL) * 1048576 + Math.floor(q.x / CELL)) ?? []).filter(
+  const cell = (v: number) => Math.floor(v / CELL);
+  const [x0, y0, x1, y1] = [within.left, within.top, within.right, within.bottom].map(cell) as [
+    number,
+    number,
+    number,
+    number,
+  ];
+  // Samples stand at most CELL / 2 apart, so every point within REACH of P lies within `side` of one.
+  const side = REACH + CELL / 4;
+  const bounds = {
+    left: x0 * CELL - side,
+    top: y0 * CELL - side,
+    right: (x1 + 1) * CELL + side,
+    bottom: (y1 + 1) * CELL + side,
+  };
+  for (const cand of cands) {
+    const { box, p } = cand;
+    if (
+      box.right < bounds.left ||
+      box.left > bounds.right ||
+      box.bottom < bounds.top ||
+      box.top > bounds.bottom
+    )
+      continue;
+    const { a, b, c } = p;
+    // |P'| peaks at an end of a quadratic.
+    const speed = c === null ? dist(a, b) : 2 * Math.max(dist(a, c), dist(c, b));
+    const n = Math.max(1, Math.ceil(speed / (CELL / 2)));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const u = 1 - t;
+      const qx = c === null ? a.x + (b.x - a.x) * t : u * u * a.x + 2 * u * t * c.x + t * t * b.x;
+      const qy = c === null ? a.y + (b.y - a.y) * t : u * u * a.y + 2 * u * t * c.y + t * t * b.y;
+      if (qx < bounds.left || qx > bounds.right || qy < bounds.top || qy > bounds.bottom) continue;
+      const right = Math.min(x1, cell(qx + side));
+      const bottom = Math.min(y1, cell(qy + side));
+      for (let y = Math.max(y0, cell(qy - side)); y <= bottom; y++)
+        for (let x = Math.max(x0, cell(qx - side)); x <= right; x++) {
+          const k = y * 1048576 + x;
+          const list = cells.get(k);
+          if (!list) cells.set(k, [cand]);
+          else if (list[list.length - 1] !== cand) list.push(cand);
+        }
+    }
+  }
+  return (q: Point) => {
+    const [x, y] = [cell(q.x), cell(q.y)];
+    const near =
+      x >= x0 && x <= x1 && y >= y0 && y <= y1 ? (cells.get(y * 1048576 + x) ?? []) : cands;
+    return near.filter(
       (c) => q.x >= c.box.left && q.x <= c.box.right && q.y >= c.box.top && q.y <= c.box.bottom,
     );
+  };
+};
+
+/**
+ * The straight centrelines that share a line of the plane, each with the others on its own (the shipped layout holds
+ * exact columns): two of them may hold one piece. Two at a wider angle share no piece a tolerance could blur.
+ */
+const columnsOf = (cands: readonly Candidate[]): ReadonlyMap<string, readonly Candidate[]> => {
+  const angled = cands
+    .filter((c) => c.p.c === null)
+    .map((c) => ({ c, angle: Math.atan2(c.axis.y, c.axis.x) }))
+    .map(({ c, angle }) => ({ c, angle: angle < 0 ? angle + Math.PI : angle }));
+  // An axis at either end of the half turn meets the one at the other end.
+  const wrapped = angled
+    .filter(({ angle }) => angle < COLUMN_TURN)
+    .map(({ c, angle }) => ({ c, angle: angle + Math.PI }));
+  const all = [...angled, ...wrapped].sort((u, v) => u.angle - v.angle);
+  const out = new Map<string, Candidate[]>();
+  const join = (u: Candidate, v: Candidate) => {
+    const list = out.get(u.key);
+    if (list) list.push(v);
+    else out.set(u.key, [v]);
+  };
+  for (const [i, u] of all.entries())
+    for (let j = i + 1; j < all.length; j++) {
+      const v = all[j];
+      if (!v || v.angle - u.angle > COLUMN_TURN) break;
+      const off = (q: Point) =>
+        Math.abs((q.x - u.c.p.a.x) * u.c.axis.y - (q.y - u.c.p.a.y) * u.c.axis.x);
+      if (v.c === u.c || Math.min(off(v.c.p.a), off(v.c.p.b)) > COLUMN_OFF) continue;
+      join(u.c, v.c);
+      join(v.c, u.c);
+    }
+  return out;
 };
 
 /** The parameter of q on P within tol, or null. */
@@ -258,8 +365,21 @@ export const onPath = (p: Path, q: Point, tol = ON_TOL): number | null => {
   return best;
 };
 
+/** Every parameter of q on P within tol, the nearest first: a retrace's ray holds a point twice, out and back. */
+export const feetOn = (p: Path, q: Point, tol = ON_TOL): number[] => {
+  const out: number[] = [];
+  const add = (t: number) => {
+    if (!out.some((u) => Math.abs(u - t) <= 1e-9)) out.push(t);
+  };
+  if (dist(q, p.a) <= tol) add(0);
+  if (dist(q, p.b) <= tol) add(1);
+  for (const f of feet(p, q, -1e-9, 1 + 1e-9).sort((u, v) => u.d - v.d))
+    if (f.d <= tol) add(Math.min(1, Math.max(0, f.t)));
+  return out;
+};
+
 /** P's control point over [t0, t1] (its blossom): a piece of a quadratic P is the quadratic it spans there. */
-const blossom = (p: Path & { c: Point }, t0: number, t1: number): Point => ({
+export const blossom = (p: Path & { c: Point }, t0: number, t1: number): Point => ({
   x: (1 - t0) * (1 - t1) * p.a.x + ((1 - t0) * t1 + t0 * (1 - t1)) * p.c.x + t0 * t1 * p.b.x,
   y: (1 - t0) * (1 - t1) * p.a.y + ((1 - t0) * t1 + t0 * (1 - t1)) * p.c.y + t0 * t1 * p.b.y,
 });
@@ -295,6 +415,25 @@ export const subOn = (p: Path, s: Path): { t0: number; t1: number } | null => {
   return { t0, t1 };
 };
 
+/**
+ * Every stretch of P a shorter subpath may draw, for the geometry reading: one, but on a retrace, where each end lies on
+ * the way out and on the way back. A curve's control tells the stretches apart; a straight stretch holds no turnaround.
+ */
+export const stretchesOn = (p: Path, s: Path): { t0: number; t1: number }[] => {
+  const starts = feetOn(p, s.a);
+  const ends = starts.length ? feetOn(p, s.b) : [];
+  if (!ends.length || [0.25, 0.5, 0.75].some((u) => onPath(p, pointAt(s, u)) === null)) return [];
+  const all = starts.flatMap((t0) => ends.map((t1) => ({ t0, t1 })));
+  const { c } = p;
+  if (c === null) return s.c === null ? all : [];
+  return all.filter(({ t0, t1 }) => {
+    const bend = blossom({ ...p, c }, t0, t1);
+    return s.c === null
+      ? dist(bend, s.a) + dist(bend, s.b) - dist(s.a, s.b) <= ON_TOL * 1e3
+      : dist(s.c, bend) <= ON_TOL * 1e3;
+  });
+};
+
 /** The two bars Y2 places on P at width w: their axis ends and corners. */
 export const goldBars = (cand: Candidate, w: number) =>
   strikeBars(cand.p, w, 1, cand.axis).bars.map((q: Point[]) => ({
@@ -318,14 +457,17 @@ export const classify = (
   input: { subs: readonly Sub[]; polys: readonly Poly[]; disks: readonly Disk[] },
   cands: readonly Candidate[],
   /**
-   * Read arc lengths and admit pieces (the style rows). Without it the frame reads as R3 + R6 read an unstyled one: a
-   * path is one whole stroke of its centreline, and a fragment, a bar or a line disk is a stray (g4d part 2 amends R6
-   * for the pieces a styled product draws).
+   * Read each piece's place on its pattern, right or wrong (the style rows). Without it the frame reads as R3 + R6 read
+   * it (the geometry leg): a path is one whole stroke of its centreline, or — where its direction holds a patterned or a
+   * superseded line — the runs, disks and bars such a line paints, each at its place; any other fragment, bar or disk is
+   * a stray, and which line of the direction paints which pattern stays Y1's.
    */
   measure = true,
+  /** Where the frame's pieces lie: bounds the index. */
+  within?: Rect,
 ): Classified => {
   let index: ((q: Point) => Candidate[]) | undefined;
-  const grid = (q: Point) => (index ??= indexOf(cands))(q);
+  const grid = (q: Point) => (index ??= indexOf(cands, within))(q);
   // Whole paths and heads meet R6's points exactly: looked up by their ends rounded to 1e-3, the grid past that.
   const keyOf = (q: Point) => Math.round(q.x * 1000) * 1e8 + Math.round(q.y * 1000);
   const byStart = new Map<number, Candidate[]>();
@@ -340,13 +482,25 @@ export const classify = (
       else map.set(keyOf(q), [c]);
     }
   const near = grid;
-  /** Candidates a subpath from u to v can lie on: a whole path's (either way round) by its ends, else the grid's. */
-  const along = (u: Point, v: Point) => {
-    const tips = new Set([...(byTip.get(keyOf(v)) ?? []), ...(byTip.get(keyOf(u)) ?? [])]);
-    const whole = [...(byStart.get(keyOf(u)) ?? []), ...(byStart.get(keyOf(v)) ?? [])].filter((c) =>
-      tips.has(c),
+  /** The candidates with an end at q: a point ON_TOL off one may round to the next key. */
+  const ending = (map: ReadonlyMap<number, Candidate[]>, q: Point): Candidate[] => {
+    const e = 2 * ON_TOL;
+    const keys = new Set(
+      [q.x - e, q.x + e].flatMap((x) => [q.y - e, q.y + e].map((y) => keyOf({ x, y }))),
     );
-    if (whole.length) return whole;
+    return [...keys].flatMap((k) => map.get(k) ?? []);
+  };
+  /**
+   * Candidates a subpath from u to v can lie on: a whole path's (either way round) by its ends, else, where pieces are
+   * measured, the grid's. The geometry reading takes a whole path alone here (`place` reads its pieces).
+   */
+  const along = (u: Point, v: Point) => {
+    const tips = new Set([...ending(byTip, v), ...ending(byTip, u)]);
+    const whole =
+      tips.size === 0
+        ? []
+        : [...new Set([...ending(byStart, u), ...ending(byStart, v)])].filter((c) => tips.has(c));
+    if (whole.length || !measure) return whole;
     const ends = new Set(grid(v));
     return grid(u).filter((c) => ends.has(c));
   };
@@ -381,7 +535,33 @@ export const classify = (
     const fit = ons.filter((o) => fits(o.c, o.ink));
     const one = fit.length === 1 ? fit[0] : fit.length === 0 ? ons[0] : undefined;
     if (one) bundle(one.c, order).ink.push(...one.ink);
-    else pool.push({ inks: new Map(fit.map((o) => [o.c.key, o.ink])) });
+    else pool.push({ inks: new Map(fit.map((o) => [o.c.key, o.ink])), cands: fit.map((o) => o.c) });
+  };
+  let columns: ReadonlyMap<string, readonly Candidate[]> | undefined;
+  let last: Candidate | undefined;
+  /**
+   * The geometry reading of a piece: on the centrelines whose direction paints such a piece there. The last path is
+   * tried first, since a renderer paints a path's pieces in a row, but beside every centreline on its own line of the
+   * plane, which may hold the same piece.
+   */
+  const place = (at: Point, on: (c: Candidate) => PathInk | null, order: number): boolean => {
+    const inkOn = (cs: readonly Candidate[]) =>
+      cs.flatMap((c) => {
+        const ink = on(c);
+        return ink !== null && fits(c, [ink]) ? [{ c, ink }] : [];
+      });
+    columns ??= columnsOf(cands);
+    let ons = last === undefined ? [] : inkOn([last]);
+    if (last !== undefined && ons.length) ons.push(...inkOn(columns.get(last.key) ?? []));
+    else ons = inkOn(grid(at));
+    const [one] = ons;
+    if (!one) return false;
+    if (ons.length === 1) {
+      last = one.c;
+      bundle(one.c, order).ink.push(one.ink);
+    } else
+      pool.push({ inks: new Map(ons.map((o) => [o.c.key, [o.ink]])), cands: ons.map((o) => o.c) });
+    return true;
   };
   const mids = new Map<string, Point>();
   const midOfCached = (c: Candidate) => {
@@ -398,17 +578,21 @@ export const classify = (
   };
   /**
    * The path a strike piece belongs to: the one whose Y2 bars it matches exactly (at either width), else the one whose
-   * middle lies nearest within STRIKE_NEAR — a fit view's short lines crowd their middles together.
+   * middle lies nearest within STRIKE_NEAR — a fit view's short lines crowd their middles together. The geometry
+   * reading takes an exact bar alone.
    */
   const strikeOwner = (
     centre: Point,
     exact: (g: ReturnType<typeof goldBars>[number]) => boolean,
   ) => {
-    const near_ = near(centre).filter((c) => dist(midOfCached(c), centre) <= STRIKE_NEAR);
-    return (
-      near_.find((c) => [1.5, 2.5].some((w) => goldOf(c, w).some(exact))) ??
-      near_.sort((u, v) => dist(midOfCached(u), centre) - dist(midOfCached(v), centre))[0]
+    const near_ = near(centre).filter(
+      (c) => (measure || c.pieces.bar) && dist(midOfCached(c), centre) <= STRIKE_NEAR,
     );
+    const own = near_.find((c) => [1.5, 2.5].some((w) => goldOf(c, w).some(exact)));
+    return measure
+      ? (own ??
+          near_.sort((u, v) => dist(midOfCached(u), centre) - dist(midOfCached(v), centre))[0])
+      : own;
   };
   for (const s of input.subs) {
     const ons = along(s.p.a, s.p.b).flatMap((c) => {
@@ -463,8 +647,26 @@ export const classify = (
       } else file(ons, s.order);
       continue;
     }
+    if (!measure && !s.state.dash.some((d) => d > 0)) {
+      const run = (c: Candidate): PathInk | null => {
+        const inks = (c.pieces.run ? stretchesOn(c.p, s.p) : []).map((t): PathInk => {
+          const [t0, t1] = [Math.min(t.t0, t.t1), Math.max(t.t0, t.t1)];
+          return {
+            s0: arcLength(c.p, t0),
+            s1: t1 === 1 ? c.length : arcLength(c.p, t1),
+            cap: s.state.cap,
+            r: s.width / 2,
+            colour: s.state.stroke,
+            width: s.width,
+            order: s.order,
+          };
+        });
+        return inks.find((ink) => fits(c, [ink])) ?? null;
+      };
+      if (place(s.p.a, run, s.order)) continue;
+    }
     const straight = s.p.c === null ? dist(s.p.a, s.p.b) : NaN;
-    if (measure && straight >= 6 && straight <= 10) {
+    if (straight >= 6 && straight <= 10) {
       const centre = { x: (s.p.a.x + s.p.b.x) / 2, y: (s.p.a.y + s.p.b.y) / 2 };
       const c = strikeOwner(
         centre,
@@ -498,7 +700,7 @@ export const classify = (
       continue;
     }
     // A strike bar fills as one quad or as two triangles: a 3- or 4-corner fill near P's middle, graded by Y2.
-    if (measure && (poly.v.length === 3 || poly.v.length === 4)) {
+    if (poly.v.length === 3 || poly.v.length === 4) {
       const centre = {
         x: poly.v.reduce((s, v) => s + v.x, 0) / poly.v.length,
         y: poly.v.reduce((s, v) => s + v.y, 0) / poly.v.length,
@@ -523,7 +725,7 @@ export const classify = (
       stray.push({ what: 'arrowhead off R6', at: tip, order: poly.order, piece: poly });
       continue;
     }
-    const ring = measure ? ringDisk(poly.v) : null;
+    const ring = ringDisk(poly.v);
     if (ring && ring.r < LINE_DISK_MAX) {
       placeDisk({ c: ring.c, r: ring.r, colour: poly.colour, order: poly.order });
       continue;
@@ -546,19 +748,31 @@ export const classify = (
   return { bundles, stray, pool };
 
   function placeDisk(d: Disk) {
-    const ons = near(d.c).flatMap((c) => {
-      const t = onPath(c.p, d.c);
-      if (t === null) return [];
-      const s = measure ? arcLength(c.p, t) : NaN;
-      const ink: PathInk[] = [
-        { s0: s, s1: s, cap: 'disk', r: d.r, colour: d.colour, width: 2 * d.r, order: d.order },
-      ];
-      return [{ c, ink }];
-    });
-    if (ons.length === 1 || (!measure && ons.length)) {
+    const disk = (c: Candidate): PathInk | null => {
+      const inks = feetOn(c.p, d.c).map((t): PathInk => {
+        const s = arcLength(c.p, t);
+        return {
+          s0: s,
+          s1: s,
+          cap: 'disk',
+          r: d.r,
+          colour: d.colour,
+          width: 2 * d.r,
+          order: d.order,
+        };
+      });
+      return inks.find((ink) => fits(c, [ink])) ?? inks[0] ?? null;
+    };
+    if (measure) {
+      const ons = near(d.c).flatMap((c) => {
+        const ink = disk(c);
+        return ink === null ? [] : [{ c, ink: [ink] }];
+      });
       const [o] = ons;
-      if (o) bundle(o.c, d.order).ink.push(...o.ink);
-    } else if (ons.length > 1) file(ons, d.order);
-    else stray.push({ what: 'line disk', at: d.c, order: d.order, piece: d });
+      if (ons.length === 1 && o) bundle(o.c, d.order).ink.push(...o.ink);
+      else if (ons.length > 1) file(ons, d.order);
+      else stray.push({ what: 'line disk', at: d.c, order: d.order, piece: d });
+    } else if (!place(d.c, (c) => (c.pieces.disk ? disk(c) : null), d.order))
+      stray.push({ what: 'line disk', at: d.c, order: d.order, piece: d });
   }
 };

@@ -1,3 +1,5 @@
+import { dashRuns, dotCentres, pointAt } from '../layout-budget/styles.mjs';
+import { blossom, candidateOf, goldBars } from './bundles.js';
 import type { Point, Rect } from './oracle.js';
 
 const quadratic = (a: number, c: number, b: number, t: number) =>
@@ -99,12 +101,47 @@ export const reflectedPathHits = (
     }) || triangleHits(arrow, screen)
   );
 };
+/** One line whose path is missing: its ends, its target's radius, and the pattern and strike it would paint (Y1–Y2). */
+export interface Missing {
+  source: Point;
+  target: Point;
+  radius: number;
+  kind?: string | undefined;
+  superseded?: boolean | undefined;
+}
+/**
+ * Whether a path at a signed offset shows on the canvas. A patterned one may cross a corner between two of its pieces:
+ * it shows by a run, a disk, a strike bar or its head.
+ */
+const shows = (d: Missing, offset: number, screen: Rect): boolean => {
+  if (!reflectedPathHits(d.source, d.target, d.radius, offset, screen)) return false;
+  if (d.kind !== 'implementation' && d.kind !== 'supporting') return true;
+  const cand = candidateOf('', '', d.source, d.target, d.radius + 1, offset);
+  if (cand === null) return true;
+  const { p } = cand;
+  const reach = {
+    left: screen.left - 0.75,
+    right: screen.right + 0.75,
+    top: screen.top - 0.75,
+    bottom: screen.bottom + 0.75,
+  };
+  const pieces =
+    d.kind === 'supporting'
+      ? dotCentres(p, 1).map(({ c }) => [c, c, c] as const)
+      : dashRuns(p, 1).map(({ t0, t1 }) => {
+          const [a, b] = [pointAt(p, t0), pointAt(p, t1)];
+          const c = p.c === null ? pointAt(p, (t0 + t1) / 2) : blossom({ ...p, c: p.c }, t0, t1);
+          return [a, c, b] as const;
+        });
+  return (
+    pieces.some(([a, c, b]) => curveHits(a, c, b, reach)) ||
+    triangleHits(cand.head, screen) ||
+    (d.superseded === true &&
+      goldBars(cand, 1.5).some(({ corners }) => triangleHits(corners, screen)))
+  );
+};
 /** Each missing offset needs one remaining direction with an allowed off-canvas placement. */
-export const canCullAll = (
-  offsets: number[],
-  directions: { source: Point; target: Point; radius: number }[],
-  screen: Rect,
-) => {
+export const canCullAll = (offsets: number[], directions: Missing[], screen: Rect) => {
   if (offsets.length !== directions.length) return false;
   const owner = new Map<number, number>();
   const place = (i: number, seen: Set<number>): boolean => {
@@ -114,11 +151,7 @@ export const canCullAll = (
       if (seen.has(j)) continue;
       const d = directions[j];
       if (!d) continue;
-      if (
-        reflectedPathHits(d.source, d.target, d.radius, offset, screen) &&
-        reflectedPathHits(d.source, d.target, d.radius, -offset, screen)
-      )
-        continue;
+      if (shows(d, offset, screen) && shows(d, -offset, screen)) continue;
       seen.add(j);
       const prior = owner.get(j);
       if (prior === undefined || place(prior, seen)) {

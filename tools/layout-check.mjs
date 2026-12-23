@@ -198,6 +198,7 @@ const styleRun = async (url, viewport, form, plant) => {
   const page = await browser.newPage({
     viewport: { width: viewport.width, height: viewport.height },
     deviceScaleFactor: viewport.dpr,
+    reducedMotion: 'reduce',
   });
   /** @type {string[]} */
   const errors = [];
@@ -305,6 +306,7 @@ const sentinelLeg = async (url) => {
   const page = await browser.newPage({
     viewport: { width: 1152, height: 660 },
     deviceScaleFactor: 1,
+    reducedMotion: 'reduce',
   });
   await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
   await page.waitForFunction('window.layoutProbe !== undefined');
@@ -386,6 +388,7 @@ try {
     const page = await browser.newPage({
       viewport: { width: viewport.width, height: viewport.height },
       deviceScaleFactor: viewport.dpr,
+      reducedMotion: 'reduce',
     });
     page.on('pageerror', (error) => {
       const rows = failures.get('PAGE') ?? [];
