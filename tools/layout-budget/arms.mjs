@@ -44,10 +44,19 @@ export const FIDELITY_TOPOLOGY = /** @type {const} */ ({
 });
 
 /**
- * k3st: the fidelity arms that draw Y1–Y4 (`g4.md` `### Line styles`), graded against the styled gold; every
- * other arm reads against the unstyled one until part 2 draws the styles (its styled cells `measured`).
+ * k3st: the fidelity arms that draw Y1–Y4 (`g4.md` `### Line styles`), graded against the styled gold: every one,
+ * since the shipped adapter draws them (g4d part 2). An arm outside it would run its views' camera steps alone and
+ * read its styled cells `measured`.
  */
-export const STYLED = /** @type {const} */ (['glref', 'glsheet', 'glmsaa', 'styles2d']);
+export const STYLED = /** @type {const} */ ([
+  'canvas',
+  'faults',
+  'glref',
+  'glsheet',
+  'glmsaa',
+  'styles2d',
+  'webgl',
+]);
 
 /**
  * k3st `## Positives`: the styled positives that draw the isolated roster alone (tier I), each an antialiasing model

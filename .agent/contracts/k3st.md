@@ -60,8 +60,7 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     both ways, mixes kinds and holds two lines one way (`depression|depression-treatment`): coincident = one chord's
     lines, parted by U3 alone; distinct = the other pairs in frame. Zoomed about its middle past one end's reveal
     (labelled), dragged; its commonest kind switched off.
-  - Style steps run on `STYLED` arms alone; elsewhere a view runs its camera steps and names `styles` unmeasured, so
-    `legacy[i]` and `sheets[i]` stay aligned. `kinds` holds across `show`: `release` restores every kind, and a filter
+  - Style steps run on `STYLED` arms alone (every fidelity arm since part 2), so `legacy[i]` and `sheets[i]` stay aligned. `kinds` holds across `show`: `release` restores every kind, and a filter
     standing at a view's start refuses (`input: a kinds filter an earlier view left`).
   - **Fixed pose** (consultant-32 r2 C5): a view's last style step reads against its frame before — the reported camera,
     the label sheet and text calls (one-surface: the uploaded ones) and every dot interior (r − 1.5 device px)
@@ -73,11 +72,11 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
   - **Y3 clear + sticky `show` = `matchedViews` → `matchedFrame` → `clearVerdict`, each frame on a page of its own**,
     so the generations match (one page numbers them apart): `a`, `again` (A/A), `noop` (`a` + `null`), `cleared` (=
     `strike-cleared`), `sticky` (lit, then the same `show`), `fresh` (shown twice). Held equal: generation, styles, view,
-    arm, palette, size, predicted camera, delivered input (type, x, y: the browser numbers touches). A capped rest, A/A,
+    arm, palette, size, the layers shown (WebGL, or the Canvas 2D fallback), predicted camera, delivered input (type, x, y:
+    the browser numbers touches). A capped rest, A/A,
     the round trip, a state gap or a highlight never seen → `instrument`, unresolved (`c0Verdict` sets it apart; the
-    cell reads inconclusive), never a tolerance. `cleared` ≠ `a` → `hl clear:`; `sticky` ≠ `fresh` → `show:`. Owed: at
-    (4) a matched control whose clean case reads `instrument` reads `VACUOUS`; when production joins `STYLED` (part 2) the
-    held state adds the geometry route (WebGL or the Canvas 2D fallback).
+    cell reads inconclusive), never a tolerance. `cleared` ≠ `a` → `hl clear:`; `sticky` ≠ `fresh` → `show:`. A matched
+    control whose clean case reads `instrument` reads `VACUOUS`.
   - API = `glref-styles.ts` `lineStyles`, the pure state glref holds (`tests/layout-budget-style-api.test.ts`).
   - Vacuity (`tests/layout-budget-scene-cases.test.ts` SC3, each canvas): the lit lines and the strike hold clear points
     (2 device px off every dot, shown label and subject block); a lit solid line crosses an unlit one in the clear on
@@ -403,8 +402,8 @@ shader-side arc length would leave it void).
 - **Tier W — whole-scene views** (full view, `kinds`, focus, gesture frames): the union band rule against the styled gold,
   unmasked — ink where solid, background where clear, the 1-px band ungraded, an undecidable pixel `band unresolved`. A GL
   arm's geometry grades on raw G where it has it; the composite elsewhere, label ink exempt as today. No foreground verdict
-  is read from pixels an opaque label or dot hides. Until part 2 the styled gold grades the arms that draw the styles
-  (`arms.mjs` `STYLED`: `glref`, `glsheet`); every other arm keeps the unstyled gold, its styled cells `measured`. A pair
+  is read from pixels an opaque label or dot hides. The styled gold grades every arm that draws the styles
+  (`arms.mjs` `STYLED`): the four positives, and since part 2 the shipped adapter on both routes with its planted copy. A pair
   reads under U3's fan or its whole mirror (`k3-scene.mjs` `expectScene`), pinned across the cell's cameras by name. An
   in-situ subject's slabs read on its solid lines alone: a subject whose lines are all patterned reads `unmeasured`, its
   tips still graded.
@@ -450,7 +449,8 @@ shader-side arc length would leave it void).
   on the same fixtures, never a positive.
 - `glmsaa` (new): the roster's primitives through a neutral 4× MSAA rasterizer, an anti-aliasing model independent of
   `glref`'s 7 × 7 mask.
-- `--arm canvas` keeps A/A repeatability; its styled cells read `measured` until part 2 draws them.
+- `--arm canvas` (the shipped adapter's forced Canvas 2D route) keeps A/A repeatability; its accuracy, styles included,
+  reads `measured`, never graded.
 - **Qualification before any production exposure:** the manifest frozen (cases, phases, masks, minima, file hashes); A/A —
   paired same-epoch repeats and redraws; every positive, held-out origins and angles included; every control in every
   declared cell. The record logs the worst and runner-up per family, eligible and excluded counts by mask cause, and the
@@ -551,7 +551,8 @@ Landed at part 5 (MAIN's rulings, `Part 5`).
 ## Part 2 obligations (stated here, graded in part 2)
 
 Landed with g4d part 2's product: the generation, the sentinel (`tests/network-capacity.test.ts`), the `g4.md` rows and
-`layout:check`'s Y1–Y4 green on the forced 2D route. Owed: the arm rosters, U7 and the production C0 on the Mac.
+`layout:check`'s Y1–Y4 green on the forced 2D route; then the arm rosters (`## Part 2 arms`). Owed: U7 and the production
+C0 on the Mac.
 
 - Generation: visible-range and phase-preserving — a per-zoom path-length cache, off-screen ranges skipped without
   restarting phase, guarded pooled buffers. Census at zoom 1, unclipped: 44,972 dash runs, 192,865 dot centres. U7 (≤ 4 ms
@@ -565,8 +566,37 @@ Landed with g4d part 2's product: the generation, the sentinel (`tests/network-c
   81–99 % of its area on the GPU path and 95 % on the CPU one, outside the dot-mass bound of max(1 device px², 10 %) at
   DPR ≥ 2 — production's 2D backend and `layout:check`'s Y1 row meet the same dots; confirm on the panel and the Mac first.
 
+## Part 2 arms
+
+`STYLED` gains `canvas`, `faults` and `webgl` (= every `FIDELITY_TOPOLOGY` arm), a grader change in its own unit:
+the shipped adapter draws Y1–Y4, so the unstyled gold refuses it. What moves with it:
+
+- `arm-faults.ts` reads the styled painter's calls: a fill of arcs under 4 CSS px = a dotted line's disks, line ink that
+  `stale-camera` moves and `edge-colour` recolours, never a `dot-*` plant; `wrong-tangent` turns a patterned line's
+  head to the mean direction of the heads sharing its tip (its stroke no longer names its chord).
+- `fan-chords` on whole scenes moves from `fan26-mid` + `fan31-head` to `focus-opioid` + `fan31-head`, credited by the band
+  alone: `fan26` is 26 dotted lines and `fan31` four patterned ones, whose chorded pieces stay inside their own ink and
+  whose slabs no arm measures. Of the still views only these two hold, on every canvas, solid bent lines whose two chords
+  leave the curve's band clear of dots, labels and other lines (18 lines, and 1–4); `zoom1.6-off`, this row's first choice
+  by the count of bent lines alone (25–27), holds none clear, and the panel's `--arm canvas` cell refused the control:
+  `fan-chords: 1/2 refused … MISSED zoom1.6-off@0 [nothing beyond the clean case]`. The isolated fans keep the plant on
+  every slab.
+- `matchedFrame` holds the shown layers equal, so a WebGL route lost between two frames reads `instrument`, never a
+  surviving highlight.
+- A `kinds` step on a focus view expects no draw: a focus view filters nothing, so `styleStep` waits for the page to rest
+  instead of for a draw (`tests/layout-budget-scene-cases.test.ts` SC16). The old step waited 60 s for one and ended the
+  first panel run of `--arm webgl` in `seq-focus` with `page.waitForFunction: Timeout 60000ms exceeded`.
+- Development runs on the panel (Intel HD 530, 320 light), none of record: `--arm webgl` 201/201 cases within K3's bounds, C0
+  `pass` — the shipped WebGL route's styles. `--arm canvas`: 197/197 cases byte-equal over two captures (repeatability), 156/197
+  within K3's bounds (`measured`, never graded), every planted fault refused by its own predicate, `fan-chords` 2/2 on the views
+  above.
+
 ## Pin edits (no approval ask, user ruling)
 
+- `tests/layout-budget-arms.test.ts` K1.15 pins `STYLED` at every fidelity arm (part 2 (d)): its old form fired `expected [ 'canvas',
+  'faults', 'glref', …(4) ] to deeply equal [ 'glref', 'glsheet', 'glmsaa', …(1) ]`; `tests/layout-budget-scene-cases.test.ts`
+  SC7's unstyled arm = `cytoscape`: its old form fired `expected [ …(3) ] to deeply equal [ 'show concept:opioid-use-disorder' ]`;
+  `K3_SCENE_CONTROLS` `fan-chords` as `## Part 2 arms` states.
 - `tests/m1u7-port.test.ts` T1's role-token pattern admits `--graph-highlight` (Y3's token): it fired `expected [
   '--graph-highlight' ] to deeply equal []` on `45cbc7b` (CI run 50335919765).
 - `tests/layout-budget-fidelity.test.ts` F25 pins the views after the first 13; the list gains part 2c's 15 styled

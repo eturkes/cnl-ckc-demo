@@ -1,11 +1,12 @@
 // Arm `faults` (g4d K3's controls, untimed): MAIN's Canvas 2D renderer with ONE planted defect, named by
 // `?fault=`, each a single delta to the real drawing that one K3 predicate must refuse by name. The 2D
 // context is wrapped while the adapter mounts: path calls are held until their stroke or fill, then
-// replayed with the delta — strokes = the lines, an arc-free fill = the heads, a fill holding arcs =
-// the dots. `mountFault` also serves the GL positive's label layer (`arm-glref.ts`): the renderer
+// replayed with the delta — strokes = the solid lines, dashes and strikes, an arc-free fill = the heads, a
+// fill of arcs smaller than any concept = the dotted lines' disks (line ink), any other = the concept dots. `mountFault` also serves the GL positive's label layer (`arm-glref.ts`): the renderer
 // drawing its labels alone, with or without a label defect. `no-intermediate` (K3d) draws nothing while a
 // pointer is down: a gesture shows the frame from before it until release.
 import { mountNetworkCanvas } from '../../src/network/canvas.ts';
+import { METRICS } from '../../src/network/geometry.ts';
 
 export { NETWORK_FONT } from '../../src/network/canvas.ts';
 
@@ -40,7 +41,10 @@ interface Op {
   args: number[];
 }
 
-/** One subpath per moveTo: a line (moveTo + segment), a head (moveTo + 2 lineTo), a dot (moveTo + arc). */
+/** Arcs below this radius are a dotted line's disks, CSS px: every concept's dot is larger. */
+const DOT_MIN = Math.min(METRICS.dot, METRICS.anchorDot) / 2 - 1;
+
+/** One subpath per moveTo: a run (moveTo + segment), a head (moveTo + 2 lineTo), a dot (moveTo + arc). */
 const subpaths = (ops: readonly Op[]): Op[][] => {
   const out: Op[][] = [];
   for (const op of ops) {
@@ -131,6 +135,25 @@ const headAt = (
     { op: 'lineTo', args: [tip.x - u.x * length - u.y * half, tip.y - u.y * length + u.x * half] },
     { op: 'lineTo', args: [tip.x - u.x * length + u.y * half, tip.y - u.y * length - u.x * half] },
   ];
+};
+/** Per head sharing its tip with another: that tip and the mean direction of the heads there (undefined alone). */
+const chordsOf = (heads: readonly (readonly Op[])[]) => {
+  const at = new Map<
+    string,
+    { tip: { x: number; y: number }; dir: { x: number; y: number }; n: number }
+  >();
+  const keys = heads.map((head) => {
+    const tip = pointOf(head[0]?.args ?? [], 0);
+    const u = direction(head, true);
+    const key = `${tip.x.toFixed(6)},${tip.y.toFixed(6)}`;
+    const g = at.get(key) ?? { tip, dir: { x: 0, y: 0 }, n: 0 };
+    at.set(key, { tip, dir: { x: g.dir.x + u.x, y: g.dir.y + u.y }, n: g.n + 1 });
+    return key;
+  });
+  return keys.map((key) => {
+    const g = at.get(key);
+    return g === undefined || g.n < 2 ? undefined : g;
+  });
 };
 /** A point mirrored across the line through a and b. */
 const mirror = (
@@ -284,15 +307,31 @@ const planted = (
     real.strokeStyle = colour;
   };
   const fill = () => {
-    const dots = path.some((o) => o.op === 'arc');
+    const arc = path.find((o) => o.op === 'arc');
+    if (arc !== undefined && (arc.args[2] ?? 0) < DOT_MIN) {
+      // A dotted line's disks are line ink: they move with the camera and take the line's colour fault.
+      const ink = real.fillStyle;
+      if (f === 'edge-colour' && typeof ink === 'string') real.fillStyle = twoCodes(ink);
+      replay(camera(path));
+      real.fill();
+      real.fillStyle = ink;
+      return;
+    }
+    const dots = arc !== undefined;
     if (!dots && f === 'no-head') return;
     const heads = dots ? [] : subpaths(path);
+    const shared = f === 'wrong-tangent' ? chordsOf(heads) : [];
     const planned = heads.map((head, k): Op[] => {
-      const line = originalLines[k];
+      const own = originalLines[k];
+      // A patterned line strokes no path that ends at its head: its fan's shared direction stands for its chord.
+      const line =
+        own !== undefined && same(own.end, pointOf(head[0]?.args ?? [], 0)) ? own : undefined;
+      const chord = shared[k];
       const plan = headPlan.get(k);
       if (plan !== undefined && 'copy' in plan) return heads[plan.copy] ?? head;
       if (plan !== undefined) return headAt(head, plan.tip, plan.dir);
-      if (line === undefined) return head;
+      if (line === undefined)
+        return chord === undefined ? head : headAt(head, chord.tip, chord.dir);
       if (f === 'wrong-tangent' && line.control !== null)
         return headAt(head, line.end, {
           x: line.end.x - line.start.x,

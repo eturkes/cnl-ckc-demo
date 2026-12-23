@@ -279,6 +279,12 @@ graded by `tests/mutant-anchors.test.ts`, a survivor ruled specified behaviour a
   run, and a completed run's watch returns at once. It refuses a `gh auth status` that
   fails, because a watch without a token polls until GitHub's anonymous limit ends it, and a dirty tree, because the run grades
   the pushed commit alone.
+- `.github/workflows/campaign.yml` — a lane or a campaign on a runner of its own, one job per command, for a host too
+  loaded to run one alone: `git push -f origin HEAD:run/<name>`, then `gh workflow run campaign.yml --ref run/<name> -f
+  commands='[{"name":"layout","run":"pnpm layout:check"}]'`, `gh run watch <id> --exit-status` in the background, `gh run
+  download <id>` for each job's `campaign.log` + `reports/`, then `git push origin --delete run/<name>`. Its runner draws in
+  software, so it grades no `layout:budget` run, and its CPU is no host a pinned figure names. The unit's gate stays `pnpm
+  ci:gate`.
 
 **Never run MAIN's decisive `pnpm gate` while teammates run suites.** Three trees testing at
 once starve the CPU into spurious `Test timed out in 5000ms` failures — `kb-reach`, which

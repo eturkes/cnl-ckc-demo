@@ -151,9 +151,10 @@ describe('g4d K1 arm registry', () => {
     expect(harness).toMatch(/verdict,\n {6}control: counts\.control,/u);
   });
 
-  it('K1.15 (k3st) the arms that draw the styles are the four styled positives, in their registry order', () => {
+  it('K1.15 (k3st, g4d part 2) every arm the fidelity check grades draws the styles: the shipped adapter on both routes, its planted copy and the four styled positives', () => {
     // k3st `## Positives`: glref and glsheet (their own arc length), glmsaa (4× MSAA) and styles2d (Canvas 2D's CPU raster).
-    expect(STYLED).toEqual(['glref', 'glsheet', 'glmsaa', 'styles2d']);
+    expect(STYLED).toEqual(['canvas', 'faults', 'glref', 'glsheet', 'glmsaa', 'styles2d', 'webgl']);
+    expect(new Set<string>(STYLED)).toEqual(new Set(Object.keys(FIDELITY_TOPOLOGY)));
   });
 
   it('K1.10 (k3st) the roster-alone positives are styled fixtures that grade their roster and nothing else', () => {

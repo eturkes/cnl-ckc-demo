@@ -255,6 +255,15 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   no arc under 3 px reads as a concept's dot, so G3's disk is refused by R6, and B6's disk is a stray on a direction of solid
   lines; their original firing = `expected [ 'R6' ] to include 'R3'` and `expected [ …(2) ] to deeply equal [ …(3) ]` on the
   amended reading.
+- **The registry's styled list and its reader pins admit the shipped adapter** (`tests/layout-budget-arms.test.ts` K1.15,
+  `tests/layout-budget-scene-cases.test.ts` SC7, `K3_SCENE_CONTROLS` `fan-chords`), approved edits (g4d p2 (d)): `STYLED` gains
+  `canvas`, `faults` and `webgl`; SC7's unstyled arm is `cytoscape`; `fan-chords` runs on the views that hold solid bent
+  lines. Their original firing = K1.15 `expected [ 'canvas', 'faults', 'glref', …(4) ] to deeply equal [ 'glref', 'glsheet', 'glmsaa', …(1) ]` and
+  SC7 `expected [ …(3) ] to deeply equal [ 'show concept:opioid-use-disorder' ]` on the widened list; `fan26`, the old view's subject, is 26 dotted lines, whose chorded dots stay inside their ink.
+- **`layout:check` runs up to 3,600 s and `webgl:check` up to 360 s** (their whole-run timeouts, 1,800 and 180 s before), approved
+  edits (g4d p2): a styled frame holds up to 52 k dots to read, and the lane was cut at `EXIT whole-run timeout 1800000 ms during
+  1152x660@1/reveal-in/1152` with no predicate failed at a 1-min load of 16; `webgl:check` gained the move leg and took 152 s at
+  a load of 19. Each lane's own timeout control stays.
 - **The controller API pin admits `scope`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an approved
   edit (n4, user 12-07): the chat's exclusion read under a turn's own date is the one member n4 declares.
 - **The read-only guard admits `clinical_record_text/3`**, its 32nd KB entry point, an approved edit (n4,

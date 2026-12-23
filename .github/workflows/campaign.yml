@@ -1,0 +1,60 @@
+name: Campaign
+
+# A release lane or a campaign (`pnpm mutate`, `pnpm stryker`) on a runner of its own, for a host too loaded to run one
+# alone (`.claude/rules/gate.md` `## CI`). Started by hand: `commands` = a JSON list of `{ "name", "run" }`, one job each,
+# over the branch the dispatch names.
+on:
+  workflow_dispatch:
+    inputs:
+      commands:
+        description: 'JSON list of {"name", "run"}'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.commands) }}
+    steps:
+      # Full history: a suite reads `git show 22053ef:<path>`.
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      # pnpm from `packageManager`, Node from `devEngines.runtime`: package.json is the one pin.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: package.json
+      - run: pnpm install --frozen-lockfile
+      # The network layout's cache (`tools/kb/layout.mjs`), keyed on a superset of its input closure;
+      # the entry's own closure digest decides a hit, so a stale restore only costs a recompute.
+      - uses: actions/cache@v6
+        with:
+          path: node_modules/.cache/cnl-ckc-demo/layout
+          key: network-layout-${{ hashFiles('kb/*.tar.gz', 'tools/kb/**', 'src/network/**', 'package.json', 'pnpm-lock.yaml') }}
+      - run: pnpm kb:build
+      # The shell `layout:check`, `webgl:check` and `network:check` run (`.claude/rules/toolchain.md`).
+      - env:
+          PLAYWRIGHT_BROWSERS_PATH: node_modules/.cache/ms-playwright
+        run: pnpm exec playwright install --with-deps chromium-headless-shell
+      - env:
+          COMMAND: ${{ matrix.run }}
+        run: |
+          set -o pipefail
+          bash -c "$COMMAND" 2>&1 | tee campaign.log
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            campaign.log
+            reports/
+          retention-days: 14
