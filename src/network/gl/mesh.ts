@@ -10,7 +10,8 @@
 
 import { METRICS } from '../geometry.ts';
 
-const HALF = METRICS.lineWidth / 2;
+/** The stroke's half-width, CSS px: each exported entry sets its own before it meshes. */
+let half = METRICS.lineWidth / 2;
 /** Device px the end curves may sag from a hull's edges: a fifth of the contract's 0.25 bound. */
 const SAG = 0.05;
 /** Device px a fold's hull may reach past the sweep, beside SAG still within the 0.25 bound. */
@@ -23,11 +24,20 @@ const MAX_DEPTH = 48;
 export interface MeshBuffer {
   xy: Float32Array;
   used: number;
+  /** The scalars it may hold; none = no bound. */
+  readonly limit?: number;
 }
 
-const reserve = (out: MeshBuffer, scalars: number): Float32Array => {
-  if (out.used + scalars > out.xy.length) {
-    const next = new Float32Array(Math.max(2 * out.xy.length, out.used + scalars, 1024));
+/** A buffer past its `limit`. */
+export class MeshFull extends Error {}
+
+/** Room for `scalars` more, grown by doubling within the limit. */
+export const reserve = (out: MeshBuffer, scalars: number): Float32Array => {
+  const needed = out.used + scalars;
+  if (needed > out.xy.length) {
+    const limit = out.limit ?? Infinity;
+    if (needed > limit) throw new MeshFull(`a mesh of more than ${String(limit)} scalars`);
+    const next = new Float32Array(Math.min(limit, Math.max(2 * out.xy.length, needed, 1024)));
     next.set(out.xy.subarray(0, out.used));
     out.xy = next;
   }
@@ -105,14 +115,14 @@ const hull = (
   n1x: number,
   n1y: number,
 ): void => {
-  const a0x = p0x - HALF * n0x;
-  const a0y = p0y - HALF * n0y;
-  const b0x = p0x + HALF * n0x;
-  const b0y = p0y + HALF * n0y;
-  const b1x = p1x + HALF * n1x;
-  const b1y = p1y + HALF * n1y;
-  const a1x = p1x - HALF * n1x;
-  const a1y = p1y - HALF * n1y;
+  const a0x = p0x - half * n0x;
+  const a0y = p0y - half * n0y;
+  const b0x = p0x + half * n0x;
+  const b0y = p0y + half * n0y;
+  const b1x = p1x + half * n1x;
+  const b1y = p1y + half * n1y;
+  const a1x = p1x - half * n1x;
+  const a1y = p1y - half * n1y;
   const c0 = cross(a0x, a0y, b0x, b0y, b1x, b1y);
   const c1 = cross(b0x, b0y, b1x, b1y, a1x, a1y);
   const c2 = cross(b1x, b1y, a1x, a1y, a0x, a0y);
@@ -171,7 +181,7 @@ const toLine = (px: number, py: number, ax: number, ay: number, bx: number, by: 
 };
 
 /**
- * Where two normal segments cross: the position along the first (−HALF … HALF), or NaN where
+ * Where two normal segments cross: the position along the first (−half … half), or NaN where
  * they miss or run parallel.
  */
 const crossing = (
@@ -190,7 +200,7 @@ const crossing = (
   const dy = p1y - p0y;
   const s0 = (dx * n1y - dy * n1x) / denominator;
   const s1 = (dx * n0y - dy * n0x) / denominator;
-  return Math.abs(s0) <= HALF && Math.abs(s1) <= HALF ? s0 : NaN;
+  return Math.abs(s0) <= half && Math.abs(s1) <= half ? s0 : NaN;
 };
 
 /** One quadratic's stroke, `P(t) = A + 2t(C − A) + t²(A − 2C + E)`. */
@@ -213,8 +223,8 @@ const curve = (
   const wy = sy - 2 * cy + ey;
   // A quadratic's tangent turns one way throughout.
   const turn = dx * wy - dy * wx < 0 ? -1 : 1;
-  // A fan step's hull reaches HALF·sin(step/2) past its two sectors.
-  const fanStep = 2 * Math.asin(Math.min(1, fold / HALF));
+  // A fan step's hull reaches half·sin(step/2) past its two sectors.
+  const fanStep = 2 * Math.asin(Math.min(1, fold / half));
 
   /** A turnaround at `p`: normals about it join the two exact end segments. */
   const fan = (
@@ -292,17 +302,17 @@ const curve = (
     const nmx = -ty / length;
     const nmy = tx / length;
     if (dot >= COS_TURN) {
-      const a0x = p0x - HALF * n0x;
-      const a0y = p0y - HALF * n0y;
-      const b0x = p0x + HALF * n0x;
-      const b0y = p0y + HALF * n0y;
-      const a1x = p1x - HALF * n1x;
-      const a1y = p1y - HALF * n1y;
-      const b1x = p1x + HALF * n1x;
-      const b1y = p1y + HALF * n1y;
+      const a0x = p0x - half * n0x;
+      const a0y = p0y - half * n0y;
+      const b0x = p0x + half * n0x;
+      const b0y = p0y + half * n0y;
+      const a1x = p1x - half * n1x;
+      const a1y = p1y - half * n1y;
+      const b1x = p1x + half * n1x;
+      const b1y = p1y + half * n1y;
       if (
-        toSegment(pmx - HALF * nmx, pmy - HALF * nmy, a0x, a0y, a1x, a1y) <= sag &&
-        toSegment(pmx + HALF * nmx, pmy + HALF * nmy, b0x, b0y, b1x, b1y) <= sag
+        toSegment(pmx - half * nmx, pmy - half * nmy, a0x, a0y, a1x, a1y) <= sag &&
+        toSegment(pmx + half * nmx, pmy + half * nmy, b0x, b0y, b1x, b1y) <= sag
       ) {
         const s = crossing(p0x, p0y, n0x, n0y, p1x, p1y, n1x, n1y);
         let reach = 0;
@@ -348,42 +358,84 @@ const band = (
   nx: number,
   ny: number,
 ): void => {
-  const a0x = p0x - HALF * nx;
-  const a0y = p0y - HALF * ny;
-  const b1x = p1x + HALF * nx;
-  const b1y = p1y + HALF * ny;
-  triangle(out, a0x, a0y, p0x + HALF * nx, p0y + HALF * ny, b1x, b1y);
-  triangle(out, a0x, a0y, b1x, b1y, p1x - HALF * nx, p1y - HALF * ny);
+  const a0x = p0x - half * nx;
+  const a0y = p0y - half * ny;
+  const b1x = p1x + half * nx;
+  const b1y = p1y + half * ny;
+  triangle(out, a0x, a0y, p0x + half * nx, p0y + half * ny, b1x, b1y);
+  triangle(out, a0x, a0y, b1x, b1y, p1x - half * nx, p1y - half * ny);
+};
+
+/** A straight butt stroke from `a` to `b`: none for no length. */
+const bar = (out: MeshBuffer, ax: number, ay: number, bx: number, by: number): void => {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const length = Math.sqrt(dx * dx + dy * dy);
+  if (length > 0) band(out, ax, ay, bx, by, -dy / length, dx / length);
 };
 
 /**
- * Appends one `lineShape` (`true`) as whole triangles after `out`'s used prefix: the stroke's, then
- * the head as the final 6 scalars. CSS px, pan excluded; `dpr` sets the tolerance.
+ * Appends the butt stroke, `halfWidth` to each side, of one run of a line: straight where `cx` is NaN, else its own
+ * quadratic. `retrace`: the line runs out and back on one ray (its ends meet), so the run holds no normal but the
+ * ray's: the band out to its farthest point.
  */
-export const meshLine = (shape: Float64Array, dpr: number, out: MeshBuffer): void => {
-  const sx = shape[0] as number;
-  const sy = shape[1] as number;
-  const ex = shape[2] as number;
-  const ey = shape[3] as number;
-  const cx = shape[4] as number;
-  const cy = shape[5] as number;
-  if (Number.isNaN(cx)) {
-    const length = Math.sqrt((ex - sx) * (ex - sx) + (ey - sy) * (ey - sy));
-    if (length > 0) band(out, sx, sy, ex, ey, -(ey - sy) / length, (ex - sx) / length);
-  } else if (ex === sx && ey === sy) {
-    // An exact retrace: the tangent vanishes at the apex, where the ideal holds the limiting normal
-    // segment alone (no disc), so the stroke is the band from the start to the apex.
-    const length = Math.sqrt((cx - sx) * (cx - sx) + (cy - sy) * (cy - sy));
-    if (length > 0)
-      band(out, sx, sy, (sx + cx) / 2, (sy + cy) / 2, -(cy - sy) / length, (cx - sx) / length);
-  } else curve(out, sx, sy, cx, cy, ex, ey, dpr);
+export const meshRun = (
+  out: MeshBuffer,
+  dpr: number,
+  halfWidth: number,
+  retrace: boolean,
+  ax: number,
+  ay: number,
+  cx: number,
+  cy: number,
+  bx: number,
+  by: number,
+): void => {
+  half = halfWidth;
+  if (Number.isNaN(cx)) bar(out, ax, ay, bx, by);
+  else if (!retrace) curve(out, ax, ay, cx, cy, bx, by, dpr);
+  else {
+    const wx = ax - 2 * cx + bx;
+    const wy = ay - 2 * cy + by;
+    const w2 = wx * wx + wy * wy;
+    const u = w2 > 0 ? ((ax - cx) * wx + (ay - cy) * wy) / w2 : 0;
+    if (u > 0 && u < 1) {
+      const tx = ax + u * (2 * (cx - ax) + u * wx);
+      const ty = ay + u * (2 * (cy - ay) + u * wy);
+      bar(out, ax, ay, tx, ty);
+      bar(out, tx, ty, bx, by);
+    } else bar(out, ax, ay, bx, by);
+  }
+};
+
+/** Appends a `lineShape`'s head. */
+export const meshHead = (out: MeshBuffer, shape: Float64Array): void => {
   triangle(
     out,
-    ex,
-    ey,
+    shape[2] as number,
+    shape[3] as number,
     shape[6] as number,
     shape[7] as number,
     shape[8] as number,
     shape[9] as number,
   );
+};
+
+/**
+ * Appends one `lineShape` (`true`) as whole triangles after `out`'s used prefix: the solid stroke's, then the head as
+ * the final 6 scalars. CSS px, pan excluded; `dpr` sets the tolerance.
+ */
+export const meshLine = (
+  shape: Float64Array,
+  dpr: number,
+  out: MeshBuffer,
+  halfWidth = METRICS.lineWidth / 2,
+): void => {
+  const sx = shape[0] as number;
+  const sy = shape[1] as number;
+  const ex = shape[2] as number;
+  const ey = shape[3] as number;
+  const retrace = ex === sx && ey === sy;
+  meshRun(out, dpr, halfWidth, retrace, sx, sy, shape[4] as number, shape[5] as number, ex, ey);
+  meshHead(out, shape);
 };

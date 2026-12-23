@@ -42,7 +42,7 @@ export type View = {
 export type Fixture = 'straight' | 'fan' | 'styles' | 'kinds';
 
 /** A solid line unless told: the geometry rows read shafts that Y1 leaves whole. */
-const lineOf = (
+export const lineOf = (
   id: string,
   source: string,
   target: string,

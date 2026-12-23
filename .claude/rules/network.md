@@ -59,7 +59,11 @@ paths:
   px, so sizes stay fixed at any zoom with no per-zoom restyle. One adapter, two geometry backends:
   WebGL2 (`src/network/gl/`) under the Canvas 2D label layer, else the whole frame on the label
   canvas — forced (`geometry: '2d'`), refused at admission, or latched after a loss. Both draw one
-  ideal from `src/network/strokes.ts`; the WebGL mesh holds U1–U2 (`tests/network-mesh.test.ts`).
+  ideal from `src/network/strokes.ts` + `pattern.ts`: each line its document kind's pattern, a superseded one its
+  strike, the highlight, the `kinds` filter and the move into a focus view (`view.ts`, `motion.ts`; `g4.md` `### Line
+  styles`, `### Move into a focus view`). The WebGL mesh is cut for the region near the view and kept through a pan
+  (`gl/layer.ts`), holds U1–U2 (`tests/network-mesh.test.ts`) and stays far under its 64 MiB a layer
+  (`tests/network-capacity.test.ts`).
   Cytoscape stays the layout engine alone (`focus.ts`, headless fcose); the page loads it for a
   trace's view. The 2D route is graded by `pnpm layout:check`, the WebGL route by
   `pnpm webgl:check`; each observes the platform's calls and pixels, never the renderer's records.

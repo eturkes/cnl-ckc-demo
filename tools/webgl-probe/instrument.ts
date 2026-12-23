@@ -144,6 +144,11 @@ export function install() {
   });
   let faults = new Set<Fault>();
   let pause = false;
+  let compact = false;
+  const text: { op: string; label: string; x: number; y: number; alpha: number }[] = [];
+  const wall = performance.now.bind(performance);
+  let now: number | undefined;
+  Object.defineProperty(performance, 'now', { value: () => now ?? wall() });
   let frameId = 0;
   let frameSerial = 0;
   let checks = 0;
@@ -524,7 +529,22 @@ export function install() {
       writable: true,
       value(this: CanvasRenderingContext2D, ...args: unknown[]) {
         if (twos.get(this.canvas) === this) {
-          mark(this.canvas, '2d', name);
+          // At the capacity boundary, retain the draw, not a mark per piece.
+          if (!compact || (name !== 'arc' && name !== 'fill' && name !== 'stroke'))
+            mark(this.canvas, '2d', name);
+          if (now !== undefined && (name === 'strokeText' || name === 'fillText')) {
+            const p = this.getTransform().transformPoint({
+              x: Number(args[1]),
+              y: Number(args[2]),
+            });
+            text.push({
+              op: name,
+              label: String(args[0]),
+              x: p.x / devicePixelRatio,
+              y: p.y / devicePixelRatio,
+              alpha: this.globalAlpha,
+            });
+          }
           if (name !== 'setTransform' && name !== 'arc') frame2D.add(this);
           if (
             (name === 'fillRect' || name === 'clearRect') &&
@@ -594,6 +614,26 @@ export function install() {
         duplicateDeletes: faultHits.get('repeat-delete') ?? 0,
         lostDeletes: faultHits.get('delete-lost') ?? 0,
       };
+    },
+    wall,
+    text,
+    clock(time: number, dense = false) {
+      pause = true;
+      now = time;
+      compact = dense;
+    },
+    // One turn only. A request from inside the callback belongs to the next turn.
+    step(time: number) {
+      text.length = 0;
+      const due = [...held.keys()];
+      for (const id of due) {
+        const cb = held.get(id);
+        if (!cb) continue;
+        held.delete(id);
+        pending.delete(id);
+        execute(cb, time);
+      }
+      return { count: due.length, frame: frameSerial, pending: pending.size };
     },
     pause(value: boolean) {
       pause = value;

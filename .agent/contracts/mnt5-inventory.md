@@ -60,7 +60,7 @@ record is `.claude/rules/firing.md`.
 | `browser:check` | the Japanese faces renamed, and six more | text | `.claude/rules/firing.md the same build served with its Japanese `woff2` files renamed` |
 | `visual-qa` | a box planted wider than the viewport | text | `.claude/rules/gate.md Control: a box planted wider than the viewport must read as overflow at each width` |
 | `graph:check` | one edge drawn dashed; `SEPARATION_PX` set to 0 | text | `.claude/rules/firing.md one edge's `line-style` set to `dashed` in the mounted graph` |
-| `layout:check` | a strict reveal comparison, and ten more renderer or page defects; the style rows Y1–Y4 red on the unstyled product by name, beside 28 planted defects on the restyled positive (`tools/layout-probe/restyle.ts`) each refused in the lane by its row | mutate | `inv layout:check: a label shows only past its reveal zoom` |
+| `layout:check` | a strict reveal comparison, and ten more renderer or page defects; the style rows Y1–Y4 red on the unstyled product (`54015f4`'s `src/network`) by name, beside 28 planted defects on the restyled positive (`tools/layout-probe/restyle.ts`) each refused in the lane by its row | mutate | `inv layout:check: a label shows only past its reveal zoom` |
 | `webgl:check` | the pre-part-1 adapter (`5d2bc41`, no WebGL route); the part-1 adapter whose failure kept G's loss listeners (`9d0a5c2`) | commit | `d653ca3 Sole red L13 total-failure-auto: 2 active GL context listeners survive W4/W10` |
 | `layout:budget` | each budget's control: a delayed asset, a busy draw, a busy or early-painting selection, a held layout | text | `.claude/rules/firing.md each budget's control before its real runs` |
 | `mutate` | a mutant its check did not bind | commit | `0273a6a E03 came back GREEN` |
@@ -225,6 +225,8 @@ record is `.claude/rules/firing.md`.
 | `tests/network-model.test.ts` | off | a page model that admits any asset, indexes nothing and returns empty views | commit | `89ae332 tests/network-model.test.ts -> 55 failed, 5 passed of 60` |
 | `tests/network-page.dom.test.ts` | off | a page that renders a bare network element and none of its views, lists, notices or canvas calls | commit | `a979a19 network-page 67 of 67` |
 | `tests/network-projection.test.ts` | off | a negated or negation-as-failure condition starting a line | mutate | `inv network-projection: a negated or negation-as-failure condition starts a line` |
+| `tests/network-capacity.test.ts` | off | a pan past its region built for the viewport alone | mutate | `inv network-capacity: a pan past its region builds for the viewport alone` |
+| `tests/network-layer.test.ts` | off | a highlighted run meshed at the plain width | mutate | `inv network-layer: a highlighted run is meshed at the plain width` |
 | `tests/network-motion.test.ts` | off | a linear clock, a move that never cuts, leaving parts read as the common ones, a strict reveal, a truncating mix | text | `.agent/contracts/g4.md motion 8 of 8 red` |
 | `tests/network-pattern.test.ts` | off | runs 7 px on, exclusive ties, strikes at ±45°, a solid curve as its chord, a pattern restarted at the region | text | `.agent/contracts/g4.md pattern 5 of` |
 | `tests/network-view.test.ts` | off | fans keeping the hidden slots, `kinds` reaching a focus view, no id check, an unfilled class on its own token | text | `.agent/contracts/g4.md view 5 of 5` |

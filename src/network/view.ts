@@ -20,7 +20,7 @@ export type NetworkCanvasView =
 
 export const DOCUMENT_KINDS = ['recommendation', 'implementation', 'supporting'] as const;
 
-interface ModelLine {
+export interface ModelLine {
   readonly id: string;
   readonly source: number;
   readonly target: number;
