@@ -143,6 +143,34 @@ describe('S1 the motion record', () => {
     );
   });
 
+  it('one start stands behind every frame: a zero bounds it from below, the end from above, and no rounding excuses a late end', () => {
+    /** Frames at `times` reading `ps` after a show timed exactly. */
+    const read = (window: [number, number], times: number[], ps: number[]) => {
+      const { show, records } = generation(times, {
+        before: window[0],
+        read: window[0],
+        after: window[1],
+      });
+      return faultsOf(
+        records.map((r, i) => ({
+          ...r,
+          motion: { ...r.motion, p: ps[i] ?? 0, finished: ps[i] === 1 } as MotionRecord['motion'],
+        })),
+        [show],
+      );
+    };
+    // The end is due at 300 ms: a frame at 400 holding 0.9999995 puts it off to the next.
+    expect(read([0, 0], [100, 400, 500], [1 / 3, 1, 1])).toEqual([]);
+    expect(read([0, 0], [100, 400, 500], [1 / 3, 0.9999995, 1])).toEqual(['clock (draw 11)']);
+    // A third at 214.2 starts the clock at 114.2, inside the call; its end is due at 414.2, never at 404.4.
+    expect(read([103.4, 114.2], [214.2, 414.2], [1 / 3, 1])).toEqual([]);
+    expect(read([103.4, 114.2], [214.2, 404.4], [1 / 3, 1])).toEqual(['clock (draw 11)']);
+    // A frame still at 0 at 110 leaves no start before it.
+    expect(read([100, 120], [110, 130], [0, 1 / 15])).toEqual([]);
+    expect(read([100, 120], [110, 130], [0, 1 / 12])).toEqual(['clock (draw 11)']);
+    expect(read([100, 120], [121], [0])).toEqual(['clock (draw 10)']);
+  });
+
   const { show, records } = generation(TIMES);
   it.each<[string, readonly MotionRecord[], string, number[]?]>([
     ['a draw with no record', records.slice(1), 'missing (draw 10)', [10, 11, 12, 13, 14, 15]],
@@ -294,7 +322,15 @@ describe('S4 S5 S7 the two ends of a trial', () => {
       finish: us(1321),
       missing: null,
       first: us(1015),
+      still: 0,
+      anchored: null,
     });
+    // S6's fixed anchor, read beside it; a first focus frame already on its way says so.
+    expect(moveEnds(trial({ anchored: movedBy(2) }))).toMatchObject({
+      onset: us(1032),
+      anchored: us(1180),
+    });
+    expect(moveEnds(trial({ start: us(1015) })).still).toBeCloseTo((1012 - 1000.4) / 300, 12);
   });
 
   it('the onset needs 1 device px: a subject whose travel stays below it at a frame waits for the next', () => {
@@ -711,7 +747,7 @@ describe('S3 the gold of a moving frame', () => {
     type Views = Partial<Pick<Parameters<typeof moveGold>[0], 'full' | 'focus'>>;
     const seen = (label: Parameters<typeof sized>, ids: string[], views: Views = {}) => {
       const at = seenMoving(
-        { scene: sized(...label), full, focus, subject: null, dpr: 2, ...views },
+        { scene: sized(...label), full, focus, subject: null, dpr: 2, paint, ...views },
         size,
         ids.map((id) => ({ id, displacement: 113.137 })),
       );
@@ -761,6 +797,27 @@ describe('S3 the gold of a moving frame', () => {
     };
     expect([0.02, 1].map(seen(none, ['a'], met))).toEqual(['a', null]);
     expect(seen(none, ['a', 'b'], met)(1)).toBe('b');
+    // Production paints fill by fill, each where the layout first shows it, whatever order the view names them in: c,
+    // the one red dot, over a.
+    const stacked: Views = {
+      focus: {
+        ...focus,
+        nodes: [
+          { id: 'c', x: 50, y: 60 },
+          { id: 'a', x: 50, y: 60 },
+        ],
+        order: [],
+      },
+    };
+    expect([seen(none, ['a'], stacked)(1), seen(none, ['c'], stacked)(1)]).toEqual([null, 'c']);
+    // Where b stood before the tap, a's blue is nothing new; on c's red place it is.
+    const onto = (x: number, y: number): Views => ({
+      focus: { ...focus, nodes: [{ id: 'a', x: x - 10, y }], order: [] },
+    });
+    expect([seen(none, ['a'], onto(120, 20))(1), seen(none, ['a'], onto(20, 90))(1)]).toEqual([
+      null,
+      'a',
+    ]);
     // Its own label hangs clear of its dot.
     expect(seen(['a', 40, 10], ['a'])(0.5)).toBe('a');
     // No candidate, or one the end does not draw.
@@ -907,6 +964,7 @@ describe('S3 the gold of a moving frame', () => {
       mask: new Uint8Array(size.width * size.height),
       id: 'a',
       fill: [0, 80, 160],
+      prior: [],
       ...over,
     });
     const count = (cx: number, cy: number, r: number) => {
@@ -945,6 +1003,7 @@ describe('S3 the gold of a moving frame', () => {
         for (let x = 0; x < wide.width; x++)
           if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= 5) inside += 1;
       const n = changedInk(fill([0, 80, 160]), fill([240, 240, 240]), {
+        prior: [],
         dots: [{ id: 'a', c: { x: cx, y: cy }, r: 6, fill: 'f' }],
         mask: new Uint8Array(wide.width * wide.height),
         id: 'a',
@@ -974,6 +1033,13 @@ describe('S3 the gold of a moving frame', () => {
     expect(changedInk(image([[24, 20]]), before, subject({ dots: [own, beside] }))).toBe(free);
     // One code off its fill is still its ink.
     expect(changedInk(image([[24, 20]], [1, 80, 160]), before, subject())).toBe(count(24, 20, 9));
+    // A dot uncovered where it stood changes colour and never place: a same-fill dot's old disk holds no new ink, another
+    // fill's does.
+    const stood = { id: 'b', c: { x: 24, y: 20 }, r: 10, fill: 'f' };
+    expect(changedInk(image([[24, 20]]), before, subject({ prior: [stood] }))).toBe(0);
+    expect(
+      changedInk(image([[24, 20]]), before, subject({ prior: [{ ...stood, fill: 'g' }] })),
+    ).toBe(count(24, 20, 9));
     // 15 codes off the frame before is no change, 16 is.
     const near = (codes: number) => {
       const b = image([[24, 20]]);
