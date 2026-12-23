@@ -170,6 +170,7 @@ record is `.claude/rules/firing.md`.
 | `tests/marks-run-boundary.test.ts` | answer | a missing document's grade run merged into the next | text | `.agent/contracts/ann-review.md Written by reviewer-12 as` |
 | `tests/marks-view.test.ts` | answer | decoder, readings and join return the stub's fixed values | text | `.agent/contracts/ann-u1.md 405/405 RED at base` |
 | `tests/mutant-anchors.test.ts` | off | exported-query mutant names an anchor absent from its producer | mutate | `inv mutant-anchors: exported-query mutant retains a stale anchor` |
+| `tests/network-canvas.dom.test.ts` | off | another button taps and pans; a wheel over a focus view traps the page; a face that never loads draws nothing and says nothing | mutate | `inv network-canvas.dom: every button taps and pans` |
 | `tests/network-codebook.test.ts` | off | an uncoded concept passing classify; the asset dropping every class; a codebook entry departing from its coding record | mutate | `inv network-codebook: an uncoded concept passes classify` |
 | `tests/network-fields.test.ts` | off | default-operator mutants of the producer the projection suite leaves alive | text | `.agent/contracts/mnt5-stryker.md killed by F1–F24 alone` |
 | `tests/layout-budget.test.ts` | off | a draw presenting at its first reporter whatever its state; an interval under half a period holding no frame; a gesture window running on into the next leg | mutate | `inv layout-budget: a draw presents at its first reporter, whatever its state` |
@@ -226,6 +227,7 @@ record is `.claude/rules/firing.md`.
 | `tests/network-section.dom.test.ts` | off | an app that drops the trace while the next source is proved | mutate | `inv network-section.dom: the trace goes while the next source is proved` |
 | `tests/network-view.test.ts` | off | fans keeping the hidden slots, `kinds` reaching a focus view, no id check, an unfilled class on its own token | text | `.agent/contracts/g4.md view 5 of 5` |
 | `tests/network-strokes.test.ts` | off | `fanOffsets` + `lineShape` stubs returning zeros and `false` (tester-19, blind from `g4.md` `### Geometry backends` U3) | commit | `1b9cb8e 14/14 collected assertion-red (R1=1 R2=1 R3=2 R4=1 R5=2 R6=1 R7=1 R8=2 R9=3)` |
+| `tests/offline-worker.test.ts` | off | a store that refuses an asset fails its request; a partial answer stored as the asset | mutate | `inv offline-worker: a store that refuses an asset fails its request` |
 | `tests/page-viewer.dom.test.ts` | off | failed page draw leaves retry button disabled | mutate | `C3 a failed page draw keeps Load page viewer disabled` |
 | `tests/palette-check.test.ts` | off | protan simulated with the identity matrix | mutate | `inv palette-check: protan simulated with the identity matrix` |
 | `tests/scope-span.test.ts` | off | a condition spliced outside its template antecedent | commit | `984a7bb MAIN's wip/n3-red 42095fe 29 failed / 3 passed of 32` |

@@ -167,11 +167,25 @@ export const serve = (root, log, refuse = () => false) =>
         return;
       }
       const body = readFileSync(file);
-      // Declared like a static host does: `writeHead` alone sends the body chunked, unsized.
-      response.writeHead(200, {
+      // Declared like a static host does: `writeHead` alone sends the body chunked, unsized. Such hosts answer byte
+      // ranges too, and PDF.js asks for them once a response says so.
+      const headers = {
         'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
-        'content-length': body.length,
-      });
+        'accept-ranges': 'bytes',
+      };
+      const range = /^bytes=(\d+)-(\d*)$/u.exec(request.headers.range ?? '');
+      const from = Number(range?.[1] ?? 0);
+      const to = Math.min(Number(range?.[2] || body.length - 1), body.length - 1);
+      if (range !== null && from <= to) {
+        response.writeHead(206, {
+          ...headers,
+          'content-range': `bytes ${String(from)}-${String(to)}/${String(body.length)}`,
+          'content-length': to - from + 1,
+        });
+        response.end(body.subarray(from, to + 1));
+        return;
+      }
+      response.writeHead(200, { ...headers, 'content-length': body.length });
       response.end(body);
     });
     server.listen(0, '127.0.0.1', () => {

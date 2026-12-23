@@ -613,6 +613,8 @@ export const mountNetworkCanvas = (
     };
   };
   const onDown = (event: PointerEvent) => {
+    // Another button neither taps nor pans: the menu it opens can swallow its release.
+    if (event.button !== 0) return;
     endMove();
     element.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, local(event));
@@ -665,6 +667,11 @@ export const mountNetworkCanvas = (
     }
   };
   const onWheel = (event: WheelEvent) => {
+    // A view of fixed zoom has nothing to give a wheel: it ends a move and scrolls the page.
+    if (minZoom === maxZoomNow) {
+      endMove();
+      return;
+    }
     event.preventDefault();
     const at = local(event);
     const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
@@ -715,10 +722,21 @@ export const mountNetworkCanvas = (
   };
 
   if (!fontReady) {
-    void document.fonts.load(NETWORK_FONT).then(() => {
-      fontReady = true;
-      request();
-    });
+    document.fonts.load(NETWORK_FONT).then(
+      () => {
+        fontReady = true;
+        request();
+      },
+      (error: unknown) => {
+        // No label draws in another face: the drawing fails, unless the page has already left it.
+        if (mode === 'disposed') return;
+        fail(
+          new Error(
+            `the face ${NETWORK_FONT} did not load: ${error instanceof Error ? error.message : String(error)}`,
+          ),
+        );
+      },
+    );
   }
 
   return {

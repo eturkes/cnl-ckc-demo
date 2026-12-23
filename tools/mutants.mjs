@@ -1177,6 +1177,34 @@ export const MUTANTS = [
     },
   },
   {
+    label: 'inv network-canvas.dom: every button taps and pans',
+    edits: [
+      {
+        path: 'src/network/canvas.ts',
+        old: '    if (event.button !== 0) return;\n',
+        new: '',
+      },
+    ],
+    check: {
+      test: 'tests/network-canvas.dom.test.ts',
+      name: 'NC1 the primary button alone taps and pans',
+    },
+  },
+  {
+    label: 'inv offline-worker: a store that refuses an asset fails its request',
+    edits: [
+      {
+        path: 'tools/offline-sw.mjs',
+        old: 'event.waitUntil(cache.put(request, response.clone()).catch(() => undefined));',
+        new: 'await cache.put(request, response.clone());',
+      },
+    ],
+    check: {
+      test: 'tests/offline-worker.test.ts',
+      name: 'OW1 a store that refuses an asset costs the page nothing',
+    },
+  },
+  {
     label: 'inv question-combobox.browser: active descendant never exposed',
     edits: [
       {

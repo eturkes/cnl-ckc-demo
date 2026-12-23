@@ -17,14 +17,17 @@ import type {
   NetworkSupersession,
 } from './asset.ts';
 import type { NetworkCanvasView } from './canvas.ts';
-import { focusSets } from './geometry.ts';
+import { ANCHORS, focusSets } from './geometry.ts';
+import { DOCUMENT_KINDS } from './view.ts';
+
+export { DOCUMENT_KINDS };
 
 export class NetworkDataError extends Error {
   override readonly name = 'NetworkDataError';
 }
 
-export const DOCUMENT_KINDS = ['recommendation', 'implementation', 'supporting'] as const;
-export const PAINS = ['acute-pain', 'subacute-pain', 'chronic-pain'] as const;
+/** The pain types the reader opens on: the layout's anchor row. */
+export const PAINS = ANCHORS;
 export type PainId = (typeof PAINS)[number];
 
 export type ViewSpec =

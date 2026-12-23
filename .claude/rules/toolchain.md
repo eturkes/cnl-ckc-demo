@@ -132,7 +132,8 @@ template reads as unsafe → derive the value in the script block instead.
   viewer chunk and
   worker, the corpus index, provenance chunks, Japanese faces and the QLF fallback — precaching those would put the Japanese face on an
   English page and fetch the 6.2 MB fallback engine a sound session never takes. The build refuses a `LAZY` entry that
-  matches no built file, because a renamed chunk would enter the precache unseen. `src/main.ts`
+  matches no built file, because a renamed chunk would enter the precache unseen. The worker stores whole answers
+  (status 200) alone, and a store that refuses one never fails the request (`tests/offline-worker.test.ts`). `src/main.ts`
   registers in production builds alone. `pnpm browser:check` grades the offline second visit and
   the invalidation.
 - **Licence notice = `dist/licenses/third-party.txt`** (`tools/licences.mjs`): minification strips

@@ -54,16 +54,16 @@ const byCodeUnit = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0
 const byLine = (a: SupersessionRecord, b: SupersessionRecord): number =>
   byCodeUnit(a.date, b.date) || byCodeUnit(a.citation, b.citation) || byCodeUnit(a.url, b.url);
 
-/**
- * The opened document's marked sentences in sentence order, each with its distinct records by date,
- * citation, then URL. `null` = a record names a sentence the document's evidence lacks, so the
- * document's marks cannot be shown whole.
- */
 // One record line per distinct (date, citation, URL): each field length-prefixed, so no field's text can
 // end one key and start another. JSON stays out of src/ (`kb:asset-check`'s serialization scan).
 const lineKey = ({ date, citation, url }: SupersessionRecord): string =>
   [date, citation, url].map((field) => `${String(field.length)}:${field}`).join('');
 
+/**
+ * The opened document's marked sentences in sentence order, each with its distinct records by date,
+ * citation, then URL. `null` = a record names a sentence the document's evidence lacks, so the
+ * document's marks cannot be shown whole.
+ */
 export const supersededSentences = (
   evidence: Pick<EvidenceDocument, 'id' | 'ace'>,
   records: readonly SupersessionRecord[],

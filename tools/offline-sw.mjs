@@ -105,7 +105,9 @@ self.addEventListener('fetch', (event) => {
       const hit = await cache.match(request);
       if (hit !== undefined) return hit;
       const response = await fetch(request);
-      if (response.ok) await cache.put(request, response.clone());
+      // A partial answer is no whole asset, and a store that refuses one never costs the page the asset.
+      if (response.status === 200)
+        event.waitUntil(cache.put(request, response.clone()).catch(() => undefined));
       return response;
     }),
   );

@@ -32,7 +32,9 @@ export const renderPage = async (
     if (signal.aborted) throw new DOMException('page render aborted', 'AbortError');
   };
   live();
-  const task = getDocument({ url });
+  // One whole file: a host that answers byte ranges would have PDF.js ask for them, and the offline worker answers each
+  // from its whole copy (tools/offline-sw.mjs), which PDF.js refuses as a chunk.
+  const task = getDocument({ url, disableRange: true });
   const abort = (): void => {
     void task.destroy();
   };

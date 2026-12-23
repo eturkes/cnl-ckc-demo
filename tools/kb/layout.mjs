@@ -625,7 +625,6 @@ export const buildLayout = async (network, options = {}) => {
   const closure = closureOf(network, closureFiles);
   const cached = join(cacheDir, `${closure.digest}.json`);
   const finish = (/** @type {Buffer} */ bytes, /** @type {boolean} */ hit) => {
-    /** @type {{ envelope: { digest: string } } & ReturnType<typeof layoutNetwork>} */
     /** @type {unknown} */
     const parsed = JSON.parse(bytes.toString('utf8'));
     const asset = /** @type {{ envelope: { digest: string } } & ReturnType<typeof layoutNetwork>} */ (parsed);

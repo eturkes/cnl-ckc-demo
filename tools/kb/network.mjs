@@ -761,14 +761,13 @@ export const deriveClinicalNetwork = (files, envelope, tables) => {
       byBox.set(event.context, [...(byBox.get(event.context) ?? []), event.ref]);
     }
     const shared = new Map([...byBox].filter(([, refs]) => refs.length >= 2));
-    for (const [box, refs] of shared) {
+    for (const refs of shared.values()) {
       const keys = refs.map((ref) => `${frameKey(frame)}@${ref}`);
       const members = projected.filter(({ key }) => keys.includes(key));
       const concepts = [
         ...new Set(members.flatMap(({ actor, target, sources }) => [actor, target, ...sources]).filter((n) => n !== null && isConcept(n))),
       ].sort();
       onSentence('shared', keys, /** @type {string[]} */ (concepts));
-      void box;
     }
     for (const occurrence of projected) {
       const event = view.events.find(({ ref }) => ref === occurrence.event);

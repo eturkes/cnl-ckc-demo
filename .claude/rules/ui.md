@@ -161,7 +161,9 @@ once-per-document-run grade included, and the script maps it to label/value pair
 - The ladder's guideline page is drawn by PDF.js (`src/provenance/pdf-viewer.ts`), never a
   browser's own PDF frame: the canvas paints the coverage row's physical page and PDF.js's
   transparent text layer carries the marks. Viewer and worker load through `import()` only when
-  the reader selects Load page viewer, and both stay out of the offline precache.
+  the reader selects Load page viewer, and both stay out of the offline precache. It fetches the PDF whole
+  (`disableRange`): over a host that answers byte ranges, PDF.js otherwise asks for them, and the offline worker's whole
+  copy answers each one with bytes PDF.js refuses (`Bad end offset`); `pnpm browser:check`'s server answers ranges.
 - The passage is marked where the page's text items hold it (`src/provenance/locate.ts`), read
   the way the producer's extraction headers say it was written: NFKC-folded with whitespace,
   soft hyphens, case and the table joiners `.` `:` `;` removed, and with any item that is one
