@@ -134,6 +134,7 @@ describe('motion', () => {
 
   it('Y5 labels: the drawn labels are those the zoom revealed; a focus view shows every one', () => {
     expect([...placedOf(full, camera).labelled]).toEqual([0, 1]);
+    expect([...placedOf(full, { ...camera, zoom: 0.6 }).labelled]).toEqual([0, 1, 2]);
     expect(placedOf(around, target).labelled).toEqual(new Set([1, 0, 2]));
   });
 
