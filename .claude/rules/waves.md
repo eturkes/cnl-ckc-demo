@@ -119,7 +119,7 @@ live there; these are this repo's deltas.
   `tools/ci-gate.mjs`, cited by its landing commit), `wip/scf-red` `be0dfec` (scf's reds on a single-fetch stub, cited by
   its landing commit), `wip/b2r-red` `fbc5b02` + `c2278e7` (b2r's reds on the old-grade stubs, then on rev 2's checks;
   `.agent/contracts/b2r.md`), `wip/cgw-red` `fefafff` (cgw's red on the unfixed `tools/ci-gate.mjs`, cited by its landing
-  commit), `wip/g4dp2-red` `8dbb57b` + `538a48a` + `32b9657` + `e51e12d` (g4d part 2's pure-module and geometry-reading reds, `.agent/contracts/g4.md` `## Red witnesses`), `wt/tester-21` `a107e1b`
+  commit), `wip/b3s-red` `a05b4a6` + `6ff7a78` + `e44fbb2` + `c500d07` (b3s's reds: the split's readers on the one-endpoint grader, P1 without a motion record; the onset read off one anchor; `.agent/contracts/b3s.md`), `wip/g4dp2-red` `8dbb57b` + `538a48a` + `32b9657` + `e51e12d` (g4d part 2's pure-module and geometry-reading reds, `.agent/contracts/g4.md` `## Red witnesses`), `wt/tester-21` `a107e1b`
   (the blind move + style-state leg of `webgl:check`, red on the unstyled adapter, merged; same section).
 - MAIN's units landed from branches, each cited by its landing commit: `wip/n1-palette`
   `c774baf`, `wip/n2-replay` `60a74c4`, `wip/n3-mutate-timeout` `2235854`, `wip/n4-artifacts`

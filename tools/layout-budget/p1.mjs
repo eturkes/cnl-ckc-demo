@@ -7,6 +7,9 @@
  * labels, a WebGL one = the geometry — and marks `budget:draw:<seq>:<gen>`; the period tick alone
  * marks generation -1. A canvas that drew and left, or its undrawn replacement, earns nothing (k3u
  * P9). `__budgetPremises()` names each per-run premise of g4i W4 the live page breaks.
+ * Beside each graph draw's mark it keeps the move's record (b3s S1): the adapter's own (`__budgetMotion`), copied as
+ * the callback leaves it, with the callback's rAF time; `__budgetFinished(gen, ms)` answers the `seq` of a generation's
+ * first finished draw, null once `ms` pass without one.
  */
 export const P1 = () => {
   let seq = 0;
@@ -15,13 +18,40 @@ export const P1 = () => {
   let tick = false;
   let transferred = false;
   const w =
-    /** @type {Window & { __budgetDrawMs: number[], __budgetDrawBusy: number, __budgetDrawBusySkip?: number, __budgetBusyApplied: [number, number, boolean][], __budgetDrawLayers: [number, string][], __budgetPremises: () => string[] }} */ (
+    /** @type {Window & { __budgetDrawMs: number[], __budgetDrawBusy: number, __budgetDrawBusySkip?: number, __budgetBusyApplied: [number, number, boolean][], __budgetDrawLayers: [number, string][], __budgetPremises: () => string[], __budgetMotion?: () => import('./move.mjs').Motion | null, __budgetMotions: import('./move.mjs').MotionRecord[], __budgetFinished: (gen: number, ms: number) => Promise<number | null>, __budgetMotionPremise: () => string | null }} */ (
       /** @type {unknown} */ (window)
     );
   w.__budgetDrawMs = [];
   w.__budgetDrawBusy = 0;
   w.__budgetBusyApplied = [];
   w.__budgetDrawLayers = [];
+  w.__budgetMotions = [];
+  /** Per generation, the `seq` of its first finished draw, and who waits for it. */
+  /** @type {Map<number, number>} */
+  const finished = new Map();
+  /** @type {Map<number, ((seq: number) => void)[]>} */
+  const waiting = new Map();
+  w.__budgetFinished = (gen, ms) =>
+    new Promise((resolve) => {
+      const seen = finished.get(gen);
+      if (seen !== undefined) {
+        resolve(seen);
+        return;
+      }
+      // The first of the two answers.
+      setTimeout(() => {
+        resolve(null);
+      }, ms);
+      waiting.set(gen, [...(waiting.get(gen) ?? []), resolve]);
+    });
+  // b3s S8: B3 and B4 time a move the page's preference allows from open to end; equal reads at both ends miss a flip.
+  const preference = window.matchMedia?.('(prefers-reduced-motion: no-preference)');
+  let flipped = false;
+  preference?.addEventListener('change', () => {
+    flipped = true;
+  });
+  w.__budgetMotionPremise = () =>
+    preference?.matches === true && !flipped ? null : 'motion preference';
   // Each canvas's place, found once (scientist-2 r4 D2: no DOM search per frame). Only a canvas in
   // the graph host is the graph; the period tick is calibration and stamps generation -1, so it
   // can never satisfy a budget's endpoint; any other canvas (offscreen, texture) counts as nothing.
@@ -218,5 +248,17 @@ export const P1 = () => {
         w.__budgetDrawLayers.push([at, [...new Set(live.map((c) => c.layer))].sort().join('+')]);
       }
       performance.mark(`budget:draw:${String(at)}:${String(graph ? w.__budgetGen : -1)}`);
+      if (!graph) return;
+      const gen = w.__budgetGen;
+      const motion = w.__budgetMotion?.() ?? null;
+      w.__budgetMotions.push({
+        seq: at,
+        gen,
+        time,
+        motion: motion === null ? null : { ...motion },
+      });
+      if (finished.has(gen) || motion?.finished === false) return;
+      finished.set(gen, at);
+      for (const heard of waiting.get(gen) ?? []) heard(at);
     });
 };

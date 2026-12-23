@@ -111,6 +111,12 @@ describe('g4d K1 arm registry', () => {
   it("K1.7 a run records every arm it opens, each once: the timed arm, a pilot's pair, every arm of a C2 comparison, the layer fixture, and under fidelity the fault proxy and the Canvas reference", () => {
     const none = { pilot: null, c2: [], fidelity: false };
     expect(recordedArms({ ...none, campaign: 'canvas' })).toEqual(['canvas', 'fixture2']);
+    // b3s S10: a run that times B3 or B4 opens the move's fixture for its controls.
+    expect(recordedArms({ ...none, campaign: 'webgl', moves: true })).toEqual([
+      'webgl',
+      'fixture2',
+      'mover',
+    ]);
     expect(recordedArms({ ...none, campaign: 'canvas', pilot: ['canvas', 'cytoscape'] })).toEqual([
       'canvas',
       'cytoscape',

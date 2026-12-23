@@ -10,8 +10,9 @@ Grader change in its own unit: today's B3 (`g4.md` `## Budgets (g4c)`) ends at t
 
 Status: rev 3. scientist-23's appraisal (`.scratch/agents/scientist-23.md`: Q1 Q3 Q4 R1 R2 fail, Q2 Q5 Q6 R3 pass) → rev 2,
 every remedy adopted; its one re-review round (`.scratch/agents/scientist-23-r2.md`: Q1 Q3 Q4 R1 R2 each a residual, severity
-Q3 + Q4 high, Q1 R1 R2 med) → rev 3, every residual adopted in place (S1–S9, S12, S13). Order: the contract now; the build after part 2's R5 code exists, because the mover fixture (S9) wraps
-it; before any B3 or B4 run (step 7). Nothing here grades yet.
+Q3 + Q4 high, Q1 R1 R2 med) → rev 3, every residual adopted in place (S1–S9, S12, S13). Built after part 2 (`## Build`); it grades B3 and
+B4 from their first run of record on. rev 4: scientist-25 appraised the rows as built (`## Appraisal as built`), every repair
+adopted: S1, S3, S6 and S9 below read as amended there.
 
 ## Why the old endpoint breaks under R5
 
@@ -45,3 +46,77 @@ On the closed-lid Mac (60 Hz, 4× renderer main, the 300 ms ease-out), each comp
 reading, not necessarily the instrument; the first report splits at the marks (terminal time right but late presentation
 → scheduling; late first positive p → motion start; p advancing without visible change → a failed record; R = M with
 many unpresented draws → a freeze candidate) and keeps every trial.
+
+## Build
+
+`tools/layout-budget/move.mjs` (S1, S2, S4–S6 pure: `motionFaults`, `moveEnds`, `travellers`, `heldFrames`, the declared
+clocks), `move-gold.mjs` (S3's gold + non-vacuity, S4 + S6's `seenMoving`), `p1.mjs` (S1's record + finished-draw signal, S8's latch), `page.ts`
+(`trial`, `selected`, `reel`, `plantMove`), `arm-mover.ts` (S10), `tools/layout-budget.mjs` `moveTrial` (B3, B4, the pilot's
+selection), `moveCell` (S3), `moveWitness` + the controls (S9).
+
+Readings of the rows the build fixed, none loosening one:
+
+- S1: `motion()` counts `show`s, as the page does, so a record names its draw's generation or refuses. The recompute = the
+  frame's `p` inside [p from the call's return, p from its entry], and one start for the whole generation: every moving
+  frame's `T − 300p` agrees to 1e-6 ms, so no frame-by-frame drift hides inside a long call.
+- S3 runs inside every B3 or B4 run, before its real trials, on the run's own build, so no stored record can go stale; its two
+  lies run before the controls. Its frames are the composites the draw callbacks left (every graph canvas read back in
+  the callback), its bar = no solid pixel outside a 1 px band and the labels' boxes off the gold by more than 1 code, none
+  undecided, at least a tenth of the canvas read, and `INK` = 4 pixels of the subject's dot at least 16 codes off the
+  pre-tap frame at the first moved frame.
+- S4 + S6: **B4r = the first presented frame that shows SOME member's motion**, and B3r the same over the tapped target alone:
+  a concept in the canvas at both ends that shows ≥ `INK.pixels` of its dot at the frame's own progress inside its disk by 1 px,
+  under no label box and no dot painted after it — production's order, fill by fill as the full layout first shows each — and
+  outside every disk its fill stood on before the tap, by 1 px (`move-gold.mjs` `seenMoving`; so ≥ 2 device px of travel).
+  S6 named one anchor, the farthest traveller, and never read whether it can be seen on the way: `concept:opioid-therapy`'s,
+  `kidney-stone-pain`, passes under other concepts' labels, so S3's film read `subject: 0 pixels of fresh ink at the first moved
+  frame, not 4` at p 0.302 and that set's B4 could only ever read diagnostic; `family-union:cdc2022-opioid-rec02` holds no member
+  seen at every one of 36 steps on either canvas. The two ends differ: over 60 Hz frames the anchor first shows up to 7 frames
+  after the set does (rule-union rec02: frame 1 against 6 at 375 and 8 at 320), so each trial keeps the anchor's reading beside
+  its first end (`anchor`, logged as measured).
+- S1: one start inside the call stands behind every frame of a generation (`startsOf`): a frame at 0 bounds it from below, one
+  at the end from above, one between names it, all to 1e-6 ms. Only the `unfinished` plant's cap takes a rounding under it as
+  the cap (`(start + 299.7 − start) / 300` reads 0.9989999999999994 at `start` = 2643.7).
+- S3: the film's ink = `changedInk` over those same new pixels, so a dot uncovered or recoloured where it stood counts nothing;
+  it is taken again, three at most, only when its one fault is `the move drew no interior frame` (`films` counts them).
+- S9: a witness is read within each trial, all planned trials complete: the frozen start = a focus frame presented at p 0 at
+  least 200 ms before the first motion; a long move = the finished end at least 1,000 ms after the first motion. The rows'
+  absolute times (≤ 100 ms, ≤ 1,000 ms) would leave a run whose clean first motion sits near its bound without a verdict: ten
+  trials at even odds all pass once in 1,024.
+- S9: `unfinished` holds the adapter's next frame request 1 s after its `show` and answers it when the plant ends; dropped, the
+  adapter waited for it for ever and the reset after the trial never drew.
+- S5: the capture waits 700 ms past the finished draw, since its 500 ms count from the presentation.
+- S7: a trial sent exactly 2 pointer events (B3) or none (B4); an extra view or event refuses.
+- S9: the `mover` takes its plant from the view after its warm-ups on (a handle method, not a mount option: a warm-up under
+  `unfinished` would never finish), and holds `performance.now()` still inside a planted `show`, so its declared clock is
+  exact. Controls measure opioid therapy alone; the missing-frame control stays on the arm the run times.
+- S10: the `mover` runs production's default route, not the forced Canvas 2D one the row names: S3's bar is exact, and the
+  Intel GPU's Canvas 2D raster leaves 4–5 solid pixels of a clean frame off the gold (`control move clean 320: pixels: prior
+  (draw 2, p 1.0000) 5 of 271635 solid pixels off`, the first panel run), as K3 reads that arm `measured` alone. On the
+  WebGL route its `stale` lie paints the kept picture, both layers of it, over the label canvas.
+- S12: a run without BM6 at 375 reads every B3 and B4 claim `inconclusive` (`diagnostic`).
+
+## Appraisal as built (scientist-25)
+
+Read over `move.mjs`, `move-gold.mjs`, `arm-mover.ts` and the harness before any run of record; each row ruled by MAIN: adopted.
+
+| id | finding | repair |
+|---|---|---|
+| A1 | fail(high): the set's first visible member is not S6's fixed anchor, and the picked dot can be covered — at p = 10/300 on 375 the family union's `topical-NSAID` shows 195 pixels in commanded order, 0 in production's paint order | S6 restated, the anchor reported beside it; dots in production's order; ink a same-fill dot stood on is not new |
+| A2 | fail(high): `changedInk` counted recolouring: a synthetic replay of the p = 0 frame, no dot moved, read 316 pixels, 0 of them outside the old disks | the film counts over the reader's own new pixels |
+| A3 | fail(med): the retry could bury a move that never ended | the interior frame alone; `motion: never finished` read off the film's own wait |
+| A4 | fail(high): p = 0.9999995 held at 400 ms passed as honest and put the end off to 500 | one start for every frame, bounded at 0 and at the end |
+| A5 | fail(med): absolute first-motion witnesses censor a slow but usable host, and 9 of 10 trials could fire | within-trial delays, every planned trial complete |
+
+Residual, unmeasured: the film speaks for its own draws, not for the timed trial's; co-presentation stays declared (g4i W4).
+
+## Red witnesses
+
+`git show a05b4a6` (`wip/b3s-red`; `pnpm exec vitest run tests/zz-b3s-move.test.ts tests/layout-budget-motion.dom.test.ts`):
+33 of 34 cases of the pure suite red with the split's readers set to the one endpoint this unit replaced (the honest record alone reads clean
+there), 5 of 5 of P1's on `d00abac`'s wrapper. `6ff7a78` (same branch; `pnpm exec vitest run tests/layout-budget-move.test.ts`): 2 failed |
+40 passed — the anchor's onset (`expected [ 'a', 'a', 'a' ] to deeply equal [ 'a', 'b', 'a' ]`) and the rounding under the cap (`expected
+[ 'clock (draw 11)', …(2) ] to deeply equal []`). `e44fbb2` (same branch, same command): 1 failed | 41 passed — a dot
+1 px along read as shown (`expected [ Array(120) ] to deeply equal [ false, false, false, false, …(116) ]`). `c500d07` (same
+branch, same command): 4 failed | 39 passed — A4's late end (`expected [] to deeply equal [ 'clock (draw 11)' ]`), the missing
+anchor and first progress, A1's paint order (`expected [ 'a', null ] to deeply equal [ null, 'c' ]`), A2's recolour (`expected 256 to be +0`).
