@@ -643,6 +643,8 @@ export const grade = (input: {
       source: proposalMap.get(line.source)?.p as Point,
       target: proposalMap.get(line.target)?.p as Point,
       radius: radius(line.target),
+      kind: line.kind,
+      superseded: line.superseded,
     }));
     req(
       canCullAll(expectedOffsets, directions, screen),

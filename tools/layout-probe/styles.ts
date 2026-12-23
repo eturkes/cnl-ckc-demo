@@ -296,6 +296,15 @@ export const gradeStyles = (input: {
   };
   for (const l of lines) slot(l.source, l.target).lines.push(l);
   for (const b of classified.bundles.values()) slot(b.cand.source, b.cand.target).bundles.push(b);
+  // A line whose every visible piece lies on a collinear neighbour's, its head off the canvas, founded no path: it
+  // shows through the pool alone, or not at all.
+  const pooled = new Map<string, Bundle>();
+  for (const cand of pool.flatMap((item) => item.cands ?? []))
+    if (!classified.bundles.has(cand.key) && !pooled.has(cand.key)) {
+      const b: Bundle = { cand, ink: [], bars: [], heads: [], order: Infinity };
+      pooled.set(cand.key, b);
+      slot(cand.source, cand.target).bundles.push(b);
+    }
   const matched = new Map<Bundle, LineIn>();
   const needs: { opts: number[]; line: LineIn }[] = [];
   for (const { bundles, lines: ls } of byDirection.values()) {
@@ -323,7 +332,7 @@ export const gradeStyles = (input: {
     }
     const taken = new Set(owner.values());
     for (const [i, b] of bundles.entries()) {
-      if (taken.has(i)) continue;
+      if (taken.has(i) || pooled.get(b.cand.key) === b) continue;
       // The nearest free line: the fewest broken clauses, each reported under its own row.
       const row = faults[i] ?? [];
       const free = [...ls.keys()].filter((j) => !owner.has(j));

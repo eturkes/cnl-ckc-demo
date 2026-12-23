@@ -20,8 +20,15 @@ import {
   type Op,
 } from '../tools/layout-budget/raster-prims.ts';
 import { expectLine } from '../tools/layout-budget/fidelity.mjs';
-import { atLength, pointAt, tangentAt } from '../tools/layout-budget/styles.mjs';
 import {
+  atLength,
+  dashRuns,
+  dotCentres,
+  pointAt,
+  tangentAt,
+} from '../tools/layout-budget/styles.mjs';
+import {
+  blossom,
   candidateOf,
   candidatesOf,
   classify,
@@ -986,6 +993,102 @@ describe('k3st layout:check R3 + R6 without a style state (the geometry leg): on
       LINES.filter((l) => l.id !== 'l3'),
     );
     expect(l3['R6']?.some((m) => m.startsWith('T/c/d: missing path'))).toBe(true);
+  });
+
+  /** A frame of `lines` drawn piece by piece from the gold's own runs and disks, each path's head after them. */
+  const goldFrame = (lines: SceneLine[]): Call[] => {
+    const state: State = { ...base };
+    const calls = frameOf({ form: 'plain', lines: [] });
+    const dots = calls.splice(2);
+    for (const { l, path, parts } of styledOf({ form: 'explicit', lines })) {
+      if (path.kind !== 'stroke' && path.kind !== 'curve') throw new Error('no path');
+      if (parts.head.kind !== 'polygon') throw new Error('no head');
+      const p: Path = { a: path.a, c: path.kind === 'curve' ? path.c : null, b: path.b };
+      if (l.kind === 'implementation')
+        for (const { t0, t1 } of dashRuns(p, 1)) {
+          const [a, b] = [pointAt(p, t0), pointAt(p, t1)];
+          const c = p.c === null ? null : blossom({ ...p, c: p.c }, t0, t1);
+          calls.push(
+            { name: 'beginPath', args: [], state },
+            { name: 'moveTo', args: [a.x, a.y], state },
+            c === null
+              ? { name: 'lineTo', args: [b.x, b.y], state }
+              : { name: 'quadraticCurveTo', args: [c.x, c.y, b.x, b.y], state },
+            { name: 'stroke', args: [], state },
+          );
+        }
+      if (l.kind === 'supporting')
+        for (const { c } of dotCentres(p, 1))
+          calls.push(
+            { name: 'beginPath', args: [], state },
+            { name: 'arc', args: [c.x, c.y, 0.75, 0, 2 * Math.PI], state },
+            { name: 'fill', args: [], state },
+          );
+      calls.push(
+        { name: 'beginPath', args: [], state },
+        ...parts.head.p.map((q, k) => ({
+          ...{ name: k === 0 ? 'moveTo' : 'lineTo', args: [q.x, q.y], state },
+        })),
+        { name: 'fill', args: [], state },
+      );
+    }
+    return [...calls, ...dots];
+  };
+
+  it('G13 a line whose one piece on the canvas is the disk at a source it shares reads drawn, and missing without it (R6)', () => {
+    const lines: SceneLine[] = [
+      { id: 'n0', source: 'a', target: 'b', kind: 'supporting', superseded: false },
+      { id: 'n1', source: 'a', target: 'c', kind: 'supporting', superseded: false },
+    ];
+    // a stands 1 px inside the right edge: a → b shows its first disk alone.
+    const [w, h] = [41, 280];
+    const frame = culled(goldFrame(lines), w, h).filter(
+      (c) => !(c.name === 'arc' && c.args[2] === 0.75 && Number(c.args[0]) > w + 0.75),
+    );
+    const args = { ...gradeArgs(frame), lines, width: w, height: h };
+    expect(grade(args).errors).toEqual({});
+    const bare = frame.filter(
+      (c) => !(c.name === 'arc' && c.args[2] === 0.75 && Number(c.args[1]) < 61),
+    );
+    expect(bare.length).toBe(frame.length - 2);
+    expect(
+      grade({ ...args, calls: bare }).errors['R6']?.some((m) =>
+        m.startsWith('T/a/b: missing path'),
+      ),
+    ).toBe(true);
+  });
+
+  it('G14 a fan of patterned lines at its contact zoom, drawn piece by piece along one ray, reads clean; its disks left out, it is refused (R6)', () => {
+    const p = { id: 'p', x: 150, y: 40 };
+    const q = { id: 'q', x: 150 + 6 * 0.6, y: 40 + 6 * 0.8 };
+    NODES.push(p, q);
+    for (const n of [p, q]) {
+      at.set(n.id, n);
+      index.set(n.id, NODES.indexOf(n));
+    }
+    try {
+      const fan = [0, 1, 2, 3].map((k): SceneLine => ({
+        ...{ id: `f${String(k)}`, source: 'p', target: 'q', superseded: false },
+        kind: 'supporting',
+      }));
+      const calls = goldFrame(fan);
+      const args = { ...gradeArgs(calls), lines: fan };
+      const errors = (drawn: Call[]) =>
+        grade({
+          ...{ ...args, calls: drawn },
+          colours: { ...args.colours, ...{ p: DOT, q: DOT } },
+          nodes: NODES.map((n) => ({ ...n, W: 0, H: 0, label: [], reveal: Infinity })),
+        }).errors;
+      expect(errors(calls)).toEqual({});
+      const bare = calls.filter((c) => c.name !== 'arc' || c.args[2] !== 0.75);
+      expect(errors(bare)['R6']?.some((m) => m.startsWith('T/p/q: missing path'))).toBe(true);
+    } finally {
+      NODES.length -= 2;
+      for (const id of ['p', 'q']) {
+        at.delete(id);
+        index.delete(id);
+      }
+    }
   });
 
   it('G12 lines sharing a stretch: drawn, read clean whole and where the canvas shows the shared stretch alone; the longer one left undrawn past it is refused (R6)', () => {
@@ -2430,6 +2533,37 @@ describe('g4d part 2: a path the pool alone draws (styles.ts over bundles.ts)', 
     // One line drawn, the other not: the lines' common ink serves one of them.
     expect(errsOf(row).every((e) => e.startsWith('Y1: '))).toBe(true);
     expect(errsOf(row).length).toBeGreaterThan(0);
+  });
+  it('Z16 a piece off the canvas that a collinear line draws alone is owed by no line off the canvas with it', () => {
+    // s → t lies left of the canvas and draws nothing; s → w crosses it and draws every disk of its own.
+    const at = (x: number) => ({ x, y: 0 });
+    const cands = [
+      candidateOf('s', 't', at(-30), at(-10), 5, 0),
+      candidateOf('s', 'w', at(-30), at(100), 5, 0),
+    ].flatMap((c) => (c ? [c] : []));
+    const errs: string[] = [];
+    const disks = Array.from({ length: 32 }, (_, k) => ({
+      ...{ c: at(-30 + 4 * k), r: 0.75, colour: EDGE, order: 1 },
+    }));
+    gradeStyles({
+      classified: classify({ subs: [], polys: [], disks }, cands),
+      lines: [
+        { id: 'a', source: 's', target: 't', kind: 'supporting' },
+        { id: 'b', source: 's', target: 'w', kind: 'supporting' },
+      ],
+      ...{ hidden: [], lit: new Set(), rimOf: () => 5, texts: [], firstDot: 1e9 },
+      points: new Map([
+        ['s', at(-30)],
+        ['t', at(-10)],
+        ['w', at(100)],
+      ]),
+      screen: { left: 0, right: 200, top: -10, bottom: 10 },
+      colours: { '--graph-edge': EDGE, '--graph-highlight': HL },
+      req: (ok, rule, detail) => {
+        if (!ok) errs.push(`${rule}: ${detail}`);
+      },
+    });
+    expect(errs).toEqual([]);
   });
 });
 

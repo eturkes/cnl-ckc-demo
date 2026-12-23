@@ -102,6 +102,8 @@ export interface Bundle {
 /** A piece lying on several centrelines and fitting the pattern of more than one: its ink as each would read it. */
 export interface Shared {
   inks: Map<string, PathInk[]>;
+  /** The centrelines `inks` names. */
+  cands?: readonly Candidate[];
 }
 export interface Classified {
   bundles: Map<string, Bundle>;
@@ -124,7 +126,9 @@ const COLUMN_TURN = 1e-6;
 const COLUMN_OFF = 1e-2;
 const STEP = 10;
 const ARROW = { length: 7, half: 3 };
-const CELL = 64;
+const CELL = 24;
+/** CSS px off a centreline a point may lie and still belong to it: past a strike bar's reach (`box`). */
+const REACH = 6;
 
 export const pairKey = (a: string, b: string) => [a, b].sort().join('\0');
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -172,12 +176,11 @@ export const candidateOf = (
     const xs = [a.x, e.x, ...(c ? [c.x] : []), ...h.map((q) => q.x)];
     const ys = [a.y, e.y, ...(c ? [c.y] : []), ...h.map((q) => q.y)];
     // A strike bar reaches 4 CSS px + half its width past the centreline.
-    const reach = 6;
     return (box = {
-      left: Math.min(...xs) - reach,
-      right: Math.max(...xs) + reach,
-      top: Math.min(...ys) - reach,
-      bottom: Math.max(...ys) + reach,
+      left: Math.min(...xs) - REACH,
+      right: Math.max(...xs) + REACH,
+      top: Math.min(...ys) - REACH,
+      bottom: Math.max(...ys) + REACH,
     });
   };
   let length: number | undefined;
@@ -251,8 +254,9 @@ export const candidatesOf = (
 };
 
 /**
- * A candidate index over boxes: the candidates whose box holds a point. `within` bounds the cells filled (a full view
- * at zoom 1 spans thousands of px round a phone canvas); a point past them reads every candidate.
+ * A candidate index: the candidates whose centreline passes within REACH of a point, and perhaps some beside it, by the
+ * cells each one crosses. `within` bounds the cells filled (a full view at zoom 1 spans thousands of px round a phone
+ * canvas); a point past them reads every candidate.
  */
 export const indexOf = (
   cands: readonly Candidate[],
@@ -266,14 +270,44 @@ export const indexOf = (
     number,
     number,
   ];
-  for (const c of cands)
-    for (let y = Math.max(y0, cell(c.box.top)); y <= Math.min(y1, cell(c.box.bottom)); y++)
-      for (let x = Math.max(x0, cell(c.box.left)); x <= Math.min(x1, cell(c.box.right)); x++) {
-        const k = y * 1048576 + x;
-        const list = cells.get(k);
-        if (list) list.push(c);
-        else cells.set(k, [c]);
-      }
+  // Samples stand at most CELL / 2 apart, so every point within REACH of P lies within `side` of one.
+  const side = REACH + CELL / 4;
+  const bounds = {
+    left: x0 * CELL - side,
+    top: y0 * CELL - side,
+    right: (x1 + 1) * CELL + side,
+    bottom: (y1 + 1) * CELL + side,
+  };
+  for (const cand of cands) {
+    const { box, p } = cand;
+    if (
+      box.right < bounds.left ||
+      box.left > bounds.right ||
+      box.bottom < bounds.top ||
+      box.top > bounds.bottom
+    )
+      continue;
+    const { a, b, c } = p;
+    // |P'| peaks at an end of a quadratic.
+    const speed = c === null ? dist(a, b) : 2 * Math.max(dist(a, c), dist(c, b));
+    const n = Math.max(1, Math.ceil(speed / (CELL / 2)));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const u = 1 - t;
+      const qx = c === null ? a.x + (b.x - a.x) * t : u * u * a.x + 2 * u * t * c.x + t * t * b.x;
+      const qy = c === null ? a.y + (b.y - a.y) * t : u * u * a.y + 2 * u * t * c.y + t * t * b.y;
+      if (qx < bounds.left || qx > bounds.right || qy < bounds.top || qy > bounds.bottom) continue;
+      const right = Math.min(x1, cell(qx + side));
+      const bottom = Math.min(y1, cell(qy + side));
+      for (let y = Math.max(y0, cell(qy - side)); y <= bottom; y++)
+        for (let x = Math.max(x0, cell(qx - side)); x <= right; x++) {
+          const k = y * 1048576 + x;
+          const list = cells.get(k);
+          if (!list) cells.set(k, [cand]);
+          else if (list[list.length - 1] !== cand) list.push(cand);
+        }
+    }
+  }
   return (q: Point) => {
     const [x, y] = [cell(q.x), cell(q.y)];
     const near =
@@ -331,8 +365,21 @@ export const onPath = (p: Path, q: Point, tol = ON_TOL): number | null => {
   return best;
 };
 
+/** Every parameter of q on P within tol, the nearest first: a retrace's ray holds a point twice, out and back. */
+export const feetOn = (p: Path, q: Point, tol = ON_TOL): number[] => {
+  const out: number[] = [];
+  const add = (t: number) => {
+    if (!out.some((u) => Math.abs(u - t) <= 1e-9)) out.push(t);
+  };
+  if (dist(q, p.a) <= tol) add(0);
+  if (dist(q, p.b) <= tol) add(1);
+  for (const f of feet(p, q, -1e-9, 1 + 1e-9).sort((u, v) => u.d - v.d))
+    if (f.d <= tol) add(Math.min(1, Math.max(0, f.t)));
+  return out;
+};
+
 /** P's control point over [t0, t1] (its blossom): a piece of a quadratic P is the quadratic it spans there. */
-const blossom = (p: Path & { c: Point }, t0: number, t1: number): Point => ({
+export const blossom = (p: Path & { c: Point }, t0: number, t1: number): Point => ({
   x: (1 - t0) * (1 - t1) * p.a.x + ((1 - t0) * t1 + t0 * (1 - t1)) * p.c.x + t0 * t1 * p.b.x,
   y: (1 - t0) * (1 - t1) * p.a.y + ((1 - t0) * t1 + t0 * (1 - t1)) * p.c.y + t0 * t1 * p.b.y,
 });
@@ -366,6 +413,25 @@ export const subOn = (p: Path, s: Path): { t0: number; t1: number } | null => {
   if (p.c !== null && s.c !== null && dist(s.c, blossom({ ...p, c: p.c }, t0, t1)) > ON_TOL * 1e3)
     return null;
   return { t0, t1 };
+};
+
+/**
+ * Every stretch of P a shorter subpath may draw, for the geometry reading: one, but on a retrace, where each end lies on
+ * the way out and on the way back. A curve's control tells the stretches apart; a straight stretch holds no turnaround.
+ */
+export const stretchesOn = (p: Path, s: Path): { t0: number; t1: number }[] => {
+  const starts = feetOn(p, s.a);
+  const ends = starts.length ? feetOn(p, s.b) : [];
+  if (!ends.length || [0.25, 0.5, 0.75].some((u) => onPath(p, pointAt(s, u)) === null)) return [];
+  const all = starts.flatMap((t0) => ends.map((t1) => ({ t0, t1 })));
+  const { c } = p;
+  if (c === null) return s.c === null ? all : [];
+  return all.filter(({ t0, t1 }) => {
+    const bend = blossom({ ...p, c }, t0, t1);
+    return s.c === null
+      ? dist(bend, s.a) + dist(bend, s.b) - dist(s.a, s.b) <= ON_TOL * 1e3
+      : dist(s.c, bend) <= ON_TOL * 1e3;
+  });
 };
 
 /** The two bars Y2 places on P at width w: their axis ends and corners. */
@@ -416,13 +482,25 @@ export const classify = (
       else map.set(keyOf(q), [c]);
     }
   const near = grid;
-  /** Candidates a subpath from u to v can lie on: a whole path's (either way round) by its ends, else the grid's. */
-  const along = (u: Point, v: Point) => {
-    const tips = new Set([...(byTip.get(keyOf(v)) ?? []), ...(byTip.get(keyOf(u)) ?? [])]);
-    const whole = [...(byStart.get(keyOf(u)) ?? []), ...(byStart.get(keyOf(v)) ?? [])].filter((c) =>
-      tips.has(c),
+  /** The candidates with an end at q: a point ON_TOL off one may round to the next key. */
+  const ending = (map: ReadonlyMap<number, Candidate[]>, q: Point): Candidate[] => {
+    const e = 2 * ON_TOL;
+    const keys = new Set(
+      [q.x - e, q.x + e].flatMap((x) => [q.y - e, q.y + e].map((y) => keyOf({ x, y }))),
     );
-    if (whole.length) return whole;
+    return [...keys].flatMap((k) => map.get(k) ?? []);
+  };
+  /**
+   * Candidates a subpath from u to v can lie on: a whole path's (either way round) by its ends, else, where pieces are
+   * measured, the grid's. The geometry reading takes a whole path alone here (`place` reads its pieces).
+   */
+  const along = (u: Point, v: Point) => {
+    const tips = new Set([...ending(byTip, v), ...ending(byTip, u)]);
+    const whole =
+      tips.size === 0
+        ? []
+        : [...new Set([...ending(byStart, u), ...ending(byStart, v)])].filter((c) => tips.has(c));
+    if (whole.length || !measure) return whole;
     const ends = new Set(grid(v));
     return grid(u).filter((c) => ends.has(c));
   };
@@ -457,7 +535,7 @@ export const classify = (
     const fit = ons.filter((o) => fits(o.c, o.ink));
     const one = fit.length === 1 ? fit[0] : fit.length === 0 ? ons[0] : undefined;
     if (one) bundle(one.c, order).ink.push(...one.ink);
-    else pool.push({ inks: new Map(fit.map((o) => [o.c.key, o.ink])) });
+    else pool.push({ inks: new Map(fit.map((o) => [o.c.key, o.ink])), cands: fit.map((o) => o.c) });
   };
   let columns: ReadonlyMap<string, readonly Candidate[]> | undefined;
   let last: Candidate | undefined;
@@ -481,7 +559,8 @@ export const classify = (
     if (ons.length === 1) {
       last = one.c;
       bundle(one.c, order).ink.push(one.ink);
-    } else pool.push({ inks: new Map(ons.map((o) => [o.c.key, [o.ink]])) });
+    } else
+      pool.push({ inks: new Map(ons.map((o) => [o.c.key, [o.ink]])), cands: ons.map((o) => o.c) });
     return true;
   };
   const mids = new Map<string, Point>();
@@ -570,18 +649,19 @@ export const classify = (
     }
     if (!measure && !s.state.dash.some((d) => d > 0)) {
       const run = (c: Candidate): PathInk | null => {
-        const t = c.pieces.run ? subOn(c.p, s.p) : null;
-        if (!t) return null;
-        const [t0, t1] = [Math.min(t.t0, t.t1), Math.max(t.t0, t.t1)];
-        return {
-          s0: arcLength(c.p, t0),
-          s1: t1 === 1 ? c.length : arcLength(c.p, t1),
-          cap: s.state.cap,
-          r: s.width / 2,
-          colour: s.state.stroke,
-          width: s.width,
-          order: s.order,
-        };
+        const inks = (c.pieces.run ? stretchesOn(c.p, s.p) : []).map((t): PathInk => {
+          const [t0, t1] = [Math.min(t.t0, t.t1), Math.max(t.t0, t.t1)];
+          return {
+            s0: arcLength(c.p, t0),
+            s1: t1 === 1 ? c.length : arcLength(c.p, t1),
+            cap: s.state.cap,
+            r: s.width / 2,
+            colour: s.state.stroke,
+            width: s.width,
+            order: s.order,
+          };
+        });
+        return inks.find((ink) => fits(c, [ink])) ?? null;
       };
       if (place(s.p.a, run, s.order)) continue;
     }
@@ -669,18 +749,19 @@ export const classify = (
 
   function placeDisk(d: Disk) {
     const disk = (c: Candidate): PathInk | null => {
-      const t = onPath(c.p, d.c);
-      if (t === null) return null;
-      const s = arcLength(c.p, t);
-      return {
-        s0: s,
-        s1: s,
-        cap: 'disk',
-        r: d.r,
-        colour: d.colour,
-        width: 2 * d.r,
-        order: d.order,
-      };
+      const inks = feetOn(c.p, d.c).map((t): PathInk => {
+        const s = arcLength(c.p, t);
+        return {
+          s0: s,
+          s1: s,
+          cap: 'disk',
+          r: d.r,
+          colour: d.colour,
+          width: 2 * d.r,
+          order: d.order,
+        };
+      });
+      return inks.find((ink) => fits(c, [ink])) ?? inks[0] ?? null;
     };
     if (measure) {
       const ons = near(d.c).flatMap((c) => {
