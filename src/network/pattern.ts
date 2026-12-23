@@ -195,8 +195,9 @@ export const shaftPieces = (
       }
       continue;
     }
-    // One stretch of `stride` periods at a time, exact at both ends.
-    let from = first;
+    // One stretch of `stride` periods at a time, exact at both ends and counted from the source's end: a piece reads the
+    // same numbers whatever region it is cut for.
+    let from = first - (first % stride);
     let sa = Math.min(from * step, length);
     let ta = at(sa);
     let ra = 1 / Math.sqrt(L * L + g * ta * (g * ta));
@@ -216,7 +217,7 @@ export const shaftPieces = (
         );
       };
       const to = Math.min(end, from + stride - 1);
-      for (let k = from; k <= to; k += 1) {
+      for (let k = Math.max(from, first); k <= to; k += 1) {
         const s = k * step;
         const t0 = tau(Math.min(s, length));
         const x0 = mx + t0 * (ex + t0 * wx);
