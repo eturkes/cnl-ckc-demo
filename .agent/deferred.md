@@ -362,6 +362,10 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
 - **The oracle drops a polygon from a fill that also holds an arc** — `tools/layout-probe/oracle.ts` reads a fill whose
   path holds an arc as the arc alone (consultant-34 P6), so a triangle filled in a concept dot's path is never R6's.
   Accept: `grade` refuses (R6) a dot fill holding a 7 × 6 triangle beside its arc, seen red first. `pri` low.
+- **A rule in the clinical network shows no annotations of its own** — the rule view lists a rule's sentence, conditions, grade
+  and records, never the qualifiers, preferences and time bounds the asset holds on its occurrences (`occurrences[].payload`,
+  g2), which the answer panel shows beneath each statement. Accept: a rule view whose rule carries an annotation names it under
+  the facts row's own labels, seen red on a rule of `cdc2022-opioid-rec07`, in both locales. `pri` low.
 - **No check refuses the symbols `CLAUDE.md` `Authoring` bars** — agent-read text never holds
   U+21D2, U+2265 or U+2248 (each costs several tokens), a rule a tool can decide, which
   `.agent/law/late.md` `Engineering` gives to a check; none grades it, so the live law swept at the

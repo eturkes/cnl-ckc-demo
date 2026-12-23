@@ -8,8 +8,10 @@ import type { NetworkScene } from '../../src/network/asset.ts';
 import type { NetworkCamera, NetworkCanvasView } from '../../src/network/canvas.ts';
 import type { FocusSet } from '../../src/network/focus.ts';
 import { type Arm, resolveArm } from './arms.mjs';
+import type { MoverPlant } from './arm-mover.ts';
 import type { PointerSample } from './k3-gesture.mjs';
 import { type TextCall, topologyOf } from './k3-labels.mjs';
+import type { Motion, MotionRecord, Show } from './move.mjs';
 
 type Adapter = {
   show(view: NetworkCanvasView): void;
@@ -20,6 +22,10 @@ type Adapter = {
   highlight?: (ids: readonly string[] | null) => void;
   /** k3st Y4: the document kinds the full view draws. */
   kinds?: (on: readonly string[]) => void;
+  /** g4.md Y5: the last submitted frame's record (an arm without a move has none). */
+  motion?: () => Motion | null;
+  /** b3s S9: the `mover` fixture's clock or lie from its next view on; null = production's own. */
+  plant?: (name: MoverPlant | null) => void;
 };
 type SceneModule = typeof import('./scene.ts');
 type FocusModule = typeof import('../../src/network/focus.ts');
@@ -60,6 +66,14 @@ declare global {
     __budgetOnDraw?: (seq: number) => boolean;
     /** P1's read of g4i W4's per-run premises (absent without P1). */
     __budgetPremises?: () => string[];
+    /** b3s S1: the adapter's record of the frame it submitted, for P1 to keep beside the draw mark. */
+    __budgetMotion?: () => Motion | null;
+    /** P1's motion records, one per graph draw (absent without P1). */
+    __budgetMotions?: MotionRecord[];
+    /** P1's finished-draw signal: a generation's first finished draw, null once `ms` pass without one. */
+    __budgetFinished?: (gen: number, ms: number) => Promise<number | null>;
+    /** P1's read of b3s S8: null while the page prefers no reduced motion and never flipped. */
+    __budgetMotionPremise?: () => string | null;
     budget: typeof api;
   }
 }
@@ -71,6 +85,7 @@ const LOADERS = {
   canvas: () => import('./arm-canvas.ts'),
   cytoscape: () => import('./arm-cytoscape.ts'),
   webgl: () => import('./arm-webgl.ts'),
+  mover: () => import('./arm-mover.ts'),
   fixture2: () => import('./arm-fixture2.ts'),
   faults: () => import('./arm-faults.ts'),
   glref: () => import('./arm-glref.ts'),
@@ -820,13 +835,21 @@ new PerformanceObserver((list) => {
     });
 }).observe({ type: 'event', durationThreshold: 16 } as PerformanceObserverInit);
 
-const starts = { click: NaN, buttonUp: NaN, pointerups: [] as number[], ups: 0, cancels: 0 };
+const starts = {
+  click: NaN,
+  buttonUp: NaN,
+  pointerups: [] as number[],
+  downs: 0,
+  ups: 0,
+  cancels: 0,
+};
 button.addEventListener('pointerup', (e) => (starts.buttonUp = e.timeStamp));
 host.addEventListener('pointerup', (e) => starts.pointerups.push(e.timeStamp), { capture: true });
 // c2i G10: a pointer's release as the renderers read it — `pointerup`, or `pointercancel` where the browser took the gesture
 // (Cytoscape's container leaves touch handling to it); counted apart so a run record says which.
 host.addEventListener('pointerup', () => (starts.ups += 1), { capture: true });
 host.addEventListener('pointercancel', () => (starts.cancels += 1), { capture: true });
+host.addEventListener('pointerdown', () => (starts.downs += 1), { capture: true });
 
 let scene: NetworkScene | null = null;
 /** The shipped scene, kept apart from K3's synthetic ones. */
@@ -837,6 +860,18 @@ let focus: FocusModule | null = null;
 let sets: Map<string, FocusSet<Line>> | null = null;
 let current: NetworkCanvasView | null = null;
 let selection: { id: string; gen: number } | null = null;
+/** Who waits for the next selection (b3s S1: no polling beside a timed frame). */
+const hearing: ((picked: { id: string; gen: number }) => void)[] = [];
+const select = (id: string, gen: number) => {
+  selection = { id, gen };
+  for (const heard of hearing.splice(0)) heard(selection);
+};
+/** b3s S1: every `show` the page made, its page time read on both sides of the adapter. */
+const shows: Show[] = [];
+window.__budgetMotion = () => adapter?.motion?.() ?? null;
+/** b3s S3: each graph draw's composite while the reel runs, by its `seq`. */
+const reeled = new Map<number, { width: number; height: number; bytes: Uint8ClampedArray }>();
+let reeling = false;
 
 const cy = (): CyCore | null =>
   (host as unknown as { _cyreg?: { cy?: CyCore } })._cyreg?.cy ?? null;
@@ -858,7 +893,9 @@ const show = (view: NetworkCanvasView): number => {
   window.__budgetGen += 1;
   current = view;
   commandedLit = null;
+  const before = performance.now();
   (adapter as Adapter).show(view);
+  shows.push({ gen: window.__budgetGen, kind: view.kind, before, after: performance.now() });
   return window.__budgetGen;
 };
 
@@ -891,18 +928,20 @@ const onSelect = (id: string) => {
     // Control: a requested generation the adapter is never shown, while an offscreen canvas
     // clears. Draw marks carry the generation last SHOWN, so an adapter redrawing its old view
     // (Cytoscape's touch-end redraw) never satisfies it (scientist-2 r5 E5b).
-    selection = { id, gen: window.__budgetGen + 1 };
+    select(id, window.__budgetGen + 1);
     const offscreen = document.createElement('canvas');
     requestAnimationFrame(() => offscreen.getContext('2d')?.clearRect(0, 0, 1, 1));
     return;
   }
   if (control.earlyPaint > 0) {
     // Control: an immediate paint that is not the final focus, the focus shown later.
-    selection = { id, gen: full() + 1 };
+    select(id, full() + 1);
     setTimeout(() => void concept(id), control.earlyPaint);
     return;
   }
-  void concept(id).then((gen) => (selection = { id, gen }));
+  void concept(id).then((gen) => {
+    select(id, gen);
+  });
 };
 
 /**
@@ -1031,6 +1070,10 @@ const observeInput = () => {
     window.addEventListener(type, onInput);
 };
 window.__budgetOnDraw = (seq: number) => {
+  if (reeling) {
+    const { width, height, bytes } = filmFrame();
+    reeled.set(seq, { width, height, bytes });
+  }
   observeInput();
   if (revise(leg, null) && leg !== null) unobserved.push({ leg, seq });
   drawnRevision = revisions.length - 1;
@@ -1398,6 +1441,51 @@ const api = {
     return focusView(key);
   },
   selection: () => selection,
+  /** The selection since `clearSelection`, or the next one; null once `ms` pass without one. */
+  selected: (ms: number) =>
+    selection !== null
+      ? Promise.resolve(selection)
+      : new Promise<{ id: string; gen: number } | null>((resolve) => {
+          const timer = setTimeout(() => {
+            resolve(null);
+          }, ms);
+          hearing.push((picked) => {
+            clearTimeout(timer);
+            resolve(picked);
+          });
+        }),
+  /** b3s: what a move's trial reads on both sides of its input — the `show`s and motion records past the two counts given. */
+  trial: (show: number, draw: number) => ({
+    gen: window.__budgetGen,
+    kind: current?.kind ?? null,
+    camera: camera(),
+    drawn: element()?.dataset['drawnGeneration'] ?? null,
+    inputs: starts.downs + starts.ups + starts.cancels,
+    shown: shows.length,
+    shows: shows.slice(show),
+    motions: (window.__budgetMotions ?? []).filter((r) => r.seq > draw),
+    draw: window.__budgetMotions?.at(-1)?.seq ?? 0,
+  }),
+  /** b3s S9: plants a clock or a lie on the `mover` arm, from its next view on. */
+  plantMove: (name: MoverPlant | null) => {
+    const target = adapter as Adapter;
+    if (target.plant === undefined) throw new Error(`arm ${arm}: no planted move`);
+    target.plant(name);
+  },
+  /** b3s S3: keep every graph draw's composite from here (`on`), or stop; either way the reel starts empty. */
+  reel: (on: boolean) => {
+    reeling = on;
+    reeled.clear();
+  },
+  /** b3s S3: the composite of one kept draw. */
+  reelFrame: (seq: number) => {
+    const f = reeled.get(seq);
+    return f === undefined ? null : { width: f.width, height: f.height, data: base64(f.bytes) };
+  },
+  /** b3s S3: the shown view drawn once more, its picture unchanged. */
+  redraw: () => {
+    (adapter as Adapter).highlight?.(null);
+  },
   clearSelection: () => {
     selection = null;
   },

@@ -2550,6 +2550,48 @@ export const MUTANTS = [
     },
   },
   {
+    label: 'inv layout-budget: the first response ends at the first focus frame, moved or not',
+    edits: [
+      {
+        path: 'tools/layout-budget/move.mjs',
+        old: 'shown((f) => moved(f.p))',
+        new: 'shown((f) => f.p >= 0)',
+      },
+    ],
+    check: {
+      test: 'tests/layout-budget-move.test.ts',
+      name: 'the onset needs 1 device px: a subject whose travel stays below it at a frame waits for the next',
+    },
+  },
+  {
+    label: 'inv layout-budget: a frame record is believed, its clock never recomputed',
+    edits: [
+      {
+        path: 'tools/layout-budget/move.mjs',
+        old: 'const [from, to] = startsOf(p, time, clock);',
+        new: 'const [from, to] = [-Infinity, Infinity];',
+      },
+    ],
+    check: {
+      test: 'tests/layout-budget-move.test.ts',
+      name: 'refuses a clock of its own: an accelerated one, one started outside the call, one restarted on a frame',
+    },
+  },
+  {
+    label: 'inv layout-budget: a generation reads finished at its first draw',
+    edits: [
+      {
+        path: 'tools/layout-budget/p1.mjs',
+        old: 'if (finished.has(gen) || motion?.finished === false) return;',
+        new: 'if (finished.has(gen)) return;',
+      },
+    ],
+    check: {
+      test: 'tests/layout-budget-motion.dom.test.ts',
+      name: "answers with the first finished draw of the generation asked, before or after it, never another view's",
+    },
+  },
+  {
     label: "inv cadence: the scorer drops each leg's last interval",
     edits: [
       {

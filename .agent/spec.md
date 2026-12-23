@@ -264,6 +264,19 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   edits (g4d p2): a styled frame holds up to 52 k dots to read, and the lane was cut at `EXIT whole-run timeout 1800000 ms during
   1152x660@1/reveal-in/1152` with no predicate failed at a 1-min load of 16; `webgl:check` gained the move leg and took 152 s at
   a load of 19. Each lane's own timeout control stays.
+- **B3 and B4 read two ends each, their controls on the move's own fixture** (b3s, `.agent/contracts/b3s.md`, appraised by
+  scientist-23 and, as built, scientist-25; a grader change under the user's 12-18 split): `B3r` = a selection's first motion (p50 ≤ 100 ms, p95 ≤ 200 ms),
+  `B3m` = its finished focus view (p50 ≤ 400 ms, p95 ≤ 500 ms), `B4r` + `B4m` = a trace's same two ends (p95 ≤ 1,000 and
+  1,300 ms). Both read the adapter's motion record, recomputed from the frame times the page kept, and only where filmed frames
+  hold the scene at their record. The controls run on `arm-mover.ts`, production's renderer on its default WebGL route under a clock of
+  its own: Canvas 2D's GPU raster leaves a few exact solid pixels off, so the pixel bar refused the clean move there. Original firing: B3's busy
+  handler and early paint read `fail` by p95 ≤ 200 ms, B4's held layout by p95 ≤ 1,000 ms.
+- **The acceptance suite's canvas mock carries the adapter's whole surface** (`tests/acceptance-gi-network.dom.test.ts` A8 + A9.2), an
+  approved edit (g5 part 2): the mock gains `kinds`, `highlight` and `motion`, which part 2's page calls or the type declares; every
+  assertion stays; its original firing = 5 of 5 on part 2's page, each `TypeError: get(...)?.kinds is not a function`.
+- **`layout:check` reads a subject's block under the kinds on at its `show`** (`tools/layout-probe/probe.ts` `blocksUnder`), an approved
+  edit (g5 part 2, `.agent/contracts/g5.md` R4): its original firing = `R2: 288x320@2/styles/style/show/concept:evidence-based-medication-treatment/…/block/0:
+  missing/duplicate/wrong line` on part 2's adapter.
 - **The controller API pin admits `scope`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an approved
   edit (n4, user 12-07): the chat's exclusion read under a turn's own date is the one member n4 declares.
 - **The read-only guard admits `clinical_record_text/3`**, its 32nd KB entry point, an approved edit (n4,
@@ -783,36 +796,18 @@ variant alike.
   other request; every assertion stays. Accept: the widened suite red with the layout route refused (`wip/a8w-red`
   `8cf98d1`, 5 of 5), green on the tree.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md`, its `Session flow` IMPLEMENT orientation + `Engineering` keys → `.agent/law/late.md` (resume body: "Continue the
-  open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
-  `pnpm ci:gate <unit>` decides a unit. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: part 1's
-  code is committed (lanes (a)–(c) green: `layout:check` forced 2D, `webgl:check`, U1–U3 suites; `ci:gate g4d-p1` green), and
-  lane (d)'s `tools/layout-budget/closure.mjs` + its test. k3e (`.agent/contracts/k3e.md`) is committed (`ci:gate k3e` green at `1bedfaa`) — the seam waiver, red at `wip/k3e-red`; review
-  GI-13 closed (`9c010c9`, G1–G18; `ci:gate gi13` green at `a58426d`, with k3st's r2 residuals adopted). k3st part 1 = the
-  pure styled gold and its band-rule assembly (`tools/layout-budget/styles.mjs` `styledPrimitives` + `lineGroups`, reds
-  `wip/k3st-red`) + glref's own styled geometry (`tools/layout-budget/glref-styles.ts`, differential against the gold);
-  glref draws it (an exact sweep, one call per paint group, `highlight` + `kinds`, U3 slots) and the
-  whole-scene gold reads styled on the `STYLED` arms (`k3-scene.mjs`); the isolated roster (tier I, `k3-roster.mjs`)
-  reads each piece on those arms; the whole scenes under styles (`kinds-pan`, `strike-*`, C5's `seq-*`, `*-lit-*`)
-  and the matched clear (`clearVerdict`, a page per frame) grade on those arms; the other positives `glmsaa` (4× MSAA) and
-  `styles2d` (Canvas 2D's CPU raster) grade the isolated roster alone (`raster-prims.ts`, one shared `styled-scene.ts`);
-  k3st part 4a = the tier I controls planted on glref (`k3-plants.mjs`: the gold's plants, the families, the manifest read before any run; `glref-styles.ts` `STYLE_PLANTS`); k3st part 4b1 = the state controls (`k3-scene.mjs` `K3_STATE_CONTROLS`, `stateManifest`, `sceneGold`; `glref-styles.ts` `STATE_PLANTS`; a third unit per cell, `stateCell`); k3st part 4b2a = `hl-under` + `phase-piece`/`-tile`/`-zoom` on the roster (`phase-plants.mjs`; the zoomed staging `ZOOMED`); the pilot of record 2 read `proceed` (`g4.md` `### Results`, records `.scratch/g4d/mac-pilot-rec2/`: g4d step 4 done); k3st part 4b2b = `phase-clip` + `phase-zoom`'s band on whole scenes (`K3_SCENE_STYLE_CONTROLS`, the state unit), `fold-cut` `unmeasured` (queue row); k3st part 4c = the forced-2D row's pixel half on `styles2d`'s native route (`k3-forced2d.mjs`, `forced2dCell`) + the native `setLineDash` diagnostic; k3st part 5 = `layout:check`'s Y1–Y4 on the forced 2D route (`tools/layout-probe/{pieces,bundles,styles,pixels,restyle}.ts`, its styles leg); step 6 = part 2: (a) the pure modules, (b) the graders, (c) the product (contract `g4.md` `### Line styles`, `### Move into a focus view`, `### Styled generation`; plan + next steps `.scratch/g4d/p2/plan.md`, worktree `.scratch/worktrees/p2` on `wip/g4d-p2`) landed; its lifecycle rows M1–M12 = `tester-21`'s lane rows (`wt/tester-21`, report `.scratch/agents/tester-21.md`), merged after round 2 on the product; NOW = (d) the `canvas`, `webgl` + `faults` arms join `arms.mjs` `STYLED`, then Stryker over the product modules, `b3s`, the Mac session; the styled C0 of record waits for k3st's qualification; Stryker part (6) (its scope adds `tools/layout-probe/{pieces,bundles,styles,pixels,oracle}.ts`; runs, logs + survivors `.scratch/k3st/stryker/` (`chain.log`); MAIN adds cases, reruns, then a non-author rules the residue of whole-suite runs (narrowed runs = credit evidence alone); scope cuts recorded in `k3st.md`: `observe.ts` (types alone), `raster-prims.ts` 288–362 (the forced-2D suite's), `glref-styles.ts` past 139 (the differential suite's); reads: probe modules 1055 / 632 / 96 / 13 → probe2 (6a's cases, `oracle.ts`'s part-5 lines) 1570 killed / 427 survived / 29 uncovered / 14 timeout; `styles.mjs` 651 / 214 / 52 / 55; `raster-prims.ts` 331 / 78 / 195 / 35; `arms.mjs` 74 / 2; style-api over `glref-styles.ts` 58 / 13 (708 uncovered = the differential's); state `S9 ` 14 / 66; scene `SC2|SC3` 199 / 529 / 166; roster stopped at 294/1504 (5 h estimate: bound it by timing its cases first); part (6b) added S13–S23, R7–R8, K1.15; `chain5.sh` reruns styles (styles2: 729 / 160 / 24 / 59), raster (raster2: 347 / 58 / 1 / 40), arms, api, state + scene whole suites; part (6c) added B8–B14 (`classify`), Z9–Z11 + a Y4 disk (`patternFault`, `strikeFault`, `gradeStyles`), X6–X9 (`gradePixels`), G5–G9 (`grade`), S24–S27 (harmonic, inventory, lobes, run primitive), fixtures built per case (16 collection failures → cases); `chain6.sh` reruns probe3 + styles3 after chain5; chain5 read arms 76 / 0, api ∪ state 2 alive, statefull 56 / 24 (control-table literals), scenefull 222 / 206 / 165 / 153 + 148 collection failures; consultant-33 ruled raster-prims + glref-styles (`.scratch/agents/consultant-33.md`; Q1–Q4 re-ruled: the exact normal union binds, the gold's feet admit roots past a run end); part (6d) added raster R9–R12 (its specified rows the gold or an independent oracle confirms; `crossing` exported), the state S1 residue + sentinel lines, scene-cases' subjects + views built per case, a queue row (near-exact retrace sectors); `chain7.sh` raster3 + apistate2, `chain8.sh` scenefull2, `chain9.sh` rosterA (every case but T5) + rosterB (T5 at 288 over 342–813; T5 = 205 of 272 s); then the rest of the residue → consultant-34; part (6e): consultant-34 (probe, `.scratch/agents/consultant-34.md` P1–P12), -35 (styles + state S1–S11) and -36 (scene W1–W8) ruled + stopped; their specified rows' cases: probe B15–B16, S6, Z12–Z14, G10–G11, X10, styles S28–S36, state S11 landed; scene W1–W8 = `tests/layout-budget-scene-cases.test.ts` SC9–SC15 landed (`ci:gate k3st6e1` green at `020c0f3`, run 50499053926). RUNNING 12-22: `chain9.sh` (rosterA + rosterB) then `chain10.sh` (probe4), log `.scratch/k3st/stryker/chain.log` → NEXT for part (6): the touched runs again, each alone (probe, styles, statefull, scenefull: part (6e)'s kills read there), the S4 ulp tie (`4 − 1e-6` admitted by `total + TIE` rounding alone) noted in `k3st.md`; records → `mnt5-stryker.md` `## k3st` + `k3st.md` part (6)), on the panel before the Mac: the 1152 cells of glref's control units and one dark + one 375 cell of `--arm styles2d --controls-only`, then the Mac qualification of record (ask first). b3s rev 3 (`.agent/contracts/b3s.md`) is ruled (scientist-23's one
-  re-review round adopted); its build follows part 2's R5 code. Lane (d) passed on the Mac at k3e's bytes (`g4d.md` `## Lane (d) on the Mac`,
-  `.agent/contracts/g4d-closure.json`, records `.scratch/g4d/mac-p2/`); `main`'s closure moved with k3st (`app.css`, grader) →
-  the lane reruns at k3st's qualification of record. Step 4's pilot of record ran: `stop: investigate — a 91.0 ms freeze`
-  (record + scientist-22's reading: `g4.md` `### Results`); the user ruled B2's touch delay reported, never graded (12-18,
-  `Decisions`) → unit `b2r` (`.agent/contracts/b2r.md`, landed), then the pilot of record 2. THEN: the g4d row's steps 5–7 (turbo off: scientist-12 S1), then g5 part 2, g6, g7, r1, d1. Spike tree =
-  `.scratch/worktrees/g4d-c0` (`wip/g4d-spikes-k3u` `8bd6097`, clean), its C0s + the C2 of record consumed by the ruling at
-  those bytes. The user uses the Mac from 12-19 04:00 UTC: before any Mac run, an `AskUserQuestion` for its go (user: "Bring up AskUserQuestion when you need it again"), then a fresh `--calibrate`; keep its clone, `~/.cache/c2m` and Playwright's Chrome for Testing. C2 host = the MacBook Air M3 (user 12-17, `Decisions`): clone at `8bd6097` (git bundle), M11 wrapper + probes
-  in its `.scratch/c2m/`, records copied to `.scratch/g4c/c2m/`. Records that stay: `.scratch/g4c/c2m/g8/` (dev C2, T8 + T8b, step6.md), `.scratch/g4c/c2m/mac-logs/chain5/`,
-  `.scratch/g4c/c2m/m12/` (own-generator probes), `.scratch/g4c/c2i/` (Linux runs, Stryker), the ThinkPad pieces
-  (`quiet-run.sh` `QUIET_PAUSE`, `.scratch/g4c/quiet-wait.mjs`, `.scratch/g4c/c2r/block1.sh`), C2 attempts 1–2
-  (`.scratch/g4c/c2rec/`), recalibrations 1–6 (`.scratch/g4c/s7/recal-*`), the A3 legs (`.scratch/g4c/c2r/a3/`), the
-  ambient probes, `.scratch/g4d/u7-8bd6097/`, the panel's detail sections (`.scratch/agents/scientist-18.md`, `consultant-{28,29,30}.md`).
-  Spike + teammate branches land merged onto
-  the template refresh, never exact-tree; holding branches `wt/builder-45` + `wt/builder-46` (merged into the spike tree) stay
-  until the g4d unit lands. Other worktrees, clean: `g4d-spikes` (`wip/g4d-spikes`), `n5` (`wip/g5-page`), `builder-44`
-  (`wt/builder-44` `8aaa3dc`), `builder-45`, `builder-46`. Owed by the user: the evidence-branch push go at d1 (every `wt/*`,
-  `wip/*`, `worktree-agent-*` branch absent from `origin`).
+  open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit.
+  - Order (MAIN): every edit to `src/network/`, `src/app.css` or `tools/layout-budget*` lands before the ONE Mac session, because each moves lane (d)'s rendering closure
+    (`tools/layout-budget/closure.mjs`): g6 → g7 →
+    k3st part (6) → the Mac session → r1 → d1. Until it, the panel's development runs carry the risk.
+  - The Mac session: k3st's qualification of record (`--fidelity` on `canvas`, `glref`, `glsheet`, `glmsaa`, `styles2d`), the styled production C0 (`--arm webgl`, `.agent/contracts/g4d-closure.json`
+    written from it), styled U7 (≤ 4 ms median rebuild, 375 × 812 at DPR 3), then B1–B4 of record after a fresh `--calibrate` (g4d step 7 = g4c). The user uses the Mac: before any run an `AskUserQuestion`
+    for its go (user: "Bring up AskUserQuestion when you need it again"); keep its clone, `~/.cache/c2m` and Playwright's Chrome for Testing; wrapper + bundle recipe `CLAUDE.local.md` `C2 host`.
+  - A loaded host runs its lanes and campaigns on a runner (`.github/workflows/campaign.yml`, `.claude/rules/gate.md` `## CI`); `pnpm mutate 'inv layout:check'` 11/11 and `'g4b'` 4/4 killed there at `e3a5082`,
+    k3st part (6)'s Stryker reports → `.scratch/campaign/k3st6/<job>/reports/mutation/mutation.json`.
+  - Records that stay: `.scratch/g4c/c2m/` (g8, m12, mac-logs), `.scratch/g4c/c2i/`, `.scratch/g4c/c2rec/`, `.scratch/g4c/s7/recal-*`, `.scratch/g4c/c2r/a3/`, `.scratch/g4d/`, the panel's detail sections
+    (`.scratch/agents/scientist-18.md`, `consultant-{28,29,30}.md`). Worktrees, clean: `g4d-c0` (`wip/g4d-spikes-k3u`), `g4d-spikes` (`wip/g4d-spikes`), `n5` (`wip/g5-page`), `builder-44`, `builder-45`, `builder-46`,
+    `p2` (`wip/g4d-p2`), `g5p2` (`wip/g5-part2`). Owed by the user: the evidence-branch push go at d1 (every `wt/*`, `wip/*`, `worktree-agent-*` branch absent from `origin`).
 - [x] 62161a1 c2r `kernel` C2 runner on a shared host (contract `.agent/contracts/c2r.md`, scientist-12 ruled), a grader change in its
   own unit before C2 grades: BM6 = the written OR; turbo-off mode lock; `--calibrate` = the Recalibration protocol with
   candidate + promotion; host-only slot replacement (≤ 4 per slot) with a post-close settle; per-attempt journal +
@@ -878,9 +873,11 @@ variant alike.
   ruled there): Y1–Y4 into `g4.md` `### Line styles`; the pure gold suite red first; the gold (float64, per-run fold
   membership, U3 slots); whole-scene views unmasked + the isolated roster's per-piece witnesses; positives `glref`/`glsheet`
   (own arc length), `styles2d` (explicit disks), `glmsaa`; the controls on their named cells; `layout:check`'s 2D Y1–Y4 on
-  pixels + state; the qualification of record on the Mac before production sees it. One re-review round
-  of the rewritten contract (consultant-32, scientist-21, each against its own rows) before code. Then `b3s` (B3's split,
-  appraised before any B3 or B4 run).
+  pixels + state; the qualification of record on the Mac.
+  Parts 1–5 and the shipped adapter's arms landed (`5c0d71b`). Open: part (6) = the mutation credit — the touched runs again,
+  each alone in the primary (rosterB, probe, styles, statefull, scenefull; rosterA read; a mutant is alive only if it survives
+  both roster runs; recipe + logs `.scratch/k3st/stryker/`), one `consultant` for the residue, records → `mnt5-stryker.md`
+  `## k3st` — then the qualification of record in the Mac session.
 - [x] cc29178 b2r `kernel` B2's touch delay reported (user 12-18, `Decisions`), a grader change in its own unit: `g4.md`'s B2 and the
   pilot's freeze clause read frame gaps and missed frames alone, the recognition and final stalls `measured`; each B2 control
   re-derived so a graded predicate still refuses it by B2's name; original firing = the pilot of record's `stop: investigate —
@@ -894,6 +891,8 @@ variant alike.
   gold + its controls + `layout:check`'s 2D R1–R3, B3/B4's split if R5's move exceeds B3; (6) part 2: R1–R5
   (`g4d-ruling.md` `## Part 2 rows`) on both backends, styled U7, the capacity sentinel, `layout:check`'s Y1–Y4 green; (7) g4c's B1–B4 on the shipped
   styled path.
+  - Steps 1–5 are done and step 6 landed (`d129d02` the product, `5c0d71b` the arms), b3s = B3 + B4's split (`.agent/contracts/b3s.md`)
+    beside it; step 6's U7 and step 7 are the Mac session's.
   - Steps 4 and 7 run on the closed-lid Mac, as C2 did (user 12-18, `Decisions`): frame gaps and missed frames decide B2
     there, the touch delay reported (`b2r`); a failure reopens the renderer under the g4d ruling (diagnosis first, then sigma).
 - [x] 984a7bb n3 answer panel: page-wide date control; the exclusion line on every answer; the
@@ -919,15 +918,12 @@ variant alike.
     live review: a many-line pair's parallel fan (10 px a line) bulges past the phone fit frame; the
     full fit's top-left is dense; focus lines cross the subject's readings, their halos alone
     keeping them legible.
-  - Canvas adapter clauses `pnpm layout:check` leaves ungraded, g5's campaign to grade: pinch, wheel
-    zoom, the clamps under input, the tap thresholds (6 px, 600 ms, radius + 6 px), a container
-    resize's refit, `destroy()`, a `pointercancel` read as a release (`src/network/canvas.ts` `onUp`: a
-    cancelled short touch may read as a tap).
   - Part 1 (`.agent/contracts/g5.md` M1–M16, P1–P13, F1–F3; `wip/g5-page` `b5cc3f5`) landed on `main`; its
     owed passes landed as g5b (`g5.md` `## Part 1 credit (g5b)`: reviewer-35, tester-16's blind suite merged, every
     `model.ts` survivor ruled in `mnt5-stryker.md` `## g5`, ruled by a non-author in `## consultant-16 r2`, review GI-9
-    closed). Part 2 = the R rows after g4d's ruling. Look questions + a deferred-row candidate (a rule
-    view shows no annotation payload) → `.scratch/g5/plan.md`.
+    closed). Part 2 (`g5.md` `## Part 2 rows` R1–R8: the kinds and the highlight on the canvas, the key to the lines, the
+    struck loop reading, a cancelled pointer; the page's campaign `pnpm network:check`) lands with this commit; its look
+    questions and click paths → `g5.md` `## Look`, for the live review once g6 mounts the page.
 - [x] 0a9369c n4 chat: the guide lands the `high` queue row (`The chat guide names guideline_document/4's
   digests as prose`) and the prototype's draft; supersession facts as KB parts; each turn keeps its
   captured date; the exclusion line under a reply with a KB part.
