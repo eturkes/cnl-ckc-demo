@@ -1,10 +1,10 @@
 // `kb:build`'s cache rule (`.claude/rules/kb-build.md`): a cached build stands only while every input
-// it was built from does — the bag input, the payload source, the toolchain, the catalog, the graph
-// schema and the layout's input closure (`tools/kb/layout.mjs` `closureOf`) — and every recorded asset is intact.
+// it was built from does — the bag input, the payload source, the toolchain, the catalog
+// and the layout's input closure (`tools/kb/layout.mjs` `closureOf`) — and every recorded asset is intact.
 
 /**
  * @typedef {{ manifestVersion: number, input: string, source: string, swiplWasm: string,
- *   catalog: string, graphSchema: number, layoutClosure: string | null }} BuildKey
+ *   catalog: string, layoutClosure: string | null }} BuildKey
  */
 
 /** @type {readonly (readonly [keyof BuildKey, string])[]} */
@@ -14,7 +14,6 @@ const FIELDS = [
   ['source', 'payload source'],
   ['swiplWasm', 'swipl-wasm'],
   ['catalog', 'catalog'],
-  ['graphSchema', 'graph schema'],
   ['layoutClosure', 'layout closure'],
 ];
 

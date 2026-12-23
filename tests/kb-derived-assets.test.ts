@@ -4,7 +4,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { verifyBag } from '../tools/kb/bag.mjs';
-import { deriveSemanticGraph } from '../tools/kb/graph.mjs';
 import { deriveProvenance } from '../tools/kb/provenance.mjs';
 import { payloadSource, ROOT } from '../tools/kb/paths.mjs';
 
@@ -27,7 +26,6 @@ const archives = readdirSync(join(ROOT, 'kb')).filter((name) => name.endsWith('.
 if (archives.length !== 1) throw new Error(`expected one KB bag, found ${String(archives.length)}`);
 const { files } = verifyBag(readFileSync(join(ROOT, 'kb', archives[0] as string)));
 const provenance = deriveProvenance(files);
-const graph = deriveSemanticGraph(files, provenance.clauses);
 
 const evidence = (id: string): EvidenceChunk => {
   const chunk = provenance.chunks.find(({ document }) => document === id);
@@ -148,96 +146,5 @@ describe('bag-derived provenance assets', () => {
     expect(() => deriveProvenance(new Map(files).set(coverage, Buffer.from(all)))).not.toThrow();
     const undeclared = new Map(files).set(coverage, Buffer.from(reclass(original, 'ineffable')));
     expect(() => deriveProvenance(undeclared)).toThrow(/coverage-status/u);
-  });
-});
-
-describe('static semantic graph asset', () => {
-  it('maps every schema site, Horn rule, and unique rule-body relation to typed edges', () => {
-    const predicateKinds = new Map([
-      ['guideline_entity', 'entity'],
-      ['guideline_cardinality', 'cardinality'],
-      ['guideline_event', 'event'],
-      ['guideline_arg', 'argument'],
-      ['guideline_pp', 'preposition'],
-      ['guideline_property', 'property'],
-      ['guideline_operator', 'operator'],
-    ]);
-    // Two folds emit no edge of their own (`.agent/contracts/sync-u2.md`): a cardinality whose
-    // quantity a head unit types reads in that quantity's node, and a property whose referent no
-    // entity or event declares IS that property's node. Every other site maps to an edge.
-    const key = (document: string, reference: string | undefined): string =>
-      `${document}\u0000${String(reference).trim()}`;
-    const unitTyped = new Set(
-      provenance.clauses
-        .filter(({ predicate }) => predicate === 'guideline_unit')
-        .map(({ document, head }) => key(document, head.args[1])),
-    );
-    const declared = new Set(
-      provenance.clauses
-        .filter(
-          ({ predicate }) => predicate === 'guideline_entity' || predicate === 'guideline_event',
-        )
-        .map(({ document, head }) => key(document, head.args[1])),
-    );
-    const folded = (clause: (typeof provenance.clauses)[number]): boolean =>
-      (clause.predicate === 'guideline_cardinality' &&
-        unitTyped.has(key(clause.document, clause.head.args[1]))) ||
-      (clause.predicate === 'guideline_property' &&
-        !declared.has(key(clause.document, clause.head.args[1])));
-    const expected = new Map<string, number>();
-    for (const clause of provenance.clauses) {
-      const kind = predicateKinds.get(clause.predicate);
-      if (kind !== undefined && !folded(clause)) expected.set(kind, (expected.get(kind) ?? 0) + 1);
-    }
-    expected.set('implies', provenance.clauses.filter(({ kind }) => kind === 'rule').length);
-    for (const [kind, minimum] of expected) {
-      expect(graph.model.stats.byEdgeKind[kind], kind).toBeGreaterThanOrEqual(minimum);
-    }
-    expect(graph.model.stats.byEdgeKind).toEqual({
-      argument: 7545,
-      cardinality: 3038,
-      entity: 3126,
-      event: 2415,
-      grade: 24,
-      implies: 16_686,
-      operator: 1843,
-      preference: 31,
-      preposition: 2223,
-      property: 9,
-      qualifier: 556,
-      threshold: 62,
-      time: 39,
-    });
-    expect(graph.model.stats).toMatchObject({
-      documents: 492,
-      clauses: 18_845,
-      nodes: 4877,
-      edges: 37_597,
-    });
-  });
-
-  it('keeps event and operator context nodes and gives every edge source provenance', () => {
-    const nodes = new Map(graph.model.nodes.map((node) => [node.id, node]));
-    expect(graph.model.nodes.some(({ kind }) => kind === 'event')).toBe(true);
-    expect(graph.model.nodes.some(({ kind }) => kind === 'operator-context')).toBe(true);
-    expect(new Set(graph.model.nodes.map(({ id }) => id)).size).toBe(graph.model.nodes.length);
-    expect(new Set(graph.model.edges.map(({ id }) => id)).size).toBe(graph.model.edges.length);
-    for (const edge of graph.model.edges) {
-      expect(nodes.has(edge.source), `${edge.id} source`).toBe(true);
-      expect(nodes.has(edge.target), `${edge.id} target`).toBe(true);
-      expect(edge.document).not.toBe('');
-      expect(edge.line).toBeGreaterThan(0);
-    }
-    const collapsed = graph.model.edges.filter(
-      (edge) =>
-        (edge.kind === 'argument' || edge.kind === 'preposition') &&
-        nodes.get(edge.source)?.kind === 'entity' &&
-        nodes.get(edge.target)?.kind === 'entity',
-    );
-    expect(collapsed, 'n-ary event relationships must not collapse to noun→noun').toEqual([]);
-  });
-
-  it('is byte-deterministic for the same verified file map', () => {
-    expect(deriveSemanticGraph(files, provenance.clauses).bytes.equals(graph.bytes)).toBe(true);
   });
 });

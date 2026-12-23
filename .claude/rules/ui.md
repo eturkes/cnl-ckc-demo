@@ -39,32 +39,26 @@ path into `node_modules`; the two Japanese rules name `./fonts/` relative to `sr
 ## Colour
 
 Role tokens: `--surface`, `--surface-raised`, `--surface-sunken`, `--text`, `--text-muted`,
-`--border`, `--action`, `--action-text`, `--warn`, `--focus-ring`, plus the graph palette
-`--graph-{label,document,entity,event,operator,value,edge,highlight,path}` and the clinical network's concept
-fills `--concept-<class>` + `--concept-other`. Every token must appear in
-a declared contrast pair. `--border` must clear 3:1 against `--surface` in both themes;
+`--border`, `--action`, `--action-text`, `--warn`, `--focus-ring`, plus the clinical network's
+two line tokens `--graph-edge` + `--graph-highlight` and its concept fills `--concept-<class>` + `--concept-other`.
+Every token must appear in a declared contrast pair; `--page-top` alone is a layout role, the height of what a page
+pins over its top. `--border` must clear 3:1 against `--surface` in both themes;
 `contrast:check` owns that ruling, so read the ratio from the check rather than the hex.
 
 `tools/contrast.mjs` grades a DECLARED pair table, not the DOM — jsdom has no canvas, so
 axe-core reports every `color-contrast` result as `incomplete` (`tests/axe-contrast.dom.test.ts`). It floors the ratio rather
 than rounding, and it fails when a colour token appears in no pair.
 
-The graph canvas draws its own text, so a node label takes NORMAL against its fill while the
-fill takes LARGE against the canvas. A pair graded here is only the graph's if the renderer
-paints that value — `graph:check`'s `palette` rule is what decides that half
-(`.claude/rules/graph.md`).
+A pair graded here is the drawing's only if the renderer paints that value: `network:check` N2, N4 and N5 read each
+dot's fill and each line's colour off the page against `src/app.css` (`.agent/contracts/g5.md` `## Campaign rows`).
 
-**Palette safety (`.agent/law/design.md`) = `pnpm palette:check`**: every pair
-of the five node fills `--graph-{document,entity,event,operator,value}`, and apart every pair of
-the concept fills, both themes, at OKLab ΔE×100 of at least 15 plain and 8 under Machado protan +
-deutan; each concept fill holds one hue across themes and `--concept-other` stays neutral. The
-concept fills come from a search over the whole set under these bounds, anchored on the round-4 hues
-(`.agent/contracts/g3.md` `Fill capacity`); a concept label sits below its node on its own
-background, so no label is graded on a concept fill. A new fill also clears `contrast:check`
-— its label at 4.5:1 and itself at 3:1 against the canvas — and keeps its kind's hue in both
-themes. The white light-theme label caps every light fill's luminance, which is why the light
-set is dark. Redesign by search over all five fills, never by hand-tuning one: each fill moves
-four distances in each of three visions, and the bounds leave a narrow feasible set.
+**Palette safety (`.agent/law/design.md`) = `pnpm palette:check`**: every pair of the concept fills, both themes, at
+OKLab ΔE×100 of at least 15 plain and 8 under Machado protan + deutan; each concept fill holds one hue across themes
+and `--concept-other` stays neutral. The fills come from a search over the whole set under these bounds, anchored on
+the round-4 hues (`.agent/contracts/g3.md` `Fill capacity`); a concept label sits below its node on its own background,
+so no label is graded on a fill. A new fill also clears `contrast:check` at 3:1 against the canvas. Redesign by search
+over the whole set, never by hand-tuning one: each fill moves its distance to every other in three visions, and the
+bounds leave a narrow feasible set.
 
 `tests/palette-check.test.ts` holds the port to coloraide 8.13.1's figures; its `ORACLE` table
 regenerates from `tests/support/palette-oracle.py` (`uv run --with coloraide==8.13.1 python -I

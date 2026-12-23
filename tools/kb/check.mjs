@@ -14,11 +14,6 @@ import { join, relative } from 'node:path';
 import { requireFiring } from '../control.mjs';
 import { sha256, verifyBag } from './bag.mjs';
 import { catalogJson, catalogRecords } from './catalog.mjs';
-import {
-  deriveSemanticGraph,
-  validateSemanticGraphAsset,
-  GRAPH_SCHEMA_VERSION,
-} from './graph.mjs';
 import { buildLayout, networkInput } from './layout.mjs';
 import { networkAsset } from './network.mjs';
 import { deriveCorpusIndex } from './corpus.mjs';
@@ -174,8 +169,7 @@ if (scanFailures.length === 0) {
   );
   controlsFired = 1;
 }
-let scopeControlsFired = 0;
-let scopeRecordsValidated = 0;
+let derivedControl = '';
 
 const scanOnly = process.argv.includes('--scan-only');
 const manifest = loadManifest();
@@ -217,21 +211,6 @@ if (scanOnly) {
       if (!emitted.equals(shipped)) fail('question-catalog.json does not match the catalog re-derived from the bag');
 
       const provenance = deriveProvenance(files);
-      const graph = deriveSemanticGraph(files, provenance.clauses);
-      const scopeFailures = validateSemanticGraphAsset(graph.model);
-      for (const problem of scopeFailures) fail(`semantic graph: ${problem}`);
-      if (scopeFailures.length === 0) {
-        requireFiring(
-          'kb:asset-check',
-          {
-            mutation: 'the real scopes table emptied',
-            expect: ['scopes table is empty', 'grades no record'],
-          },
-          () => validateSemanticGraphAsset({ ...graph.model, scopes: graph.model.scopes.slice(0, 0) }),
-        );
-        scopeControlsFired = 1;
-        scopeRecordsValidated = graph.model.scopes.length;
-      }
       if (
         manifest.provenance.schemaVersion !== PROVENANCE_SCHEMA_VERSION ||
         manifest.provenance.documents !== provenance.stats.documents ||
@@ -239,13 +218,6 @@ if (scanOnly) {
         manifest.provenance.alignmentSpans !== provenance.stats.alignmentSpans
       ) {
         fail('manifest provenance metadata does not match the bag-derived model');
-      }
-      if (
-        manifest.graph.schemaVersion !== GRAPH_SCHEMA_VERSION ||
-        manifest.graph.nodes !== graph.model.stats.nodes ||
-        manifest.graph.edges !== graph.model.stats.edges
-      ) {
-        fail('manifest graph metadata does not match the bag-derived model');
       }
 
       const corpus = deriveCorpusIndex(provenance.chunks);
@@ -259,7 +231,6 @@ if (scanOnly) {
         })),
         { kind: 'source-pdf', path: provenance.pdf.path, bytes: provenance.pdf.bytes },
         { kind: 'provenance-corpus', path: corpus.path, bytes: corpus.bytes },
-        { kind: 'semantic-graph', path: graph.path, bytes: graph.bytes },
         { kind: 'clinical-network', ...network },
         // Through the layout cache: an entry is a verdict reused for a byte-identical input closure.
         { kind: 'network-layout', ...(await buildLayout(networkInput(network.bytes))) },
@@ -269,33 +240,50 @@ if (scanOnly) {
         'provenance-document',
         'source-pdf',
         'provenance-corpus',
-        'semantic-graph',
         'clinical-network',
         'network-layout',
       ]);
       const recorded = manifest.assets.filter((entry) => derivedKinds.has(entry.kind));
-      if (recorded.length !== derived.length) {
-        fail(`manifest records ${recorded.length} derived provenance/graph/network assets, expected ${derived.length}`);
-      }
-      const recordedByPath = new Map(recorded.map((entry) => [entry.path, entry]));
-      for (const expected of derived) {
-        const entry = recordedByPath.get(expected.path);
-        if (entry === undefined) {
-          fail(`${expected.path}: absent from manifest`);
-          continue;
+      /** @param {typeof recorded} entries @returns {string[]} */
+      const gradeDerived = (entries) => {
+        /** @type {string[]} */
+        const found = [];
+        if (entries.length !== derived.length) {
+          found.push(`manifest records ${entries.length} derived provenance/network assets, expected ${derived.length}`);
         }
-        if (entry.kind !== expected.kind) fail(`${expected.path}: kind ${entry.kind}, expected ${expected.kind}`);
-        if (entry.bytes !== expected.bytes.byteLength || entry.sha256 !== sha256(expected.bytes)) {
-          fail(`${expected.path}: manifest metadata differs from fresh derivation`);
-        }
-        try {
-          if (!Buffer.from(expected.bytes).equals(readFileSync(join(GENERATED_DIR, expected.path)))) {
-            fail(`${expected.path}: bytes differ from fresh derivation`);
+        const byPath = new Map(entries.map((entry) => [entry.path, entry]));
+        for (const expected of derived) {
+          const entry = byPath.get(expected.path);
+          if (entry === undefined) {
+            found.push(`${expected.path}: absent from manifest`);
+            continue;
           }
-        } catch {
-          fail(`${expected.path}: missing`);
+          if (entry.kind !== expected.kind) found.push(`${expected.path}: kind ${entry.kind}, expected ${expected.kind}`);
+          if (entry.bytes !== expected.bytes.byteLength || entry.sha256 !== sha256(expected.bytes)) {
+            found.push(`${expected.path}: manifest metadata differs from fresh derivation`);
+          }
+          try {
+            if (!Buffer.from(expected.bytes).equals(readFileSync(join(GENERATED_DIR, expected.path)))) {
+              found.push(`${expected.path}: bytes differ from fresh derivation`);
+            }
+          } catch {
+            found.push(`${expected.path}: missing`);
+          }
         }
-      }
+        return found;
+      };
+      derivedControl = requireFiring(
+        'kb:asset-check',
+        {
+          mutation: 'the network recorded with the digest of its layout',
+          expect: [`${network.path}: manifest metadata differs from fresh derivation`],
+        },
+        () => {
+          const layout = recorded.find(({ kind }) => kind === 'network-layout')?.sha256 ?? '';
+          return gradeDerived(recorded.map((entry) => (entry.path === network.path ? { ...entry, sha256: layout } : entry)));
+        },
+      );
+      for (const problem of gradeDerived(recorded)) fail(problem);
     }
   } catch (/** @type {unknown} */ error) {
     fail(`${manifest.source.bag}: ${error instanceof Error ? error.message : String(error)}`);
@@ -404,8 +392,6 @@ if (failures.length > 0) {
       `answer-oracle scan clean over ${PRODUCTION_ROOTS.length} roots (${String(reachControlFired)} control fired), ` +
       `JSON-serialization scan clean over ${SERIALIZE_ROOTS.length} root, ` +
       `${questions.length} question sentences absent from ${QUESTION_ROOTS.length} roots, ` +
-      `${String(controlsFired)} SCAN_ROOTS control fired, controls: ${rootTableControls.join(', ')}, ` +
-      `${String(scopeRecordsValidated)} graph scopes verified, ` +
-      `${String(scopeControlsFired)} scopes control fired\n`,
+      `${String(controlsFired)} SCAN_ROOTS control fired, controls: ${[...rootTableControls, derivedControl].join(', ')}\n`,
   );
 }

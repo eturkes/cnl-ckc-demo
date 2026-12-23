@@ -11,7 +11,6 @@ import { sha256, verifyBag } from './bag.mjs';
 import { cacheMisses } from './build-cache.mjs';
 import { catalogJson, catalogRecords } from './catalog.mjs';
 import { deriveCorpusIndex } from './corpus.mjs';
-import { deriveSemanticGraph, GRAPH_SCHEMA_VERSION } from './graph.mjs';
 import { LAYOUT_PATH, buildLayout, closureOf, networkInput } from './layout.mjs';
 import { networkAsset } from './network.mjs';
 import { deriveProvenance, PROVENANCE_SCHEMA_VERSION } from './provenance.mjs';
@@ -22,7 +21,7 @@ import { GENERATED_DIR, MANIFEST_PATH, ROOT, loadManifest, payloadSource } from 
 /** @typedef {import('../../src/kb/manifest.ts').KbManifest} KbManifest */
 /** @typedef {import('./produce.mjs').LiveContract} LiveContract */
 
-const MANIFEST_VERSION = 10;
+const MANIFEST_VERSION = 11;
 
 /**
  * Locate the single vendored bag and prove it against its committed sidecar.
@@ -66,7 +65,6 @@ const keyOf = (manifest) => ({
   source: manifest.source.sha256,
   swiplWasm: manifest.toolchain.swiplWasm,
   catalog: manifest.catalog.sha256,
-  graphSchema: manifest.graph.schemaVersion,
   layoutClosure: recordedClosure(),
 });
 
@@ -126,7 +124,6 @@ const main = async () => {
   const catalog = catalogRecords(files);
   const catalogBytes = Buffer.from(catalogJson(catalog.records), 'utf8');
   const provenance = deriveProvenance(files);
-  const graph = deriveSemanticGraph(files, provenance.clauses);
   const corpus = deriveCorpusIndex(provenance.chunks);
   const network = networkAsset(files, inputDigest);
 
@@ -137,7 +134,6 @@ const main = async () => {
     source: digest,
     swiplWasm,
     catalog: sha256(catalogBytes),
-    graphSchema: GRAPH_SCHEMA_VERSION,
     // The layout is a function of more than the bag (lockfile, layout code, font, runtime), so a
     // cache keyed on the bag alone kept a stale layout across a lockfile-only change (kbc).
     layoutClosure: closureOf(networkInput(network.bytes)).digest,
@@ -200,7 +196,6 @@ const main = async () => {
   for (const chunk of provenance.chunks) writeGenerated(chunk.path, chunk.bytes);
   writeGenerated(provenance.pdf.path, provenance.pdf.bytes);
   writeGenerated(corpus.path, corpus.bytes);
-  writeGenerated(graph.path, graph.bytes);
   writeGenerated(network.path, network.bytes);
   writeGenerated(layout.path, layout.bytes);
 
@@ -234,17 +229,11 @@ const main = async () => {
       clauses: provenance.stats.clauses,
       alignmentSpans: provenance.stats.alignmentSpans,
     },
-    graph: {
-      schemaVersion: GRAPH_SCHEMA_VERSION,
-      nodes: graph.model.stats.nodes,
-      edges: graph.model.stats.edges,
-    },
     assets: [
       asset(image, 'kb.pvm', 'pvm'),
       asset(qlf, 'kb.qlf', 'qlf'),
       asset(catalogBytes, 'question-catalog.json', 'catalog'),
       ...provenanceAssets,
-      asset(graph.bytes, graph.path, 'semantic-graph'),
       asset(network.bytes, network.path, 'clinical-network'),
       asset(layout.bytes, layout.path, 'network-layout'),
     ],
@@ -261,7 +250,7 @@ const main = async () => {
       `pvm ${image.byteLength} B, qlf ${qlf.byteLength} B, ` +
       `catalog ${catalog.records.length} entries from ${catalog.names.length} controlled sources, ` +
       `provenance ${provenance.stats.documents} documents/${provenance.stats.clauses} clauses, ` +
-      `graph ${graph.model.stats.nodes} nodes/${graph.model.stats.edges} edges, ` +
+      `network ${network.stats.lines} lines/${network.stats.loops} loops, ` +
       `schema ${contract.schemaVersion}, ${contract.documents} documents, ` +
       `control: ${control}; ${recordControl}; ${cacheControl}, release ${record.tag}, ` +
       `rebuilt for: ${misses.join('; ')}\n`,

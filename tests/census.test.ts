@@ -2,8 +2,8 @@
 // number written in the rules text. Prose does not run, so every one of these drifted silently
 // before; here a figure that no longer matches names its rules file and line.
 //
-// Derivations come from the verified bag, the live saved image, the twelve live clinical proofs
-// and the graph model the app itself projects — never from the rules text being graded.
+// Derivations come from the verified bag, the live saved image and the twelve live clinical proofs —
+// never from the rules text being graded.
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -14,7 +14,6 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { PROOF_BUDGET_MAX, type ProofStep } from '../src/engine/protocol.js';
 import { EngineSession, type Engine, type ImageLoader } from '../src/engine/session.js';
 import { decodeOnce, type PlTerm } from '../src/engine/terms.js';
-import { parseSemanticGraph, SemanticGraphModel } from '../src/graph/model.js';
 import { verifyBag } from '../tools/kb/bag.mjs';
 import { CLINICAL_QUESTIONS } from '../tools/kb/clinical.mjs';
 import { ROOT } from '../tools/kb/paths.mjs';
@@ -250,76 +249,6 @@ beforeAll(async () => {
   derived.set('proof.clauses', steps.filter((step) => step.kind === 'clause').length);
   derived.set('proof.assumptions', steps.filter((step) => step.kind === 'assumption').length);
   derived.set('proof.negations', steps.filter((step) => step.kind === 'negation').length);
-
-  // Graph: the generated asset as data, and the projection the app's own model computes.
-  const model = new SemanticGraphModel(
-    parseSemanticGraph(
-      JSON.parse(readFileSync(join(GENERATED, 'graph', 'semantic-graph.json'), 'utf8')),
-    ),
-  );
-  const { nodes, edges } = model.data;
-  // The model composes scope into the shown label; the producer's own relation is `relation`.
-  const shortcut = (edge: (typeof edges)[number]): boolean =>
-    (edge.relation ?? edge.label) === 'condition supports';
-  derived.set('graph.nodes', nodes.length);
-  derived.set('graph.edges', edges.length);
-  derived.set('graph.selfEdges', edges.filter((edge) => edge.source === edge.target).length);
-  derived.set('graph.implies', edges.filter((edge) => edge.kind === 'implies').length);
-  // The explicit schemas: every clause predicate a non-`implies` edge records.
-  derived.set(
-    'graph.schemas',
-    new Set(
-      edges
-        .filter((edge) => edge.kind !== 'implies' && edge.predicate.startsWith('guideline_'))
-        .map((edge) => edge.predicate),
-    ).size,
-  );
-  derived.set('graph.shortcuts', edges.filter((edge) => shortcut(edge)).length);
-  derived.set(
-    'graph.ruleContext',
-    edges.filter((edge) => edge.kind === 'implies' && !shortcut(edge)).length,
-  );
-  // Modal census: one scope record per operator context, and the contexts no edge touches.
-  const scopes = (
-    JSON.parse(readFileSync(join(GENERATED, 'graph', 'semantic-graph.json'), 'utf8')) as {
-      scopes: { operator: string }[];
-    }
-  ).scopes;
-  for (const operator of ['-', 'should', 'may', 'can', 'must']) {
-    derived.set(`modal.${operator}`, scopes.filter((scope) => scope.operator === operator).length);
-  }
-  const touched = new Set(edges.flatMap((edge) => [edge.source, edge.target]));
-  const contexts = nodes.filter((node) => node.kind === 'operator-context');
-  derived.set('modal.contexts', contexts.length);
-  derived.set('modal.orphaned', contexts.filter((node) => !touched.has(node.id)).length);
-  const projected = nodes.filter((node) => model.conceptIncident(node.id).length > 0);
-  derived.set('projection.nodes', projected.length);
-  for (const kind of ['entity', 'event', 'value'] as const) {
-    derived.set(`projection.${kind}`, projected.filter((node) => node.kind === kind).length);
-  }
-  derived.set('projection.concepts', model.conceptNodeCount);
-  derived.set('projection.groups', model.conceptEdgeCount);
-  const representatives = new Map(
-    projected.flatMap((node) =>
-      model.conceptIncident(node.id).map((edge) => [edge.id, edge] as const),
-    ),
-  );
-  const groups = [...representatives.values()];
-  derived.set(
-    'projection.scoped',
-    // A group carries an ordered scope when either end of its representative does.
-    groups.filter(
-      (edge) => (edge.scopeOperators?.length ?? 0) > 0 || (edge.farScopeOperators?.length ?? 0) > 0,
-    ).length,
-  );
-  derived.set(
-    'projection.far',
-    groups.filter((edge) => (edge.farScopeOperators?.length ?? 0) > 0).length,
-  );
-  derived.set(
-    'projection.farOccurrences',
-    edges.filter((edge) => (edge.farScopeOperators?.length ?? 0) > 0).length,
-  );
 }, 180_000);
 
 const N = '(\\d[\\d,]*)';
@@ -331,7 +260,6 @@ const fig = (label: string, pattern: string, key: string): Figure => ({
 
 const KB = '.claude/rules/kb-build.md';
 const PROOF = '.claude/rules/proof.md';
-const GRAPH = '.claude/rules/graph.md';
 const WAVES = '.claude/rules/waves.md';
 const UI = '.claude/rules/ui.md';
 
@@ -448,68 +376,6 @@ const CENSUS: Row[] = [
       fig('clause nodes', `\\*\\*${N} clause nodes`, 'proof.clauses'),
       fig('assumption leaves', `\\*\\*${N} assumption leaves`, 'proof.assumptions'),
       fig('NAF marks', `\\*\\*${N} NAF`, 'proof.negations'),
-    ],
-  },
-  {
-    file: GRAPH,
-    anchor: 'self-edges of',
-    figures: [
-      fig('self-edges', `\\*\\*${N} self-edges`, 'graph.selfEdges'),
-      fig('edges', `self-edges of ${N}\\*\\*`, 'graph.edges'),
-    ],
-  },
-  {
-    file: GRAPH,
-    anchor: '- Deterministic full graph = ',
-    figures: [
-      fig('typed nodes', `\\*\\*${N} typed nodes`, 'graph.nodes'),
-      fig('typed edges', `/ ${N} typed edges`, 'graph.edges'),
-    ],
-  },
-  {
-    file: GRAPH,
-    anchor: '- Explicit edge schemas = ',
-    figures: [
-      fig('edge schemas', `edge schemas = ${N}`, 'graph.schemas'),
-      fig('implies edges', `\\*\\*${N} \`implies\` edges`, 'graph.implies'),
-      fig('rule-context implications', `\\*\\*${N} rule-context`, 'graph.ruleContext'),
-      fig('synthesized shortcuts', `\\+ ${N} synthesized`, 'graph.shortcuts'),
-    ],
-  },
-  {
-    file: GRAPH,
-    anchor: '- Projection = ',
-    figures: [
-      fig('projected nodes', `\\*\\*${N} nodes`, 'projection.nodes'),
-      fig('grouped edges', `/ ${N} grouped edges`, 'projection.groups'),
-      fig('entity nodes', `${N} entity \\+`, 'projection.entity'),
-      fig('event nodes', `\\+ ${N} event`, 'projection.event'),
-      fig('value nodes', `\\+ ${N} value`, 'projection.value'),
-      fig('concept headline', `counts the ${N} entity/event`, 'projection.concepts'),
-      fig('full-graph nodes', `out of ${N} /`, 'graph.nodes'),
-      fig('full-graph edges', `out of [\\d,]+ / ${N}`, 'graph.edges'),
-    ],
-  },
-  {
-    file: GRAPH,
-    anchor: 'groups carry an ordered scope',
-    figures: [
-      fig('scoped groups', `\\*\\*${N} of the`, 'projection.scoped'),
-      fig('far-scope groups', `\\*\\*${N} of them carry a far scope`, 'projection.far'),
-      fig('far-scope occurrences', `\\(${N} edge occurrences\\)`, 'projection.farOccurrences'),
-    ],
-  },
-  {
-    file: GRAPH,
-    anchor: '- Modal census: ',
-    figures: [
-      fig('negation contexts', `${N} \`-\` \\(negation\\)`, 'modal.-'),
-      fig('should contexts', `${N} \`should\``, 'modal.should'),
-      fig('may contexts', `${N} \`may\``, 'modal.may'),
-      fig('can contexts', `${N} \`can\``, 'modal.can'),
-      fig('must contexts', `${N} \`must\``, 'modal.must'),
-      fig('operator contexts', `\\*\\*${N} operator contexts`, 'modal.contexts'),
-      fig('orphaned contexts', `of which ${N} carry no edge`, 'modal.orphaned'),
     ],
   },
   {

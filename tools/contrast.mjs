@@ -71,35 +71,19 @@ const PAIRS = [
   },
   { fg: '--text-muted', bg: '--surface-sunken', min: LARGE, where: 'chat model tag border' },
   { fg: '--action-text', bg: '--action', min: LARGE, where: 'selected option text on its fill' },
-  // The graph canvas. A node label is small bold text on its own fill, so it takes NORMAL;
-  // the fill itself is a graphical object on the canvas and takes LARGE. Both themes are
-  // graded, which is what holds the dark palette to the same bar as the light one.
-  { fg: '--graph-label', bg: '--graph-document', min: NORMAL, where: 'label on a source node' },
-  { fg: '--graph-label', bg: '--graph-entity', min: NORMAL, where: 'label on a concept node' },
-  { fg: '--graph-label', bg: '--graph-event', min: NORMAL, where: 'label on an action node' },
-  { fg: '--graph-label', bg: '--graph-operator', min: NORMAL, where: 'label on a modality node' },
-  { fg: '--graph-label', bg: '--graph-value', min: NORMAL, where: 'label on an attribute node' },
-  { fg: '--graph-label', bg: '--graph-path', min: NORMAL, where: 'label on a proof-path node' },
-  { fg: '--graph-label', bg: '--action', min: NORMAL, where: 'label on the selected node' },
-  { fg: '--graph-document', bg: '--surface-sunken', min: LARGE, where: 'source node on canvas' },
-  { fg: '--graph-entity', bg: '--surface-sunken', min: LARGE, where: 'concept node on canvas' },
-  { fg: '--graph-event', bg: '--surface-sunken', min: LARGE, where: 'action node on canvas' },
-  { fg: '--graph-operator', bg: '--surface-sunken', min: LARGE, where: 'modality node on canvas' },
-  { fg: '--graph-value', bg: '--surface-sunken', min: LARGE, where: 'attribute node on canvas' },
-  { fg: '--graph-path', bg: '--surface-sunken', min: LARGE, where: 'the proof path on canvas' },
+  {
+    fg: '--action',
+    bg: '--surface-sunken',
+    min: NORMAL,
+    where: 'a header toggle under the pointer',
+  },
+  // The clinical network's canvas: its lines are graphical objects and take LARGE, in both themes.
   { fg: '--graph-edge', bg: '--surface-sunken', min: LARGE, where: 'relation strokes on canvas' },
   {
     fg: '--graph-highlight',
     bg: '--surface-sunken',
     min: LARGE,
     where: 'highlighted relation strokes on canvas',
-  },
-  { fg: '--action', bg: '--surface-sunken', min: LARGE, where: 'the selected node on canvas' },
-  {
-    fg: '--graph-path',
-    bg: '--surface-raised',
-    min: NORMAL,
-    where: 'proof edge label on its pill',
   },
   // The clinical network's concept fills: graphical objects on the canvas. Each label sits
   // below its node on its own `--surface-raised` background, so no label is graded on a fill.

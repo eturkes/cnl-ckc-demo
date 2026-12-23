@@ -30,6 +30,10 @@ paths:
 - The network reads the KB's logic structure — frames over the compiled clauses — never text
   patterns (`Decisions`). Every sentence holds one coverage record, and every occurrence sits in
   exactly one bucket (`line`, `loop`, `shared`, `statement`, `example`), counted per sentence.
+- **The build refuses what a reader cannot see and an id stated twice** (`requireSound`, `.agent/contracts/g7.md` G7-5):
+  a bidi override would turn `should not` round, and every reader indexes by id. A range without its interval, a unit
+  against its noun, a comparison in another world stay as the source states them (G7-1…G7-4); the network reads no
+  threshold of its own.
 - **The word tables are ruled data, not a derivation.** Each entry is a reading MAIN ruled and a
   consultant reviewed; the KB states none of them. N12 grades every table total over its corpus
   census, so a candidate a new bag adds fails N12 by name and enters its table or that table's
@@ -37,9 +41,8 @@ paths:
 - **Guards ride every occurrence.** An occurrence takes the scope guard and the date guard from
   its own heads and from every operator head on its context chain, so a modal under a guarded
   `should` keeps the guard (N9). Every exclusion and supersession record projects, with no
-  evaluation-date exemption (n30 Accept, moved from `tests/graph-annotations.test.ts` A1).
-- Polarity's duty carries over from the linguistic graph: no line reads as a claim its source
-  denies. A negated or negation-as-failure condition starts no line (N4), and a negation or a
+  evaluation-date exemption (n30 Accept).
+- **No line reads as a claim its source denies** (user ruling, polarity rides the reading). A negated or negation-as-failure condition starts no line (N4), and a negation or a
   modal rides the line's verb phrase as its operator chain reads (N3).
 - **The concept codebook is hand-made data** (`tools/kb/network-codebook.mjs`, contract
   `.agent/contracts/g3.md`): `networkAsset` classifies every concept through `classify`, which
@@ -88,5 +91,3 @@ paths:
 - A host of a fractional size stays sharp because the adapter sizes each canvas to its own backing ÷ DPR; the page's `.canvas`
   states its position, because the adapter puts an `!important` one on a static host, and the boundaries view hides it by opacity,
   because the geometry canvas states its own visibility.
-- The linguistic graph (`tools/kb/graph.mjs`, `src/graph/`, `.claude/rules/graph.md`) is off the page: its asset still
-  builds, and `pnpm graph:check` alone mounts its component, until g7 retires both.

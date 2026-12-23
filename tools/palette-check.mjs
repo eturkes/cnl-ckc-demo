@@ -1,10 +1,9 @@
-// `pnpm palette:check` — prove the graph's node fills stay apart for every reader, colour-blind
-// readers included: the linguistic graph's five kind fills (until g7) and the clinical network's
-// concept fills (`CLASS_FILLS`, `.agent/contracts/g3.md`), each table graded on its own.
+// `pnpm palette:check` — prove the clinical network's concept fills (`CLASS_FILLS`,
+// `.agent/contracts/g3.md`) stay apart for every reader, colour-blind readers included.
 //
 // `.agent/law/design.md`: categorical marks on a map need an OKLab ΔE×100 of at least 15
 // between every pair, and of at least 8 between every pair under Machado protan and deutan simulation.
-// Node kind also rides shape, legend and label, but fill is what a reader scans first.
+// A concept's class also stands in its panel and the legend, but fill is what a reader scans first.
 // `tools/contrast.mjs` owns the other half of the rule, the 3:1 of each fill against the canvas.
 //
 // The method is coloraide's (`Color.filter(cvd, 1.0, method='machado')`, then
@@ -21,18 +20,6 @@ import { CLASS_FILLS, rgb, themeTokens } from './contrast.mjs';
 const PLAIN = 15;
 /** Floor under each simulated deficiency, OKLab ΔE×100. */
 const SIMULATED = 8;
-
-/**
- * The categorical fills: one per node kind, every pair able to sit side by side on the map, so
- * every pair is graded rather than neighbours in a legend order.
- */
-export const FILLS = Object.freeze([
-  '--graph-document',
-  '--graph-entity',
-  '--graph-event',
-  '--graph-operator',
-  '--graph-value',
-]);
 
 /** @typedef {[number, number, number]} Vector */
 /** @typedef {[Vector, Vector, Vector]} Matrix */
@@ -111,16 +98,16 @@ export const deltaOk = (a, b, vision) => {
 };
 
 /**
- * Every pair of the declared fills in every theme, under every vision.
+ * Every pair of the declared fills in every theme, under every vision: any two can sit side by side on
+ * the map, so every pair is graded rather than neighbours in a legend order.
  *
  * @param {readonly string[]} fills
  * @param {[string, Map<string, string>][]} themes
- * @param {string} [table] the table's name, for the empty-table refusal
  * @returns {{failures: string[], graded: number}}
  */
-export const gradePalette = (fills, themes, table = 'FILLS') => {
+export const gradePalette = (fills, themes) => {
   if (fills.length === 0)
-    return { failures: [`the ${table} table is empty, so it grades no pair`], graded: 0 };
+    return { failures: ['the CLASS_FILLS table is empty, so it grades no pair'], graded: 0 };
   /** @type {string[]} */
   const failures = [];
   let graded = 0;
@@ -200,68 +187,49 @@ const main = () => {
     ['light', light],
     ['dark', dark],
   ];
-  const entity = light.get('--graph-entity') ?? '';
+  const [first = '', second = ''] = CLASS_FILLS;
   const controls = [
-    // A fill collapsed onto another must read 0 apart.
-    requireFiring(
-      'palette',
-      {
-        mutation: '--graph-value collapsed onto --graph-entity',
-        expect: ['light: --graph-entity vs --graph-value = 0 plain'],
-      },
-      () => gradePalette(FILLS, [['light', new Map(light).set('--graph-value', entity)]]).failures,
-    ),
     // A pink and a cyan 22.68 apart unsimulated, 4.51 under protan and 5.79 under deutan
     // (coloraide): only the simulation can refuse them, so this proves it still runs.
     requireFiring(
       'palette',
       {
-        mutation: 'a pair only colour-blind readers confuse as --graph-entity and --graph-event',
-        expect: ['light: --graph-entity vs --graph-event = ', ' protan, need 8', ' deutan, need 8'],
+        mutation: `a pair only colour-blind readers confuse as ${first} and ${second}`,
+        expect: [`light: ${first} vs ${second} = `, ' protan, need 8', ' deutan, need 8'],
       },
       () => {
-        const planted = new Map(light)
-          .set('--graph-entity', '#ea9cd2')
-          .set('--graph-event', '#18c1ca');
-        const { failures } = gradePalette(FILLS, [['light', planted]]);
-        const pair = failures.filter((line) =>
-          line.startsWith('light: --graph-entity vs --graph-event'),
-        );
+        const planted = new Map(light).set(first, '#ea9cd2').set(second, '#18c1ca');
+        const { failures } = gradePalette(CLASS_FILLS, [['light', planted]]);
+        const pair = failures.filter((line) => line.startsWith(`light: ${first} vs ${second}`));
         return pair.some((line) => line.includes(' plain,')) ? [] : pair;
       },
     ),
-    requireFiring(
-      'palette',
-      { mutation: 'the FILLS table emptied', expect: ['FILLS table is empty'] },
-      () => gradePalette([], themes).failures,
-    ),
+    // A fill collapsed onto another must read 0 apart.
     requireFiring(
       'palette',
       {
-        mutation: `${String(CLASS_FILLS[1])} collapsed onto ${String(CLASS_FILLS[0])}`,
-        expect: [`dark: ${String(CLASS_FILLS[0])} vs ${String(CLASS_FILLS[1])} = 0 plain`],
+        mutation: `${second} collapsed onto ${first}`,
+        expect: [`dark: ${first} vs ${second} = 0 plain`],
       },
       () => {
-        const [first = '', second = ''] = CLASS_FILLS;
         const collapsed = new Map(dark).set(second, dark.get(first) ?? '');
-        return gradePalette(CLASS_FILLS, [['dark', collapsed]], 'CLASS_FILLS').failures;
+        return gradePalette(CLASS_FILLS, [['dark', collapsed]]).failures;
       },
     ),
     requireFiring(
       'palette',
       { mutation: 'the CLASS_FILLS table emptied', expect: ['CLASS_FILLS table is empty'] },
-      () => gradePalette([], themes, 'CLASS_FILLS').failures,
+      () => gradePalette([], themes).failures,
     ),
     // The first class's dark fill swapped for the second's: a class that changes colour with the
     // theme must be refused by name, and the shared fill given that hue must lose its neutrality.
     requireFiring(
       'palette',
       {
-        mutation: `${String(CLASS_FILLS[0])} given another class's dark hue; --concept-other given a class fill`,
-        expect: [`${String(CLASS_FILLS[0])}: hue drifts`, '--concept-other: shared fill chroma'],
+        mutation: `${first} given another class's dark hue; --concept-other given a class fill`,
+        expect: [`${first}: hue drifts`, '--concept-other: shared fill chroma'],
       },
       () => {
-        const [first = '', second = ''] = CLASS_FILLS;
         const swapped = new Map(dark)
           .set(first, dark.get(second) ?? '')
           .set('--concept-other', dark.get(second) ?? '');
@@ -269,17 +237,15 @@ const main = () => {
       },
     ),
   ];
-  const kinds = gradePalette(FILLS, themes);
-  const classes = gradePalette(CLASS_FILLS, themes, 'CLASS_FILLS');
-  const failures = [...kinds.failures, ...classes.failures, ...gradeHues(CLASS_FILLS, light, dark)];
+  const classes = gradePalette(CLASS_FILLS, themes);
+  const failures = [...classes.failures, ...gradeHues(CLASS_FILLS, light, dark)];
   if (failures.length > 0) {
     console.error(`palette: ${String(failures.length)} failure(s)`);
     for (const line of failures) console.error(`  ${line}`);
     process.exit(1);
   }
   console.log(
-    `palette: ${String(kinds.graded + classes.graded)} fill distances pass (${String(FILLS.length)} kind fills + ` +
-      `${String(CLASS_FILLS.length)} concept fills, light + dark, plain >= ${String(PLAIN)}, protan + deutan >= ` +
+    `palette: ${String(classes.graded)} fill distances pass (${String(CLASS_FILLS.length)} concept fills, light + dark, plain >= ${String(PLAIN)}, protan + deutan >= ` +
       `${String(SIMULATED)}; concept hues held across themes); controls: ${controls.join(', ')}`,
   );
 };

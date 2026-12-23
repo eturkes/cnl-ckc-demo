@@ -208,7 +208,7 @@ these decide what happens about them.
    their source to an event — 5,002 constrained edges, 0 violations across the
    shipped 20,964. Accepted-open is now **A1 A3 A4 A5 A6 A8 A9+ A10+ A11+ · S7 ·
    C1 C4u1 C4u4 C4u5 C6** — `.agent/deferred.md` carries the live set.
-   → `.agent/contracts/m5u12.md`.
+   → `.agent/archive/contracts/m5u12.md`.
 
 Standing constraint on all of it: visual design, layout, colour, type, spacing,
 motion, component composition, affordance placement, disclosure/interaction

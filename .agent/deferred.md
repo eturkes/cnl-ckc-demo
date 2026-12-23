@@ -52,8 +52,8 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   counterexample — `tests/marks-view.test.ts` M9 over 128 fixed seeds, the exhaustive data
   replacement of `tests/engine-readonly-guard.test.ts` G10 — and the rest pin their predicates by
   examples: the term decoder (`src/engine/terms.ts`, `tests/engine-u2-port.test.ts`), the
-  read-only guard's default deny (`src/engine/readonly.ts`), the claims seed's hash-keyed merge
-  (`tools/claims-sweep.mjs`) and the reader-relative `scopeReading` (`src/graph/view.ts`).
+  read-only guard's default deny (`src/engine/readonly.ts`), and the claims seed's hash-keyed merge
+  (`tools/claims-sweep.mjs`).
   Accept: each predicate named here holds as a property test through `holds`, derived from its
   contract and seen red on a planted wrong implementation; M9 and G10 keep their cases beside
   it; every shrunk counterexample stays as an example case. `pri` med.
@@ -224,18 +224,6 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   up from the README alone passes `pnpm smoke` — the README names the repair, or
   `tools/browser.mjs` `launch` refuses a build without the handler by name with the fix, or a
   chromiumfish release ships it. `pri` low.
-- **`graph:check` C6 goes red on the i7-6820HQ machine** — `pnpm graph:check` exits 1 there with
-  `C6: <device>/concept: tapped be, card reads absolute boundary` and its `canvas selects` twin,
-  every other predicate holding: 4 runs of 4, on `8ac4314` (desktop + mobile, then desktop alone)
-  and twice on `b5d3d8b` (desktop + mobile), the commit whose `covered` filter turned this same
-  pair green on the i7-8650U. The red follows the host, never the tree: the victim `tapLeg` picks
-  (`tools/graph-probe/app.svelte.ts`: the first unselected node whose centre lies in no other
-  node's body box) still loses its tap to a neighbour there. Inferred, unconfirmed: the renderer's
-  hit test reaches past the body box the filter reads, and that host's text metrics place the two
-  bodies otherwise; the count moves between runs with fcose's `randomize: true` start. Accept:
-  `pnpm graph:check` rc 0 on three consecutive runs on that machine, the victim one the renderer's
-  own hit test resolves to — or the lane's component campaign retired with the linguistic graph
-  (`.agent/spec.md` `Tasks` g7). `pri` med.
 - **The curve-slab check reads the Bézier parameter as the arc fraction** — `curveSlabs`' `irregular`
   flag (`tools/layout-budget/fidelity.mjs`) samples a slab's radius of curvature at nine arc lengths and
   takes each as the curve parameter, `t = s / total`. For R6's lines — the control point on the chord's
@@ -389,7 +377,6 @@ first sentence; `claims:check` refuses a stale index. The `low` rows are prose o
 | `ci:gate` reads a job's verdict before GitHub records it | a run record with a completed run and a job lacking its conclusion re-reads the record (bounded) before grading, a case in `tests/ci-gate.test.ts` holding that a job conclusion arriving on the re-read grades green and one that never arrives still grades red, seen red on the current wrapper first |
 | `layout:check` reads no arrowhead direction | R6 states the head's axis, the line's tangent at its end, and `pnpm layout:check` refuses a head turned about its tip by a named predicate, seen red first on an `inv layout:check:` mutant; g4d's rendered lane may carry it |
 | `layout:check`'s label + interaction predicates never grade the GL route | a grader unit maps each `layout:check` label + interaction predicate and its firing onto the GL route's observation (the label canvas's text calls + bitmap, taps through it), each seen red first on a planted GL-route label or tap fault (`g4d-ruling.md` R-P3) |
-| `graph:check` C6 goes red on the i7-6820HQ machine | `pnpm graph:check` rc 0 on three consecutive runs on that machine, the victim one the renderer's own hit test resolves to — or the lane's component campaign retired with the linguistic graph (`.agent/spec.md` `Tasks` g7) |
 | The gate grades each mutant's code anchor but never the test name its check selects | a `tests/mutant-anchors.test.ts` case refuses, by label, a vitest check whose name matches no title its suite can produce (`it`/`test`/`describe` titles with `.each` placeholders `%s`, `$name` read as wildcards, describe + case joined), seen red on a planted renamed title, green over the real table |
 | `presentedDraws` never proves that the presented reporter carries its draw's main frame | `presentedDraws` refuses a draw whose selected reporter does not hold, inside its `Commit` stage (both ends), the flow-linked commit of the draw's own main frame — planted wrong-commit, reused-sequence and missing-commit traces each seen red — while the g4c suite's synthetic reporters and `trace-200-trimmed.json` gain the stage and flow events real traces hold, every assertion unchanged; a census over the kept traces names each newly refused draw |
 | Property tests draw fast-check doubles that cluster at zero | every property whose generator range holds 0 draws from an even spread (integers scaled, or a shared arbitrary in `tests/support/property.ts`), a gate check refuses a bare `fc.double` over such a range, and each rewritten property is seen red on a planted defect its old draws missed |

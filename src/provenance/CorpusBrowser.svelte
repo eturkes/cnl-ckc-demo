@@ -166,7 +166,7 @@
     <div class="load-failure" role="alert">
       <p>{t.TEXT.corpusFailed(list.message)}</p>
       <button class="primary" type="button" onclick={() => void activate()}
-        >{t.LABELS.graphTryAgain}</button
+        >{t.LABELS.corpusTryAgain}</button
       >
     </div>
   {:else}

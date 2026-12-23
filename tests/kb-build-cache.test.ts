@@ -6,12 +6,11 @@ import { describe, expect, it } from 'vitest';
 import { cacheMisses } from '../tools/kb/build-cache.mjs';
 
 const KEY = {
-  manifestVersion: 10,
+  manifestVersion: 11,
   input: 'a'.repeat(64),
   source: 'b'.repeat(64),
   swiplWasm: '7.0.0',
   catalog: 'c'.repeat(64),
-  graphSchema: 3,
   layoutClosure: 'd'.repeat(64),
 };
 type Key = typeof KEY;

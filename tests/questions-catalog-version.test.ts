@@ -2,7 +2,7 @@
 // `tools/kb/catalog.mjs` emitted `catalogVersion` and `src/questions/catalog.ts` consumed
 // `entries` without looking at it, so a producer bump would have been absorbed silently.
 // Every other generated asset already pins its own (`src/provenance/model.ts:87`,
-// `src/graph/model.ts:286`, `src/engine/session.ts:268`).
+// `src/network/model.ts` `readNetwork`, `src/engine/session.ts:268`).
 import generated from '@kb/question-catalog.json';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 

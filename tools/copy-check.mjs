@@ -37,12 +37,6 @@ const checkWordmark = (read) =>
     ({ file, text }) => `${file}: wordmark ${JSON.stringify(text)} is not shipped`,
   );
 
-/**
- * The two before/after pairs `.claude/rules/i18n.md` declares: each wraps a `<code>` element a
- * returned string cannot carry.
- */
-const DECLARED_PAIRS = [['TEXT.graphHighlightOriginBefore', 'TEXT.graphHighlightOriginAfter']];
-
 /** Words the project bans outright. */
 const FILLER = ['simply', 'robust', 'seamlessly', 'leverage'];
 
@@ -301,9 +295,9 @@ const endsSentence = (slice) => /[.!?。！？](?:'|"|`)\s*\)?\s*,?\s*$/u.test(s
 
 /**
  * No string may be built by joining catalog fragments (`.claude/rules/i18n.md`): two catalog
- * references a component renders side by side, or joins with `+` or one template literal, must
- * be a declared before/after pair, or the first must end a sentence in BOTH locales — two whole
- * sentences keep each language's own order.
+ * references a component may render side by side, or join with `+` or one template literal, only
+ * where the first ends a sentence in BOTH locales — two whole sentences keep each language's own
+ * order.
  *
  * @param {{path: string, source: string}[]} files @param {string} en @param {string} ja
  * @returns {{failures: string[], joins: number}}
@@ -327,9 +321,7 @@ const gradeComposition = (files, en, ja) => {
     for (const pattern of adjacent) {
       for (const [, first = '', second = ''] of source.matchAll(pattern)) {
         joins += 1;
-        const declared = DECLARED_PAIRS.some(([a, b]) => a === first && b === second);
-        if (declared || (endsSentence(slice(en, first)) && endsSentence(slice(ja, first))))
-          continue;
+        if (endsSentence(slice(en, first)) && endsSentence(slice(ja, first))) continue;
         failures.push(`${path}: joins catalog fragments ${first} + ${second}`);
       }
     }
@@ -673,7 +665,7 @@ const main = () => {
   }
   console.log(
     `copy: ${graded} en strings pass, ` +
-      `${compared} ja keys at parity, ${String(jaSentences)} ja sentences within J3 and no fullwidth colon, ${String(joins)} catalog joins whole sentences or declared, ${String(componentFiles)} components render no literal ` +
+      `${compared} ja keys at parity, ${String(jaSentences)} ja sentences within J3 and no fullwidth colon, ${String(joins)} catalog joins of whole sentences, ${String(componentFiles)} components render no literal ` +
       `beyond the brand mark, ` +
       `${WORDMARK.length} wordmark pins shipped, ${String(idStrings)} catalog strings name no internal id, ` +
       `${shell} shell strings match index.html; controls: ${controls.join(', ')}`,

@@ -13,6 +13,7 @@ import {
   deriveClinicalNetwork,
   networkAsset,
   NETWORK_PATH,
+  requireSound,
 } from '../tools/kb/network.mjs';
 import * as codebook from '../tools/kb/network-codebook.mjs';
 import * as tables from '../tools/kb/network-tables.mjs';
@@ -993,6 +994,174 @@ describe('clinical network fields', () => {
     const model = derive(bag([{ id: doc, sentences: [{ ...plain, clauses: guarded }] }]));
     const o = model.occurrences.find((x) => x.document === doc);
     expect(o?.guards).toEqual({ scope: null, supersession: '20221229' });
+  });
+
+  // g7: the linguistic graph's last duties its retirement leaves to this projection (`.agent/contracts/g7.md`).
+  it('G7-1 a comparison is a date guard in its own world and on its own date alone', () => {
+    const doc = 'g7-guard-world';
+    const guard = (body: string): string | null | undefined => {
+      const { occurrences } = derive(bag([{ id: doc, sentences: [claim(doc, 1, { body })] }]));
+      expect(occurrences).toHaveLength(1);
+      return occurrences[0]?.guards.supersession;
+    };
+    const date = 'guideline_evaluation_date(V)';
+    const before = (variable: string): string =>
+      `guideline_satisfies(exactly,${variable},less,20221229)`;
+    expect(guard(`${date}, ${before('V')}`)).toBe('20221229');
+    // Read as the guard, each of these would strike a statement its source leaves in force.
+    expect(guard(`${date}, \\+ ${before('V')}`)).toBeNull();
+    expect(guard(`\\+ (${date}, ${before('V')})`)).toBeNull();
+    const quantity = 'guideline_cardinality(actual,Q,na,D,N)';
+    expect(guard(`${quantity}, ${date}, ${before('N')}`)).toBeNull();
+    expect(guard(`${quantity}, ${date}, guideline_satisfies(D,V,less,20221229)`)).toBeNull();
+    expect(guard(`${date}, ${quantity}, ${before('V')}`)).toBeNull();
+    expect(guard(`${date}, guideline_satisfies(exactly,V,geq,20221229)`)).toBeNull();
+  });
+
+  it('G7-2 a range that lost its interval keeps its own literal or refuses the build, and gains no bound', () => {
+    const cut = (input: Map<string, Uint8Array>): Map<string, Uint8Array> =>
+      new Map(
+        [...input].map(([path, bytes]) => [
+          path,
+          new TextEncoder().encode(
+            new TextDecoder().decode(bytes).replace(/^guideline_interval\(.*\n/gmu, ''),
+          ),
+        ]),
+      );
+    // Its Low is the condition's quantity, which no consequent event owns.
+    expect(() => project(cut(inheritedRange()))).toThrow(
+      /range-inherited:1#1: line \d+ belongs to no occurrence/u,
+    );
+    // Its Low is a quantity of the sentence itself, held by the event's own phrase.
+    const doc = 'g7-range';
+    const r = (n: number): string => gid(doc, 1, 'ref', n);
+    const model = project(
+      synthetic(doc, [
+        {
+          text: 'A clinician waits for 8 hours to 12 hours.',
+          clauses: [
+            fact('entity', 'actual', r(1), 'clinician', 'countable'),
+            fact('entity', 'actual', r(2), 'hour', 'countable'),
+            fact('entity', 'actual', r(3), 'day', 'countable'),
+            fact('event', 'actual', r(4), 'wait'),
+            fact('arg', 'actual', r(4), '1', r(1)),
+            fact('pp', 'actual', r(4), 'for', r(2)),
+            fact('range', 'actual', r(2), r(3)),
+          ],
+        },
+      ]),
+    );
+    const payload = model.occurrences.flatMap((o) => o.payload);
+    expect(payload.filter((p) => p.name === 'range').map((p) => p.args)).toEqual([['hour', 'day']]);
+    expect(payload.filter((p) => p.name === 'interval')).toEqual([]);
+  });
+
+  it('G7-3 a unit that contradicts its quantity noun stays as the source states both', () => {
+    const doc = 'g7-unit';
+    const r = (n: number): string => gid(doc, 1, 'ref', n);
+    const { occurrences } = project(
+      synthetic(doc, [
+        {
+          text: 'A clinician waits for 8 hours.',
+          clauses: [
+            fact('entity', 'actual', r(1), 'clinician', 'countable'),
+            fact('entity', 'actual', r(2), 'hour', 'countable'),
+            fact('cardinality', 'actual', r(2), 'na', 'eq', '8'),
+            fact('unit', 'actual', r(2), 'day'),
+            fact('event', 'actual', r(3), 'wait'),
+            fact('arg', 'actual', r(3), '1', r(1)),
+            fact('pp', 'actual', r(3), 'for', r(2)),
+          ],
+        },
+      ]),
+    );
+    expect(occurrences).toHaveLength(1);
+    const of = (name: string): string[][] =>
+      (occurrences[0]?.payload ?? []).filter((p) => p.name === name).map((p) => p.args);
+    expect(of('entity')).toContainEqual(['hour', 'hour', 'countable']);
+    expect(of('cardinality')).toContainEqual(['hour', 'na', 'eq', '8']);
+    expect(of('unit')).toEqual([['hour', 'day']]);
+  });
+
+  it('G7-4 the same operators in another order make another line', () => {
+    const doc = 'g7-order';
+    const nested = (n: number, outer: string, inner: string): ReturnType<typeof claim> => {
+      const base = claim(doc, n, { op: outer });
+      const [b1, b2] = [gid(doc, n, 'box', 1), gid(doc, n, 'box', 2)];
+      return {
+        ...base,
+        text: 'A clinician considers an opioid-therapy.',
+        clauses: [
+          fact('operator', 'actual', b1, outer),
+          fact('operator', b1, b2, inner),
+          ...base.clauses.slice(1).map((c) => c.replaceAll(b1, b2)),
+        ],
+      };
+    };
+    const model = derive(
+      bag([{ id: doc, sentences: [nested(1, 'should', '-'), nested(2, '-', 'should')] }]),
+    );
+    expect(model.occurrences.map((o) => o.chain)).toEqual([
+      ['should', '-'],
+      ['-', 'should'],
+    ]);
+    const drawn = [...model.lines, ...model.loops].filter(({ occurrences: [key = ''] }) =>
+      key.startsWith(`${doc}:`),
+    );
+    expect(drawn).toHaveLength(2);
+    expect(new Set(drawn.map(({ reading }) => reading)).size).toBe(2);
+  });
+
+  it('G7-5 the build refuses text a reader cannot see and an id stated twice, by name', () => {
+    const doc = 'g7-unseen';
+    const build = (mark: string): unknown => {
+      const plain = claim(doc, 1);
+      const text = `${plain.text.slice(0, 5)}${mark}${plain.text.slice(5)}`;
+      return networkAsset(bag([{ id: doc, sentences: [{ ...plain, text }] }]), '0'.repeat(64));
+    };
+    // The one-sentence bag gets past this refusal to the codebook's, which names its missing concepts.
+    expect(() => build('')).toThrow(/^codebook: /u);
+    // A right-to-left override turns the words after it round; a zero-width space hides in them.
+    for (const [mark, code] of [
+      ['\u202e', '202E'],
+      ['\u200b', '200B'],
+      ['\u0007', '0007'],
+    ] as const)
+      expect(() => build(mark), code).toThrow(
+        `coverage: g7-unseen:1 holds text no reader sees, U+${code}`,
+      );
+    expect(() => {
+      requireSound(asset);
+    }).not.toThrow();
+    const [concept0, ...concepts] = asset.concepts;
+    if (concept0 === undefined) throw new Error('no concept');
+    for (const label of ['pain\u2028relief', 'pain\u2029relief', 'pain\u2067relief'])
+      expect(() => {
+        requireSound({ ...asset, concepts: [{ ...concept0, label }, ...concepts] });
+      }, JSON.stringify(label)).toThrow(`concepts: ${concept0.id} holds text no reader sees`);
+    const indexed = [
+      'documents',
+      'coverage',
+      'occurrences',
+      'lines',
+      'loops',
+      'statements',
+      'examples',
+      'concepts',
+    ] as const;
+    for (const table of indexed) {
+      const rows: readonly unknown[] = asset[table];
+      expect(() => {
+        requireSound({ ...asset, [table]: [...rows, rows[0]] });
+      }, table).toThrow(new RegExp(`^${table}: .+ stands twice$`, 'u'));
+    }
+    const { conditions } = asset.boundaries;
+    expect(() => {
+      requireSound({
+        ...asset,
+        boundaries: { ...asset.boundaries, conditions: [...conditions, ...conditions.slice(0, 1)] },
+      });
+    }).toThrow(/^conditions: .+ stands twice$/u);
   });
 
   it('G2R-D1 W2 inherits its range low and owns every consequent literal', () => {

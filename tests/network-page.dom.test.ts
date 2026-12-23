@@ -227,6 +227,7 @@ describe('P1 load', () => {
   it.each([
     ['a refused connection', () => Promise.reject(new Error('socket closed')), 'socket closed'],
     ['a server error', () => Promise.resolve(json({}, 503)), '503'],
+    ['a missing asset', () => Promise.resolve(json({}, 404)), '404'],
     ['a body that is no JSON', () => Promise.resolve(new Response('<html>')), ''],
   ] as const)(
     'P1.2 %s is the page failure, and Try again fetches the network again',

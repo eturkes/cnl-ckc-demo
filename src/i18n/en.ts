@@ -23,9 +23,6 @@ export const INSTRUCTIONS = {
   runQuestion: 'Select Run to get a deterministic answer from the knowledge base.',
   notClinical: 'Do not use this demo to make clinical decisions.',
   readLicence: 'Read the font licences for the four typefaces below.',
-  graphSearchHelp:
-    'Select a result to move the map. Select Path to show the shortest semantic connection.',
-  graphExpandHint: 'The view is capped for readability. Select Expand to reveal more.',
   chatAsk: 'Ask a question about opioid prescribing or pain care in your own words.',
   chatPrivacy: 'Leave out names, dates and other details that identify a patient.',
   chatOrPick: 'Or select a prepared question below.',
@@ -93,14 +90,6 @@ export const DESCRIPTIONS = {
   reviewUnreviewed: 'No human adjudication is recorded for this compiled document.',
   reviewRecorded: 'This is the review label recorded by the knowledge-base export.',
 
-  graphIntro:
-    'Explore clinical concepts and actions connected across the compiled knowledge base. ' +
-    'The map starts with opioid therapy. Answer links highlight the relationships in ' +
-    'the sentences that answer cites.',
-
-  graphLoadNote:
-    'The graph data and layout engine load when you select this control or an answer link.',
-
   corpusIntro:
     'Browse every compiled guideline document by the coverage region its evidence records. ' +
     'Open a document to read its source passage and to see its guideline page.',
@@ -111,12 +100,6 @@ export const DESCRIPTIONS = {
 
   corpusSupersededNote:
     "Each statement below is quoted as the knowledge base's controlled-language sentence. The knowledge base records each supersession as a fixed fact, so this list does not depend on the evaluation date.",
-
-  graphDerivation:
-    'The primary concept is ranked mechanically from terms and semantic roles in the question and deterministic answer.',
-
-  graphMutedBranches:
-    'Muted branches show how the concept connects elsewhere in the knowledge base.',
 
   // No corpus number is written here. The count is read from the booted engine and
   // substituted by `TEXT.engineReady`, so shipped copy can never state a size the
@@ -270,11 +253,6 @@ export const LABELS = {
   loadPageViewer: 'Load page viewer',
   openPageTab: 'Open page in a new tab',
 
-  graphEyebrow: 'Graph',
-  graphHeading: 'Semantic knowledge graph',
-  graphExplore: 'Explore graph',
-  graphShowAllRelations: 'Show all relationships',
-  graphLoading: 'Loading the semantic graph.',
   corpusEyebrow: 'Sources',
   corpusHeading: 'Coverage by document',
   corpusBrowse: 'Browse every document',
@@ -285,29 +263,7 @@ export const LABELS = {
   corpusDocumentLoading: 'Loading the document evidence.',
   corpusSupersededHeading: 'Superseded statements',
   corpusSupersededOnly: 'Show only documents with superseded statements',
-  graphTryAgain: 'Try again',
-  graphAnswerMap: 'Answer map',
-  graphDerivationSummary: 'How this map was derived',
-  graphSearchLabel: 'Find a concept or action',
-  graphSearchPlaceholder: 'Search clinical concepts and actions',
-  graphRecenter: 'Recenter',
-  graphFitAnswer: 'Fit answer map',
-  graphExpand: 'Expand',
-  graphSearchResults: 'Graph search results',
-  graphNoMatches: 'No matching nodes.',
-  graphPath: 'Path',
-  graphPrimaryConcept: 'Primary concept',
-  graphLegendFocus: 'Primary focus',
-  graphLegendConcept: 'Concept',
-  graphLegendAction: 'Action',
-  graphLegendAttribute: 'Attribute',
-  graphLegendAnswer: 'Current answer',
-  graphShortestPath: 'Shortest path',
-  graphClear: 'Clear',
-  graphAccessibleView: 'Accessible graph view',
-  graphNoRelationships: 'This node has no relationships.',
-  graphNodeIndex: 'Nodes in this visual neighborhood',
-  graphNoPath: 'No connecting path was found.',
+  corpusTryAgain: 'Try again',
 
   // Split around a `<code>` element: English leads with the phrase, Japanese
   // trails it. A single returned string cannot carry the element.
@@ -525,52 +481,6 @@ export const TEXT = {
   passageNotFound: (page: number) =>
     `The passage text was not found on page ${String(page)}, so nothing is highlighted.`,
   pageViewerFailed: (message: string) => `The page viewer could not draw the page. ${message}`,
-
-  graphCounts: (concepts: number, links: number) =>
-    `${concepts.toLocaleString()} concepts/actions · ${links.toLocaleString()} semantic links`,
-  graphPrimaryIs: (label: string) => `${label} is the primary concept.`,
-  graphHighlightPaths: (n: number) =>
-    `Orange paths are the ${plural(n, 'relationship')} in the sentences this answer ` +
-    'contribution cites.',
-  // Split around a `<code>` element, which a single returned string cannot carry.
-  // Both halves take the count because English puts it before the document id and
-  // Japanese puts it after.
-  graphHighlightOriginBefore: (sentences: number) =>
-    `The highlight comes from ${plural(sentences, 'controlled sentence')} in`,
-  graphHighlightOriginAfter: (_sentences: number) => '.',
-  graphHiddenScaffolding: (nodes: number, edges: number) =>
-    `${String(nodes)} source-detail nodes and ${String(edges)} source-detail relationships are ` +
-    'not shown as distinct highlighted map items. These totals include negation and modality ' +
-    'scopes, provenance records, disconnected clinical details and repeated source relationships. ' +
-    'All remain inspectable in the proof view.',
-  graphDirectRelations: (n: number) => `${plural(n, 'direct semantic relationship')}`,
-  graphSearchMatches: (shown: number, total: number) =>
-    `Showing ${shown.toLocaleString()} of ${total.toLocaleString()} matches.`,
-  graphNodeLocation: (document: string, sentence: number | undefined) =>
-    sentence === undefined ? document : `${document} · sentence ${String(sentence)}`,
-  graphPathTo: (label: string) => `to ${label}`,
-  graphPathLength: (relationships: number) =>
-    `Shortest path: ${plural(relationships, 'relationship')}.`,
-  graphRelationsFrom: (label: string) => `Relationships from ${label}`,
-  graphViewDepth: (nodes: number, edges: number, depth: number) =>
-    `Showing ${nodes.toLocaleString()} concepts/actions and ${edges.toLocaleString()} ` +
-    `semantic relationships at depth ${String(depth)}.`,
-  graphViewAnswer: (nodes: number, edges: number, highlighted: number) =>
-    `Showing ${nodes.toLocaleString()} concepts/actions and ${edges.toLocaleString()} ` +
-    `semantic relationships, with ${String(highlighted)} highlighted for the current answer.`,
-  graphViewOmissions: (nodes: number, edges: number, splitRelations: number) =>
-    `The current limit omits ${plural(nodes, 'node')} and ${plural(edges, 'edge-view row')}. ` +
-    `${plural(splitRelations, 'shown relation identity', 'shown relation identities')} ` +
-    `${splitRelations === 1 ? 'is' : 'are'} missing at least one scope variant.`,
-  graphRelationsTruncated: (shown: number, total: number, splitRelations: number) =>
-    `Showing ${String(shown)} of ${String(total)} direct relationships. ` +
-    `The limit omits ${plural(total - shown, 'edge-view row')}. ` +
-    `${plural(splitRelations, 'shown relation identity', 'shown relation identities')} ` +
-    `${splitRelations === 1 ? 'is' : 'are'} missing at least one scope variant. ` +
-    'Use search to reach any node.',
-  graphCanvasUnavailable: (message: string) =>
-    `The visual graph is unavailable. Use the complete HTML navigation below. ${message}`,
-  graphLoadFailed: (message: string) => `The semantic graph did not load. ${message}`,
 
   chatAnswering: () => 'The assistant is answering.',
   chatAnswered: () => 'The answer is ready.',

@@ -41,8 +41,8 @@ green never buries a red: classify it on the spot with `pnpm gate:classify
 writes no row: its cached wall-clocks measure the cache, not the step.
 
 **`pnpm gate` green is not `release:check` green.** A report of a gate-only run names
-`kb:reproduce`, `smoke`, `browser:check`, `graph:check`, `layout:check`, `webgl:check`, `network:check`,
-`readme:check`, `test:browser`, `engine:probe` and `kb:fetch --verify` as not-run, by name — the eleven `release:check` adds — and `binding:replay`, which is out of both. A step that a diff cannot
+`kb:reproduce`, `smoke`, `browser:check`, `layout:check`, `webgl:check`, `network:check`,
+`readme:check`, `test:browser`, `engine:probe` and `kb:fetch --verify` as not-run, by name — the ten `release:check` adds — and `binding:replay`, which is out of both. A step that a diff cannot
 reach is still reported that way (`a0d43e2` names `pnpm gate` itself not-run, with the reason
 each step misses the edited files). `none` is the sentinel when nothing was skipped, which is
 what keeps an omitted category distinguishable from an empty one.
@@ -84,15 +84,12 @@ Step semantics a reader cannot get from the script name:
   answer-path roll call, each row naming the part of the non-negotiable it holds up,
   `LIFECYCLE` = claims the VIEW makes on its own, currently that a run reaches a terminal
   state and says so, and `MEANING` = the user's graph-polarity ruling, that negation and
-  modality ride the EDGES so no projected edge reads as a claim the source denies. User
+  modality ride a line's reading so no line reads as a claim its source denies. User
   ruling: the registers stay apart so neither a lifecycle nor a meaning row dilutes the
-  non-negotiable one. `MEANING` declares all nine cases of
-  `tests/graph-semantics.review.test.ts` across four `why` rows naming the same suite, which
-  is what lets one suite carry four distinct claims, a fifth row holding the four
-  `tests/graph-orphan-scopes.test.ts` cases (mnt-d49 O1–O4), and a sixth holding three
-  `tests/graph-annotations.test.ts` cases (sync-u2 A1, A2, A4). Four more rows hold the twelve
-  `tests/network-projection.test.ts` cases (g2 N1–N12), which carry polarity's duty to the
-  clinical network; the linguistic graph's six rows leave with it at g7. `gradeTable` refuses an
+  non-negotiable one. `MEANING` holds the clinical network's: `tests/network-projection.test.ts` N1–N12 in
+  four `why` rows, one suite carrying four distinct claims; `tests/network-fields.test.ts` F6 (membership) and
+  G7-1…G7-4 (what a projection could flatten); and `tests/network-model.blind.test.ts` M7.1 for each prepared
+  question (a trace holds only what the live proof cites). `gradeTable` refuses an
   EMPTY table by name, and the control feeds it the real table emptied.
 - `engine:check` (`tools/engine-check.mjs`) decides budget- and run-context-required signatures
   (`.query`, `.prove`, `.ask`, `.marks`), their call-site arity, exactly one `swipl-wasm` importer (`src/engine/worker.ts` — the
@@ -109,11 +106,9 @@ Step semantics a reader cannot get from the script name:
   that names a milestone, unit, claim-registry row or review row (`M1`–`M5`, `u12`, `R045`,
   `U7-26`; user ruling). Components render catalog values alone, and `index.html` mirrors
   `DESCRIPTIONS`, so the two catalogs hold every shipped string.
-- `palette:check` (`tools/palette-check.mjs`) = `.agent/law/design.md` palette safety over two
-  declared tables graded apart: the linguistic graph's five node fills
-  `--graph-{document,entity,event,operator,value}` (until g7) and the clinical network's concept
-  fills `CLASS_FILLS` (`tools/contrast.mjs`: `--concept-<class>` per codebook `FILLED` class, then
-  `--concept-other`) — every pair in both themes at OKLab ΔE×100 of at least 15 plain and 8 under
+- `palette:check` (`tools/palette-check.mjs`) = `.agent/law/design.md` palette safety over the
+  clinical network's concept fills `CLASS_FILLS` (`tools/contrast.mjs`: `--concept-<class>` per codebook
+  `FILLED` class, then `--concept-other`) — every pair in both themes at OKLab ΔE×100 of at least 15 plain and 8 under
   Machado protan + deutan — plus `gradeHues`: each concept fill one hue across themes, the shared fill
   neutral. The method is coloraide's, ported so the gate needs no Python;
   `tests/palette-check.test.ts` holds the port to coloraide's own figures. `contrast:check` keeps
@@ -167,8 +162,7 @@ Step semantics a reader cannot get from the script name:
 - **The stable censuses the rules state are graded, not trusted.** `tests/census.test.ts` (run by
   `binding:check` with the rest of the suite, after `kb:build`) holds a `CENSUS` table: each row
   anchors one claim unit in `.claude/rules/`, parses each figure out of its text and compares it
-  with a value derived from the verified bag, the live image, the twelve live proofs or the
-  projected graph model; a mismatch names the rules file and line. A figure
+  with a value derived from the verified bag, the live image or the twelve live proofs; a mismatch names the rules file and line. A figure
   added to those families belongs in that table. Its control re-grades the real `kb-build.md`
   with one figure altered, and refuses an emptied table.
 - `presentation:check` (`tools/presentation-check.mjs`) grades four DECLARED tables against
@@ -197,7 +191,6 @@ from committed state:
 | `pnpm readme:check` | the README's `## Run locally` path from a clean clone of HEAD: every non-keyed `sh` line rc 0, both servers answering, the booted preview engine, `kb:build` and the bag manifest agreeing on the document count, and the clone's module count equal to a reference build of the same tree. It refuses a dirty tree and runs the README text verbatim, with the host's pnpm on `PATH` |
 | `pnpm browser:check` | the manifest's document count on dev + built output, the built boot's status line changing once per phase — start, `fetch` with the served size, `load`, `verify`, ready — the clinical network's component and assets unrequested until Explore, its layout engine still unrequested then, and none of them in the precache, PDF.js unrequested until a page opens, then the drawn page equal to the coverage row's physical page and the marked text holding its passage (both read from the DOM, checked against the asset on disk), the corpus browser's list unrequested until opened, then listing the manifest's document count and opening one document's own passage and page, every 320 px interaction state in BOTH locales, that `unicode-range` keeps the Japanese face off an English page, browser cancel delivery, a hostile goal killed by the client deadline with exactly one respawn whose engine reports the manifest's document count, the rendered canonical answer byte-equal to `tools/answer-oracle.mjs` in BOTH locales, each shipped Japanese subset rasterizing the catalog's code points byte-identically to the package face it was cut from, a second visit booting with every request severed, and a renamed PVM leaving no stale copy in any cache once the regenerated `sw.js` activates, and a truncated saved state booting the QLF fallback to a byte-equal canonical answer |
 | `pnpm visual-qa` | horizontal fit of every state at 320, 375 and 1280 px — each phase of a sound boot held, a run held after its second streamed answer, idle, listbox open, every catalog question answered with its facts rows settled, the first answer with every disclosure open, a cancelled run, the network before the reader asks for it, its first view, full network, boundaries, a concept with its table and an answer's trace, the corpus list and one corpus document open, the list with its superseded marks and a superseded document open, a failed boot, the chat answered with every tag kind and its query cards and exclusion line open, and a failed chat turn — as JSON on stdout plus a PNG per state in `.probe/`; exit 1 names each overflowing state. Control: a box planted wider than the viewport must read as overflow at each width |
-| `pnpm graph:check` | the renderer-neutral edge-view contract R1-R7 (`.agent/contracts/m5u8.md`) against the SHIPPED `mountGraphCanvas`, over 14 fixtures x 2 viewports, plus C1-C12 (`m5u10.md`) against the SHIPPED `SemanticGraph.svelte` over 2 devices x 2 views + both fallbacks |
 | `pnpm layout:check` | the clinical network's renderer on its forced Canvas 2D route (`src/network/canvas.ts`, `geometry: '2d'`) against `.agent/contracts/g4.md` R1–R6 in real Chromium on three canvases — 288×320 at DPR 2, 343×440 at DPR 3, 1152×660 at DPR 1 — over the full view and every concept and rule focus view: each drawn label's ink inside its model box, the shown-label set equal to the model's just below and at every reveal boundary, screen-fixed sizes read back off the Canvas 2D calls, a bitmap sample, the tallest subject block panned to its last reading by a real pointer drag, every line's path, curve offset and arrowhead, and taps on a dot, a label and empty canvas. It observes the Canvas 2D calls and the bitmap, never the renderer's own records; Vite runs in process. R4 is inspection: `--shots <dir>` writes six captures (fit, a pain view, a dense focus view; phone and desktop). A failing predicate exits 1 by name; a harness failure or the whole-run timeout exits 3. `--fail-fast` stops at the first failing predicate; `pnpm mutate` runs `--fail-fast --leg geometry`. Its styles leg (`.agent/contracts/k3st.md` part 5), after the geometry legs and on pages of its own, grades `g4.md` Y1–Y4 on the same route by paint semantics (the dash list, offset and cap a stroke paints, never which API drew it) and witness pixels read against the gold's coverage, over the one classification R3 and R6 share (`tools/layout-probe/bundles.ts`, which reads a styled frame's pieces without a style state too: a run, disk or bar only where a line of its direction paints one): a restyled positive (`tools/layout-probe/restyle.ts`, glref's own styled geometry drawn natively and as explicit pieces) must read clean on every canvas and each of 28 planted defects (`STYLE_CONTROLS`) be refused by its row, else exit 3; `--leg geometry|styles` runs one leg. Needs the project-local headless shell; its install command is in `.claude/rules/toolchain.md` |
 | `pnpm webgl:check` | the clinical network's WebGL2 route (`src/network/canvas.ts`'s default `geometry`, `.agent/contracts/g4.md` `### Geometry backends` lane (b)) in `playwright`'s headless shell on SwiftShader, Vite in process. A page leg mounts `App.svelte` over the shipped assets and an engine the lane holds (`tools/app-lane.ts`), and explores the network: G before L, `data-geometry="gl"`, the acute pain first view's dot, shaft, head and label pixels, and under a double failure the drawing notice with the list and table kept. A synthetic leg drives `mountNetworkCanvas`: W1 layers and the host's restored `position`, W2 admission by each forced reason, W3 + W5 one snapshot a callback, W4 loss, restore and latch, W6 theme and DPR, W7 a switch mid-drag, W8 destroy, W10 failure, U3's fans both ways at two cameras, U4 no blend, U6 G read in its producing callback within ±1 a channel outside a 1 px band, and Y1–Y4 read the same way against the lane's own styled gold: every kind straight and curved, two struck lines, a highlight set, refused, kept over a loss and cleared byte for byte, and `kinds` on the full view. A move leg, on a second shell that keeps Canvas 2D on the CPU so still frames compare byte for byte, steps rAF and `performance.now()` itself and drives Y5 and the style state on both routes (`tools/webgl-probe/move.ts`): the clock with a late callback, places, opaque mixing, paint order, label alpha, the end frame against a fresh mount, every cut beside an uncut twin that moves, every interruption, theme, DPR, `kinds`, highlight, loss and latch in a move, `motion()`, a tap at the end camera, `highlight` and `kinds` on shown and hidden lines, and on WebGL the fallback of a view past 64 MiB a layer. Faults and readings ride the platform API (init-script wrappers, CDP) alone, never an adapter record beyond W5's witness. Prerequisite: SwiftShader with a 4× RGBA8 multisample renderbuffer, else exit 3; five planted controls (a dropped line, a dropped dot, missing labels, a silent fallback, a move clock restarted late, on both routes) each refused by its own predicate before the real run, else exit 3; a whole-run timeout with its own control. Exit 0 pass, 1 a failing predicate by name, 3 a prerequisite, control or harness failure; the verdict is its last line. Outside its claim: R1–R6 on the GL route (`.agent/deferred.md`), B1–B4, co-presentation, hardware |
 | `pnpm network:check` | the clinical network's page (`.agent/contracts/g5.md` `## Campaign rows`): the shipped `App.svelte` over the shipped assets and an engine the lane holds (`tools/app-lane.ts`; the evidence documents stand aside), in `playwright`'s headless shell on SwiftShader, Vite in process. It drives real mouse, wheel, touch and key input and reads the DOM, the label canvas's Canvas 2D calls (`tools/network-probe/instrument.ts`) and screenshots, never the renderer's records, against expectations Node computes from the assets (`model.ts`: every label row's place at a camera, a dot or a stretch of line nothing covers). N1 every view at 320, 375 and 1280 px in both locales and themes: the view asked for, no overflow, the notice each view owes, the WebGL route, axe, no canvas behind the boundaries diagram, the canvas's top 200 px on a phone's first screen with the network's top under the header, each asset fetched once and none before the reader asks; N2 every label row at its place and every clear dot in its class's fill at the pain view, the fit and four zoom steps; N3 a tap on a dot, a label and beside each threshold (5 and 7 px, 800 ms), the list, a cancelled touch, a pinch; N4 each document kind's chip at zoom 1: its lines gone, the others and the camera kept, then back; N5 the line of the relation under the pointer or in focus, the drawing byte-equal once it leaves; N6 the wheel about the cursor, both zoom limits, a drag, a resize; N7 the superseded loop reading struck, and gone with its kind; N8 a missing network asset and its retry, a missing layout and another network's layout, the lists kept; N9 the trace, through the answer, the ladder and Find in graph, and where it lands; N10 unmount. The rows that read a line's own ink (N4, N5, N7) stand on a drawing of fractional height. Then 18 plants (`CONTROLS`) each run its row and must be refused by that row's own fault beyond the clean run, else exit 3; a whole-run timeout with its own control. Exit 0 pass, 1 a failing row by name, 3 a control or harness failure; the verdict is its last line; `--only <text>` is a development cut. Outside its claim: the drawing's geometry (`layout:check`, `webgl:check`), motion (`webgl:check`), hardware |
@@ -212,8 +205,7 @@ from committed state:
 the child reaps the wrapper and orphans vite; the orphan holds the inherited stdout and stderr
 pipes open and Node's loop never drains. The lane prints its success line and then hangs
 forever — so **a check that prints its success line is not a check that exited.** Two remedies
-ship, and either is sound: `graph:check` runs Vite IN PROCESS with teardown awaited
-(`.claude/rules/graph.md`),
+ship, and either is sound: `network:check` runs Vite IN PROCESS with teardown awaited,
 while `browser:check` keeps the child and fixes the signal, `detached: true` plus
 `process.kill(-pid, 'SIGTERM')`. Prefer in-process for a new lane; a spawned server must name
 its group kill.
@@ -232,7 +224,7 @@ re-vendor leaves one build machinery unable to read both bags (`a944fca`'s reads
 piece. It exits 1 unless the archived arm is red and the working arm green. Control: `pnpm
 binding:replay HEAD` exits 1, both arms green.
 
-`pnpm release:check` = `gate && kb:reproduce && smoke && browser:check && graph:check &&
+`pnpm release:check` = `gate && kb:reproduce && smoke && browser:check &&
 layout:check && webgl:check && network:check && readme:check && test:browser && engine:probe && kb:fetch --verify`.
 Its `layout:check`, `webgl:check` and `network:check` need the project-local headless shell installed first
 (`.claude/rules/toolchain.md`).
@@ -300,4 +292,4 @@ with its load and reruns once the load falls, and because the envelope is the ac
 load flake queues no fix unit — a flake inside the envelope is a gate bug like any other. A
 slower host's CPU is not load: a case that exceeds vitest's 5000 ms default there from a 1-min
 load below 2 takes an explicit timeout in its own unit, on that measured red, like any grader
-change (`tests/graph-live.test.ts` answer maps, 30 s: red at 5480 / 5962 ms on an i7-8650U).
+change (`.agent/spec.md` `Decisions`, the 30 s timeouts).

@@ -916,6 +916,47 @@ export const classify = (concepts, { CLASSES, CODEBOOK }) => {
   return concepts.map((concept) => ({ ...concept, class: CODEBOOK[concept.id] ?? null }));
 };
 
+/** What no reader sees in a text and what changes it all the same: controls, format characters (a
+ * bidi override turns `should not` round, a zero-width space hides inside a word) and line separators. */
+const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+
+/** @param {unknown} value @returns {string[]} */
+const textsOf = (value) =>
+  typeof value === 'string' ? [value] : value !== null && typeof value === 'object' ? Object.values(value).flatMap(textsOf) : [];
+
+/**
+ * g7: refuse, by name, a model that states an id twice — every reader indexes by id, so the second
+ * record would replace the first — or holds text a reader cannot see.
+ *
+ * @param {ReturnType<typeof deriveClinicalNetwork>} model
+ */
+export const requireSound = (model) => {
+  /** @template T @param {string} table @param {readonly T[]} rows @param {(row: T) => string} id */
+  const grade = (table, rows, id) => {
+    const seen = new Set();
+    for (const row of rows) {
+      const at = id(row);
+      if (seen.has(at)) throw new NetworkError(`${table}: ${at} stands twice`);
+      seen.add(at);
+      const hidden = textsOf(row).map((text) => UNSEEN.exec(text)?.[0]).find((found) => found !== undefined);
+      if (hidden !== undefined) {
+        const code = (hidden.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0');
+        throw new NetworkError(`${table}: ${at} holds text no reader sees, U+${code}`);
+      }
+    }
+  };
+  const byId = (/** @type {{ id: string }} */ { id }) => id;
+  grade('documents', model.documents, byId);
+  grade('coverage', model.coverage, ({ document, sentence }) => `${document}:${String(sentence)}`);
+  grade('occurrences', model.occurrences, ({ key }) => key);
+  grade('lines', model.lines, byId);
+  grade('loops', model.loops, byId);
+  grade('statements', model.statements, byId);
+  grade('examples', model.examples, ({ occurrence }) => occurrence);
+  grade('concepts', model.concepts, byId);
+  grade('conditions', model.boundaries.conditions, byId);
+};
+
 const sha256 = (/** @type {string | Uint8Array} */ value) => createHash('sha256').update(value).digest('hex');
 
 /**
@@ -933,6 +974,7 @@ export const networkAsset = (files, input) => {
     codebook: sha256(read('./network-codebook.mjs')),
   };
   const derived = deriveClinicalNetwork(files, envelope, TABLES);
+  requireSound(derived);
   const model = {
     ...derived,
     concepts: classify(derived.concepts, BOOK),

@@ -82,15 +82,9 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
 - **Answer path = real inference.** Each question compiles its clinical context into explicit
   premises and derives through the `guideline_*` clauses; `guideline_operator(actual,C,should)`
   failing on the bare KB is CORRECT. Domain law → `.claude/rules/proof.md`.
-- **Graph polarity = edge state.** Concept-first projection stays; negation + modality ride
-  the edges; no `operator-context` node returns to the concept view.
-- **Renderer stays Cytoscape** — u8 measured vis-network at half the label size, labels
-  suppressed on the densest view, 12 s of layout there; every legibility defect is a Cytoscape
-  style property. Fit clamps to a zoom FLOOR (pan below it) and node labels WRAP, never
-  ellipsis. Ruling + edge-view contract → `.claude/rules/graph.md`, `.agent/contracts/m5u8.md`.
-- **The graph's look is open to change.** Every other accepted surface — answer panel, ladder,
-  combobox, theme, type, copy layout — stays accepted; a change forcing a visual difference
-  there stops and asks.
+- **Polarity rides the reading.** Negation + modality ride a line's own reading; no line reads as a claim its source denies.
+- **The accepted surfaces stay accepted**: answer panel, ladder, combobox, theme, type, copy layout; a change forcing a visual
+  difference there stops and asks.
 - **The expedited surfaces get redeveloped in place.** The reviewed spine + the shipped
   Japanese interface stay.
 - **Demo tier = no formal verification.** The demo serves no clinical purpose and `cnl-ckc`
@@ -99,13 +93,6 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   repo — verification integrity off the answer path too, the assurance tiers, and the IMPLEMENT +
   MAINTAIN teammate dispatch. This retires the integrity waiver; every check it excused sits beside
   its firing record in `.agent/contracts/mnt5-inventory.md`. Binding → `.claude/rules/stack.md`.
-- **Orphan operator contexts stay orphaned.** 55 operator-context nodes carry no edge — 45
-  negation, 10 `can`, i.e. 20% of the corpus's 220 negation contexts — the body-level scopes
-  whose identity binds at query time. They gain no covering edges; each records its body
-  literals instead, and the body-relation dedup keys on scope (mnt-d49 ruling), so the shipped
-  population is 37,597 total / 1,843 operator. u11's S3 is ONE-WAY: every operator-bearing edge
-  resolves to exactly one scope record, an unreferenced record is legal, and the unreferenced
-  count is pinned so it cannot drift.
 - **Security lane.** Live `pnpm audit` in the gate, no allowlist; static analysis = ESLint
   security rules only, no CodeQL/Semgrep; the `.agent/deferred.md` defects stay deferred into
   MAINTAIN. Wiring → `.claude/rules/gate.md`.
@@ -117,27 +104,6 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   cases that hold up the polarity ruling rather than the non-negotiable; each table carries its
   own `gradeTable`, its own emptied-table control and its own count in the success line.
   Wiring → `.claude/rules/gate.md`.
-- **A spanning edge shows BOTH endpoint scopes.** 1,367 of 1,496 synthesized `condition
-  supports` occurrences — 569 of 621 projected groups — join endpoints under DIFFERENT scopes,
-  commonest `[] → [should]` 844. `EdgeView` therefore gains `farScope` and R2 carries near end then far
-  end; `scope` stays byte-for-byte what the producer recorded, because composing the two would
-  manufacture a chain no `scopes` record holds. Amendment recorded at `.agent/contracts/m5u8.md`
-  with the original text; approving unit `.agent/contracts/m5u13.md` V6. The 54 cases whose ends
-  CONTRADICT rather than nest are each justified by their own clause
-  (`tests/graph-shortcut-justification.test.ts`); the shipped edge population does not move.
-- **An edge label is READER-RELATIVE; the data stays direction-fixed.** `scope` is always the
-  source end and `farScope` always the target end, `null` IFF that end is genuinely unscoped —
-  nulling `farScope` when the two ends AGREE is wrong, because the source reading hides the
-  defect while a target-side reader loses their own near scope. The LABEL resolves them against
-  the node the reader selected: the reader's own end leads and `→` always points away from them,
-  so one edge yields two strings and the arrow carries one meaning everywhere. The far end is
-  omitted when empty or deep-equal to the near end — the label's decision, never the data's.
-  Nothing else is trimmed across ends: a nested pair writes both sides in full, because eliding
-  the repeat would render it identically to a divergent one. ONE shared `scopeReading` helper
-  composes both surfaces; a second derivation per surface is what R1 forbids. Approved change
-  of the graded case `tests/graph-semantics.review.test.ts:120` →
-  `'supported by condition · should'`, the original's firing recorded in
-  `.agent/contracts/m5u13.md`. Forms + the four-case table → `.claude/rules/graph.md`.
 - **Judgment review reads the SHIPPED SURFACE, not a commit range.** The `reviewer` lenses read the
   working tree at close — `src/`, `tools/`, the gate, the contracts — so a defect is caught
   wherever it ships and superseded code is never re-read. The u3–u10 pass the ledger called
@@ -280,6 +246,9 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
 - **Find in graph carries no payload** (`tests/provenance-ladder.dom.test.ts` `links the proof …`, C4/C6, K7), approved edits (g6): the app
   hands the network the live proof itself, so the ladder only raises the request, and the lines each case pinned are read off
   `proofCites`; their original firing = 3 of 3 `expected [] to deeply equal [ { …(4) } ]` on g6's ladder.
+- **g7's old-check → new-check mapping** (`.agent/contracts/g7.md`, MAIN's ruling): each linguistic-graph check left with its
+  duty held by a named network check, one of g7's five new cases, or retired with the model it graded; the pins that
+  counted that graph (manifest kinds, cache key, `MEANING` rows, palette table, census, root tokens) moved with it.
 - **The root-token pin and the colour census admit `--page-top`** (`tests/m1u7-port.test.ts` T1, `tools/contrast.mjs`'s unpaired-colour
   rule), approved edits (g6): the root states the height of what a page pins over its top, a layout role that no colour pair
   holds; their original firing = T1 `expected [ '--page-top' ] to deeply equal []` and `colour tokens in no pair: --page-top`.
@@ -303,11 +272,8 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   with another document keeps that document's annotations.
 - **A qualifier reads `Qualifier: <words>`, first in the row.** One label serves every class;
   upstream's class names (`manner`, `usuality`, `focus`) and function glosses never show.
-- **The graph's node fills pass palette safety in the gate.** `pnpm palette:check` holds every pair
-  of the five node fills apart in both themes — OKLab ΔE×100 of at least 15 plain, 8 under Machado
-  protan + deutan — and the redesigned fills keep each kind's hue: green concepts, ochre actions, neutral
-  attributes, darker in the light theme because its white labels cap each fill's luminance. A gate
-  change approved with the new look, whose live review is owed. Law → `.claude/rules/ui.md`.
+- **The concept fills pass palette safety in the gate.** `pnpm palette:check` holds every pair apart in both themes — OKLab
+  ΔE×100 of at least 15 plain, 8 under Machado protan + deutan. Law → `.claude/rules/ui.md`.
 - **A grade shows once per run of statements from one source document.** The first statement
   of each document's run carries the grade; the statements after it that draw on the same
   documents leave it out. Qualifiers, preferences and time bounds stay on every statement.
@@ -332,11 +298,9 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   spell a compound fails closed. Approved edit (n13): `tests/engine-u2-port.test.ts` builds
   `nativeCompound` values shaped like swipl-wasm's own, and P3.10 builds its value before spying;
   every assertion stays.
-- **Three cases carry a 30 s timeout**, each an approved edit on a red measured from a quiet host
+- **Two cases carry a 30 s timeout**, each an approved edit on a red measured from a quiet host
   against vitest's 5000 ms default — CPU speed, not load, so the load-envelope ruling stands
-  (`.claude/rules/gate.md`); every assertion stays. The answer-map case
-  (`tests/graph-live.test.ts`): 5480 / 5962 ms from a 1-min load below 2 on the second machine's
-  i7-8650U, which runs the suite 3.3× slower than the Core Ultra 7 268V. `tests/network-fields.test.ts`
+  (`.claude/rules/gate.md`); every assertion stays. `tests/network-fields.test.ts`
   F10 and `tests/clinical-answer-live.test.ts` A2/A3: 9066–10268 ms and 5184–7898 ms inside the
   full suite on the third machine's i7-6820HQ, from a 1-min load of 2.3–2.4 that one resident
   CPU-bound thread holds there; alone they take 3.5 s and 2.7 s. Host-bound figures read per host:
@@ -405,14 +369,8 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   statements derive where their other conditions and the scope guard hold; a date on or after it
   derives none of them; empty stays the shipped default, no evaluation date. Superseded marks in the
   graph and the corpus browser state a fixed record and stay independent of the date.
-- **The graph gets a complete overhaul, everything open.** The graph looks generic, leaves its
-  purpose unclear and may draw the wrong model. The overhaul serves four jobs: trace an answer back
-  to its source, explore the knowledge base, see the guideline's shape at a glance, and explain one
-  rule's logic. Every graph ruling above — the concept-first projection, polarity as edge state,
-  Cytoscape, the zoom floor, wrapped labels, n30's hub + edge state — may be replaced, chosen by
-  variants the user compares; Intent alone binds. It runs as its own PROTOTYPE scope once n30's
-  ITERATE closes, and n30's graph projection lands inside whichever graph it picks; n30's
-  IMPLEMENT stays suspended until that pick (user ruling).
+- **The graph serves four jobs**: trace an answer back to its source, explore the knowledge base, see the guideline's shape at a
+  glance, and explain one rule's logic. The linguistic graph it replaced left at g7 (`.agent/contracts/g7.md`).
 - **The overhauled graph is a clinical concept network.** The PROTOTYPE pick: the network form of
   the concept-network variant (`c04`), tailored to help a reader understand clinical relationships,
   never how `cnl-ckc` handles linguistics. The verbs leave the nodes and label the edges. Its
@@ -496,14 +454,6 @@ consultants' tables → `.agent/contracts/gi-orientation.md`.
 - **The prepared questions get redesigned around the full guideline, as the next phase**: a
   PROTOTYPE of the question list and answer form once this IMPLEMENT closes (request verbatim in
   `Tasks`).
-- **Approved grader changes**: n30's Accept moves from `tests/graph-annotations.test.ts` A1 to the
-  new network — every exclusion and supersession record projected, guards included, no
-  evaluation-date exemption; the owed sync-u2 and n1 reviews of the old graph become one live
-  review of the new network; the date-related pins (`engine:check` call shapes, a dated proof's
-  context step) re-pin, each with the old check's red recorded. The approval covers n1's six
-  further re-pins (`161bd5d`): the controller API's date members, the chat cards' empty date, two
-  call-shape checks, proof-guard G5 stating the date as run context, and the clause-identity census
-  leaving the date-reading clause out (user, ruled at g2r).
 - **Focus views run the force layout on their own concepts** (user, g4): a focus view — a pain type
   and its direct relationships, a selected concept and its neighbours, a traced answer, one rule —
   lays out its own concepts with the force layout, packed close, concepts that start a
@@ -606,11 +556,6 @@ consultant-amended method:
   six keep their hue and the largest class gains green, leaving 307 concepts (23%) on the grey.
   The fills come from a search under the gate's bounds near the prototype's colours; the choice is
   a `FILLED` list + tokens, open to change at g5's live review.
-- **The linguistic graph retires at g7**, after the new graders land; MAIN rules the
-  old-check → new-check mapping before then, in g7's contract (user ruling above: no approval ask). Until g7, the pre-overhaul graph rulings above
-  (polarity as edge state, Cytoscape's zoom floor, spanning scopes, reader-relative labels, orphan
-  contexts, kind fills) bind the shipped linguistic graph alone; polarity's duty — no line reads
-  as a claim the source denies — carries to the new network.
 - **g4d ruling: gl2 goes forward provisionally, over one adapter with two geometry backends** (12-18;
   consultant-28…30 + the advisor; `.agent/contracts/g4d-ruling.md`). After 30 complete, balanced blocks of full-fit pans in C2, the K5 verdict was “no demonstrated speed winner”. We ran Chromium 153 on the MacBook Air M3 with ANGLE Metal, a 60 Hz display, a 375 × 812 viewport at DPR 3, a 4× slowdown on the renderer’s main thread and the harness’s 120 Hz touch stream. Within the pan legs, gl2 missed 0 of 13,835 display slots, sigma 0 of 13,834 and gl2sheet 1 of 13,846. The paired differences in percentage points were gl2 − sigma 0.00 [0.00, 0.00] and each two-layer arm − gl2sheet −0.01 [−0.02, 0.00], rounded; none demonstrated an advantage greater than 1.00 point. This near-floor result assumes that both canvas updates in one callback appear together. It does not show equal speed or establish performance on phones. Every pan leg had a response delay above 50 ms at recognition or at the final update. Those delays do not enter the missed-slot comparison. We take gl2 (our WebGL2 geometry with a separate Canvas 2D label layer) forward provisionally by the two-layer preference, with sigma as the rival. The one-surface gl2sheet did not demonstrate superiority. The paired pilot and B1–B4 qualification remain due. One adapter keeps the camera, input, view,
   visibility, highlight, motion, the label painter and generations over a WebGL2 geometry backend and a Canvas 2D one that
@@ -638,10 +583,9 @@ step type (8,549 leaves / 703 premises), carrying hypothetical origin and no sou
 u6's oracle is GREEN at base — it guards the compiled KB, which the answer-path defect never
 broke; its RED-under-dependency-removal witness is a firing record, and its credit is the
 default-operator mutants `pnpm stryker` shows it killing in its three imports — every survivor,
-and every collection failure, which earns none, in `.agent/contracts/mnt5-stryker.md`. u11 graded the scope records, u12 the
-projection model and u13 the shown edge; **rendered output is graded by `pnpm graph:check`
-alone**, because a model-side assertion and a mocked DOM suite both survive a renderer that
-shows the wrong label. A model-written goal can trap the WASM runtime: a 32-step `atom_concat`
+and every collection failure, which earns none, in `.agent/contracts/mnt5-stryker.md`. **Rendered output is graded in a real
+browser alone** (`pnpm network:check`, `layout:check`, `webgl:check`), because a model-side assertion and a mocked DOM
+suite both survive a renderer that shows the wrong label. A model-written goal can trap the WASM runtime: a 32-step `atom_concat`
 chain aborts it under a 64 MB stack, because atoms sit outside `stack_limit` — so the read-only
 guard excludes every atom builder (`chat-c1.md`), and a trap that gets through retires the
 worker before its caller resumes (`chat-c2.md`).
@@ -919,7 +863,7 @@ variant alike.
   digests as prose`) and the prototype's draft; supersession facts as KB parts; each turn keeps its
   captured date; the exclusion line under a reply with a KB part.
 - [x] 8128c44 n5 corpus browser: superseded marks from the live records, independent of the date.
-- [ ] g6 app switch: `App.svelte` + Find in graph onto the new network; the new asset classes in
+- [x] 73cedf0 g6 app switch: `App.svelte` + Find in graph onto the new network; the new asset classes in
   the offline cache's lazy set (`browser:check`: no graph request before activation); `smoke`,
   `browser:check` + `visual-qa` network states.
 - [ ] g7 retire the linguistic graph (`semantic-graph.json`, `src/graph/`, `tools/kb/graph.mjs`,

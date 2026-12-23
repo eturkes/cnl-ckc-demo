@@ -23,10 +23,6 @@ export const INSTRUCTIONS = {
   runQuestion: '「実行」を選択すると、知識ベースから決定的な回答が得られます。',
   notClinical: 'このデモを臨床判断に使用しないでください。',
   readLicence: '以下の4つの書体のフォントライセンスをお読みください。',
-  graphSearchHelp:
-    '結果を選択するとマップが移動します。「経路」を選択すると最短の意味的なつながりを表示します。',
-  graphExpandHint:
-    '表示は読みやすさのために制限されています。「展開」を選択すると範囲が広がります。',
   chatAsk: 'オピオイドの処方や疼痛ケアについて、ご自身の言葉で質問してください。',
   chatPrivacy: '氏名、日付など、患者を特定できる情報は入力しないでください。',
   chatOrPick: 'または、下にある用意された質問を選択してください。',
@@ -90,14 +86,6 @@ export const DESCRIPTIONS = {
   reviewUnreviewed: 'このコンパイル済み文書について、人による裁定は記録されていません。',
   reviewRecorded: 'これは知識ベースの書き出しに記録されたレビューラベルです。',
 
-  graphIntro:
-    'コンパイル済み知識ベース全体でつながる臨床概念と動作を探索できます。' +
-    'マップはオピオイド療法から始まります。' +
-    '回答リンクは、その回答が引用する文に含まれる関係をハイライトします。',
-
-  graphLoadNote:
-    'グラフのデータとレイアウトエンジンは、この操作または回答リンクを選択したときに読み込まれます。',
-
   corpusIntro:
     'コンパイル済みのガイドライン文書を、その根拠が記録する対応領域ごとに一覧できます。' +
     '文書を開くと、原文の一節とガイドラインのページを確認できます。',
@@ -108,12 +96,6 @@ export const DESCRIPTIONS = {
 
   corpusSupersededNote:
     '以下の各記述は、知識ベースの制御自然言語の文をそのまま引用しています。知識ベースは置き換えを固定の事実として記録しているので、この一覧は評価日によって変わりません。',
-
-  graphDerivation:
-    '主要概念は、質問と決定的な回答に含まれる語および意味役割から機械的に順位付けされます。',
-
-  graphMutedBranches:
-    '淡く表示された枝は、その概念が知識ベースの他の箇所とどうつながるかを示します。',
 
   unreviewed:
     'コンパイル済み文書はすべて unreviewed というラベルを持ちます。いずれについても人による裁定は行われていません。' +
@@ -253,11 +235,6 @@ export const LABELS = {
   loadPageViewer: 'ページビューアを読み込む',
   openPageTab: 'ページを新しいタブで開く',
 
-  graphEyebrow: 'グラフ',
-  graphHeading: '意味知識グラフ',
-  graphExplore: 'グラフを探索',
-  graphShowAllRelations: 'すべての関係を表示',
-  graphLoading: '意味グラフを読み込んでいます。',
   corpusEyebrow: '出典',
   corpusHeading: '文書ごとの対応領域',
   corpusBrowse: 'すべての文書を一覧',
@@ -268,29 +245,7 @@ export const LABELS = {
   corpusDocumentLoading: '文書の根拠を読み込んでいます。',
   corpusSupersededHeading: '置き換えられた記述',
   corpusSupersededOnly: '置き換えられた記述のある文書だけを表示',
-  graphTryAgain: '再試行',
-  graphAnswerMap: '回答マップ',
-  graphDerivationSummary: 'このマップの導出方法',
-  graphSearchLabel: '概念または動作を検索',
-  graphSearchPlaceholder: '臨床概念と動作を検索',
-  graphRecenter: '再センタリング',
-  graphFitAnswer: '回答マップに合わせる',
-  graphExpand: '展開',
-  graphSearchResults: 'グラフの検索結果',
-  graphNoMatches: '一致するノードはありません。',
-  graphPath: '経路',
-  graphPrimaryConcept: '主要概念',
-  graphLegendFocus: '主要な焦点',
-  graphLegendConcept: '概念',
-  graphLegendAction: '動作',
-  graphLegendAttribute: '属性',
-  graphLegendAnswer: '現在の回答',
-  graphShortestPath: '最短経路',
-  graphClear: 'クリア',
-  graphAccessibleView: 'アクセシブルなグラフ表示',
-  graphNoRelationships: 'このノードには関係がありません。',
-  graphNodeIndex: 'この表示範囲にあるノード',
-  graphNoPath: 'つながる経路は見つかりませんでした。',
+  corpusTryAgain: '再試行',
 
   chatLabel: 'あなたの質問',
   chatSend: '送信',
@@ -487,45 +442,6 @@ export const TEXT = {
   passageNotFound: (page: number) =>
     `ページ${String(page)}でこの一節の本文が見つからないため、強調表示はありません。`,
   pageViewerFailed: (message: string) => `ページビューアがページを描画できませんでした。${message}`,
-
-  graphCounts: (concepts: number, links: number) =>
-    `概念・動作 ${concepts.toLocaleString()} 件 · 意味リンク ${links.toLocaleString()} 件`,
-  graphPrimaryIs: (label: string) => `${label} が主要概念です。`,
-  graphHighlightPaths: (n: number) =>
-    `橙色の経路は、この回答の寄与が引用する文に含まれる${String(n)}件の関係です。`,
-  graphHighlightOriginBefore: (_sentences: number) => 'ハイライトは',
-  graphHighlightOriginAfter: (sentences: number) =>
-    `内の制御文${String(sentences)}件に由来します。`,
-  graphHiddenScaffolding: (nodes: number, edges: number) =>
-    `出典詳細のノード${String(nodes)}件と関係${String(edges)}件は、` +
-    '個別のハイライト項目としてマップに表示されません。' +
-    '否定・法性のスコープ、来歴レコード、切り離された臨床詳細、重複する出典関係を含みます。' +
-    'すべて証明の表示で参照できます。',
-  graphDirectRelations: (n: number) => `直接の意味的な関係 ${String(n)}件`,
-  graphSearchMatches: (shown: number, total: number) =>
-    `一致するノード${total.toLocaleString()}件のうち${shown.toLocaleString()}件を表示しています。`,
-  graphNodeLocation: (document: string, sentence: number | undefined) =>
-    sentence === undefined ? document : `${document} · 文 ${String(sentence)}`,
-  graphPathTo: (label: string) => `${label} へ`,
-  graphPathLength: (relationships: number) => `最短経路: 関係${String(relationships)}件。`,
-  graphRelationsFrom: (label: string) => `${label} からの関係`,
-  graphViewDepth: (nodes: number, edges: number, depth: number) =>
-    `概念・動作 ${nodes.toLocaleString()} 件と意味的な関係 ${edges.toLocaleString()} 件を、` +
-    `深さ ${String(depth)} で表示しています。`,
-  graphViewAnswer: (nodes: number, edges: number, highlighted: number) =>
-    `概念・動作 ${nodes.toLocaleString()} 件と意味的な関係 ${edges.toLocaleString()} 件を表示し、` +
-    `うち ${String(highlighted)} 件を現在の回答としてハイライトしています。`,
-  graphViewOmissions: (nodes: number, edges: number, splitRelations: number) =>
-    `現在の上限によりノード${String(nodes)}件とエッジ表示行${String(edges)}件を省略しています。` +
-    `スコープの変種が一部欠けている表示済み関係識別子は${String(splitRelations)}件です。`,
-  graphRelationsTruncated: (shown: number, total: number, splitRelations: number) =>
-    `直接の関係${String(total)}件のうち、${String(shown)}件を表示しています。` +
-    `上限によりエッジ表示行${String(total - shown)}件を省略しています。` +
-    `スコープの変種が一部欠けている表示済み関係識別子は${String(splitRelations)}件です。` +
-    '検索を使うと任意のノードに到達できます。',
-  graphCanvasUnavailable: (message: string) =>
-    `視覚的なグラフを利用できません。以下の完全なHTMLナビゲーションをお使いください。${message}`,
-  graphLoadFailed: (message: string) => `意味グラフを読み込めませんでした。${message}`,
 
   chatAnswering: () => 'アシスタントが回答しています。',
   chatAnswered: () => '回答の準備ができました。',

@@ -138,23 +138,12 @@
   /* The height of what a page pins over its top; the app's header sets its own (`App.svelte`). */
   --page-top: 0rem;
 
-  /* The graph is painted on a `<canvas>`, so `src/graph/canvas.ts` resolves these
-   * through `getComputedStyle` on its container instead of inheriting them. The
-   * selected node is filled `--action` and the canvas is `--surface-sunken`, so
-   * those two carry the graph as well and need no graph-specific twin. `pnpm palette:check`
-   * holds the five node fills apart, colour-blind readers included.
-   */
-  --graph-label: #ffffff;
-  --graph-document: #696cb7;
-  --graph-entity: #0f7558;
-  --graph-event: #734300;
-  --graph-operator: #792d74;
-  --graph-value: #342a36;
+  /* The clinical network draws on a canvas, which inherits nothing: `src/network/canvas.ts` reads these
+   * and the text and surface tokens through `getComputedStyle` on its host. */
   --graph-edge: #78838f;
-  /* The clinical network's highlighted lines (k3st Y3): the text colour, so a highlight reads as a
-   * darker, thicker line and adds no hue beside the codebook's. */
+  /* The highlighted lines (k3st Y3): the text colour, so a highlight reads as a darker, thicker line
+   * and adds no hue beside the codebook's. */
   --graph-highlight: #171b21;
-  --graph-path: #b34a21;
 
   /* The clinical network's concept fills, one per codebook class that carries its own fill
    * (`tools/kb/network-codebook.mjs` `FILLED`), `--concept-other` for every other class and for
@@ -194,19 +183,8 @@
   --warn: #efa47e;
   --focus-ring: #f2f4f7;
 
-  /* The node inverts here — light fill, dark label — because the selected node is
-   * filled `--action`, which is itself light in this theme. Mid-dark fills would
-   * leave that one node reading backwards against every other.
-   */
-  --graph-label: #101820;
-  --graph-document: #7f82d8;
-  --graph-entity: #5fb28f;
-  --graph-event: #e0a949;
-  --graph-operator: #eb8ed0;
-  --graph-value: #d4d1d7;
   --graph-edge: #5c6672;
   --graph-highlight: #f2f4f7;
-  --graph-path: #cf7552;
 
   --concept-condition: #d546ce;
   --concept-opioid: #6386ff;

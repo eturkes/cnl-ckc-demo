@@ -985,20 +985,6 @@ export const MUTANTS = [
     },
   },
   {
-    label: 'inv graph-live: neighborhood depth cutoff off by one',
-    edits: [
-      {
-        path: 'src/graph/model.ts',
-        old: '      if (current === undefined || current.depth >= depth) continue;\n      const candidates = this.incident(current.id)',
-        new: '      if (current === undefined || current.depth + 1 >= depth) continue;\n      const candidates = this.incident(current.id)',
-      },
-    ],
-    check: {
-      test: 'tests/graph-live.test.ts',
-      name: 'opens a bounded, connected document neighborhood',
-    },
-  },
-  {
     label: 'inv engine-abort-live: heap trap loses heap classification',
     edits: [
       {
@@ -1119,78 +1105,6 @@ export const MUTANTS = [
       },
     ],
     check: { test: 'tests/engine-u3-port.test.ts', name: 'P1.2 — zero' },
-  },
-  {
-    label: 'inv graph-condition-merges: kept scope replaced by folded scope',
-    edits: [
-      {
-        path: 'tools/kb/graph.mjs',
-        old: '              keptWorld: conditionWorlds.get(key) ?? -1,',
-        new: '              keptWorld: world(clause, call),',
-      },
-    ],
-    check: { test: 'tests/graph-condition-merges.test.ts', name: 'records 13 negated folds' },
-  },
-  {
-    label: 'inv graph-annotations: threshold scope taken from the comparison goal',
-    edits: [
-      {
-        path: 'tools/kb/graph.mjs',
-        old: "            'condition bound of',\n            card.call,",
-        new: "            'condition bound of',\n            call,",
-      },
-    ],
-    check: { test: 'tests/graph-annotations.test.ts', name: 'A4 holds every threshold' },
-  },
-  {
-    label: 'inv graph-model: scope terminal reference unchecked',
-    edits: [
-      {
-        path: 'src/graph/model.ts',
-        old: '    if (scope.chain.at(-1) !== scope.reference) {\n      throw new GraphDataError(`scopes[${String(index)}].chain must end with its reference`);\n    }\n',
-        new: '',
-      },
-    ],
-    check: {
-      test: 'tests/graph-model.test.ts',
-      name: 'rejects scope chain with the wrong terminal reference by field',
-    },
-  },
-  {
-    label: 'inv graph-scope: empty scope table accepted',
-    edits: [
-      {
-        path: 'tools/kb/graph.mjs',
-        old: "    return ['scopes table is empty, so graph scope validation grades no record'];",
-        new: '    return [];',
-      },
-    ],
-    check: { test: 'tests/graph-scope.test.ts', name: 'validates the emitted scope shape' },
-  },
-  {
-    label: 'inv graph-semantics.review: argument source role unchecked',
-    edits: [
-      {
-        path: 'src/graph/model.ts',
-        old: "  argument: ['event'],\n  preposition: ['event'],",
-        new: "  preposition: ['event'],",
-      },
-    ],
-    check: { test: 'tests/graph-semantics.review.test.ts', name: 'rejects an argument edge' },
-  },
-  {
-    label: 'inv graph-shortcut-justification: far scope copied from near end',
-    edits: [
-      {
-        path: 'src/graph/model.ts',
-        old: '        farScopeOperators: targetScope,',
-        new: '        farScopeOperators: nearScope,',
-      },
-    ],
-    check: {
-      test: 'tests/graph-shortcut-justification.test.ts',
-      name: 'records the 54 shortcuts whose endpoint scopes contradict',
-    },
   },
   {
     label: 'inv i18n.dom: document language stays English',
@@ -1391,20 +1305,6 @@ export const MUTANTS = [
     check: {
       test: 'tests/questions-u4-port.test.ts',
       name: 't.case P1.1/P1.3 rejects case folds and punctuation variants',
-    },
-  },
-  {
-    label: 'inv semantic-graph.dom: client HTTP errors pass response guard',
-    edits: [
-      {
-        path: 'src/graph/SemanticGraph.svelte',
-        old: '      if (!response.ok) throw new Error(`graph asset returned HTTP ${String(response.status)}`);',
-        new: '      if (response.status >= 500) throw new Error(`graph asset returned HTTP ${String(response.status)}`);',
-      },
-    ],
-    check: {
-      test: 'tests/semantic-graph.dom.test.ts',
-      name: 'reports a failed asset request and retries from an explicit control',
     },
   },
   {
@@ -1997,6 +1897,39 @@ export const MUTANTS = [
       },
     ],
     check: { test: 'tests/network-projection.test.ts', name: 'N9 ' },
+  },
+  {
+    label: 'inv network-fields: a comparison on another date reads as the date guard',
+    edits: [
+      {
+        path: 'tools/kb/frames.mjs',
+        old: '      next.literal.args[1] === item.literal.args[0] &&\n',
+        new: '',
+      },
+    ],
+    check: { test: 'tests/network-fields.test.ts', name: 'G7-1 a comparison is a date guard' },
+  },
+  {
+    label: 'inv network-fields: the build admits an id stated twice',
+    edits: [
+      {
+        path: 'tools/kb/network.mjs',
+        old: '      if (seen.has(at)) throw new NetworkError(',
+        new: "      if (seen.has('')) throw new NetworkError(",
+      },
+    ],
+    check: { test: 'tests/network-fields.test.ts', name: 'G7-5 the build refuses text' },
+  },
+  {
+    label: 'inv network-page.dom: client HTTP errors pass the response guard',
+    edits: [
+      {
+        path: 'src/network/NetworkController.svelte.ts',
+        old: '  if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);',
+        new: '  if (response.status >= 500) throw new Error(`HTTP ${String(response.status)}`);',
+      },
+    ],
+    check: { test: 'tests/network-page.dom.test.ts', name: 'P1.2 a missing asset' },
   },
   {
     label: 'inv network-projection: a sentence loses its coverage record',
@@ -2624,8 +2557,8 @@ export const MUTANTS = [
     edits: [
       {
         path: 'tools/kb/build-cache.mjs',
-        old: "  ['graphSchema', 'graph schema'],\n  ['layoutClosure', 'layout closure'],",
-        new: "  ['graphSchema', 'graph schema'],",
+        old: "  ['layoutClosure', 'layout closure'],\n",
+        new: '',
       },
     ],
     check: {

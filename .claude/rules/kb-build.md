@@ -142,8 +142,7 @@ and the deontic clauses of the superseded `cdc2022-opioid-rec12-imp08` end with
 `guideline_evaluation_date(V), guideline_satisfies(exactly,V,less,20221229)` before it. A
 sentence's antecedent is therefore read without the scope guard (`tools/kb/clinical.mjs`
 `antecedent`) — a superseded sentence's record gate reads it without the date guard too, both
-guards staying in the stored clauses (n2). The linguistic graph (`tools/kb/graph.mjs`) projects
-neither guard; the clinical network projects both (`.claude/rules/network.md`).
+guards staying in the stored clauses (n2). The clinical network projects both (`.claude/rules/network.md`).
 
 Clause counts: version 492, document 492, entity 3126, cardinality 3126, event 2415, arg
 4744, pp 1715, property 69, operator 1843, interval 56, recurrence 15, frequency 3, order 165,
@@ -152,7 +151,7 @@ supersession 3.
 
 **Counting vocabulary, kept distinct.** Static clause SITES ≠ derivable SOLUTIONS: 3,126
 `guideline_entity/4` sites yield 604 derivable entity solutions, and 2,415 event sites yield
-412. Runtime predicate calls expose only the derivable minority — the full graph needs static
+412. Runtime predicate calls expose only the derivable minority — the network needs static
 `clause/2` extraction. Corpus via SWI-Prolog, authoritative: **1476 noun atoms, 194 verbs,
 492 docs**.
 
@@ -175,10 +174,10 @@ supersession 3.
   (`tools/kb/build-cache.mjs`; `tools/kb/layout.mjs` `closureOf`: the derived network asset, the
   lockfile, the layout code, geometry, focus, font and runtime), so a lockfile, layout or
   network-producer edit that moves those bytes rebuilds on a plain `kb:build`, while an edit to
-  another producer (`graph.mjs`, `provenance.mjs`) leaves the cached asset in place: `node
-  tools/kb/build.mjs --force` rebuilds it. `kb:asset-check` re-derives the graph from the bag and refuses the stale
+  another producer (`provenance.mjs`, `corpus.mjs`) leaves the cached asset in place: `node
+  tools/kb/build.mjs --force` rebuilds it. `kb:asset-check` re-derives every asset from the bag and refuses the stale
   asset (`manifest metadata differs from fresh derivation`), so the gate stays red until then.
-- `MANIFEST_VERSION` is 10. Bumping it is what stops a cached manifest from lacking a block or an
+- `MANIFEST_VERSION` is 11. Bumping it is what stops a cached manifest from lacking a block or an
   asset a new build writes.
 - `provenance/corpus-index.json` (`tools/kb/corpus.mjs`) = each evidence chunk's id, review label
   and coverage region, sorted by id, derived from the chunks `provenance.mjs` emits; the corpus

@@ -287,7 +287,7 @@ const LIFECYCLE = Object.freeze([
   },
 ]);
 
-const REVIEW_SUITE = 'tests/graph-semantics.review.test.ts';
+const FIELDS_SUITE = 'tests/network-fields.test.ts';
 const NETWORK_SUITE = 'tests/network-projection.test.ts';
 
 /**
@@ -295,66 +295,13 @@ const NETWORK_SUITE = 'tests/network-projection.test.ts';
  *
  * A third register rather than a row in either table above: `REQUIRED` is the answer-path roll
  * call and `LIFECYCLE` carries claims the view makes about a run settling, while these hold up
- * the user's graph-polarity ruling — negation and modality ride the EDGES, so no projected edge
- * may read as a claim the source denies. Folding them into either table would cost that table
- * the property that makes it readable. The clinical network's rows carry that duty to the new
- * graph beside the linguistic graph's, which leave with it at g7.
+ * the user's graph-polarity ruling — negation and modality ride a line's reading, so no line
+ * reads as a claim its source denies. Folding them into either table would cost that table
+ * the property that makes it readable.
  *
  * @type {readonly Requirement[]}
  */
 const MEANING = Object.freeze([
-  {
-    suite: REVIEW_SUITE,
-    why: 'an edge that drops its scope renders the clinical inverse of its source',
-    cases: [
-      'semantic graph source fidelity review keeps polarity and modality visible for a negated recommendation',
-      'semantic graph source fidelity review keeps modal force and numeric scope visible for a qualified action',
-      'semantic graph source fidelity review keeps a nested operator edge attached to its asserted outer context',
-      'semantic graph source fidelity review does not turn a negated premise into positive event support',
-      'semantic graph source fidelity review does not highlight a direct edge that skips hidden negation contexts',
-    ],
-  },
-  {
-    suite: REVIEW_SUITE,
-    why: 'the view counts and names the membership it actually shows',
-    cases: [
-      'semantic graph source fidelity review does not count attributes as concepts or actions',
-    ],
-  },
-  {
-    suite: REVIEW_SUITE,
-    why: 'role-invalid input is refused where it is read, not dropped inside the projection',
-    cases: [
-      'semantic graph source fidelity review rejects an argument edge whose source is not an event',
-    ],
-  },
-  {
-    suite: REVIEW_SUITE,
-    why: 'direction and cited provenance survive the projection',
-    cases: [
-      'semantic graph source fidelity review reverses a directed relation label when HTML navigation starts at its target',
-      'semantic graph source fidelity review keeps every prepared answer highlight inside its cited source contribution',
-    ],
-  },
-  {
-    suite: 'tests/graph-orphan-scopes.test.ts',
-    why: 'a negation or modal context with no edge of its own still rides every relation it scopes',
-    cases: [
-      'orphan operator contexts O1 records a literal set on exactly the 55 contexts no edge touches',
-      'orphan operator contexts O2 shows each orphan operator on at least one edge',
-      'orphan operator contexts O3 shows no orphan literal through an edge of another world',
-      'orphan operator contexts O4 matches the literal set re-derived from the bag',
-    ],
-  },
-  {
-    suite: 'tests/graph-annotations.test.ts',
-    why: 'an annotation or comparison edge carries the scope of the clause that states it',
-    cases: [
-      'graph annotations A1 every annotation clause and goal projects exactly its row',
-      'graph annotations A2 reads each fixture from both ends under its scope, dashed where negated',
-      'graph annotations A4 holds every threshold to the world of the cardinality it constrains',
-    ],
-  },
   {
     suite: NETWORK_SUITE,
     why: 'a network line reads negation and modality as its operator chain does, a joint one stays one statement, and no negated condition starts a line',
@@ -373,6 +320,30 @@ const MEANING = Object.freeze([
       'clinical network contract N6 owned consequent literals are consumed once or retained with their complete payload',
       'clinical network contract N10 every example stays sentence-reachable and item-searchable without becoming a concept',
     ],
+  },
+  {
+    suite: FIELDS_SUITE,
+    why: "the network's own membership, and the readings its source states that a projection could flatten: a comparison's world, a range without its interval, a contradicted unit, an operator order",
+    cases: [
+      'clinical network fields F6 concepts are exactly the line, loop, statement and boundary nouns plus recommendation',
+      'clinical network fields G7-1 a comparison is a date guard in its own world and on its own date alone',
+      'clinical network fields G7-2 a range that lost its interval keeps its own literal or refuses the build, and gains no bound',
+      'clinical network fields G7-3 a unit that contradicts its quantity noun stays as the source states both',
+      'clinical network fields G7-4 the same operators in another order make another line',
+    ],
+  },
+  {
+    suite: 'tests/network-model.blind.test.ts',
+    why: "a trace holds only what the live proof's clause lines cite",
+    cases: [
+      'when-to-use-opioids',
+      'starting-opioid-therapy',
+      'acute-pain-prescription-duration',
+      'opioid-follow-up',
+      'opioid-safety',
+      'continuing-or-tapering-opioids',
+      'opioid-use-disorder-treatment',
+    ].map((id) => `M7 live proof trace M7.1 live proof of ${id} selects only cited sentences`),
   },
   {
     suite: NETWORK_SUITE,

@@ -3,7 +3,7 @@
 A static browser demo of an executable clinical-guideline knowledge base. It runs
 SWI-Prolog in a web worker, combines matching recommendations into answers for seven
 prepared clinical questions, traces each cited contribution back to its source, and
-exposes the full semantic graph. You can also ask a question in your own words. A GPT
+shows the clinical concepts of the full guideline as a network. You can also ask a question in your own words. A GPT
 model answers, and every part of the answer that the knowledge base supplies comes from a
 Prolog query that ran in your browser.
 
@@ -22,17 +22,15 @@ The shipped answers are produced at run time. They are not stored UI fixtures.
 - A six-step evidence ladder: live proof, compiled clause, controlled sentence,
   coverage region, aligned source passage, and physical guideline PDF page.
 - Explicit projection-loss and `unreviewed` disclosures.
-- A lazily loaded semantic graph with search, bounded neighborhoods, shortest
-  paths, fCoSE layout, and complete keyboard-usable HTML navigation.
-- A concept-first answer map that mechanically selects the question's primary
-  clinical entity, places it at the center, and highlights the relationships in
-  the sentences the live proof cites, over a bounded cross-source neighborhood.
-- Parser, document, cardinality, and modality nodes stay in the provenance
-  graph. The primary ontology view hides those nodes. It keeps modality and
-  negation visible as state on the relationships themselves.
-- Graph relationships for the annotations of the knowledge base: the grade of each
-  recommendation, preferred options, qualifiers such as `carefully`, time limits with their
-  bounds, and the numeric thresholds of conditions.
+- An interactive network of the clinical concepts in the whole guideline. Each line is a
+  relationship that one or more rules state, such as `acute pain` — `should not consider` →
+  `opioid therapy`. The line's style names the kind of document that states it:
+  recommendation, implementation note, or supporting text.
+- Network views for one pain type, one concept, one rule, the full guideline, and the
+  conditions under which the recommendations do not apply. Each relationship is also a list
+  item and a table row, with the controlled sentence that states it.
+- A trace that opens in the network the rules behind one source of an answer. It comes from the
+  proof that the page just ran.
 - A chat. The model writes Prolog goals, and the page runs each goal read-only in its own
   engine. Every part of an answer names its source. **KB** marks a query that ran, and its
   card shows the goal and the engine's solutions. **Web** marks a page that the turn's search
@@ -91,9 +89,9 @@ pnpm dev
 
 Open the URL printed by Vite. Wait for the engine to report ready, select a
 question, and select **Run**. Select a numbered citation to inspect its proof and
-source. **Find in graph** activates the lazy graph and moves directly to that
-answer map. Orange paths come only from the selected source contribution; muted
-branches show how its primary concept connects elsewhere in the knowledge base.
+source. Select **Find in graph** to open the network at that source's proof. To
+start without an answer, select **Explore the network** in the Graph section. The
+network loads only when you select one of these controls.
 
 Each statement shows its facts row: **Qualifier**, **Grade**, **Preferred** and **Time**. The
 grade shows on the first statement from each source document. If the annotations from a source
@@ -172,7 +170,7 @@ Both spend turns on your ChatGPT plan, so no gate runs them. The gate checks the
 a scripted model instead.
 
 The release check adds byte-for-byte knowledge-base reproduction, real-browser
-proofs for the nested production build, live answers, lazy graph, responsive
+proofs for the nested production build, live answers, the network, responsive
 states, and cancellation, and a new download of the knowledge-base release:
 
 ```sh

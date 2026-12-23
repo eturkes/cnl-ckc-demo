@@ -1,14 +1,14 @@
 // `tools/palette-check.mjs` ports coloraide's palette method so the gate needs no Python; this suite
 // holds the port to coloraide's own figures and the grader to the floors.
 //
-// `ORACLE` = coloraide 8.13.1 over the retired fills, the shipped fills, the check's colour-blind
+// `ORACLE` = coloraide 8.13.1 over the linguistic graph's two retired fill sets, the check's colour-blind
 // control pair, five primaries whose simulation leaves the sRGB gamut, and eight random pairs:
 // `[a, b, plain, protan, deutan]`, OKLab ΔE×100. Regenerate with `tests/support/palette-oracle.py`.
 
 import { describe, expect, it } from 'vitest';
 
-import { themeTokens } from '../tools/contrast.mjs';
-import { deltaOk, FILLS, gradePalette } from '../tools/palette-check.mjs';
+import { CLASS_FILLS, themeTokens } from '../tools/contrast.mjs';
+import { deltaOk, gradePalette } from '../tools/palette-check.mjs';
 
 const ORACLE: readonly (readonly [string, string, number, number, number])[] = [
   ['#245c73', '#176b68', 5.635555664571741, 5.3702359847107815, 4.977149418346953],
@@ -67,12 +67,13 @@ const ORACLE: readonly (readonly [string, string, number, number, number])[] = [
   ['#3d87bd', '#ec677a', 26.375258016224652, 10.337749970318278, 18.849192001942296],
 ];
 
-/** The fills `src/app.css` shipped before the palette-safety redesign, in `FILLS` order. */
+/** The linguistic graph's first fills, which its palette-safety redesign replaced: seven pairs a theme fail. */
 const RETIRED = {
   light: ['#245c73', '#176b68', '#956019', '#75558a', '#5d6871'],
   dark: ['#4996b5', '#309b97', '#bb8031', '#9c84ac', '#848e96'],
 } as const;
 
+const FILLS = ['--one', '--two', '--three', '--four', '--five'] as const;
 const tokens = (hexes: readonly string[]): Map<string, string> =>
   new Map(FILLS.map((fill, at) => [fill, hexes[at] ?? '']));
 
@@ -108,17 +109,17 @@ describe('palette safety', () => {
 
   it('P3 passes the fills src/app.css ships, in both themes', () => {
     const { light, dark } = themeTokens();
-    const { failures, graded } = gradePalette(FILLS, [
+    const { failures, graded } = gradePalette(CLASS_FILLS, [
       ['light', light],
       ['dark', dark],
     ]);
     expect(failures).toEqual([]);
-    expect(graded).toBe(60);
+    expect(graded).toBe(168);
   });
 
   it('P4 refuses an empty fill table by name', () => {
     expect(gradePalette([], [['light', new Map<string, string>()]]).failures).toEqual([
-      'the FILLS table is empty, so it grades no pair',
+      'the CLASS_FILLS table is empty, so it grades no pair',
     ]);
   });
 });

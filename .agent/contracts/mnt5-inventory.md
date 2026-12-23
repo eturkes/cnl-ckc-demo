@@ -35,7 +35,7 @@ record is `.claude/rules/firing.md`.
 | `engine:check` | one perturbed pinned surface per predicate | text | `.claude/rules/firing.md one perturbed pinned surface per predicate` |
 | `copy:check` | a banned word in a double-quoted value, and fourteen more | text | `.claude/rules/firing.md the same value rewritten as a double-quoted sentence holding a banned word` |
 | `contrast:check` | `--text` collapsed onto `--surface` | text | `.claude/rules/firing.md `--text` collapsed onto `--surface`` |
-| `palette:check` | a fill collapsed onto another; a pair only colour-blind readers confuse; `FILLS` emptied | text | `.claude/rules/firing.md a pink/cyan pair only colour-blind readers confuse` |
+| `palette:check` | a fill collapsed onto another; a pair only colour-blind readers confuse; `CLASS_FILLS` emptied | text | `.claude/rules/firing.md a pink/cyan pair only colour-blind readers confuse` |
 | `presentation:check` | one `@font-face` renamed out of `app.css`, and five more | text | `.claude/rules/firing.md one `@font-face` renamed out of `app.css`` |
 | `claims:check` | the claim set re-derived from one rules file, and five more | text | `.claude/rules/firing.md the claim set re-derived from ONE rules file, contracts dropped` |
 | `spec:check` | an open unit as a plain bullet, a ticked row without its SHA | text | `.claude/rules/firing.md the first open unit written as a plain bullet, then with a star bullet` |
@@ -59,7 +59,6 @@ record is `.claude/rules/firing.md`.
 | `readme:check` | `## Run locally` renamed; the module count off by one | text | `.claude/rules/firing.md the real README with `## Run locally` renamed` |
 | `browser:check` | the Japanese faces renamed, and six more | text | `.claude/rules/firing.md the same build served with its Japanese `woff2` files renamed` |
 | `visual-qa` | a box planted wider than the viewport | text | `.claude/rules/gate.md Control: a box planted wider than the viewport must read as overflow at each width` |
-| `graph:check` | one edge drawn dashed; `SEPARATION_PX` set to 0 | text | `.claude/rules/firing.md one edge's `line-style` set to `dashed` in the mounted graph` |
 | `layout:check` | a strict reveal comparison, and ten more renderer or page defects; the style rows Y1–Y4 red on the unstyled product (`54015f4`'s `src/network`) by name, beside 28 planted defects on the restyled positive (`tools/layout-probe/restyle.ts`) each refused in the lane by its row | mutate | `inv layout:check: a label shows only past its reveal zoom` |
 | `network:check` | part 1's page (`d129d02`'s `src/network` + `src/i18n`): chips, highlight, strike and a cancelled touch red by name; 18 plants a run | text | `.claude/rules/firing.md selection dropped, a cancelled pointer read as a tap` |
 | `webgl:check` | the pre-part-1 adapter (`5d2bc41`, no WebGL route); the part-1 adapter whose failure kept G's loss listeners (`9d0a5c2`) | commit | `d653ca3 Sole red L13 total-failure-auto: 2 active GL context listeners survive W4/W10` |
@@ -147,14 +146,6 @@ record is `.claude/rules/firing.md`.
 | `tests/fetch-retry.test.ts` | off | a download fetched once, so one connect timeout reddens the gate step | commit | `be0dfec Red at this commit: pnpm exec vitest run tests/fetch-retry.test.ts → 3 failed` |
 | `tests/frames.test.ts` | off | a grouped negation read as its first goal alone | mutate | `inv frames: a grouped negation keeps its first goal alone` |
 | `tests/gate-ledger.test.ts` | off | a red row enters the ledger already classified | mutate | `inv gate-ledger: a red row enters classified` |
-| `tests/graph-condition-merges.test.ts` | off | merged relation records the folded world's scope as the kept world's scope | mutate | `inv graph-condition-merges: kept scope replaced by folded scope` |
-| `tests/graph-live.test.ts` | off | neighborhood depth cutoff excludes all first-degree neighbors | mutate | `inv graph-live: neighborhood depth cutoff off by one` |
-| `tests/graph-model.test.ts` | off | scope chain may terminate at another context's reference | mutate | `inv graph-model: scope terminal reference unchecked` |
-| `tests/graph-annotations.test.ts` | off | threshold scope taken from the comparison goal | mutate | `inv graph-annotations: threshold scope taken from the comparison goal` |
-| `tests/graph-orphan-scopes.test.ts` | off | scope-blind relation dedup merges negated relations into another world's edge | commit | `85e51fc the new producer with the world removed from the dedup key → O3 red, refusing exactly 157` |
-| `tests/graph-scope.test.ts` | off | validator accepts the empty scopes table | mutate | `inv graph-scope: empty scope table accepted` |
-| `tests/graph-semantics.review.test.ts` | off | argument edges no longer require event sources | mutate | `inv graph-semantics.review: argument source role unchecked` |
-| `tests/graph-shortcut-justification.test.ts` | off | shortcut target scope is replaced by its source scope | mutate | `inv graph-shortcut-justification: far scope copied from near end` |
 | `tests/i18n.dom.test.ts` | off | Japanese switch leaves document language English | mutate | `inv i18n.dom: document language stays English` |
 | `tests/inventory.test.ts` | off | the inventory drops a suite row | mutate | `inv inventory: the inventory drops the validate-report suite's row` |
 | `tests/kb-bag.test.ts` | off | truncated gzip escapes as an untyped zlib failure | mutate | `U08 gzip failure escapes untyped` |
@@ -257,7 +248,6 @@ record is `.claude/rules/firing.md`.
 | `tests/questions-u4-port.test.ts` | off | id-only answer service accepts case-folded question ids | mutate | `inv questions-u4-port: service accepts case-folded ids` |
 | `tests/records.test.ts` | off | an unknown question id reads as an empty family | mutate | `inv records: an unknown question id reads as an empty family` |
 | `tests/run-context.test.ts` | off | a second open request runs nested instead of being refused busy | mutate | `inv run-context: a second open request runs instead of being refused busy` |
-| `tests/semantic-graph.dom.test.ts` | off | graph loader checks server errors alone and loses client-error reporting | mutate | `inv semantic-graph.dom: client HTTP errors pass response guard` |
 | `tests/smoke.test.ts` | off | package licence drops the LLVM exception | mutate | `inv smoke: package licence omits LLVM exception` |
 | `tests/solution-streaming.dom.test.ts` | off | each streamed answer overwrites the preceding answers | mutate | `inv solution-streaming.dom: latest answer replaces earlier answers` |
 | `tests/solution-streaming.test.ts` | off | final record leaves the query open and permits nested execution | commit | `e8f7cab pnpm exec vitest run tests/solution-streaming.test.ts` → rc 1,` |

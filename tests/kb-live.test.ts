@@ -15,7 +15,6 @@ const SCHEMA_VERSION = 1;
 // The graph asset versions independently of the engine contract and the provenance index;
 // u11 carried it to 2 while those stayed at 1. One shared constant hid that they are three
 // schemas, so a bump to any one of them reddened an assertion about the other two.
-const GRAPH_SCHEMA_VERSION = 3;
 const BOOT_TIMEOUT = 120_000;
 
 const manifest = loadManifest();
@@ -40,15 +39,13 @@ describe('generated runtime payload', () => {
     expect(kinds.filter((kind) => kind === 'provenance-index')).toHaveLength(1);
     expect(kinds.filter((kind) => kind === 'source-pdf')).toHaveLength(1);
     expect(kinds.filter((kind) => kind === 'provenance-corpus')).toHaveLength(1);
-    expect(kinds.filter((kind) => kind === 'semantic-graph')).toHaveLength(1);
     expect(kinds.filter((kind) => kind === 'clinical-network')).toHaveLength(1);
     expect(kinds.filter((kind) => kind === 'network-layout')).toHaveLength(1);
-    expect(kinds).toHaveLength(DOCUMENTS + 9);
+    expect(kinds).toHaveLength(DOCUMENTS + 8);
     expect(manifest?.provenance).toMatchObject({
       schemaVersion: SCHEMA_VERSION,
       documents: DOCUMENTS,
     });
-    expect(manifest?.graph).toMatchObject({ schemaVersion: GRAPH_SCHEMA_VERSION });
     expect(manifest?.source.bagitVersion).toBe('1.0');
   });
 

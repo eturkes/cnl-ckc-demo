@@ -3,8 +3,8 @@
 //
 // Decoding fails closed: a shape or a scalar outside the contract returns `undefined`, and the
 // document then counts as missing, so the panel says so instead of showing a partial or guessed
-// mark. Readings use the graph's words for a bound (`tools/kb/graph.mjs` `COMPARISON_WORDS`) and
-// the answer renderer's mechanical noun form, so every surface says the same thing.
+// mark. Readings use one set of words for a bound (`COMPARISON_WORDS`) and the answer renderer's
+// mechanical noun form, so every surface says the same thing.
 
 import type { AnswerPoint, AnswerRow } from '../demo/describe.js';
 import type { PlSolution } from '../engine/protocol.js';

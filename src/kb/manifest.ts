@@ -12,7 +12,6 @@ export type KbAssetKind =
   | 'source-pdf'
   /** The corpus browser's document list: id, review label and coverage region per document. */
   | 'provenance-corpus'
-  | 'semantic-graph'
   /** The clinical concept network (`tools/kb/network.mjs`, `.agent/contracts/g2.md`). */
   | 'clinical-network'
   /** The clinical network's build-time layout and label boxes (`tools/kb/layout.mjs`, `.agent/contracts/g4.md`). */
@@ -62,11 +61,6 @@ export interface KbManifest {
     documents: number;
     clauses: number;
     alignmentSpans: number;
-  };
-  graph: {
-    schemaVersion: number;
-    nodes: number;
-    edges: number;
   };
   assets: KbAsset[];
   /** Values read back out of a live engine during the build, never assumed. */
