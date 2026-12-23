@@ -1156,7 +1156,10 @@ const command = async (h, scene, view, film = false) => {
       if (f) window.budget.film(true);
       return 'kinds' in s ? window.budget.kinds(s.kinds) : window.budget.highlight(s.highlight);
     }, /** @type {[StyleStep, boolean]} */ ([step, filmed]));
-    await page.waitForFunction((n) => window.budget.drawMarks() > n, before);
+    // Y4: `kinds` reaches the full view alone — on a focus view an adapter has nothing to draw, so none is awaited.
+    if ('kinds' in step && commanded?.kind !== 'full')
+      await page.evaluate(() => window.budget.settled());
+    else await page.waitForFunction((n) => window.budget.drawMarks() > n, before);
   };
   if (view.before !== undefined)
     await h.drawn(await page.evaluate((key) => window.budget.showFocus(key), view.before.focus));
@@ -2088,6 +2091,8 @@ export const matchedFrame = async (h, scene, view) => {
     ),
     // The browser numbers each touch; the compare holds what was delivered where.
     log: window.budget.pointerLog(false).map((e) => [e.type, e.x, e.y]),
+    // The route: an adapter fallen back to Canvas 2D between two frames draws another rasterizer's pixels.
+    layers: window.budget.transfer()?.canvases.map((c) => [c.kind, c.visible]) ?? null,
   }));
   await c.release();
   return {
@@ -2228,10 +2233,9 @@ export const K3_SCENE_CONTROLS = Object.freeze({
     views: ['arrow', 'fan26-head', 'fan31-head', 'fan31-tail'],
   },
   'wrong-tangent': { expect: /^(?:fan26 tip|heads): /u, views: ['fan26-head'] },
-  'fan-chords': {
-    expect: /^(?:fan26|fan31) line \d+ slab \d+ (?:centre|width) off|^band (?:edge|background): /u,
-    views: ['fan26-mid', 'fan31-head'],
-  },
+  // A chord of a dash or a dot stays inside its own ink: these views show solid bent lines clear of dots and labels on
+  // every canvas, whose two chords leave the curve's band.
+  'fan-chords': { expect: /^band (?:edge|background): /u, views: ['focus-opioid', 'fan31-head'] },
 });
 
 /**

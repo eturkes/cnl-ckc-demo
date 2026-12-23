@@ -78,11 +78,23 @@ import {
   TraceError,
 } from './layout-budget/trace.mjs';
 import { P1 } from './layout-budget/p1.mjs';
+import {
+  CLOCK,
+  heldFrames,
+  motionFaults,
+  moveEnds,
+  MoveError,
+  MOVER_CLOCKS,
+  placesOf,
+  travellers,
+} from './layout-budget/move.mjs';
+import { changedInk, INK, labelMask, moveGold, seenMoving } from './layout-budget/move-gold.mjs';
 import { closureParts, digest, files } from './layout-budget/closure.mjs';
 import { ditherStream, legPlan, play, releaseFault, stepOf } from './layout-budget/gesture.mjs';
 import {
   armChunks,
   c0Counts,
+  MOVING,
   recordedArms,
   RENDERERS,
   resolveArm,
@@ -109,7 +121,7 @@ import {
   primitiveCase,
   themeGold,
 } from './layout-budget/k3.mjs';
-import { faultKey } from './layout-budget/fidelity.mjs';
+import { bandCheck, faultKey } from './layout-budget/fidelity.mjs';
 import {
   K3_GL_CONTROLS,
   K3_LABEL_CONTROLS,
@@ -118,6 +130,7 @@ import {
   STATE_UNIT_CONTROLS,
   cameraGap,
   clearVerdict,
+  exemptOf,
   loadAssets,
   matchedFrame,
   matchedViews,
@@ -126,6 +139,7 @@ import {
   sheetOf,
   stateManifest,
   subjects,
+  viewModel,
   views,
 } from './layout-budget/k3-scene.mjs';
 import { CONTROL_PHASES, controlManifest, styleControlsAt } from './layout-budget/k3-plants.mjs';
@@ -200,6 +214,17 @@ const LATIN = [
   [2, 0, 1],
 ];
 const SEED = 20261117;
+/** b3s S1: a view's finished draw comes within this of being asked for (ms), or its move never ends. */
+const MOVE_WATCHDOG = 2000;
+/** The wait past a move's finished draw (ms): S5's 500 ms count from its presentation, which lags the draw. */
+const MOVE_TAIL = 700;
+/** b3s S4–S6: B3's and B4's bounds (ms), the subject's first motion apart from the finished move. */
+const MOVE_LIMITS = Object.freeze({
+  B3r: { p95: 200, p50: 100 },
+  B3m: { p95: 500, p50: 400 },
+  B4r: { p95: 1000 },
+  B4m: { p95: 1300 },
+});
 
 /**
  * @typedef {keyof typeof VIEWPORTS} Viewport
@@ -229,7 +254,11 @@ const SEED = 20261117;
  *   content); `sent` = each leg's stream record, never graded; `dither` = each leg's planned start delay (ms, c2i G9)
  * @typedef {{ key: string, ids: string[], lines: { id: string, source: string, target: string }[],
  *   digest?: string }} TraceSet
- * @typedef {Record<string, number | Refused>} FocusResults
+ * @typedef {{ r: number | Refused, m: number | Refused, first: number }} Ends  b3s, ms from the trial's start: the
+ *   subject's first motion, the finished move, the focus generation's first presentation whatever it shows
+ * @typedef {Record<string, Ends | Refused>} FocusResults
+ * @typedef {import('./layout-budget/move.mjs').Clock} Clock
+ * @typedef {import('./layout-budget/arm-mover.ts').MoverPlant} MoverPlant
  * @typedef {{ zoom: number, pan: Point, minZoom: number, maxZoom: number }} Camera
  * @typedef {Awaited<ReturnType<typeof admission>>} Admission
  * @typedef {'ok' | 'host-before' | 'host-after' | 'gpu-before' | 'gpu-after' | 'refresh' | 'settle' | 'error'
@@ -505,7 +534,7 @@ const serve = () =>
 /**
  * @param {Browser} browser
  * @param {Viewport} vp
- * @param {{ arm?: string, cold?: boolean, fault?: string, throttle?: boolean, theme?: string, record?: boolean, sheet?: string, dash?: string }} [options]
+ * @param {{ arm?: string, cold?: boolean, fault?: string, throttle?: boolean, motion?: 'no-preference' | 'reduce', theme?: string, record?: boolean, sheet?: string, dash?: string }} [options]
  *   `throttle` false = an untimed page (K3) at host CPU speed; `theme` = the shipped theme the page
  *   opens in (K3: before any token is read); `record` = the page keeps each frame's text calls (K3c);
  *   `sheet` = glsheet's sheet placement (k3s: `detached`); `dash` = styles2d's dash route (k3st part 4c: `native`)
@@ -518,6 +547,9 @@ const newPage = async (
     cold = false,
     fault,
     throttle = true,
+    // The budgets time the page as most readers have it, its move into a focus view included; the pixel half reads
+    // still frames, which a view change under reduced motion cuts to.
+    motion = throttle ? 'no-preference' : 'reduce',
     theme,
     record = false,
     sheet,
@@ -531,9 +563,7 @@ const newPage = async (
     isMobile: true,
     hasTouch: true,
     serviceWorkers: 'block',
-    // The budgets time the page as most readers have it, its move into a focus view included; the pixel half reads
-    // still frames, which a view change under reduced motion cuts to.
-    reducedMotion: throttle ? 'no-preference' : 'reduce',
+    reducedMotion: motion,
   });
   await context.addInitScript(P1);
   const page = await context.newPage();
@@ -761,6 +791,46 @@ const visibleThroughout = async (page) => {
   await premisesHold(page);
 };
 
+/** b3s S8: a page that prefers reduced motion, or preferred it since it opened, cuts the move its trial times. @param {Page} page */
+const motionPremise = async (page) => {
+  const unmet = await page.evaluate(() =>
+    (window.__budgetMotionPremise ?? (() => 'motion preference'))(),
+  );
+  if (unmet !== null) throw new Refusal(`endpoint: ${unmet}`);
+};
+
+/**
+ * b3s S1 + S7: waits until a generation has drawn and its move has finished, so no setup step acts on a move still
+ * running.
+ *
+ * @param {Page} page @param {number} gen @param {number} [timeout]
+ */
+const finishedDraw = async (page, gen, timeout) => {
+  await drawn(page, gen, timeout);
+  const seq = await page.evaluate(
+    ([g, ms]) => window.__budgetFinished?.(g, ms) ?? null,
+    /** @type {[number, number]} */ ([gen, MOVE_WATCHDOG]),
+  );
+  if (seq === null) throw new Refusal('motion: never finished');
+};
+
+/**
+ * Taps a target's dot; resolves with the generation its selection showed. Another concept, or none, is a harness miss.
+ *
+ * @param {Page} page @param {CDPSession} cdp @param {Point} at @param {string} target
+ * @returns {Promise<number>}
+ */
+const selectAt = async (page, cdp, at, target) => {
+  await page.evaluate(() => {
+    window.budget.clearSelection();
+  });
+  await tap(cdp, at);
+  const picked = await page.evaluate((ms) => window.budget.selected(ms), TRIAL_TIMEOUT);
+  if (picked === null || picked.id !== target)
+    throw new Refusal(`miss: tap selected ${String(picked?.id)} for ${target}`);
+  return picked.gen;
+};
+
 const opened = async (
   /** @type {Page} */ page,
   /** @type {CDPSession} */ cdp,
@@ -829,6 +899,7 @@ const refusing = (fn) => {
     return fn();
   } catch (cause) {
     if (cause instanceof TraceError) throw new Refusal(`trace: ${cause.message}`);
+    if (cause instanceof MoveError) throw new Refusal(cause.message);
     throw cause;
   }
 };
@@ -1062,14 +1133,14 @@ const b2Run = async (
           s === 'focus' ? window.budget.showConcept('opioid-therapy') : window.budget.showFull(),
         scenario,
       );
-    await drawn(page, await reshow());
+    await finishedDraw(page, await reshow());
     const workload = await page.evaluate(() => window.budget.workload());
     const centre = await page.evaluate(() => window.budget.centre());
     const legs =
       scenario === 'zoom' ? pinchLegs(centre, schedule) : panLegs(centre, scenario === 'focus');
     for (let copy = 0; copy < 2; copy++) {
       for (const [i, leg] of legs.entries()) await settledLeg(page, cdp, leg, i);
-      await drawn(page, await reshow());
+      await finishedDraw(page, await reshow());
     }
     if (busy > 0)
       await page.evaluate((ms) => {
@@ -1263,72 +1334,238 @@ const expectedInput = (scenario, s) =>
       ]
     : [s.lock.pan, s.lock.pan];
 
+/** The shipped scene as the harness reads it from disk, once a move trial needs it. */
+const moveScene = (() => {
+  /** @type {ReturnType<typeof loadAssets> | undefined} */
+  let held;
+  return () => (held ??= loadAssets(ROOT));
+})();
+/** @param {Viewport} vp */
+const canvasOf = (vp) => ({ width: VIEWPORTS[vp].canvas.w, height: VIEWPORTS[vp].canvas.h });
+/** The full view's fit and places, per viewport. @param {Viewport} vp */
+const fullModel = (vp) => viewModel(moveScene(), { kind: 'full' }, canvasOf(vp));
+
+/** b3s S6: each trace set's commanded view, by viewport: every trial of a cell must show the same one. @type {Map<string, string>} */
+const traceViews = new Map();
+/** b3s S4 + S6: what shows a cell's motion at a progress, one reader per view and camera before. @type {Map<string, ReturnType<typeof seenMoving> | null>} */
+const motionReaders = new Map();
+
+/**
+ * Where a trial's focus view puts its concepts, read off the scene and the view the page commanded, and the concept that
+ * shows its motion at a progress (`seenMoving`): B3's target alone, any member of B4's set; `subjectAt` null where none
+ * can stand for the trial.
+ *
+ * @param {Viewport} vp @param {string} key the cell @param {string | null} target
+ * @param {NonNullable<ReturnType<typeof window.budget.view>>} commanded @param {{ zoom: number, pan: Point }} from the camera before
+ */
+const moveOf = (vp, key, target, commanded, from) => {
+  if (commanded.kind !== 'focus') throw new Refusal('content: the page commanded no focus view');
+  const view = createHash('sha256').update(JSON.stringify(commanded)).digest('hex');
+  if (target === null) {
+    const known = traceViews.get(`${String(vp)}/${key}`);
+    if (known !== undefined && known !== view)
+      throw new Refusal(`content: ${key} was laid out another way than before`);
+    traceViews.set(`${String(vp)}/${key}`, view);
+  }
+  const canvas = canvasOf(vp);
+  const { dpr } = VIEWPORTS[vp];
+  const focus = viewModel(moveScene(), commanded, canvas);
+  const full = { ...fullModel(vp), camera: from };
+  const cell = JSON.stringify([vp, target, view, from]);
+  if (!motionReaders.has(cell)) {
+    const shown = travellers(
+      placesOf(full.nodes, from),
+      placesOf(focus.nodes, focus.camera),
+      canvas,
+      dpr,
+    ).filter((t) => target === null || t.id === target);
+    motionReaders.set(
+      cell,
+      shown.length === 0
+        ? null
+        : seenMoving(
+            { scene: moveScene(), full, focus, subject: commanded.subject, dpr },
+            { width: Math.round(canvas.width * dpr), height: Math.round(canvas.height * dpr) },
+            shown,
+          ),
+    );
+  }
+  return { focus, subjectAt: motionReaders.get(cell) ?? null };
+};
+
+/**
+ * One traced trial of the move into a focus view, both its ends read off it (b3s S4–S8). `act` makes the trial's one
+ * causal input and resolves with the generation it showed.
+ *
+ * @param {Page} page
+ * @param {CDPSession} cdp
+ * @param {Viewport} vp
+ * @param {{ key: string, target: string | null, act: () => Promise<number>, inputs: number, shows?: number, clock?: Clock,
+ *   startOf: (events: TraceEvent[], offset: number, release: number) => number, atFit?: boolean }} trial
+ *   `key` = the cell's name; `target` = the tapped concept, null for a trace set; `inputs` and `shows` = the pointer events
+ *   and views the trial makes, no other admitted; `clock` = a planted move's own; `startOf` = its start (µs, trace
+ *   clock); `atFit` = it starts from the full view at its fit and ends on a camera the page reports (the pilot's does
+ *   neither)
+ * @returns {Promise<Ends>}
+ */
+const moveTrial = async (
+  page,
+  cdp,
+  vp,
+  { key, target, act, inputs, shows = 1, clock = CLOCK, startOf, atFit = true },
+) => {
+  const instant = !(/** @type {readonly string[]} */ (MOVING).includes(armOfPage.get(page) ?? ''));
+  await motionPremise(page);
+  const before = await page.evaluate(() => window.budget.trial(Infinity, Infinity));
+  if (
+    before.camera === null ||
+    (atFit &&
+      (before.kind !== 'full' ||
+        before.drawn !== String(before.gen) ||
+        cameraGap(before.camera, fullModel(vp).camera) > 1e-6))
+  )
+    throw new Refusal('content: the trial starts off the full view at its fit');
+  let gen = 0;
+  const events = await traced(cdp, page, async () => {
+    await sleep(100);
+    gen = await act();
+    // One wait per trial, no poll beside its frames; a move that never ends is the reader's to name.
+    await page.evaluate(
+      ([g, ms]) => window.__budgetFinished?.(g, ms),
+      /** @type {[number, number]} */ ([gen, MOVE_WATCHDOG]),
+    );
+    await sleep(MOVE_TAIL);
+  });
+  const after = await page.evaluate(
+    ([show, draw]) => window.budget.trial(show, draw),
+    /** @type {[number, number]} */ ([before.shown, before.draw]),
+  );
+  if (keepTraces) {
+    const stem = join(
+      out,
+      `move-${key.replace(/[^\w-]+/gu, '_')}-${String(vp)}-${String(Date.now())}`,
+    );
+    writeFileSync(`${stem}.json`, JSON.stringify(events));
+    writeFileSync(`${stem}-record.json`, JSON.stringify({ key, gen, before, after }));
+  }
+  await visibleThroughout(page);
+  await motionPremise(page);
+  if (!after.motions.some((r) => r.gen === gen))
+    throw new Refusal(`content: generation ${String(gen)} never drawn`);
+  const commanded = await page.evaluate(() => window.budget.view());
+  if (commanded === null) throw new Refusal('content: the page commanded no view');
+  const { subjectAt } = moveOf(vp, key, target, commanded, before.camera);
+  const release = (await page.evaluate(() => window.budget.starts())).pointerups.at(-1) ?? NaN;
+  const { offset } = mapClock(events);
+  const ends = refusing(() => {
+    const start = startOf(events, offset, release);
+    const read = moveEnds({
+      draws: presentedDraws(events),
+      records: after.motions,
+      shows: after.shows,
+      gen,
+      start,
+      end: Math.max(...events.filter((e) => e.name === CLOCK_MAP[1]).map((e) => e.ts)),
+      moved: subjectAt === null ? null : (p) => subjectAt(p) !== null,
+      expected: { shows: Array.from({ length: shows }, (_, k) => gen - shows + 1 + k), inputs },
+      inputs: after.inputs - before.inputs,
+      clock,
+      instant,
+    });
+    /** @param {number | null} at @param {string} missing @returns {number | Refused} */
+    const ms = (at, missing) => (at === null ? { refused: missing } : (at - start) / 1000);
+    return {
+      r: ms(read.onset, 'content: no member of the set shows its motion'),
+      m: ms(read.finish, read.missing ?? 'content: no end frame'),
+      first: (read.first - start) / 1000,
+    };
+  });
+  if (atFit) {
+    const check = await page.evaluate((g) => window.budget.drawnAt(g), gen);
+    if (check === null || !check.drawn || !check.framed)
+      throw new Refusal(`content: ${key} not drawn at its frame (${JSON.stringify(check)})`);
+  }
+  return ends;
+};
+
+/** A tap's trial starts at its release, mapped and checked against its `EventLatency` (P3). @param {TraceEvent[]} events @param {number} offset @param {number} release */
+const fromRelease = (events, offset, release) => {
+  clockCheck(events, offset, release);
+  return offset + release * 1000;
+};
+/** A trace's trial starts at its page's own mark. @param {TraceEvent[]} events */
+const fromMark = (events) => {
+  const start = events.find((e) => e.name === 'budget:start');
+  if (start === undefined) throw new TraceError('no start mark');
+  return start.ts;
+};
+
+/** The page's controls, or none; and on the `mover` arm its planted clock. @param {Page} page @param {Record<string, number>} control @param {MoverPlant | null} plant */
+const setControls = async (page, control, plant) => {
+  await page.evaluate((c) => window.budget.control(c), control);
+  if (armOfPage.get(page) === 'mover')
+    await page.evaluate((p) => window.budget.plantMove(p), plant);
+};
+
 /**
  * One warm instance measuring selections (B3) in a Latin-square order.
  *
  * @param {Browser} browser
  * @param {Viewport} vp
  * @param {number} row
- * @param {{ control?: Record<string, number>, timeout?: number }} [options]
+ * @param {{ arm?: string, control?: Record<string, number>, plant?: keyof typeof MOVER_CLOCKS | null, motion?: 'reduce', targets?: readonly string[] }} [options]
+ *   `control` and `plant` = a control's, on around each measured selection alone; `targets` = the measured ones
  * @returns {Promise<FocusResults>}
  */
-const selectionInstance = async (browser, vp, row, { control = {}, timeout } = {}) => {
-  const { context, page, cdp } = await newPage(browser, vp);
+const selectionInstance = async (
+  browser,
+  vp,
+  row,
+  { arm = campaignArm, control = {}, plant = null, motion, targets = TARGETS } = {},
+) => {
+  const { context, page, cdp } = await newPage(browser, vp, {
+    arm,
+    ...(motion === undefined ? {} : { motion }),
+  });
   try {
     await opened(page, cdp, vp);
     /** @type {Point[]} */
     const points = [];
     for (const id of TARGETS)
       points.push(await page.evaluate((i) => window.budget.fitPoint(i), id));
-    /** @param {number} i @returns {Promise<number>} */
-    const select = async (i) => {
-      await page.evaluate(() => {
-        window.budget.clearSelection();
-      });
-      await tap(cdp, /** @type {Point} */ (points[i]));
-      await page.waitForFunction(() => window.budget.selection() !== null);
-      const selection = await page.evaluate(() => window.budget.selection());
-      if (selection === null || selection.id !== TARGETS[i])
-        throw new Refusal(`miss: tap selected ${String(selection?.id)} for ${String(TARGETS[i])}`);
-      return selection.gen;
-    };
-    const reset = async () => drawn(page, await page.evaluate(() => window.budget.showFull()));
+    /** @param {number} i */
+    const select = (i) =>
+      selectAt(page, cdp, /** @type {Point} */ (points[i]), /** @type {string} */ (TARGETS[i]));
+    const reset = async () =>
+      finishedDraw(page, await page.evaluate(() => window.budget.showFull()));
     for (let w = 0; w < 3; w++) {
-      await drawn(page, await select(w % 3));
+      await finishedDraw(page, await select(w % 3));
       await reset();
     }
-    await page.evaluate((c) => window.budget.control(c), control);
+    const off = Object.fromEntries(Object.keys(control).map((k) => [k, 0]));
     /** @type {FocusResults} */
     const results = {};
     for (const i of /** @type {number[]} */ (LATIN[row % 3])) {
       const item = /** @type {string} */ (TARGETS[i]);
-      let gen = 0;
+      if (!targets.includes(item)) continue;
+      await setControls(page, control, plant);
       try {
-        const events = await traced(cdp, page, async () => {
-          await sleep(100);
-          gen = await select(i);
-          await drawn(page, gen, timeout);
-          await sleep(500);
+        results[item] = await moveTrial(page, cdp, vp, {
+          key: item,
+          target: item,
+          act: () => select(i),
+          inputs: 2,
+          // The early paint shows the full view first: its planted extra view is the trial's own.
+          shows: (control['earlyPaint'] ?? 0) > 0 ? 2 : 1,
+          clock: plant === null ? CLOCK : MOVER_CLOCKS[plant],
+          startOf: fromRelease,
         });
-        await visibleThroughout(page);
-        const { offset } = mapClock(events);
-        const release =
-          (await page.evaluate(() => window.budget.starts())).pointerups.at(-1) ?? NaN;
-        results[item] = refusing(() => {
-          const end = firstPresented(presentedDraws(events), gen).presented;
-          clockCheck(events, offset, release);
-          return (end - (offset + release * 1000)) / 1000;
-        });
-        const check = await page.evaluate((g) => window.budget.drawnAt(g), gen);
-        if (check === null || !check.drawn || !check.framed)
-          throw new Refusal(`content: ${item} not drawn at its frame (${JSON.stringify(check)})`);
       } catch (cause) {
         if (!(cause instanceof Refusal)) throw cause;
         results[item] = refusal(cause);
       }
-      await page.evaluate(() => window.budget.control({ phantom: 0 }));
+      await setControls(page, off, null);
       await reset();
-      await page.evaluate((c) => window.budget.control(c), control);
     }
     return results;
   } finally {
@@ -1399,35 +1636,24 @@ const traceSets = async () => {
 };
 
 /**
- * B4, one trace layout: traced from the page's `budget:start` mark (no page clock) to the first
- * presented draw of its generation.
+ * B4, one trace layout: traced from the page's `budget:start` mark (no page clock) to its anchor's first motion and to
+ * the finished view.
  *
  * @param {Page} page
  * @param {CDPSession} cdp
+ * @param {Viewport} vp
  * @param {TraceSet} set
- * @param {number} [timeout]
+ * @param {Clock} [clock]
  */
-const traceLayout = async (page, cdp, set, timeout) => {
-  let gen = 0;
-  const events = await traced(cdp, page, async () => {
-    await sleep(100);
-    gen = await page.evaluate((s) => window.budget.traceSettled(s), set);
-    await drawn(page, gen, timeout);
-    await sleep(500);
+const traceLayout = (page, cdp, vp, set, clock = CLOCK) =>
+  moveTrial(page, cdp, vp, {
+    key: set.key,
+    target: null,
+    act: () => page.evaluate((s) => window.budget.traceSettled(s), set),
+    inputs: 0,
+    clock,
+    startOf: fromMark,
   });
-  await visibleThroughout(page);
-  mapClock(events);
-  const latency = refusing(() => {
-    const end = firstPresented(presentedDraws(events), gen).presented;
-    const start = events.find((e) => e.name === 'budget:start');
-    if (start === undefined) throw new TraceError('no start mark');
-    return (end - start.ts) / 1000;
-  });
-  const check = await page.evaluate((g) => window.budget.drawnAt(g), gen);
-  if (check === null || !check.drawn || !check.framed)
-    throw new Refusal(`content: ${set.key} not drawn at its frame (${JSON.stringify(check)})`);
-  return latency;
-};
 
 /**
  * B4 cold: one fresh context, the graph, font and renderer warm, the focus module (Cytoscape +
@@ -1436,16 +1662,30 @@ const traceLayout = async (page, cdp, set, timeout) => {
  * @param {Browser} browser
  * @param {Viewport} vp
  * @param {TraceSet} set
- * @param {Record<string, number>} [control]
+ * @param {{ arm?: string, control?: Record<string, number>, plant?: keyof typeof MOVER_CLOCKS | null }} [options]
+ * @returns {Promise<FocusResults>}
  */
-const coldTrace = async (browser, vp, set, control = {}) => {
-  const { context, page, cdp } = await newPage(browser, vp);
+const coldTrace = async (
+  browser,
+  vp,
+  set,
+  { arm = campaignArm, control = {}, plant = null } = {},
+) => {
+  const { context, page, cdp } = await newPage(browser, vp, { arm });
   try {
     await opened(page, cdp, vp);
     if (await page.evaluate(() => window.budget.focusLoaded()))
       throw new Refusal('content: the focus module loaded before the cold trace');
-    await page.evaluate((c) => window.budget.control(c), control);
-    return await traceLayout(page, cdp, set);
+    await setControls(page, control, plant);
+    return {
+      [set.key]: await traceLayout(
+        page,
+        cdp,
+        vp,
+        set,
+        plant === null ? CLOCK : MOVER_CLOCKS[plant],
+      ),
+    };
   } finally {
     await context.close();
   }
@@ -1459,16 +1699,16 @@ const coldTrace = async (browser, vp, set, control = {}) => {
  * @param {Viewport} vp
  * @param {TraceSet[]} sets
  * @param {number} row
- * @param {Record<string, number>} [control]
  * @returns {Promise<FocusResults>}
  */
-const warmTraces = async (browser, vp, sets, row, control = {}) => {
+const warmTraces = async (browser, vp, sets, row) => {
   const { context, page, cdp } = await newPage(browser, vp);
   try {
     await opened(page, cdp, vp);
-    const reset = async () => drawn(page, await page.evaluate(() => window.budget.showFull()));
+    const reset = async () =>
+      finishedDraw(page, await page.evaluate(() => window.budget.showFull()));
     for (let w = 0; w < 3; w++) {
-      await drawn(
+      await finishedDraw(
         page,
         await page.evaluate(
           (s) => window.budget.traceSettled(s),
@@ -1477,13 +1717,12 @@ const warmTraces = async (browser, vp, sets, row, control = {}) => {
       );
       await reset();
     }
-    await page.evaluate((c) => window.budget.control(c), control);
     /** @type {FocusResults} */
     const results = {};
     for (let k = 0; k < sets.length; k++) {
       const set = /** @type {TraceSet} */ (sets[(row + k) % sets.length]);
       try {
-        results[set.key] = await traceLayout(page, cdp, set);
+        results[set.key] = await traceLayout(page, cdp, vp, set);
       } catch (cause) {
         if (!(cause instanceof Refusal)) throw cause;
         results[set.key] = refusal(cause);
@@ -1508,9 +1747,9 @@ const warmTraces = async (browser, vp, sets, row, control = {}) => {
  * @param {Viewport} vp
  * @param {string} arm
  * @param {Schedule} schedule
- * @param {{ control?: Record<string, number>, timeout?: number }} [options]
+ * @param {{ control?: Record<string, number> }} [options]
  */
-const pilotSelection = async (browser, vp, arm, schedule, { control = {}, timeout } = {}) => {
+const pilotSelection = async (browser, vp, arm, schedule, { control = {} } = {}) => {
   const target = 'opioid-therapy';
   const { context, page, cdp } = await newPage(browser, vp, { arm });
   try {
@@ -1528,41 +1767,23 @@ const pilotSelection = async (browser, vp, arm, schedule, { control = {}, timeou
       // Settled: the last pinch's frames drain before the tap (a 1.1 s Cytoscape draw included).
       await sleep(1500);
     };
-    const select = async () => {
-      await page.evaluate(() => {
-        window.budget.clearSelection();
-      });
-      await tap(cdp, at);
-      await page.waitForFunction(() => window.budget.selection() !== null);
-      const selection = await page.evaluate(() => window.budget.selection());
-      if (selection === null || selection.id !== target)
-        throw new Refusal(`miss: tap selected ${String(selection?.id)} for ${target}`);
-      return selection.gen;
-    };
+    const select = () => selectAt(page, cdp, at, target);
     await zoomIn();
-    await drawn(page, await select());
-    await drawn(page, await page.evaluate(() => window.budget.showFull()));
+    await finishedDraw(page, await select());
+    await finishedDraw(page, await page.evaluate(() => window.budget.showFull()));
     await zoomIn();
     const startCamera = await page.evaluate(() => window.budget.camera());
     await page.evaluate((c) => window.budget.control(c), control);
-    let gen = 0;
-    const events = await traced(cdp, page, async () => {
-      await sleep(100);
-      gen = await select();
-      await drawn(page, gen, timeout);
-      await sleep(500);
+    const ends = await moveTrial(page, cdp, vp, {
+      key: `pilot-${arm}`,
+      target,
+      act: select,
+      inputs: 2,
+      startOf: fromRelease,
+      atFit: false,
     });
-    await visibleThroughout(page);
-    const { offset } = mapClock(events);
     const focusWorkload = await page.evaluate(() => window.budget.workload());
-    const release = (await page.evaluate(() => window.budget.starts())).pointerups.at(-1) ?? NaN;
-    const latency = refusing(() => {
-      clockCheck(events, offset, release);
-      return (
-        (firstPresented(presentedDraws(events), gen).presented - (offset + release * 1000)) / 1000
-      );
-    });
-    return { latency, startCamera, fullWorkload, focusWorkload };
+    return { ends, startCamera, fullWorkload, focusWorkload };
   } finally {
     await context.close();
   }
@@ -1570,7 +1791,7 @@ const pilotSelection = async (browser, vp, arm, schedule, { control = {}, timeou
 
 /**
  * BM6: tracing's own cost. Alternating pairs of the opioid-therapy selection at the fit, traced and
- * untraced, timed in the page alone (`pointerup` → the focus generation's draw mark), then the same
+ * untraced, timed in the page alone (`pointerup` → the draw mark of the subject's first motion, b3s S12), then the same
  * for one pan leg's draw cadence. Each side runs one bracket and one settle (c2r T1, `overheadStep`);
  * `sham` and `plant` are T2's development diagnostics.
  *
@@ -1586,25 +1807,30 @@ const overheadPairs = async (browser, vp, pairs, arm = campaignArm, mode = overh
   try {
     await opened(page, cdp, vp);
     const at = await page.evaluate((i) => window.budget.fitPoint(i), target);
+    const camera = await page.evaluate(() => window.budget.camera());
+    if (camera === null) throw new Refusal('content: the page reports no camera');
+    /** The tap's release to the first draw that shows its subject's motion (b3s S12), page ms, both sides alike. */
     const select = async () => {
-      await page.evaluate(() => {
-        window.budget.clearSelection();
-      });
-      await tap(cdp, at);
-      await page.waitForFunction(() => window.budget.selection() !== null);
-      const selection = await page.evaluate(() => window.budget.selection());
-      if (selection === null || selection.id !== target)
-        throw new Refusal(`miss: tap selected ${String(selection?.id)} for ${target}`);
-      await drawn(page, selection.gen);
-      return page.evaluate((g) => {
-        const mark = performance
-          .getEntriesByType('mark')
-          .find((m) => m.name.startsWith('budget:draw:') && m.name.endsWith(`:${String(g)}`));
-        const release = window.budget.starts().pointerups.at(-1) ?? NaN;
-        return (mark?.startTime ?? NaN) - release;
-      }, selection.gen);
+      const { draw } = await page.evaluate(() => window.budget.trial(Infinity, Infinity));
+      const gen = await selectAt(page, cdp, at, target);
+      await finishedDraw(page, gen);
+      const commanded = await page.evaluate(() => window.budget.view());
+      if (commanded === null) throw new Refusal('content: the page commanded no view');
+      const { subjectAt } = moveOf(vp, 'overhead', target, commanded, camera);
+      const { motions } = await page.evaluate((d) => window.budget.trial(Infinity, d), draw);
+      const first = motions.find(
+        (r) => r.gen === gen && (subjectAt?.(r.motion?.p ?? 1) ?? null) !== null,
+      );
+      if (first === undefined) throw new Refusal('content: no motion onset');
+      return page.evaluate(
+        (name) =>
+          (performance.getEntriesByName(name)[0]?.startTime ?? NaN) -
+          (window.budget.starts().pointerups.at(-1) ?? NaN),
+        `budget:draw:${String(first.seq)}:${String(gen)}`,
+      );
     };
-    const reset = async () => drawn(page, await page.evaluate(() => window.budget.showFull()));
+    const reset = async () =>
+      finishedDraw(page, await page.evaluate(() => window.budget.showFull()));
     const centre = await page.evaluate(() => window.budget.centre());
     const [pan] = panLegs(centre, false);
     /** One pan leg's median draw-mark interval (page ms). */
@@ -2003,14 +2229,15 @@ const claims = [];
 const fidelityRecord = [];
 /** @param {string} name @param {ClaimInput} claim @param {boolean} [untimed] a K3 fidelity claim: no duration in it, so admission never reads on it */
 const recordClaim = (name, claim, untimed = false) => {
-  // `computed` = the grader's verdict; `verdict` = what the run may claim (unadmitted → inconclusive).
-  const verdict =
-    noAdmission && !untimed && claim.verdict !== 'pilot' && claim.verdict !== 'measured'
-      ? 'inconclusive'
-      : claim.verdict;
+  // `computed` = the grader's verdict; `verdict` = what the run may claim (unadmitted, or diagnostic → inconclusive).
+  const decides = claim.verdict !== 'pilot' && claim.verdict !== 'measured';
+  const barred = noAdmission && !untimed && decides ? 'host unadmitted' : null;
+  const diagnostic =
+    typeof claim['diagnostic'] === 'string' && decides ? claim['diagnostic'] : null;
+  const verdict = barred === null && diagnostic === null ? claim.verdict : 'inconclusive';
   claims.push({ ...claim, name, computed: claim.verdict, verdict });
   log(
-    `${name}: ${verdict}${verdict === claim.verdict ? '' : ` (computed ${claim.verdict}, host unadmitted)`} — ${claim.summary}${claim.control === true ? '' : `; ${ASSUMPTION}`}`,
+    `${name}: ${verdict}${verdict === claim.verdict && diagnostic === null ? '' : ` (computed ${claim.verdict}, ${[barred, diagnostic === null ? null : `diagnostic: ${diagnostic}`].filter((x) => x !== null).join('; ')})`} — ${claim.summary}${claim.control === true ? '' : `; ${ASSUMPTION}`}`,
   );
 };
 
@@ -2018,7 +2245,7 @@ const recordClaim = (name, claim, untimed = false) => {
 const ms = (x) => (x === null ? '∞' : x.toFixed(1));
 
 /**
- * A latency claim: p95 (and p50 for B3), one-sided 95 % bounds per clause.
+ * A latency claim: p95 (and p50 where its limits hold one), one-sided 95 % bounds per clause.
  *
  * @param {string} name
  * @param {number[]} sample
@@ -2076,21 +2303,53 @@ const cadenceClaim = (name, runs, period, planned, extra = {}) => {
 
 /** @param {{ value: unknown }[]} units */
 const numbers = (units) => units.flatMap((u) => (typeof u.value === 'number' ? [u.value] : []));
-/** @param {{ value: FocusResults | Refused }[]} units @param {string} item */
-const byItem = (units, item) =>
+/** The trials of one target or set that hold ends (b3s S7: one missing its end frame keeps its first motion). @param {{ value: FocusResults | Refused }[]} units @param {string} item @returns {Ends[]} */
+const endsOf = (units, item) =>
   units.flatMap((u) => {
     if (isRefused(u.value)) return [];
     const v = u.value[item];
-    return typeof v === 'number' ? [v] : [];
+    return v === undefined || isRefused(v) ? [] : [v];
   });
+/** One end's sample. @param {readonly Ends[]} ends @param {'r' | 'm'} end */
+const sampleOf = (ends, end) => ends.flatMap((e) => (typeof e[end] === 'number' ? [e[end]] : []));
 /** @param {{ value: unknown }[]} units */
 const refusedOf = (units) =>
   units.flatMap((u) => {
     if (isRefused(u.value)) return [u.value.refused];
     if (typeof u.value === 'object' && u.value !== null)
-      return Object.values(u.value).flatMap((v) => (isRefused(v) ? [v.refused] : []));
+      return Object.values(/** @type {Record<string, unknown>} */ (u.value)).flatMap((v) =>
+        isRefused(v)
+          ? [v.refused]
+          : typeof v === 'object' && v !== null
+            ? Object.values(v).flatMap((end) => (isRefused(end) ? [end.refused] : []))
+            : [],
+      );
     return [];
   });
+/**
+ * b3s S4–S7: one target's or set's two claims, each by its own bounds, the paired difference reported beside them.
+ *
+ * @param {'B3' | 'B4'} budget @param {string} cell @param {readonly Ends[]} ends @param {number} planned
+ * @param {Record<string, unknown>} [extra]
+ */
+const moveClaims = (budget, cell, ends, planned, extra = {}) => {
+  const gaps = ends.flatMap((e) =>
+    typeof e.r === 'number' && typeof e.m === 'number' ? [e.m - e.r] : [],
+  );
+  const gap = gaps.length === 0 ? null : quantile(gaps, 0.5);
+  for (const end of /** @type {const} */ (['r', 'm']))
+    latencyClaim(
+      `${budget}${end} ${cell}`,
+      sampleOf(ends, end),
+      planned,
+      MOVE_LIMITS[/** @type {keyof typeof MOVE_LIMITS} */ (`${budget}${end}`)],
+      { ...extra, gap, pairs: ends },
+    );
+  if (gap !== null)
+    log(
+      `${budget} ${cell}: finished move − first motion, median ${gap.toFixed(1)} ms over ${String(gaps.length)} pairs`,
+    );
+};
 /** A refused run's readings: nothing to grade. @type {Readings} */
 const NO_READINGS = { intervals: [], byLeg: [], frozen: [], legs: [] };
 /**
@@ -2334,6 +2593,11 @@ const armRecord = Object.fromEntries(
     pilot: flag('--pilot') ? pilotArms : null,
     c2: c2Arms,
     fidelity: flag('--fidelity'),
+    moves:
+      !flag('--fidelity') &&
+      !flag('--c2') &&
+      !flag('--pilot') &&
+      (budgets.includes('B3') || budgets.includes('B4')),
   }).map((a) => [
     a,
     armChunks(manifest, resolveArm(a)).map((file) => ({
@@ -2414,25 +2678,290 @@ const expectFail = (name, clauses = []) => {
   }
 };
 /**
- * A content control must refuse every measured trial by its missing frame; one whose batch never
- * ran admitted kept no trial and reads inconclusive.
+ * A content control must refuse every measured trial by the reason it plants (its missing frame, unless named); one
+ * whose batch never ran admitted kept no trial and reads inconclusive.
  *
  * @param {string} name
  * @param {{ value: unknown }[]} units
  * @param {number} expected
+ * @param {RegExp} [reason]
  */
-const expectRefused = (name, units, expected) => {
+const expectRefused = (
+  name,
+  units,
+  expected,
+  reason = /^content: generation \d+ never drawn$/u,
+) => {
   const reasons = refusedOf(units);
-  const fired = reasons.length === expected && reasons.every((r) => r.startsWith('content:'));
+  const named = reasons.filter((r) => reason.test(r)).length;
+  const fired = reasons.length === expected && named === expected;
   recordClaim(name, {
     verdict: fired ? 'fail' : units.length === 0 ? 'inconclusive' : 'pass',
     control: true,
     reasons,
-    summary: `${String(reasons.filter((r) => r.startsWith('content:')).length)}/${String(expected)} refused for missing content`,
+    summary: `${String(named)}/${String(expected)} refused ${String(reason)}${fired || reasons.length === 0 ? '' : ` — ${[...new Set(reasons)].slice(0, 3).join('; ')}`}`,
   });
   if (!fired) {
     controlFailed = true;
     log(`CONTROL DID NOT FIRE: ${name}`);
+  }
+};
+/**
+ * b3s S9: a move control's witness that its plant landed where it should, held by every one of its valid trials.
+ *
+ * @param {string} name @param {readonly Ends[]} ends @param {string} what @param {(e: Ends) => boolean} holds
+ */
+const moveWitness = (name, ends, what, holds) => {
+  const held = ends.filter(holds).length;
+  const line = `${name}: ${what} in ${String(held)}/${String(ends.length)} valid trials`;
+  const claim = claims.find((c) => c.name === name);
+  if (claim !== undefined) claim['witness'] = line;
+  if (ends.length > 0 && held === ends.length) {
+    log(line);
+    return;
+  }
+  controlFailed = true;
+  log(`CONTROL DID NOT FIRE: ${line}`);
+};
+/** b3s S3's cells: B3's targets and B4's sets. @typedef {{ key: string, set: TraceSet | null }} MoveCell */
+/** b3s S3's reading per arm, viewport and cell: why its budgets read diagnostic, null once its frames qualified. @type {Map<string, string | null>} */
+const moveReads = new Map();
+/**
+ * b3s S3, untimed: one move into a cell's focus view, every frame it drew kept as the composite its callback left, the
+ * frames `heldFrames` names each held to the scene interpolated at its own record's progress (`moveGold`, outside a
+ * 1 px band and the labels' boxes) — and the first moved one to fresh ink of its subject (`INK`), so a dot that moves
+ * unseen never stands for the first response.
+ *
+ * @param {Browser} browser @param {Viewport} vp @param {string} arm @param {MoveCell} cell @param {'stale' | 'early' | null} [plant]
+ */
+const moveCell = async (browser, vp, arm, { key, set }, plant = null) => {
+  const { context, page, cdp } = await newPage(browser, vp, {
+    arm,
+    throttle: false,
+    motion: 'no-preference',
+  });
+  try {
+    await opened(page, cdp, vp);
+    await motionPremise(page);
+    await setControls(page, {}, plant);
+    await page.evaluate(() => {
+      window.budget.reel(true);
+    });
+    const before = await page.evaluate(() => {
+      const read = window.budget.trial(Infinity, Infinity);
+      window.budget.redraw();
+      return read;
+    });
+    if (before.camera === null) throw new Refusal('content: the page reports no camera');
+    await page.waitForFunction(
+      (d) => (window.__budgetMotions ?? []).some((r) => r.seq > d),
+      before.draw,
+    );
+    const target = set === null ? key : null;
+    const gen =
+      set === null
+        ? await selectAt(page, cdp, await page.evaluate((i) => window.budget.fitPoint(i), key), key)
+        : await page.evaluate((s) => window.budget.traceSettled(s), set);
+    // Reading each frame back slows the frames, never the move's clock.
+    await page.evaluate(
+      ([g, ms]) => window.__budgetFinished?.(g, ms),
+      /** @type {[number, number]} */ ([gen, 10 * MOVE_WATCHDOG]),
+    );
+    const after = await page.evaluate(
+      ([show, draw]) => window.budget.trial(show, draw),
+      /** @type {[number, number]} */ ([before.shown, before.draw]),
+    );
+    await visibleThroughout(page);
+    await motionPremise(page);
+    const seqs = await page.evaluate(
+      (from) =>
+        performance.getEntriesByType('mark').flatMap((m) => {
+          const [, seq, g] = /^budget:draw:(\d+):(-?\d+)$/u.exec(m.name) ?? [];
+          return Number(seq) > from && Number(g) >= 0 ? [Number(seq)] : [];
+        }),
+      before.draw,
+    );
+    const commanded = await page.evaluate(() => window.budget.view());
+    if (commanded === null) throw new Refusal('content: the page commanded no view');
+    const { focus, subjectAt } = moveOf(vp, key, target, commanded, before.camera);
+    /** @type {string[]} */
+    const faults = motionFaults({ records: after.motions, seqs, shows: after.shows }).map(
+      (f) => `motion: ${f}`,
+    );
+    const scene = moveScene();
+    const { dpr } = VIEWPORTS[vp];
+    const gold = themeGold('light');
+    const classes = new Map(scene.network.classes.map((c) => [c.id, c.filled]));
+    const classOf = new Map(scene.network.concepts.map((c) => [c.id, c.class]));
+    const paint = {
+      edge: gold('--graph-edge'),
+      ground: gold('--surface-sunken'),
+      fill: (/** @type {string} */ id) => {
+        const cls = classOf.get(id) ?? null;
+        return gold(
+          cls !== null && classes.get(cls) === true ? `--concept-${cls}` : '--concept-other',
+        );
+      },
+    };
+    const move = {
+      scene,
+      full: fullModel(vp),
+      focus,
+      subject: commanded.kind === 'focus' ? commanded.subject : null,
+      dpr,
+      paint,
+    };
+    const held = heldFrames(after.motions, gen, (p) => (subjectAt?.(p) ?? null) !== null);
+    const subject = held.onset === null ? null : (subjectAt?.(held.onset.motion?.p ?? 1) ?? null);
+    /** @type {{ role: string, seq: number, p: number, solid: number, misses: number, unresolved: number }[]} */
+    const frames = [];
+    /** @type {{ width: number, height: number, rgba: Buffer } | null} */
+    let still = null;
+    let ink = 0;
+    for (const [role, record] of Object.entries(held)) {
+      if (record === null) {
+        faults.push(`frames: the move drew no ${role} frame`);
+        continue;
+      }
+      const kept = await page.evaluate((seq) => window.budget.reelFrame(seq), record.seq);
+      if (kept === null) {
+        faults.push(`frames: draw ${String(record.seq)} was not kept`);
+        continue;
+      }
+      const image = {
+        width: kept.width,
+        height: kept.height,
+        rgba: Buffer.from(kept.data, 'base64'),
+      };
+      const p = record.motion?.p ?? 1;
+      const { groups, dots, labels } = moveGold(
+        move,
+        record.gen < gen ? 'before' : p === 1 ? 'end' : p,
+      );
+      const { mask } = exemptOf(null, image, dots);
+      const covered = labelMask(labels, image);
+      for (const [i, on] of covered.entries()) if (on === 1) mask[i] = 1;
+      const band = bandCheck(image, { x: 0, y: 0 }, groups, paint.ground, mask);
+      const misses = band.over - band.unresolved;
+      frames.push({
+        role,
+        seq: record.seq,
+        p,
+        solid: band.solid,
+        misses,
+        unresolved: band.unresolved,
+      });
+      if (misses > 0)
+        faults.push(
+          `pixels: ${role} (draw ${String(record.seq)}, p ${p.toFixed(4)}) ${String(misses)} of ${String(band.solid)} solid pixels off, first ${JSON.stringify(band.first)}`,
+        );
+      else if (band.unresolved > 0)
+        faults.push(`pixels: ${role} ${String(band.unresolved)} unresolved`);
+      if (band.solid < image.width * image.height * 0.1)
+        faults.push(`pixels: ${role} leaves ${String(band.solid)} solid pixels to read`);
+      if (role === 'prior') still = image;
+      if (role === 'onset' && still !== null && subject !== null)
+        ink = changedInk(image, still, {
+          dots,
+          mask: covered,
+          id: subject.id,
+          fill: paint.fill(subject.id),
+        });
+    }
+    if (subjectAt === null) faults.push('subject: no concept shows its motion in the canvas');
+    else if (subject !== null && ink < INK.pixels)
+      faults.push(
+        `subject: ${String(ink)} pixels of ${subject.id}'s fresh ink at the first moved frame, not ${String(INK.pixels)}`,
+      );
+    return { key, faults, frames, ink, subject, records: after.motions.length };
+  } finally {
+    await context.close();
+  }
+};
+/** The cells this run's budgets time. @returns {MoveCell[]} */
+const moveCells = () => [
+  ...(budgets.includes('B3') ? TARGETS.map((key) => ({ key, set: null })) : []),
+  ...(budgets.includes('B4') ? sets.map((set) => ({ key: set.key, set })) : []),
+];
+/** @param {Viewport} vp @param {string} key */
+const diagnosticOf = (vp, key) => {
+  if (!(/** @type {readonly string[]} */ (MOVING).includes(campaignArm))) return {};
+  const read = moveReads.get(`${String(vp)}/${key}`);
+  return read === null ? {} : { diagnostic: read ?? 'its frames were never read (b3s S3)' };
+};
+/** The mover's lies refused and its honest move read clean, each by the pixels or clock its row names (b3s S3). @param {Viewport} vp @param {string} label */
+const moveReadControlled = async (vp, label) => {
+  const cell = { key: 'opioid-therapy', set: null };
+  for (const [plant, expect] of /** @type {[null | 'stale' | 'early', RegExp | null][]} */ ([
+    [null, null],
+    ['stale', /^pixels: onset /u],
+    ['early', /^motion: clock /u],
+  ])) {
+    const name = `control move ${plant ?? 'clean'} ${label}`;
+    const b = await batch(name, vp, 1, (browser) => moveCell(browser, vp, 'mover', cell, plant), {
+      untimed: true,
+    });
+    const unit = b.units[0];
+    const faults =
+      unit === undefined
+        ? [`never ran (${b.status})`]
+        : isRefused(unit)
+          ? [unit.refused]
+          : unit.faults;
+    const fired = expect === null ? faults.length === 0 : faults.some((f) => expect.test(f));
+    recordClaim(
+      name,
+      {
+        // A lie fires by failing; the honest move by passing.
+        verdict: fired === (expect === null) ? 'pass' : 'fail',
+        control: true,
+        unit,
+        summary:
+          faults.length === 0 ? 'every held frame on its record' : faults.slice(0, 3).join('; '),
+      },
+      true,
+    );
+    if (!fired) {
+      controlFailed = true;
+      log(`CONTROL DID NOT FIRE: ${name}`);
+    }
+  }
+};
+/** b3s S3: the campaign arm's own moves, each cell's reading kept for its budgets' claims. @param {Viewport} vp @param {string} label */
+const movesQualified = async (vp, label) => {
+  if (!(/** @type {readonly string[]} */ (MOVING).includes(campaignArm))) return;
+  const cells = moveCells();
+  const b = await batch(
+    `moves ${label}`,
+    vp,
+    cells.length,
+    (browser, _p, i) => moveCell(browser, vp, campaignArm, /** @type {MoveCell} */ (cells[i])),
+    { untimed: true },
+  );
+  for (const [i, { key }] of cells.entries()) {
+    const unit = b.units[i];
+    const faults =
+      unit === undefined
+        ? [`never ran (${b.status})`]
+        : isRefused(unit)
+          ? [unit.refused]
+          : unit.faults;
+    moveReads.set(
+      `${label}/${key}`,
+      faults.length === 0 ? null : `its frames (b3s S3): ${faults[0] ?? ''}`,
+    );
+    recordClaim(
+      `moves ${key} ${label}`,
+      {
+        verdict: faults.length === 0 ? 'pass' : 'inconclusive',
+        unit,
+        summary:
+          unit === undefined || isRefused(unit) || faults.length > 0
+            ? faults.slice(0, 3).join('; ')
+            : `${String(unit.frames.length)} frames held at p ${unit.frames.map((f) => f.p.toFixed(3)).join(', ')} of ${String(unit.records)} drawn, ${String(unit.ink)} pixels of ${unit.subject?.id ?? ''}'s fresh ink`,
+      },
+      true,
+    );
   }
 };
 /**
@@ -3735,10 +4264,7 @@ const pathPreflight = async (vp, arm, schedule, options = {}) => {
       faults.push(...bindingFaults(bound, { once: 200, every: 40 }).map((f) => `binding ${f}`));
       for (let k = 0; k < 3; k++) {
         try {
-          await pilotSelection(browser, vp, arm, schedule, {
-            control: { phantom: 1 },
-            timeout: 5000,
-          });
+          await pilotSelection(browser, vp, arm, schedule, { control: { phantom: 1 } });
           faults.push(`missing frame ${String(k)}: a latency, not a refusal`);
         } catch (cause) {
           if (!(cause instanceof Refusal)) throw cause;
@@ -3819,7 +4345,7 @@ const pilot = async () => {
       shape(a.focusWorkload) !== shape(b.focusWorkload))
   )
     fatal(`pilot: the arms draw different content (${JSON.stringify(parity)})`);
-  /** @type {Record<string, { arm: string, zoom: GestureRun | Refused, selection: number | Refused, period: number, pair: number, graded: Readings }[]>} */
+  /** @type {Record<string, { arm: string, zoom: GestureRun | Refused, selection: Ends | Refused, period: number, pair: number, graded: Readings }[]>} */
   const arms = Object.fromEntries(pilotArms.map((a) => [a, []]));
   /** @type {{ pair: number, status: string, matched: boolean | null, whole: boolean, refusals: string[] }[]} */
   const pairs = [];
@@ -3839,10 +4365,11 @@ const pilot = async () => {
           if (!(cause instanceof Refusal)) throw cause;
           zoom = refusal(cause);
         }
-        /** @type {number | Refused} */
+        /** @type {Ends | Refused} */
         let selection;
         try {
-          selection = (await pilotSelection(browser, vp, arm, schedule)).latency;
+          selection = (await pilotSelection(browser, vp, arm, schedule)).ends;
+          if (isRefused(selection.r)) selection = selection.r;
         } catch (cause) {
           if (!(cause instanceof Refusal)) throw cause;
           selection = refusal(cause);
@@ -3851,7 +4378,7 @@ const pilot = async () => {
       },
     );
     const units =
-      /** @type {{ arm: string, zoom: GestureRun | Refused, selection: number | Refused, period: number }[]} */ (
+      /** @type {{ arm: string, zoom: GestureRun | Refused, selection: Ends | Refused, period: number }[]} */ (
         b2.units.filter((u) => !isRefused(u))
       );
     // Every validity check first, the window grader's included; then a pair counts only whole
@@ -3901,7 +4428,10 @@ const pilot = async () => {
     const clusters = graded.filter((g) => scored(g).length > 0).map(scored);
     const intervals = graded.flatMap((g) => g.intervals);
     const delays = delayReport(graded);
-    const selections = runs.flatMap((r) => (typeof r.selection === 'number' ? [r.selection] : []));
+    const picked = runs.flatMap((r) => (isRefused(r.selection) ? [] : [r.selection]));
+    // b3s S12: the stop rule reads the first motion alone; the finished move is reported beside it.
+    const selections = sampleOf(picked, 'r');
+    const finishes = sampleOf(picked, 'm');
     const drawMs = runs.flatMap((r) => (isRefused(r.zoom) ? [] : r.zoom.drawMs));
     /** @param {number[]} xs */
     const spread = (xs) =>
@@ -3934,6 +4464,7 @@ const pilot = async () => {
       frozen,
       delays,
       selection: selections,
+      finished: finishes,
       selectionBounds,
       drawMs: spread(drawMs),
       summary:
@@ -3941,7 +4472,7 @@ const pilot = async () => {
         (iv === null
           ? '-'
           : `p50 ${iv.p50.toFixed(1)} / p95 ${iv.p95.toFixed(1)} / max ${iv.max.toFixed(1)} ms, missed ${(100 * missedAll).toFixed(1)} %`) +
-        `, frozen legs ${String(frozen)}; delays measured, never graded: recognition ${ms3(delays.recognition.pooled)}, final ${ms3(delays.final.pooled)}${delays.final.unconfirmed > 0 ? ` (${String(delays.final.unconfirmed)} unconfirmed)` : ''}; selection ${selections.length === 0 ? '-' : selections.map((s) => s.toFixed(0)).join(', ')} ms; draw p95 ${drawMs.length === 0 ? '-' : quantile(drawMs, 0.95).toFixed(1)} ms`,
+        `, frozen legs ${String(frozen)}; delays measured, never graded: recognition ${ms3(delays.recognition.pooled)}, final ${ms3(delays.final.pooled)}${delays.final.unconfirmed > 0 ? ` (${String(delays.final.unconfirmed)} unconfirmed)` : ''}; selection's first motion ${selections.length === 0 ? '-' : selections.map((s) => s.toFixed(0)).join(', ')} ms, finished move (measured) ${finishes.length === 0 ? '-' : finishes.map((s) => s.toFixed(0)).join(', ')} ms; draw p95 ${drawMs.length === 0 ? '-' : quantile(drawMs, 0.95).toFixed(1)} ms`,
     });
     if (arm === campaignArm) {
       // The stop rule (D10, b2r R5): investigate rather than start the campaign if MAIN's renderer shows a frame gap
@@ -4840,50 +5371,157 @@ const campaign = async (vp) => {
         `${name}: reported — every leg of ${String(windows.length)} valid runs read a recognition delay >= 200 ms, matching its window`,
       );
   }
+  if (budgets.includes('B3') || budgets.includes('B4')) await moveReadControlled(vp, label);
   if (budgets.includes('B3')) {
-    for (const [mode, control] of /** @type {[string, Record<string, number>][]} */ ([
-      ['busy', { selectBusy: 300 }],
-      ['early paint', { earlyPaint: 300 }],
-    ])) {
-      const units = await batched(`control B3 ${mode} ${label}`, vp, controls, (browser, _p, i) =>
-        selectionInstance(browser, vp, i, { control }),
+    const target = 'opioid-therapy';
+    /** @param {string} name @param {Parameters<typeof selectionInstance>[3]} options */
+    const run = (name, options) =>
+      batched(name, vp, controls, (browser, _p, i) =>
+        selectionInstance(browser, vp, i, { arm: 'mover', targets: [target], ...options }),
       );
-      latencyClaim(
-        `control B3 ${mode} ${label}`,
-        byItem(units, 'opioid-therapy'),
-        controls,
-        { p95: 200, p50: 100 },
-        { control: true },
-      );
-      expectFail(`control B3 ${mode} ${label}`);
+    // b3s S10: the fixture's own move through the same reader — every trial valid, or its plants say nothing.
+    const clean = `control B3 clean move ${label}`;
+    const cleanUnits = await run(clean, {});
+    const cleanEnds = endsOf(cleanUnits, target);
+    recordClaim(clean, {
+      verdict: 'measured',
+      control: true,
+      refused: refusedOf(cleanUnits),
+      pairs: cleanEnds,
+      summary: `first motion ${sampleOf(cleanEnds, 'r')
+        .map((x) => x.toFixed(0))
+        .join(', ')} ms, finished ${sampleOf(cleanEnds, 'm')
+        .map((x) => x.toFixed(0))
+        .join(', ')} ms`,
+    });
+    if (sampleOf(cleanEnds, 'm').length < controls && cleanUnits.length > 0) {
+      controlFailed = true;
+      log(`CONTROL DID NOT FIRE: ${clean} — ${refusedOf(cleanUnits).slice(0, 3).join('; ')}`);
     }
-    // The content control: a generation never drawn while an offscreen canvas clears.
+    for (const [
+      mode,
+      options,
+      end,
+      what,
+      holds,
+    ] of /** @type {[string, NonNullable<Parameters<typeof selectionInstance>[3]>, 'r' | 'm', string, (e: Ends) => boolean][]} */ ([
+      [
+        'busy',
+        { control: { selectBusy: 300 } },
+        'r',
+        'the held handler',
+        (/** @type {Ends} */ e) => e.first >= 300,
+      ],
+      [
+        'early paint',
+        { control: { earlyPaint: 300 } },
+        'r',
+        'the focus shown 300 ms late',
+        (/** @type {Ends} */ e) => e.first >= 300,
+      ],
+      [
+        'frozen start',
+        { plant: 'frozen' },
+        'r',
+        'an unmoved focus frame within 100 ms',
+        (/** @type {Ends} */ e) => e.first <= 100,
+      ],
+      [
+        'long move',
+        { plant: 'long' },
+        'm',
+        'the first motion within 100 ms',
+        (/** @type {Ends} */ e) => typeof e.r === 'number' && e.r <= 100,
+      ],
+    ])) {
+      const name = `control B3${end} ${mode} ${label}`;
+      const ends = endsOf(await run(name, options), target);
+      latencyClaim(
+        name,
+        sampleOf(ends, end),
+        controls,
+        MOVE_LIMITS[/** @type {'B3r' | 'B3m'} */ (`B3${end}`)],
+        {
+          control: true,
+          pairs: ends,
+        },
+      );
+      expectFail(name);
+      moveWitness(name, ends, what, holds);
+      if (mode === 'busy') {
+        // The hold delays the move whole: its finished end fails with it.
+        const late = `control B3m ${mode} ${label}`;
+        latencyClaim(late, sampleOf(ends, 'm'), controls, MOVE_LIMITS.B3m, { control: true });
+        expectFail(late);
+      }
+    }
+    const unfinished = `control B3m unfinished ${label}`;
+    expectRefused(
+      unfinished,
+      await run(unfinished, { plant: 'unfinished' }),
+      controls,
+      /^content: end frame never drawn$/u,
+    );
+    const reduced = `control B3 reduced motion ${label}`;
+    expectRefused(
+      reduced,
+      await run(reduced, { motion: 'reduce' }),
+      controls,
+      /^endpoint: motion preference$/u,
+    );
+    // The content control: a generation never drawn while an offscreen canvas clears, on the arm the run times.
     const units = await batched(
       `control B3 missing frame ${label}`,
       vp,
       Math.min(controls, 3),
-      (browser, _p, i) =>
-        selectionInstance(browser, vp, i, { control: { phantom: 1 }, timeout: 5000 }),
+      (browser, _p, i) => selectionInstance(browser, vp, i, { control: { phantom: 1 } }),
     );
     expectRefused(`control B3 missing frame ${label}`, units, 3 * Math.min(controls, 3));
   }
   if (budgets.includes('B4')) {
-    // The smallest set held 1,500 ms must already fail.
+    // The smallest set held 1,500 ms must already fail, by its first motion and by its end; a 1,500 ms move by its end.
     const smallest = /** @type {TraceSet} */ (sets[0]);
-    const units = await batched(`control B4 ${label}`, vp, controls, (browser) =>
-      coldTrace(browser, vp, smallest, { layoutHold: 1500 }),
-    );
-    latencyClaim(
-      `control B4 ${label}`,
-      numbers(units),
-      controls,
-      { p95: 1000 },
-      { control: true, set: smallest.key },
-    );
-    expectFail(`control B4 ${label}`);
+    for (const [
+      mode,
+      options,
+      ends,
+    ] of /** @type {[string, NonNullable<Parameters<typeof coldTrace>[3]>, ('r' | 'm')[]][]} */ ([
+      ['held layout', { control: { layoutHold: 1500 } }, ['r', 'm']],
+      ['long move', { plant: 'long' }, ['m']],
+    ])) {
+      const read = endsOf(
+        await batched(`control B4 ${mode} ${label}`, vp, controls, (browser) =>
+          coldTrace(browser, vp, smallest, { arm: 'mover', ...options }),
+        ),
+        smallest.key,
+      );
+      for (const end of ends) {
+        const name = `control B4${end} ${mode} ${label}`;
+        latencyClaim(
+          name,
+          sampleOf(read, end),
+          controls,
+          MOVE_LIMITS[/** @type {'B4r' | 'B4m'} */ (`B4${end}`)],
+          {
+            control: true,
+            set: smallest.key,
+            pairs: read,
+          },
+        );
+        expectFail(name);
+      }
+      if (mode === 'long move')
+        moveWitness(
+          `control B4m ${mode} ${label}`,
+          read,
+          'the first motion within 1,000 ms',
+          (e) => typeof e.r === 'number' && e.r <= 1000,
+        );
+    }
   }
   if (controlFailed || flag('--controls-only')) return;
-  if (budgets.includes('B3') && vp === 375) {
+  if (budgets.includes('B3') || budgets.includes('B4')) await movesQualified(vp, label);
+  if ((budgets.includes('B3') || budgets.includes('B4')) && vp === 375) {
     const b = await batch(`overhead ${label}`, vp, 1, (browser) =>
       overheadPairs(browser, vp, n(PLAN.overheadPairs)),
     );
@@ -4926,38 +5564,36 @@ const campaign = async (vp) => {
       selectionInstance(browser, vp, i),
     );
     for (const target of TARGETS)
-      latencyClaim(
-        `B3 ${target} ${label}`,
-        byItem(units, target),
-        n(PLAN.B3),
-        { p95: 200, p50: 100 },
-        { refused: refusedOf(units) },
-      );
+      moveClaims('B3', `${target} ${label}`, endsOf(units, target), n(PLAN.B3), {
+        refused: refusedOf(units),
+        ...diagnosticOf(vp, target),
+      });
   }
   if (budgets.includes('B4')) {
+    /** @param {TraceSet} set */
+    const about = (set) => ({
+      size: set.ids.length,
+      digest: set.digest,
+      view: traceViews.get(`${label}/${set.key}`),
+      ...diagnosticOf(vp, set.key),
+    });
     for (const set of sets) {
       const units = await batched(`B4 cold ${set.key} ${label}`, vp, n(PLAN.B4), (browser) =>
         coldTrace(browser, vp, set),
       );
-      latencyClaim(
-        `B4 cold ${set.key} ${label}`,
-        numbers(units),
-        n(PLAN.B4),
-        { p95: 1000 },
-        { refused: refusedOf(units), size: set.ids.length, digest: set.digest },
-      );
+      moveClaims('B4', `cold ${set.key} ${label}`, endsOf(units, set.key), n(PLAN.B4), {
+        refused: refusedOf(units),
+        ...about(set),
+      });
     }
     const units = await batched(`B4 warm ${label}`, vp, n(PLAN.B4), (browser, _p, i) =>
       warmTraces(browser, vp, sets, i),
     );
     for (const set of sets)
-      latencyClaim(
-        `B4 warm ${set.key} ${label}`,
-        byItem(units, set.key),
-        n(PLAN.B4),
-        { p95: 1000 },
-        { refused: refusedOf(units), size: set.ids.length, digest: set.digest },
-      );
+      moveClaims('B4', `warm ${set.key} ${label}`, endsOf(units, set.key), n(PLAN.B4), {
+        refused: refusedOf(units),
+        ...about(set),
+      });
   }
 };
 
@@ -4997,6 +5633,14 @@ if (plant !== null && !planting.hit) {
 if (overheadBars())
   for (const c of claims)
     if (c.control !== true && c.verdict !== 'pilot') c.verdict = 'inconclusive';
+// b3s S12: a run that read no BM6 at 375 times B3 and B4 as a diagnostic alone.
+if (overhead === null)
+  for (const c of claims)
+    if (c.control !== true && /^B[34][rm] /u.test(c.name) && c.verdict !== 'inconclusive') {
+      c.verdict = 'inconclusive';
+      c['diagnostic'] = 'no BM6 at 375';
+      log(`${c.name}: inconclusive (computed ${c.computed}, diagnostic: no BM6 at 375)`);
+    }
 writeRecord();
 server.close();
 clearTimeout(watchdog);

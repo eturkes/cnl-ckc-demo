@@ -309,6 +309,7 @@ export const restyle = (
       adapter.zoomTo(z, at);
     },
     camera: () => adapter.camera(),
+    motion: () => adapter.motion(),
     destroy: () => {
       adapter.destroy();
     },

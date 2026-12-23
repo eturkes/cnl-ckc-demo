@@ -1,10 +1,14 @@
 // The WebGL2 geometry backend (`.agent/contracts/g4.md` `### Geometry backends` W2, W3, W9): every
-// shape is opaque triangles in one colour per draw, drawn into a 4× multisampled RGBA8 target,
+// shape is opaque triangles in one colour per draw, layer after layer and strand after strand, drawn into a 4× multisampled RGBA8 target,
 // resolved into an RGBA8 single-sample target, then copied into the default framebuffer — a
 // multisample blit needs equal formats, and the default framebuffer, opened without alpha, need not
 // be RGBA8. The adapter owns the lifecycle; this module allocates, draws and forgets.
 
-export type AdmissionReason = 'no-webgl2' | 'link' | 'size' | 'samples' | 'target';
+import { METRICS } from '../geometry.ts';
+import { LIT_HALF_WIDTH } from '../view.ts';
+import type { LayerMesh, Range } from './layer.ts';
+
+export type AdmissionReason = 'no-webgl2' | 'link' | 'size' | 'samples' | 'target' | 'capacity';
 
 export class GeometryFailure extends Error {
   readonly reason: AdmissionReason;
@@ -29,29 +33,21 @@ export interface GeometryFrame {
   readonly width: number;
   readonly height: number;
   readonly dpr: number;
-  readonly pan: { readonly x: number; readonly y: number };
   readonly background: Rgb;
-  readonly edge: Rgb;
-  /** Bumped whenever `lines` or `dots` changed, so an unchanged mesh uploads nothing. */
-  readonly revision: number;
-  /** Stroke and head triangles, CSS px, pan excluded. */
-  readonly lines: Float32Array;
-  readonly lineScalars: number;
-  /** `[x, y, radius]` per dot, CSS px, pan excluded, fill group after fill group. */
-  readonly dots: Float32Array;
-  readonly groups: readonly {
-    readonly fill: Rgb;
-    readonly first: number;
-    readonly count: number;
+  /** Painted in order; the last one holds the view, one before it what a move leaves behind. */
+  readonly layers: readonly {
+    readonly pan: { readonly x: number; readonly y: number };
+    readonly mesh: LayerMesh;
+    /** Parallel to the mesh's strands and dots. */
+    readonly strands: readonly Rgb[];
+    readonly dots: readonly Rgb[];
   }[];
-  /** The unit polygon's corner count: its sag on the largest dot stays within the tolerance. */
-  readonly sides: number;
 }
 
 export interface GlGeometry {
   /** W2 (1)–(5) at a device size: context, programs once per context, size, samples, target. */
   allocate(width: number, height: number): void;
-  /** One G pass: clear, lines + heads, dots group by group, resolve. */
+  /** One G pass: clear, each layer's strands (triangles, then line disks) and dots, resolve. */
   draw(frame: GeometryFrame): void;
   /** `getError()`: polled on an allocation's first pass alone (it blocks on the GPU process). */
   error(): number;
@@ -75,22 +71,19 @@ const ATTRIBUTES: WebGLContextAttributes = {
 };
 
 const SAMPLES = 4;
+/** Attribute slots. */
+const CORNER = 0;
+const DISK = 1;
 
-const LINE_VERTEX = `#version 300 es
-in vec2 a_position;
+// Triangles carry their corners in `a_corner` and leave `a_disk` at its constant (0, 0, 1); a disk is an instance of
+// the unit polygon about its centre.
+const VERTEX = `#version 300 es
+in vec2 a_corner;
+in vec3 a_disk;
 uniform vec2 u_pan;
 uniform vec2 u_scale;
 void main() {
-  gl_Position = vec4((a_position + u_pan) * u_scale + vec2(-1.0, 1.0), 0.0, 1.0);
-}`;
-
-const DOT_VERTEX = `#version 300 es
-in vec2 a_unit;
-in vec3 a_dot;
-uniform vec2 u_pan;
-uniform vec2 u_scale;
-void main() {
-  gl_Position = vec4((a_dot.xy + a_unit * a_dot.z + u_pan) * u_scale + vec2(-1.0, 1.0), 0.0, 1.0);
+  gl_Position = vec4((a_disk.xy + a_corner * a_disk.z + u_pan) * u_scale + vec2(-1.0, 1.0), 0.0, 1.0);
 }`;
 
 const FILL = `#version 300 es
@@ -108,14 +101,21 @@ interface Program {
   readonly colour: WebGLUniformLocation | null;
 }
 
+/** One layer's buffers, kept while its mesh does not change. */
+interface Slot {
+  readonly triangleVao: WebGLVertexArrayObject;
+  readonly diskVao: WebGLVertexArrayObject;
+  readonly triangleBuffer: WebGLBuffer;
+  readonly diskBuffer: WebGLBuffer;
+  uploaded: LayerMesh | null;
+}
+
 interface Objects {
-  readonly lines: Program;
-  readonly dots: Program;
-  readonly lineVao: WebGLVertexArrayObject;
-  readonly dotVao: WebGLVertexArrayObject;
-  readonly lineBuffer: WebGLBuffer;
+  readonly program: Program;
+  /** The line disk's polygon, then the concept dot's. */
   readonly unitBuffer: WebGLBuffer;
-  readonly dotBuffer: WebGLBuffer;
+  /** From the last layer back: the view's, then the one a move leaves. */
+  readonly slots: readonly Slot[];
 }
 
 interface Target {
@@ -127,34 +127,31 @@ interface Target {
   readonly resolveFbo: WebGLFramebuffer;
 }
 
-/** The equal-area polygon of `sides` corners about the unit circle, as a triangle list. */
-const unitPolygon = (sides: number): Float32Array => {
+/** Device px a disk's polygon may stray from its circle: concept dots, and the line disks beside a stroke's edge. */
+const DOT_SAG = 0.05;
+const LINE_DISK_SAG = 0.1;
+
+/** Corners of a polygon whose sag on a circle of `radius` CSS px stays within `sag` device px. */
+const sidesOf = (radius: number, sag: number, dpr: number): number =>
+  Math.max(8, Math.ceil(Math.PI / Math.acos(1 - sag / dpr / radius)));
+
+/** The equal-area polygon of `sides` corners about the unit circle, as a strip across it. */
+const unitPolygon = (sides: number): number[] => {
   const radius = Math.sqrt((2 * Math.PI) / (sides * Math.sin((2 * Math.PI) / sides)));
-  const out = new Float32Array(sides * 6);
-  for (let k = 0; k < sides; k += 1) {
-    const a = (2 * Math.PI * k) / sides;
-    const b = (2 * Math.PI * (k + 1)) / sides;
-    out.set(
-      [
-        0,
-        0,
-        radius * Math.cos(a),
-        radius * Math.sin(a),
-        radius * Math.cos(b),
-        radius * Math.sin(b),
-      ],
-      k * 6,
-    );
-  }
-  return out;
+  return Array.from({ length: sides }, (_, k) => {
+    const turn = (2 * Math.PI * (k % 2 === 1 ? (k + 1) / 2 : -k / 2)) / sides;
+    return [radius * Math.cos(turn), radius * Math.sin(turn)];
+  }).flat();
 };
 
 export const glGeometry = (canvas: HTMLCanvasElement): GlGeometry => {
   let gl: WebGL2RenderingContext | null = null;
   let objects: Objects | null = null;
   let target: Target | null = null;
-  let uploaded = -1;
-  let unitSides = 0;
+  /** The DPR the polygons were cut for, and their corners. */
+  let unitDpr = 0;
+  let small = 0;
+  let large = 0;
 
   const failIfError = (stage: string): void => {
     const code = (gl as WebGL2RenderingContext).getError();
@@ -174,12 +171,8 @@ export const glGeometry = (canvas: HTMLCanvasElement): GlGeometry => {
     return shader;
   };
 
-  const link = (
-    g: WebGL2RenderingContext,
-    vertex: string,
-    attributes: readonly string[],
-  ): Program => {
-    const v = compile(g, g.VERTEX_SHADER, vertex);
+  const link = (g: WebGL2RenderingContext): Program => {
+    const v = compile(g, g.VERTEX_SHADER, VERTEX);
     let f: WebGLShader;
     try {
       f = compile(g, g.FRAGMENT_SHADER, FILL);
@@ -188,7 +181,8 @@ export const glGeometry = (canvas: HTMLCanvasElement): GlGeometry => {
       throw error;
     }
     const program = g.createProgram();
-    for (const [i, name] of attributes.entries()) g.bindAttribLocation(program, i, name);
+    g.bindAttribLocation(program, CORNER, 'a_corner');
+    g.bindAttribLocation(program, DISK, 'a_disk');
     g.attachShader(program, v);
     g.attachShader(program, f);
     g.linkProgram(program);
@@ -208,33 +202,28 @@ export const glGeometry = (canvas: HTMLCanvasElement): GlGeometry => {
   };
 
   const build = (g: WebGL2RenderingContext): Objects => {
-    const lines = link(g, LINE_VERTEX, ['a_position']);
-    let dots: Program;
-    try {
-      dots = link(g, DOT_VERTEX, ['a_unit', 'a_dot']);
-    } catch (error) {
-      g.deleteProgram(lines.program);
-      throw error;
-    }
-    const lineVao = g.createVertexArray();
-    const dotVao = g.createVertexArray();
-    const lineBuffer = g.createBuffer();
+    const program = link(g);
     const unitBuffer = g.createBuffer();
-    const dotBuffer = g.createBuffer();
-    g.bindVertexArray(lineVao);
-    g.bindBuffer(g.ARRAY_BUFFER, lineBuffer);
-    g.enableVertexAttribArray(0);
-    g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
-    g.bindVertexArray(dotVao);
-    g.bindBuffer(g.ARRAY_BUFFER, unitBuffer);
-    g.enableVertexAttribArray(0);
-    g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
-    g.bindBuffer(g.ARRAY_BUFFER, dotBuffer);
-    g.enableVertexAttribArray(1);
-    g.vertexAttribDivisor(1, 1);
+    const slots = [0, 1].map((): Slot => {
+      const triangleVao = g.createVertexArray();
+      const diskVao = g.createVertexArray();
+      const triangleBuffer = g.createBuffer();
+      const diskBuffer = g.createBuffer();
+      g.bindVertexArray(triangleVao);
+      g.bindBuffer(g.ARRAY_BUFFER, triangleBuffer);
+      g.enableVertexAttribArray(CORNER);
+      g.vertexAttribPointer(CORNER, 2, g.FLOAT, false, 0, 0);
+      g.bindVertexArray(diskVao);
+      g.bindBuffer(g.ARRAY_BUFFER, unitBuffer);
+      g.enableVertexAttribArray(CORNER);
+      g.vertexAttribPointer(CORNER, 2, g.FLOAT, false, 0, 0);
+      g.enableVertexAttribArray(DISK);
+      g.vertexAttribDivisor(DISK, 1);
+      return { triangleVao, diskVao, triangleBuffer, diskBuffer, uploaded: null };
+    });
     g.bindVertexArray(null);
     g.bindBuffer(g.ARRAY_BUFFER, null);
-    return { lines, dots, lineVao, dotVao, lineBuffer, unitBuffer, dotBuffer };
+    return { program, unitBuffer, slots };
   };
 
   const deleteTarget = (g: WebGL2RenderingContext, t: Target): void => {
@@ -341,36 +330,57 @@ export const glGeometry = (canvas: HTMLCanvasElement): GlGeometry => {
       g.disable(g.DITHER);
       g.clearColor(frame.background[0], frame.background[1], frame.background[2], 1);
       g.clear(g.COLOR_BUFFER_BIT);
-      if (frame.sides !== unitSides) {
+      if (frame.dpr !== unitDpr) {
+        small = sidesOf(LIT_HALF_WIDTH, LINE_DISK_SAG, frame.dpr);
+        large = sidesOf(METRICS.anchorDot / 2, DOT_SAG, frame.dpr);
         g.bindBuffer(g.ARRAY_BUFFER, o.unitBuffer);
-        g.bufferData(g.ARRAY_BUFFER, unitPolygon(frame.sides), g.STATIC_DRAW);
-        unitSides = frame.sides;
+        g.bufferData(
+          g.ARRAY_BUFFER,
+          Float32Array.from([...unitPolygon(small), ...unitPolygon(large)]),
+          g.STATIC_DRAW,
+        );
+        unitDpr = frame.dpr;
       }
-      if (frame.revision !== uploaded) {
-        g.bindBuffer(g.ARRAY_BUFFER, o.lineBuffer);
-        g.bufferData(g.ARRAY_BUFFER, frame.lines.subarray(0, frame.lineScalars), g.DYNAMIC_DRAW);
-        g.bindBuffer(g.ARRAY_BUFFER, o.dotBuffer);
-        g.bufferData(g.ARRAY_BUFFER, frame.dots, g.DYNAMIC_DRAW);
-        uploaded = frame.revision;
-      }
-      const sx = (2 * frame.dpr) / t.width;
-      const sy = (-2 * frame.dpr) / t.height;
-      g.useProgram(o.lines.program);
-      g.uniform2f(o.lines.pan, frame.pan.x, frame.pan.y);
-      g.uniform2f(o.lines.scale, sx, sy);
-      g.uniform4f(o.lines.colour, frame.edge[0], frame.edge[1], frame.edge[2], 1);
-      g.bindVertexArray(o.lineVao);
-      if (frame.lineScalars > 0) g.drawArrays(g.TRIANGLES, 0, frame.lineScalars / 2);
-      g.useProgram(o.dots.program);
-      g.uniform2f(o.dots.pan, frame.pan.x, frame.pan.y);
-      g.uniform2f(o.dots.scale, sx, sy);
-      g.bindVertexArray(o.dotVao);
-      g.bindBuffer(g.ARRAY_BUFFER, o.dotBuffer);
-      for (const { fill, first, count } of frame.groups) {
-        if (count === 0) continue;
-        g.uniform4f(o.dots.colour, fill[0], fill[1], fill[2], 1);
-        g.vertexAttribPointer(1, 3, g.FLOAT, false, 12, first * 12);
-        g.drawArraysInstanced(g.TRIANGLES, 0, frame.sides * 3, count);
+      const { program, pan, scale, colour } = o.program;
+      g.useProgram(program);
+      g.uniform2f(scale, (2 * frame.dpr) / t.width, (-2 * frame.dpr) / t.height);
+      g.vertexAttrib3f(DISK, 0, 0, 1);
+      for (const [i, layer] of frame.layers.entries()) {
+        const slot = o.slots[frame.layers.length - 1 - i] as Slot;
+        const { mesh } = layer;
+        if (slot.uploaded !== mesh) {
+          for (const [buffer, { xy, used }] of [
+            [slot.triangleBuffer, mesh.triangles],
+            [slot.diskBuffer, mesh.disks],
+          ] as const) {
+            g.bindBuffer(g.ARRAY_BUFFER, buffer);
+            g.bufferData(g.ARRAY_BUFFER, xy.subarray(0, used), g.DYNAMIC_DRAW);
+          }
+          slot.uploaded = mesh;
+        }
+        g.uniform2f(pan, layer.pan.x, layer.pan.y);
+        g.bindBuffer(g.ARRAY_BUFFER, slot.diskBuffer);
+        const paint = (rgb: Rgb) => {
+          g.uniform4f(colour, rgb[0], rgb[1], rgb[2], 1);
+        };
+        const disks = ({ first, count }: Range, corner: number, corners: number) => {
+          if (count === 0) return;
+          g.bindVertexArray(slot.diskVao);
+          g.vertexAttribPointer(DISK, 3, g.FLOAT, false, 12, first * 12);
+          g.drawArraysInstanced(g.TRIANGLE_STRIP, corner, corners, count);
+        };
+        for (const [k, strand] of mesh.strands.entries()) {
+          paint(layer.strands[k] as Rgb);
+          if (strand.triangles.count > 0) {
+            g.bindVertexArray(slot.triangleVao);
+            g.drawArrays(g.TRIANGLES, strand.triangles.first, strand.triangles.count);
+          }
+          disks(strand.disks, 0, small);
+        }
+        for (const [k, range] of mesh.dots.entries()) {
+          paint(layer.dots[k] as Rgb);
+          disks(range, small, large);
+        }
       }
       g.bindVertexArray(null);
       g.bindBuffer(g.ARRAY_BUFFER, null);
@@ -409,27 +419,26 @@ export const glGeometry = (canvas: HTMLCanvasElement): GlGeometry => {
     drop() {
       objects = null;
       target = null;
-      uploaded = -1;
-      unitSides = 0;
+      unitDpr = 0;
     },
     release() {
       const g = gl;
       if (g !== null && !g.isContextLost()) {
         if (target !== null) deleteTarget(g, target);
         if (objects !== null) {
-          g.deleteProgram(objects.lines.program);
-          g.deleteProgram(objects.dots.program);
-          g.deleteVertexArray(objects.lineVao);
-          g.deleteVertexArray(objects.dotVao);
-          g.deleteBuffer(objects.lineBuffer);
+          g.deleteProgram(objects.program.program);
           g.deleteBuffer(objects.unitBuffer);
-          g.deleteBuffer(objects.dotBuffer);
+          for (const slot of objects.slots) {
+            g.deleteVertexArray(slot.triangleVao);
+            g.deleteVertexArray(slot.diskVao);
+            g.deleteBuffer(slot.triangleBuffer);
+            g.deleteBuffer(slot.diskBuffer);
+          }
         }
       }
       objects = null;
       target = null;
-      uploaded = -1;
-      unitSides = 0;
+      unitDpr = 0;
     },
     context: () => gl,
   };

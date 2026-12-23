@@ -53,6 +53,7 @@ const setup = () => {
   };
   Object.assign(window, fakes);
   Object.assign(globalThis, fakes);
+  delete probe().__budgetMotion;
   P1();
   probe().__budgetGen = 7;
 };
@@ -157,7 +158,8 @@ describe('S1 the finished-draw signal', () => {
   });
 
   it('an arm that keeps no record finishes at its first draw; the watchdog answers null at its time', async () => {
-    vi.useFakeTimers();
+    // The timers alone: P1 holds the wrapped requestAnimationFrame.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const context = canvasIn('#canvas');
     const heard: (number | null)[] = [];
     void probe()

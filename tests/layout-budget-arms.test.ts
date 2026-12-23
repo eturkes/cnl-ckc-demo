@@ -111,6 +111,12 @@ describe('g4d K1 arm registry', () => {
   it("K1.7 a run records every arm it opens, each once: the timed arm, a pilot's pair, every arm of a C2 comparison, the layer fixture, and under fidelity the fault proxy and the Canvas reference", () => {
     const none = { pilot: null, c2: [], fidelity: false };
     expect(recordedArms({ ...none, campaign: 'canvas' })).toEqual(['canvas', 'fixture2']);
+    // b3s S10: a run that times B3 or B4 opens the move's fixture for its controls.
+    expect(recordedArms({ ...none, campaign: 'webgl', moves: true })).toEqual([
+      'webgl',
+      'fixture2',
+      'mover',
+    ]);
     expect(recordedArms({ ...none, campaign: 'canvas', pilot: ['canvas', 'cytoscape'] })).toEqual([
       'canvas',
       'cytoscape',
@@ -151,9 +157,10 @@ describe('g4d K1 arm registry', () => {
     expect(harness).toMatch(/verdict,\n {6}control: counts\.control,/u);
   });
 
-  it('K1.15 (k3st) the arms that draw the styles are the four styled positives, in their registry order', () => {
+  it('K1.15 (k3st, g4d part 2) every arm the fidelity check grades draws the styles: the shipped adapter on both routes, its planted copy and the four styled positives', () => {
     // k3st `## Positives`: glref and glsheet (their own arc length), glmsaa (4× MSAA) and styles2d (Canvas 2D's CPU raster).
-    expect(STYLED).toEqual(['glref', 'glsheet', 'glmsaa', 'styles2d']);
+    expect(STYLED).toEqual(['canvas', 'faults', 'glref', 'glsheet', 'glmsaa', 'styles2d', 'webgl']);
+    expect(new Set<string>(STYLED)).toEqual(new Set(Object.keys(FIDELITY_TOPOLOGY)));
   });
 
   it('K1.10 (k3st) the roster-alone positives are styled fixtures that grade their roster and nothing else', () => {

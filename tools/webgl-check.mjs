@@ -6,13 +6,24 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
 import { localShell } from './layout-probe/browser.mjs';
-import { call, campaign, controls, shellArgs, withPage } from './webgl-probe/campaign.ts';
+import {
+  call,
+  campaign,
+  controls,
+  moveCampaign,
+  moveControls,
+  shellArgs,
+  withPage,
+} from './webgl-probe/campaign.ts';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const CONTROL = process.env['WEBGL_CHECK_CONTROL'];
 const CONTROL_MS = 12_000;
-const WHOLE_MS = 180_000;
+// The two shells' predicates took 152 s at a 1-min load of 19 on the i7-6820HQ.
+const WHOLE_MS = 360_000;
 const GRACE_MS = 3000;
+// The child's module graph loads before its budget starts: at a 1-min load of 22 that took it past a 4 s margin.
+const STARTUP_MS = 20_000;
 let phase = 'startup';
 let timedOut = false;
 /** @type {import('playwright').Browser | undefined} */
@@ -62,7 +73,7 @@ async function timeoutControl() {
   };
   child.stdout.on('data', log);
   child.stderr.on('data', log);
-  const hard = setTimeout(() => child.kill('SIGKILL'), CONTROL_MS + GRACE_MS + 1000);
+  const hard = setTimeout(() => child.kill('SIGKILL'), STARTUP_MS + CONTROL_MS + GRACE_MS);
   try {
     const code = await /** @type {Promise<number | null>} */ (
       new Promise((done, fail) => {
@@ -91,6 +102,29 @@ function check(name, ok, detail) {
   const errors = failures.get(name) ?? [];
   errors.push(detail);
   failures.set(name, errors);
+}
+/** @param {import('playwright').Browser} browser @param {string} url */
+async function requireGL(browser, url) {
+  phase = 'L1 SwiftShader 4× RGBA8';
+  await withPage(
+    browser,
+    url,
+    async (p) => {
+      const r = await call(p, 'headless');
+      if (
+        typeof r.renderer !== 'string' ||
+        !r.renderer.includes('SwiftShader') ||
+        typeof r.samples !== 'number' ||
+        r.samples < 4 ||
+        r.code !== 0
+      )
+        throw new Error('failed prerequisite: ' + JSON.stringify(r));
+      console.log('webgl:check: L1 ' + JSON.stringify(r));
+    },
+    (m) => {
+      throw new Error(m);
+    },
+  );
 }
 let harness = false;
 const started = performance.now();
@@ -132,26 +166,7 @@ try {
     );
     throw new Error('timeout control unexpectedly returned');
   }
-  phase = 'L1 SwiftShader 4× RGBA8';
-  await withPage(
-    browser,
-    url,
-    async (p) => {
-      const r = await call(p, 'headless');
-      if (
-        typeof r.renderer !== 'string' ||
-        !r.renderer.includes('SwiftShader') ||
-        typeof r.samples !== 'number' ||
-        r.samples < 4 ||
-        r.code !== 0
-      )
-        throw new Error('failed prerequisite: ' + JSON.stringify(r));
-      console.log('webgl:check: L1 ' + JSON.stringify(r));
-    },
-    (m) => {
-      throw new Error(m);
-    },
-  );
+  await requireGL(browser, url);
 
   if (CONTROL === 'red-witness') {
     console.log('webgl:check: L17 unqualified (red-witness mode; a pass is forbidden)');
@@ -165,6 +180,29 @@ try {
   }
   phase = 'product predicates';
   await campaign(browser, url, check);
+  await browser.close();
+  // Repeated readback changes the default 2D raster midway through a move.
+  // Hold it on CPU from the start for exact L comparisons. G stays SwiftShader.
+  const moveStart = performance.now();
+  phase = 'move shell';
+  browser = await chromium.launch({
+    executablePath: localShell(),
+    headless: true,
+    args: [...shellArgs, '--disable-accelerated-2d-canvas'],
+    timeout: 12_000,
+  });
+  await requireGL(browser, url);
+  if (CONTROL !== 'red-witness') {
+    phase = 'L17 move controls';
+    const wrong = await moveControls(browser, url);
+    if (wrong.length !== 0) throw new Error(wrong.join('; '));
+    console.log('webgl:check: L17 restarted move clock refused on both routes');
+  }
+  phase = 'move predicates';
+  await moveCampaign(browser, url, check);
+  console.log(
+    'webgl:check: move predicates ' + ((performance.now() - moveStart) / 1000).toFixed(2) + 's',
+  );
   if (CONTROL === 'red-witness' && failures.size === 0)
     throw new Error('red-witness mode cannot pass');
 } catch (error) {

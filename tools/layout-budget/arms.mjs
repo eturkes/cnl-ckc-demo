@@ -8,7 +8,8 @@
  */
 export const RENDERERS = /** @type {const} */ (['canvas', 'cytoscape', 'webgl']);
 /**
- * Every arm the page can load: the renderers plus six untimed fixtures — the two-layer page (g4i W3),
+ * Every arm the page can load: the renderers plus seven fixtures — production's renderer and move under a clock of its
+ * own (b3s S10, `arm-mover.ts`: B3 and B4's controls), the two-layer page (g4i W3),
  * the Canvas 2D renderer with one planted defect (g4d K3's controls, `arm-faults.ts`), an independent
  * WebGL2 rasterizer of K3's expectation (its GL positive, `arm-glref.ts`), that rasterizer with its
  * labels composited inside it (k3s's one-surface positive, `arm-glsheet.ts`), and k3st's two other styled
@@ -16,6 +17,7 @@ export const RENDERERS = /** @type {const} */ (['canvas', 'cytoscape', 'webgl'])
  */
 export const ARMS = /** @type {const} */ ([
   ...RENDERERS,
+  'mover',
   'fixture2',
   'faults',
   'glref',
@@ -25,6 +27,12 @@ export const ARMS = /** @type {const} */ ([
 ]);
 
 /** @typedef {(typeof ARMS)[number]} Arm */
+
+/**
+ * b3s S11: the timed arms whose focus view moves into place (`g4.md` Y5), each keeping a motion record B3 and B4 read.
+ * Every other arm is instant: its first focus frame is its finished one.
+ */
+export const MOVING = /** @type {const} */ (['canvas', 'webgl', 'mover']);
 
 /**
  * k3s (scientist-11 A1): the layer set each arm the fidelity check grades must show, read off the host's census
@@ -44,10 +52,19 @@ export const FIDELITY_TOPOLOGY = /** @type {const} */ ({
 });
 
 /**
- * k3st: the fidelity arms that draw Y1–Y4 (`g4.md` `### Line styles`), graded against the styled gold; every
- * other arm reads against the unstyled one until part 2 draws the styles (its styled cells `measured`).
+ * k3st: the fidelity arms that draw Y1–Y4 (`g4.md` `### Line styles`), graded against the styled gold: every one,
+ * since the shipped adapter draws them (g4d part 2). An arm outside it would run its views' camera steps alone and
+ * read its styled cells `measured`.
  */
-export const STYLED = /** @type {const} */ (['glref', 'glsheet', 'glmsaa', 'styles2d']);
+export const STYLED = /** @type {const} */ ([
+  'canvas',
+  'faults',
+  'glref',
+  'glsheet',
+  'glmsaa',
+  'styles2d',
+  'webgl',
+]);
 
 /**
  * k3st `## Positives`: the styled positives that draw the isolated roster alone (tier I), each an antialiasing model
@@ -91,17 +108,18 @@ export const armChunks = (manifest, arm) => {
 /**
  * Every arm a run opens, each once, so its record names and hashes each (g4d K1) and a page that loaded
  * an arm the record lacks is refused: the timed arm (a pilot's pair, every arm of a C2 comparison), the
- * two-layer fixture of the layer controls, and under fidelity the fault proxy (label sheets, controls)
+ * two-layer fixture of the layer controls, the move's fixture where B3 or B4 run, and under fidelity the fault proxy (label sheets, controls)
  * and the Canvas 2D reference (legacy bytes).
  *
- * @param {{ campaign: string, pilot: readonly string[] | null, c2: readonly string[], fidelity: boolean }} run
+ * @param {{ campaign: string, pilot: readonly string[] | null, c2: readonly string[], fidelity: boolean, moves?: boolean }} run
  * @returns {string[]}
  */
-export const recordedArms = ({ campaign, pilot, c2, fidelity }) => [
+export const recordedArms = ({ campaign, pilot, c2, fidelity, moves = false }) => [
   ...new Set([
     ...(pilot ?? [campaign]),
     ...c2,
     'fixture2',
+    ...(moves ? ['mover'] : []),
     ...(fidelity ? ['faults', 'canvas'] : []),
   ]),
 ];
