@@ -529,8 +529,9 @@ export function install() {
       writable: true,
       value(this: CanvasRenderingContext2D, ...args: unknown[]) {
         if (twos.get(this.canvas) === this) {
-          // Millions of coincident disks at the capacity boundary: retain the draw, not a mark per disk.
-          if (!compact || (name !== 'arc' && name !== 'fill')) mark(this.canvas, '2d', name);
+          // At the capacity boundary, retain the draw, not a mark per piece.
+          if (!compact || (name !== 'arc' && name !== 'fill' && name !== 'stroke'))
+            mark(this.canvas, '2d', name);
           if (now !== undefined && (name === 'strokeText' || name === 'fillText')) {
             const p = this.getTransform().transformPoint({
               x: Number(args[1]),

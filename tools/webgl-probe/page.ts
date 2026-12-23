@@ -29,6 +29,7 @@ import {
   type Fixture,
   type View,
 } from './fixtures.ts';
+import { moveCase } from './move.ts';
 import type { Census, Fault } from './instrument.ts';
 
 const I = window.webglInstrument;
@@ -249,6 +250,7 @@ const closeTo = (
 };
 
 const API = {
+  moveCase,
   async page(fail: boolean) {
     I.setFault(fail ? 'double' : '');
     const { ClinicalNetwork, NETWORK_ASSET_URL, NETWORK_LAYOUT_URL } =

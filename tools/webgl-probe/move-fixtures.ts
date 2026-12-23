@@ -139,3 +139,18 @@ export const linesView = () => {
     ids,
   );
 };
+
+export const WIDE = { width: 4096, height: 72 };
+/** 4,088 px chord, 4,082 to the tip: 409 dashes × 3,500 independent pairs.
+ * Each full straight dash alone takes two triangles (6 xy float32 vertices).
+ * The endpoints coincide across pairs, not within one pair: no fan expansion. */
+export function crowded(padOnly: boolean): View {
+  const y = (padOnly ? -23 : 9.5) - 21;
+  const targets: Nodes = Array.from({ length: 3500 }, (_, i) => ['t' + String(i), 2044, y]);
+  const nodes: Nodes = [['a', 0, 0], ['b', -2044, y], ...targets];
+  const lines = targets.map(([id]) => lineOf('l' + id, 'b', id, 'implementation'));
+  const ids = lines.map((l) => l.id);
+  const base = pair(nodes, [], lines, ids, []);
+  // Oversized focus: the subject, not the bounding box, sets pan (2048, 21).
+  return { ...base.first, nodes, subject: 'a' };
+}

@@ -28,7 +28,14 @@ import {
   placesFault,
   strand,
 } from '../tools/webgl-probe/move-gold.ts';
-import { BOX, crossings, trip } from '../tools/webgl-probe/move-fixtures.ts';
+import {
+  BOX,
+  WIDE,
+  crossings,
+  crowded,
+  linesView,
+  trip,
+} from '../tools/webgl-probe/move-fixtures.ts';
 import { holds } from './support/property.ts';
 
 const BLACK: Colour = [0, 0, 0, 255];
@@ -58,7 +65,7 @@ describe('webgl:check Y5 oracle', () => {
     expect([-50, 0, 75, 150, 300, 400].map((t) => commonX(ease(t)))).toEqual([
       64, 64, 175, 232, 256, 256,
     ]);
-    for (const { first, next } of [trip(), crossings()]) {
+    for (const { first, next } of [trip(), crossings(), linesView()]) {
       expect(expectedFrame(first, BOX)).toEqual({ zoom: 1, pan: { x: 0, y: 0 } });
       expect(expectedFrame(next, BOX)).toEqual({ zoom: 1, pan: { x: 17, y: 11 } });
     }
@@ -117,6 +124,33 @@ describe('webgl:check Y5 oracle', () => {
     expect(places(render(0, 6))).toMatch(/dot/);
     expect(places(render(0, 5, 1.5))).toMatch(/shaft/);
     expect(places(render(0, 5, 0.75, 4))).toMatch(/head/);
+  });
+  it('O13 capacity displaces the same 64 MiB excess from the pad to the viewport', () => {
+    for (const pad of [true, false]) {
+      const v = crowded(pad);
+      const { pan, zoom } = expectedFrame(v, WIDE);
+      expect({ pan, zoom }).toEqual({ pan: { x: 2048, y: 21 }, zoom: 1 });
+      const points = new Map(v.nodes.map(([id, x, y]) => [id, [x + pan.x, y + pan.y]] as const));
+      const lines = v.scene.network.lines;
+      expect(new Set(lines.map((l) => l.target)).size).toBe(lines.length);
+      expect(v.lines).toEqual(lines.map((l) => l.id));
+      const y = pad ? -23 : 9.5;
+      expect(
+        lines.every((l) => {
+          const a = points.get(l.source),
+            b = points.get(l.target);
+          return (
+            l.kind === 'implementation' &&
+            a?.[0] === 4 &&
+            b?.[0] === 4092 &&
+            a[1] === y &&
+            b[1] === y
+          );
+        }),
+      ).toBe(true);
+      const runs = Math.ceil((4092 - 4 - 6) / 10);
+      expect(runs * lines.length * 2 * 3 * 2 * 4).toBeGreaterThan(64 * 1024 ** 2);
+    }
   });
 });
 

@@ -1,4 +1,5 @@
 import type { Browser, Page } from 'playwright';
+import type { Drive } from './move.ts';
 import { install } from './instrument.ts';
 import { CANVAS } from './fixtures.ts';
 import { controlFault } from './oracle.ts';
@@ -91,6 +92,107 @@ export async function controls(browser: Browser, url: string): Promise<string[]>
     if (fault) failures.push('silent-fallback: ' + fault);
   });
   return failures;
+}
+
+export async function moveControls(browser: Browser, url: string) {
+  const failures: string[] = [];
+  for (const route of ['auto', '2d'] as const) {
+    const clean = await movingPage(browser, url, 'clock', route);
+    const reset = await movingPage(browser, url, 'clock', route, true);
+    const fault = controlFault(clean.faults, reset.faults, ['centre'], reset.applied);
+    if (fault) failures.push('restarted clock ' + route + ': ' + fault);
+  }
+  return failures;
+}
+
+const moveRows = [
+  'clock',
+  'places',
+  'order',
+  'labels',
+  'end',
+  'cuts',
+  'interrupt',
+  'persist',
+  'record',
+  'hit',
+  'styles',
+  'capacity',
+] as const;
+type MoveRow = (typeof moveRows)[number];
+const rowName = (row: MoveRow, route: string) =>
+  'L' + String(19 + moveRows.indexOf(row)) + ' ' + row + '-' + route;
+async function movingPage(
+  browser: Browser,
+  url: string,
+  row: MoveRow,
+  route: 'auto' | '2d',
+  plant = false,
+) {
+  const faults: string[] = [];
+  let applied = false;
+  await withPage(
+    browser,
+    url,
+    async (p) => {
+      await p.emulateMedia({ reducedMotion: 'no-preference' });
+      // Keep the session alive until all DPR=2 captures have been read.
+      const cdp = await p.context().newCDPSession(p);
+      // 4096 CSS px at the other cases' DPR 3 fails W2's size check before the mesh.
+      if (row === 'capacity')
+        await cdp.send('Emulation.setDeviceMetricsOverride', { ...viewport, deviceScaleFactor: 1 });
+      await p.exposeFunction('moveDrive', async (cmd: Drive) => {
+        switch (cmd) {
+          case 'reduce':
+          case 'allow':
+            await p.emulateMedia({ reducedMotion: cmd === 'reduce' ? 'reduce' : 'no-preference' });
+            break;
+          case 'down':
+            await p.mouse.move(256, 80);
+            await p.mouse.down();
+            break;
+          case 'up':
+            await p.mouse.up();
+            break;
+          case 'drag':
+            await p.mouse.move(270, 89);
+            break;
+          case 'tap':
+            await p.mouse.click(256, 80);
+            break;
+          case 'dpr': {
+            await cdp.send('Emulation.setDeviceMetricsOverride', {
+              ...viewport,
+              width: VIEW.width + 1,
+              deviceScaleFactor: 2,
+            });
+            await p.waitForFunction('devicePixelRatio === 2', undefined, {
+              polling: 25,
+              timeout: 1500,
+            });
+            break;
+          }
+          default:
+            throw new Error('unknown motion command');
+        }
+      });
+      const result = await call(p, 'moveCase', row, route, plant);
+      faults.push(...result.faults);
+      applied = result.applied;
+      await cdp.detach();
+    },
+    (m) => faults.push('page error: ' + errorText(m)),
+  );
+  return { faults, applied };
+}
+export async function moveCampaign(browser: Browser, url: string, check: Recorder) {
+  for (const row of moveRows) {
+    for (const route of ['auto', '2d'] as const) {
+      if (row === 'capacity' && route === '2d') continue; // admission belongs to GL alone
+      const r = await movingPage(browser, url, row, route);
+      check(rowName(row, route), r.faults.length === 0, find(r.faults));
+    }
+  }
 }
 
 export async function campaign(browser: Browser, url: string, check: Recorder): Promise<void> {
