@@ -11,6 +11,7 @@
   import { mountNetworkCanvas, type NetworkCanvas } from './canvas.ts';
   import ConceptControl from './ConceptControl.svelte';
   import FillDot from './FillDot.svelte';
+  import LineSample from './LineSample.svelte';
   import {
     DOCUMENT_KINDS,
     PAINS,
@@ -98,15 +99,30 @@
       mounted.destroy();
     };
   });
+  // R1: ahead of the view, whose `show` reads the kinds; on the full view they alone redraw it.
+  $effect(() => {
+    canvas?.kinds(controller.drawnKinds);
+  });
+  /** The line the adapter holds lit; its `show` clears it. */
+  let lit: string | null = null;
   $effect(() => {
     const view = controller.canvasView;
     if (canvas === null || view === null) return;
     try {
       canvas.show(view);
+      lit = null;
       controller.drawn(null);
     } catch (error) {
       controller.drawn(messageOf(error));
     }
+  });
+  // R2: after the view, so a view shown again lights the item the reader still holds.
+  $effect(() => {
+    void controller.canvasView;
+    const next = controller.lit;
+    if (canvas === null || next === lit) return;
+    canvas.highlight(next === null ? null : [next]);
+    lit = next;
   });
 
   const ZOOM_STEP = 1.5;
@@ -359,6 +375,7 @@
         relations={rows}
         onconcept={pick}
         onrule={openRule}
+        light={controller}
         current={spec.kind === 'rule' ? spec.sentence : null}
       />
     </section>
@@ -619,19 +636,29 @@
                 aria-pressed={chip.pressed}
                 onclick={() => {
                   controller.toggleKind(chip.kind);
-                }}>{chip.label}</button
+                }}><LineSample kind={chip.kind} />{chip.label}</button
               >
             {/each}
           </div>
 
           <details class="legend" data-network-legend open={legendOpen}>
-            <summary class="legend-name" id="{uid}-legend">{t.LABELS.networkLegend}</summary>
-            <ul aria-labelledby="{uid}-legend">
+            <summary class="legend-name">{t.LABELS.networkLegend}</summary>
+            <h3 id="{uid}-classes">{t.LABELS.networkLegendClasses}</h3>
+            <ul aria-labelledby="{uid}-classes">
               {#each legend as entry (entry.id)}
                 <li data-legend-class={entry.id}><FillDot fill={entry.fill} />{entry.name}</li>
               {/each}
             </ul>
             <p class="note" data-codebook-note>{t.DESCRIPTIONS.networkCodebookNote}</p>
+            <h3 id="{uid}-lines">{t.LABELS.networkLegendLines}</h3>
+            <ul aria-labelledby="{uid}-lines">
+              <li data-legend-line="superseded">
+                <LineSample struck />{t.LABELS.networkLineSuperseded}
+              </li>
+              <li data-legend-line="highlight">
+                <LineSample heavy />{t.LABELS.networkLineHighlight}
+              </li>
+            </ul>
           </details>
         </div>
 
@@ -754,6 +781,7 @@
                     relations={boundaryPanel.superseded}
                     onconcept={pick}
                     onrule={openRule}
+                    light={controller}
                   />
                 {/if}
               </section>
@@ -773,7 +801,7 @@
           <summary>{t.LABELS.networkTable}</summary>
           {#if tableOpen}
             {#key spec}
-              <NetworkTable {index} {relations} onrule={openRule} />
+              <NetworkTable {index} {relations} onrule={openRule} light={controller} />
             {/key}
           {/if}
         </details>
@@ -920,6 +948,12 @@
 
   .kinds .label {
     margin: 0 0.3rem 0 0;
+  }
+
+  .kinds button {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
   }
 
   .stage {
@@ -1070,6 +1104,11 @@
     font-family: var(--font-prose);
     font-size: 0.95rem;
     overflow-wrap: anywhere;
+  }
+
+  .legend h3 {
+    margin: 0.5rem 0 0.25rem;
+    font-size: 0.78rem;
   }
 
   .legend ul {

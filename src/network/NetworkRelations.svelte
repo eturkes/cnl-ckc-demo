@@ -5,6 +5,7 @@
   import { messages } from '../i18n/locale.svelte.js';
 
   import ConceptControl from './ConceptControl.svelte';
+  import { lighting, type Light } from './light.ts';
   import { isoDate, linkOf, type NetworkIndex, type Relation } from './model.ts';
   import { kindName } from './names.ts';
 
@@ -13,10 +14,11 @@
     relations: readonly Relation[];
     onconcept: (id: string) => void;
     onrule: (sentence: string) => void;
+    light: Light;
     /** The rule the view is open on: the panel heads with its sentence, so no item repeats it or links to it. */
     current?: string | null;
   }
-  let { index, relations, onconcept, onrule, current = null }: Props = $props();
+  let { index, relations, onconcept, onrule, light, current = null }: Props = $props();
   const t = $derived(messages.current);
 
   const PAGE = 30;
@@ -52,7 +54,7 @@
 
 <ul class="relations">
   {#each items as { relation, kind, superseded, rules } (relation.id)}
-    <li data-relation={relation.id} data-form={relation.form}>
+    <li data-relation={relation.id} data-form={relation.form} {...lighting(relation.id, light)}>
       <div class="line">
         {#if relation.source === null}
           <span class="about">{t.LABELS.networkAdviceAbout}</span>

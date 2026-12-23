@@ -2,6 +2,7 @@
   // The current view's relationships as rows (.agent/contracts/g5.md P11), 200 at a time.
   import { messages } from '../i18n/locale.svelte.js';
 
+  import { lighting, type Light } from './light.ts';
   import type { NetworkIndex, Relation } from './model.ts';
   import { kindName } from './names.ts';
 
@@ -9,8 +10,9 @@
     index: NetworkIndex;
     relations: readonly Relation[];
     onrule: (sentence: string) => void;
+    light: Light;
   }
-  let { index, relations, onrule }: Props = $props();
+  let { index, relations, onrule, light }: Props = $props();
   const t = $derived(messages.current);
 
   const PAGE = 200;
@@ -48,7 +50,7 @@
     </thead>
     <tbody>
       {#each rows as row (row.id)}
-        <tr data-table-row={row.id}>
+        <tr data-table-row={row.id} {...lighting(row.id, light)}>
           <td>{row.from}</td>
           <td>
             {#if row.struck}<s>{row.says}</s>{:else}{row.says}{/if}

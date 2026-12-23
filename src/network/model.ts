@@ -514,6 +514,12 @@ export const canvasOf = (
   return { kind: 'focus', scene, subject: view.subject, nodes, lines };
 };
 
+/** R2: whether a canvas view holds a relation's line — the full view holds every one, a loop is none. */
+export const drawsLine = (view: NetworkCanvasView, relation: string): boolean =>
+  view.kind === 'full'
+    ? view.scene.network.lines.some((line) => line.id === relation)
+    : view.lines.includes(relation);
+
 const fold = (text: string): string =>
   text
     .toLowerCase()

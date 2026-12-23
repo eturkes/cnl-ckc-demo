@@ -1471,7 +1471,7 @@ describe('R3 key to the lines', () => {
       expect(bar.getAttribute('stroke-width')).toBe('1.5');
     }
     expect(strokes(heavy)).toEqual([['2.5', null, 'butt']]);
-    expect(all('h4', legend).map(text)).toEqual([
+    expect(all('h3', legend).map(text)).toEqual([
       t().LABELS.networkLegendClasses,
       t().LABELS.networkLegendLines,
     ]);
