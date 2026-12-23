@@ -19,14 +19,17 @@ interface TestConfig {
   testTimeout?: unknown;
 }
 
-const load = async (testName: string | undefined): Promise<TestConfig> => {
+const config = async (testName?: string): Promise<{ cacheDir: string; test: TestConfig }> => {
   vi.resetModules();
   vi.stubEnv('STRYKER_TESTNAME', testName);
   const module = (await import('../tools/mutation/vitest.config.mjs')) as {
-    default: { test: TestConfig };
+    default: { cacheDir: string; test: TestConfig };
   };
-  return module.default.test;
+  return module.default;
 };
+
+const load = async (testName: string | undefined): Promise<TestConfig> =>
+  (await config(testName)).test;
 
 describe('pnpm stryker narrowing', () => {
   afterEach(() => {
@@ -108,9 +111,16 @@ describe('pnpm stryker narrowing', () => {
     }
   });
 
+  it("SK6 each of Stryker's worker processes keeps its own dependency cache in the shared sandbox", async () => {
+    const { cacheDir } = await config();
+    expect(cacheDir.startsWith('.vite/')).toBe(true);
+    expect(cacheDir.split('/')).toContain(String(process.pid));
+  });
+
   it('SK4 a narrowed run never enters a suite whose cases it leaves out', () => {
     const root = fileURLToPath(new URL('..', import.meta.url));
     const out = mkdtempSync(join(tmpdir(), 'stryker-narrow-'));
+    let pid = 0;
     try {
       const report = join(out, 'report.json');
       const run = spawnSync(
@@ -133,6 +143,7 @@ describe('pnpm stryker narrowing', () => {
           },
         },
       );
+      pid = run.pid;
       const result = JSON.parse(readFileSync(report, 'utf8')) as {
         testResults: {
           message: string;
@@ -147,6 +158,7 @@ describe('pnpm stryker narrowing', () => {
       expect(run.status).toBe(0);
     } finally {
       rmSync(out, { recursive: true, force: true });
+      rmSync(join(root, '.vite/mutation', String(pid)), { recursive: true, force: true });
     }
   }, 30_000);
 });

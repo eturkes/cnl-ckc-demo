@@ -17,8 +17,10 @@ if (testTimeout !== undefined && !(Number.isInteger(testTimeout) && testTimeout 
 export default defineConfig({
   root: fileURLToPath(new URL('../..', import.meta.url)),
   // The sandbox reaches the toolchain through a `node_modules` symlink, so the default cache
-  // inside it would be the primary tree's, shared with every other run.
-  cacheDir: '.vite',
+  // inside it would be the primary tree's, shared with every other run. Stryker's worker processes share
+  // one sandbox, so each keeps a cache of its own: two that finish pre-bundling at once rename onto one
+  // directory, and the dry run dies with ENOTEMPTY before any mutant runs.
+  cacheDir: `.vite/mutation/${String(process.pid)}`,
   // The app's Svelte plugin + `@kb` alias (`vite.config.ts`): a suite reaching `src/` compiles
   // rune modules (`*.svelte.ts`) and imports generated assets.
   plugins: [svelte()],

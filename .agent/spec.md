@@ -748,8 +748,9 @@ variant alike.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md`, its `Session flow` IMPLEMENT orientation + `Engineering` keys → `.agent/law/late.md` (resume body: "Continue the
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit.
   - Order (MAIN): every edit to `src/network/`, `src/app.css` or `tools/layout-budget*` lands before the ONE Mac session, because each moves lane (d)'s rendering closure
-    (`tools/layout-budget/closure.mjs`): g7 →
-    k3st part (6) → the Mac session → r1 → d1. Until it, the panel's development runs carry the risk.
+    (`tools/layout-budget/closure.mjs`): k3st part (6) → r1's reading + fixes
+    (`.agent/contracts/review-gi.md`) → d1's README + prototype retirement → the Mac session → the closing commit. Until it, the panel's
+    development runs carry the risk.
   - The Mac session: k3st's qualification of record (`--fidelity` on `canvas`, `glref`, `glsheet`, `glmsaa`, `styles2d`), the styled production C0 (`--arm webgl`, `.agent/contracts/g4d-closure.json`
     written from it), styled U7 (≤ 4 ms median rebuild, 375 × 812 at DPR 3), then B1–B4 of record after a fresh `--calibrate` (g4d step 7 = g4c). The user uses the Mac: before any run an `AskUserQuestion`
     for its go (user: "Bring up AskUserQuestion when you need it again"); keep its clone, `~/.cache/c2m` and Playwright's Chrome for Testing; wrapper + bundle recipe `CLAUDE.local.md` `C2 host`.
@@ -866,10 +867,13 @@ variant alike.
 - [x] 73cedf0 g6 app switch: `App.svelte` + Find in graph onto the new network; the new asset classes in
   the offline cache's lazy set (`browser:check`: no graph request before activation); `smoke`,
   `browser:check` + `visual-qa` network states.
-- [ ] g7 retire the linguistic graph (`semantic-graph.json`, `src/graph/`, `tools/kb/graph.mjs`,
-  `tools/graph-probe/`, its suites, census rows and mutants) once the old-check →
-  new-check mapping sits in g7's contract (MAIN's ruling, no approval ask); `.claude/rules/graph.md` rewritten; the pre-overhaul graph rulings leave
-  `Decisions`.
+- [x] 143d3fb g7 the linguistic graph retired: `semantic-graph.json`, `src/graph/`, `tools/kb/graph.mjs`, `tools/graph-probe/`,
+  its suites, lane, census rows, mutants and rule file gone; each of its 133 checks ruled in `.agent/contracts/g7.md`.
+- [x] ef5c782 cfr gate defect: `browser:check` read vite's URL through its colour codes on a runner, and no runner could start
+  chromiumfish → the URL is read plain, and `tools/chromiumfish-runner.sh` brings the browser.
+- [ ] srt mutation lane defect: Stryker's worker processes share one sandbox and one `.vite`, so two that finish pre-bundling at once
+  rename onto one directory and the dry run dies `ENOTEMPTY` (runs 51320075103, 51322914508). Fix: a cache per process.
+  Accept: `tests/stryker-config.test.ts` SK6, seen red. `pnpm ci:gate srt`.
 - [ ] r1 closing review → `.agent/review.md` rows, none open.
 - [ ] d1 README; live-review click paths for n3 + g5 written before the prototypes leave;
   `git tag prototype-graph-overhaul` + `prototype-scope-guards` (at `dbf0bbe`, the last revision it
