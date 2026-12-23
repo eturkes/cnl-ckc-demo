@@ -550,6 +550,10 @@ describe('k3st fixed-pose and matched-frame graders', () => {
       arm: 'glref',
       palette: ['#1', '#2', '#3'],
       log: [['down', 1, 2]],
+      layers: [
+        ['webgl', true],
+        ['2d', true],
+      ],
       size: [8, 6],
       camera: { zoom: 1, pan: { x: 0, y: 0 } },
     },
@@ -628,6 +632,12 @@ describe('k3st fixed-pose and matched-frame graders', () => {
         }),
       )[1]?.instrument,
     ).toEqual(['show: the states differ in camera']);
+    // The WebGL route lost between two frames: another rasterizer's pixels, never a surviving highlight.
+    expect(
+      verdicts(
+        set({ fresh: frame('fresh', { state: { ...cameraOff, layers: [['2d', true]] } }) }),
+      )[1]?.instrument,
+    ).toEqual(['show: the states differ in layers']);
     expect(verdicts(set({ fresh: frame('fresh', { geometry: null }) }))[1]?.faults).toEqual([
       'show: the highlight survived show: 0 composite px, every G px differ',
     ]);
@@ -684,8 +694,15 @@ describe('k3st view steps through command (a scripted page)', () => {
   };
   const BOX = { x: 0, y: 0, width: 60, height: 40 };
 
-  /** A page that logs every command; its pixels shade by the highlight it holds. */
-  const scripted = (start: { kinds: string[] | null } = { kinds: null }) => {
+  /**
+   * A page that logs every command; its pixels shade by the highlight it holds. With `shipped`, it draws and waits as
+   * the shipped adapter does: `kinds` on a focus view changes no picture and draws nothing (Y4), and a draw awaited
+   * after a step that drew none times out.
+   */
+  const scripted = (
+    start: { kinds: string[] | null } = { kinds: null },
+    { shipped = false } = {},
+  ) => {
     const calls: string[] = [];
     const state = {
       gen: 1,
@@ -707,6 +724,7 @@ describe('k3st view steps through command (a scripted page)', () => {
             gen: state.gen,
             style: { highlight: state.lit, kinds: state.kinds },
             view: state.view,
+            ...(src.includes('.canvases') ? { layers: [['webgl', true]] } : {}),
             arm: 'glref',
             palette: [],
             log: state.log.map((e) => [e.type, e.x, e.y]),
@@ -717,6 +735,8 @@ describe('k3st view steps through command (a scripted page)', () => {
           if (step.kinds !== undefined) {
             calls.push(`kinds ${step.kinds.join(',')}`);
             state.kinds = step.kinds;
+            if (shipped && (state.view as { kind: string }).kind === 'focus')
+              return Promise.resolve(before);
           } else {
             calls.push(
               `highlight ${step.highlight === null || step.highlight === undefined ? 'null' : step.highlight.join(',')}`,
@@ -762,7 +782,10 @@ describe('k3st view steps through command (a scripted page)', () => {
         if (src.includes('filmed(')) return Promise.resolve(null);
         return Promise.resolve(null);
       },
-      waitForFunction: () => Promise.resolve(),
+      waitForFunction: (fn: unknown, arg?: unknown) =>
+        shipped && String(fn).includes('drawMarks') && state.marks <= Number(arg)
+          ? Promise.reject(new Error('no draw followed the step'))
+          : Promise.resolve(),
       screenshot: () => {
         const shade = state.lit === null ? 240 : 30;
         return Promise.resolve(
@@ -828,17 +851,19 @@ describe('k3st view steps through command (a scripted page)', () => {
       expect(glref.calls.indexOf('highlight null')).toBeGreaterThan(
         glref.calls.lastIndexOf('touchEnd'),
       );
-      expect([f.lit?.rgba[0], f.composite.rgba[0], f.state.style]).toEqual([
+      expect([f.lit?.rgba[0], f.composite.rgba[0], f.state.style, f.state.layers]).toEqual([
         30,
         240,
         { highlight: null, kinds: null },
+        [['webgl', true]],
       ]);
-      const canvas = scripted();
-      const g = await matchedFrame(canvas.harness('canvas'), scene, m.cleared);
-      expect(canvas.calls.filter((c) => !c.startsWith('touch'))).toEqual([
+      // The frozen Cytoscape adapter draws no style: no fidelity arm, so outside the registry's styled list.
+      const plain = scripted();
+      const g = await matchedFrame(plain.harness('cytoscape'), scene, m.cleared);
+      expect(plain.calls.filter((c) => !c.startsWith('touch'))).toEqual([
         `show ${named().strike.focus}`,
       ]);
-      expect(touches(canvas.calls)).toBe(n);
+      expect(touches(plain.calls)).toBe(n);
       expect(g.lit).toBeNull();
       expect(g.state.camera).toEqual(f.state.camera);
     },
@@ -870,6 +895,18 @@ describe('k3st view steps through command (a scripted page)', () => {
       const sticky = await matchedFrame(scripted().harness('glref'), scene, m.sticky);
       const fit = viewModel(scene, commandedOf({ focus: named().strike.focus }), BOX).camera;
       expect([sticky.state.gen, sticky.state.camera]).toEqual([3, fit]);
+    },
+  );
+
+  it(
+    'SC16 a view that ends on a focus view restores every kind on release without awaiting a draw the adapter never makes',
+    { timeout: 20_000 },
+    async () => {
+      const page = scripted({ kinds: null }, { shipped: true });
+      await matchedFrame(page.harness('webgl'), scene, viewOf('seq-focus'));
+      const every = `kinds ${named().seq.every.join(',')}`;
+      expect(page.calls.at(-1)).toBe(every);
+      expect(page.state.kinds).toEqual(named().seq.every);
     },
   );
 });
