@@ -15,7 +15,8 @@ import { checkProperties } from './layout-probe/properties.mjs';
 import { assertGeometryRegressions } from './layout-probe/regressions.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const TIMEOUT = 1_800_000;
+// Refuses a run that hangs, never a slow host: 603 s for the styles leg + 1,800 s short of the geometry leg at load 16.
+const TIMEOUT = 3_600_000;
 const started = performance.now();
 const CONTROL_TIMEOUT = 15_000;
 const GRACE = 3_000;
@@ -198,6 +199,7 @@ const styleRun = async (url, viewport, form, plant) => {
   const page = await browser.newPage({
     viewport: { width: viewport.width, height: viewport.height },
     deviceScaleFactor: viewport.dpr,
+    reducedMotion: 'reduce',
   });
   /** @type {string[]} */
   const errors = [];
@@ -305,6 +307,7 @@ const sentinelLeg = async (url) => {
   const page = await browser.newPage({
     viewport: { width: 1152, height: 660 },
     deviceScaleFactor: 1,
+    reducedMotion: 'reduce',
   });
   await page.goto(url, { waitUntil: 'load', timeout: 120_000 });
   await page.waitForFunction('window.layoutProbe !== undefined');
@@ -386,6 +389,7 @@ try {
     const page = await browser.newPage({
       viewport: { width: viewport.width, height: viewport.height },
       deviceScaleFactor: viewport.dpr,
+      reducedMotion: 'reduce',
     });
     page.on('pageerror', (error) => {
       const rows = failures.get('PAGE') ?? [];

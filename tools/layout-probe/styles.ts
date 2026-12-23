@@ -69,7 +69,7 @@ export const inkOf = (b: Bundle) => {
 /**
  * Y1: the first way a path's ink departs from its kind's pattern on P. `shared` = the pool's pieces this centreline
  * holds alike with another (collinear lines), each read as this one would; a piece the pattern lacks may come from
- * there, and `needs` names the ones taken.
+ * there: `needs` names the ones taken, `loose` those off the canvas, which may stay undrawn.
  */
 export const patternFault = (
   b: Bundle,
@@ -77,25 +77,30 @@ export const patternFault = (
   w: number,
   screen: Rect,
   shared: readonly (readonly PathInk[])[] = [],
-): { why: string | null; needs: number[][] } => {
+): { why: string | null; needs: number[][]; loose?: number[][] } => {
   const { runs, points } = inkOf(b);
   const L = b.cand.length;
   const h = w / 2;
   /** Each piece this path takes from the shared ones: the shared pieces that would serve, allocated at grading. */
   const needs: number[][] = [];
-  const take = (ok: (i: PathInk) => boolean) => {
+  const loose: number[][] = [];
+  const found = (opts: number[], s0: number, s1: number) => {
+    (offCanvas(b.cand, s0, s1, h, screen) ? loose : needs).push(opts);
+  };
+  const take = (s0: number, s1: number, ok: (i: PathInk) => boolean) => {
     const opts = shared.flatMap((ink, j) => (ink.length > 0 && ink.every(ok) ? [j] : []));
-    if (opts.length) needs.push(opts);
+    if (opts.length) found(opts, s0, s1);
     return opts.length > 0;
   };
+  const held = () => (loose.length ? { needs, loose } : { needs });
   const capped = runs.find((r) => r.cap !== 'butt');
   if (kind === 'implementation' || kind === 'recommendation') {
     if (points.length)
       return {
         why: `a ${points[0]?.cap ?? ''} dot at s = ${fmt(points[0]?.s ?? NaN)} on a ${kind} line`,
-        needs,
+        ...held(),
       };
-    if (capped) return { why: `a run ends in ${capped.cap} caps (${kind}: butt)`, needs };
+    if (capped) return { why: `a run ends in ${capped.cap} caps (${kind}: butt)`, ...held() };
   }
   if (kind === 'implementation') {
     const gold = dashRuns(b.cand.p, 1);
@@ -107,6 +112,8 @@ export const patternFault = (
       if (i >= 0) left.splice(i, 1);
       else if (
         !take(
+          g.s0,
+          g.s1,
           (x) =>
             x.cap === 'butt' &&
             Math.abs(x.s0 - g.s0) <= RUN_TOL &&
@@ -119,20 +126,20 @@ export const patternFault = (
             .slice(0, 3)
             .map((r) => `[${fmt(r.s0)}, ${fmt(r.s1)}]`)
             .join(' ')}${runs.length > 3 ? ' …' : ''})`,
-          needs,
+          ...held(),
         };
     }
     const extra = left[0];
     if (extra)
-      return { why: `painted [${fmt(extra.s0)}, ${fmt(extra.s1)}] off 10k + [0, 6]`, needs };
-    return { why: null, needs };
+      return { why: `painted [${fmt(extra.s0)}, ${fmt(extra.s1)}] off 10k + [0, 6]`, ...held() };
+    return { why: null, ...held() };
   }
   if (kind === 'recommendation') {
     let at = 0;
     const all = [...runs];
     for (const [j, ink] of shared.entries())
       if (ink.every((x) => x.cap === 'butt' && x.s1 > x.s0)) {
-        needs.push([j]);
+        found([j], ink[0]?.s0 ?? NaN, ink.at(-1)?.s1 ?? NaN);
         all.push(...ink.map((x) => ({ s0: x.s0, s1: x.s1, cap: x.cap })));
       }
     all.sort((u, v) => u.s0 - v.s0);
@@ -140,21 +147,21 @@ export const patternFault = (
       if (r.s0 > at + RUN_TOL && !offCanvas(b.cand, at, r.s0, h, screen))
         return {
           why: `unpainted [${fmt(at)}, ${fmt(r.s0)}] of a solid line [0, ${fmt(L)}]`,
-          needs,
+          ...held(),
         };
       at = Math.max(at, r.s1);
     }
-    return { why: null, needs };
+    return { why: null, ...held() };
   }
   if (kind === 'supporting') {
     const run = runs[0];
     if (run)
       return {
         why: `painted a ${run.cap} run [${fmt(run.s0)}, ${fmt(run.s1)}] where dots belong`,
-        needs,
+        ...held(),
       };
     const square = points.find((p) => p.cap !== 'round');
-    if (square) return { why: `a ${square.cap}-capped dot at s = ${fmt(square.s)}`, needs };
+    if (square) return { why: `a ${square.cap}-capped dot at s = ${fmt(square.s)}`, ...held() };
     const gold = dotCentres(b.cand.p, 1);
     const left = [...points];
     for (const g of gold) {
@@ -164,11 +171,13 @@ export const patternFault = (
         if (Math.abs(found.r - h) > RUN_TOL / 10)
           return {
             why: `dot radius ${fmt(found.r)} at s = ${fmt(g.s)}, expected ${fmt(h)}`,
-            needs,
+            ...held(),
           };
         left.splice(i, 1);
       } else if (
         !take(
+          g.s,
+          g.s,
           (x) =>
             (x.cap === 'disk' || x.cap === 'round') &&
             x.s1 <= x.s0 &&
@@ -177,13 +186,16 @@ export const patternFault = (
         ) &&
         !offCanvas(b.cand, g.s, g.s, h, screen)
       )
-        return { why: `dot ${String(Math.round(g.s / 4))} at s = ${fmt(g.s)} unpainted`, needs };
+        return {
+          why: `dot ${String(Math.round(g.s / 4))} at s = ${fmt(g.s)} unpainted`,
+          ...held(),
+        };
     }
     const extra = left[0];
-    if (extra) return { why: `a dot at s = ${fmt(extra.s)} off 4k`, needs };
-    return { why: null, needs };
+    if (extra) return { why: `a dot at s = ${fmt(extra.s)} off 4k`, ...held() };
+    return { why: null, ...held() };
   }
-  return { why: `unknown line kind ${kind}`, needs };
+  return { why: `unknown line kind ${kind}`, ...held() };
 };
 
 /** Y2: the two bars on a superseded line, none on any other. */
@@ -264,7 +276,10 @@ export const gradeStyles = (input: {
   const { classified, lines, lit, screen, colours, req } = input;
   const pool = classified.pool;
   /** Every clause a path breaks against a line (pattern Y1, strike Y2, look Y3); none = it paints that line. */
-  const fault = (b: Bundle, l: LineIn): { faults: Fault[]; needs: number[][] } => {
+  const fault = (
+    b: Bundle,
+    l: LineIn,
+  ): { faults: Fault[]; needs: number[][]; loose: number[][] } => {
     const isLit = lit.has(l.id);
     const w = isLit ? HIGHLIGHT_WIDTH : LINE_WIDTH;
     const here = pool.flatMap((item, k) => {
@@ -284,7 +299,8 @@ export const gradeStyles = (input: {
     if (strike) faults.push({ rule: 'Y2', why: strike });
     const look = lookFault(b, isLit, colours);
     if (look) faults.push({ rule: 'Y3', why: look });
-    return { faults, needs: pattern.needs.map((opts) => opts.map((j) => here[j]?.k ?? -1)) };
+    const items = (all: number[][]) => all.map((opts) => opts.map((j) => here[j]?.k ?? -1));
+    return { faults, needs: items(pattern.needs), loose: items(pattern.loose ?? []) };
   };
   // One to one per direction: a path takes a line whose kind, strike and look it paints (augmenting paths).
   const byDirection = new Map<string, { bundles: Bundle[]; lines: LineIn[] }>();
@@ -296,8 +312,18 @@ export const gradeStyles = (input: {
   };
   for (const l of lines) slot(l.source, l.target).lines.push(l);
   for (const b of classified.bundles.values()) slot(b.cand.source, b.cand.target).bundles.push(b);
+  // A line whose every visible piece lies on a collinear neighbour's, its head off the canvas, founded no path: it
+  // shows through the pool alone, or not at all.
+  const pooled = new Map<string, Bundle>();
+  for (const cand of pool.flatMap((item) => item.cands ?? []))
+    if (!classified.bundles.has(cand.key) && !pooled.has(cand.key)) {
+      const b: Bundle = { cand, ink: [], bars: [], heads: [], order: Infinity };
+      pooled.set(cand.key, b);
+      slot(cand.source, cand.target).bundles.push(b);
+    }
   const matched = new Map<Bundle, LineIn>();
   const needs: { opts: number[]; line: LineIn }[] = [];
+  const loose: typeof needs = [];
   for (const { bundles, lines: ls } of byDirection.values()) {
     if (!bundles.length || !ls.length) continue;
     const faults = bundles.map((b) => ls.map((l) => fault(b, l)));
@@ -320,10 +346,11 @@ export const gradeStyles = (input: {
       const l = ls[j] as LineIn;
       matched.set(b, l);
       for (const opts of faults[i]?.[j]?.needs ?? []) needs.push({ opts, line: l });
+      for (const opts of faults[i]?.[j]?.loose ?? []) loose.push({ opts, line: l });
     }
     const taken = new Set(owner.values());
     for (const [i, b] of bundles.entries()) {
-      if (taken.has(i)) continue;
+      if (taken.has(i) || pooled.get(b.cand.key) === b) continue;
       // The nearest free line: the fewest broken clauses, each reported under its own row.
       const row = faults[i] ?? [];
       const free = [...ls.keys()].filter((j) => !owner.has(j));
@@ -349,10 +376,12 @@ export const gradeStyles = (input: {
         );
     }
   }
-  // Each shared piece serves one need (augmenting paths): a need left unserved lacks its piece.
+  // Each shared piece serves one need (augmenting paths): a need on the canvas left unserved lacks its piece, one off it
+  // takes what is left.
   const owner = new Map<number, number>();
+  const wants = [...needs, ...loose];
   const serve = (n: number, seen: Set<number>): boolean => {
-    for (const k of needs[n]?.opts ?? []) {
+    for (const k of wants[n]?.opts ?? []) {
       if (seen.has(k)) continue;
       seen.add(k);
       const prior = owner.get(k);
@@ -370,6 +399,7 @@ export const gradeStyles = (input: {
         'Y1',
         `${line.id}: a piece of a stretch it shares with a collinear line is drawn once for both`,
       );
+  for (const [n] of loose.entries()) serve(needs.length + n, new Set());
   const spare = pool.findIndex((_, k) => !owner.has(k));
   if (spare >= 0)
     req(

@@ -40,6 +40,7 @@ let adapter: ReturnType<typeof mountNetworkCanvas> | undefined;
 let view: View = fixture('straight');
 const selections: string[] = [];
 const failures: string[] = [];
+let heldFrame: Uint8Array | null = null;
 let gNode: HTMLCanvasElement | undefined;
 let extension: WEBGL_lose_context | null = null;
 const pos = (h: HTMLElement): string =>
@@ -464,6 +465,45 @@ const API = {
       if (!hasColour(g, head, EDGE)) misses.push(id + ': directional head absent');
     }
     return misses;
+  },
+  /** Y1–Y4 on the GL route: the frame against the styled gold, for the lines commanded drawn and lit. */
+  styled(lit: readonly string[] = [], lines: readonly string[] = view.lines) {
+    const frame = expectedFrame(view, canvasSize());
+    const shape = picture(view.scene, view.nodes, lines, frame, view.subject, new Set(lit));
+    const g = imFor('g');
+    const l = imFor('l');
+    const misses = [
+      ...(state().route === 'gl' ? [] : ['route: ' + String(state().route)]),
+      ...requireImageFrame(g, l),
+    ];
+    const required = ['background', 'shaft', 'head', 'dot'] as const;
+    if (g)
+      misses.push(...gradePixels(g.image, shape.shapes, devicePixelRatio, palette(), required));
+    if (l) misses.push(...gradeLabels(l.image, shape.labels, devicePixelRatio, colour(TEXT)));
+    return misses;
+  },
+  /** Commands one style method; its refusal's message, '' where it took the value. */
+  async style(method: 'highlight' | 'kinds', value: readonly string[] | null) {
+    const target = adapter as Partial<Record<typeof method, (value: unknown) => void>> | undefined;
+    if (typeof target?.[method] !== 'function') return 'the adapter has no ' + method;
+    try {
+      target[method](value);
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+    await nextFrame();
+    return '';
+  },
+  /** Keeps G's last frame, or reads how many bytes the present one differs from it by. */
+  held(keep: boolean) {
+    const data = imFor('g')?.image.data;
+    if (!data) return -1;
+    if (keep) {
+      heldFrame = Uint8Array.from(data);
+      return 0;
+    }
+    const before = heldFrame;
+    return before?.length === data.length ? before.filter((v, i) => v !== data[i]).length : -1;
   },
   blend: frameGLHits,
   async snapshot() {

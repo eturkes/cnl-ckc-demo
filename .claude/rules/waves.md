@@ -119,7 +119,7 @@ live there; these are this repo's deltas.
   `tools/ci-gate.mjs`, cited by its landing commit), `wip/scf-red` `be0dfec` (scf's reds on a single-fetch stub, cited by
   its landing commit), `wip/b2r-red` `fbc5b02` + `c2278e7` (b2r's reds on the old-grade stubs, then on rev 2's checks;
   `.agent/contracts/b2r.md`), `wip/cgw-red` `fefafff` (cgw's red on the unfixed `tools/ci-gate.mjs`, cited by its landing
-  commit), `wip/g4dp2-red` `8dbb57b` (g4d part 2's pure-module reds, `.agent/contracts/g4.md` `## Red witnesses`).
+  commit), `wip/g4dp2-red` `8dbb57b` + `538a48a` + `32b9657` + `e51e12d` (g4d part 2's pure-module and geometry-reading reds, `.agent/contracts/g4.md` `## Red witnesses`).
 - MAIN's units landed from branches, each cited by its landing commit: `wip/n1-palette`
   `c774baf`, `wip/n2-replay` `60a74c4`, `wip/n3-mutate-timeout` `2235854`, `wip/n4-artifacts`
   `49b1143`, `wip/n5-inventory` `ee0f5b2`, `wip/n9-comparison` `3cf1d13`, `wip/n11-copy-sweep`

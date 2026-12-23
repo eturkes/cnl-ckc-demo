@@ -1,4 +1,4 @@
-import type { NetworkScene } from '../../src/network/asset.ts';
+import type { NetworkLine, NetworkScene } from '../../src/network/asset.ts';
 import { ANCHORS, METRICS, type Frame } from '../../src/network/geometry.ts';
 
 export type Point = readonly [x: number, y: number];
@@ -24,6 +24,7 @@ export type Class = 'background' | 'shaft' | 'head' | 'dot' | 'overlap';
 export const CLASSES: readonly Class[] = ['background', 'shaft', 'head', 'dot', 'overlap'];
 export const BG = '--surface-sunken';
 export const EDGE = '--graph-edge';
+export const HIGHLIGHT = '--graph-highlight';
 export const TEXT = '--text';
 const plus = (a: Point, b: Point): Point => [a[0] + b[0], a[1] + b[1]];
 const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1]];
@@ -53,10 +54,14 @@ export const circle = (id: string, token: string, centre: Point, radius: number)
   bounds: box([centre], radius),
   distance: (p) => norm(minus(p, centre)) - radius,
 });
-export const triangle = (id: string, corners: readonly [Point, Point, Point]): Shape => ({
+export const triangle = (
+  id: string,
+  corners: readonly [Point, Point, Point],
+  token = EDGE,
+): Shape => ({
   kind: 'head',
   id,
-  token: EDGE,
+  token,
   bounds: box(corners),
   distance(p) {
     const [a, b, c] = corners;
@@ -71,18 +76,18 @@ export const triangle = (id: string, corners: readonly [Point, Point, Point]): S
   },
 });
 const HALF = 0.75;
-export function straight(id: string, a: Point, b: Point): Shape {
+export function straight(id: string, a: Point, b: Point, half = HALF, token = EDGE): Shape {
   const u = unit(minus(b, a));
   const n = perpendicular(u);
   const length = norm(minus(b, a));
   return {
     kind: 'shaft',
     id,
-    token: EDGE,
-    bounds: box([a, b], HALF),
+    token,
+    bounds: box([a, b], half),
     distance(p) {
       const x = dot(minus(p, a), u);
-      const side = Math.abs(dot(minus(p, a), n)) - HALF;
+      const side = Math.abs(dot(minus(p, a), n)) - half;
       const cap = Math.max(-x, x - length);
       return Math.hypot(Math.max(cap, 0), Math.max(side, 0)) + Math.min(0, Math.max(cap, side));
     },
@@ -91,7 +96,14 @@ export function straight(id: string, a: Point, b: Point): Shape {
 
 // Distance to the closest centreline point: roots of (Q(t)-p)·Q'(t), partitioned
 // at the cubic's derivative roots. Cap distances handle endpoint clipping separately.
-export function quadratic(id: string, a: Point, c: Point, b: Point): Shape {
+export function quadratic(
+  id: string,
+  a: Point,
+  c: Point,
+  b: Point,
+  half = HALF,
+  token = EDGE,
+): Shape {
   const j = plus(minus(a, scale(c, 2)), b);
   const k = scale(minus(c, a), 2);
   const f3 = 2 * dot(j, j);
@@ -102,14 +114,14 @@ export function quadratic(id: string, a: Point, c: Point, b: Point): Shape {
       delta < 0 ? [] : [-Math.sqrt(delta), Math.sqrt(delta)].map((s) => (-2 * f2 + s) / (6 * f3));
     return [0, ...turns.filter((t) => t > 0 && t < 1), 1];
   };
-  const normal = (d: Point): Point => scale(perpendicular(unit(d)), HALF);
+  const normal = (d: Point): Point => scale(perpendicular(unit(d)), half);
   const na = normal(minus(c, a));
   const nb = normal(minus(b, c));
   return {
     kind: 'shaft',
     id,
-    token: EDGE,
-    bounds: box([a, b, c], HALF),
+    token,
+    bounds: box([a, b, c], half),
     distance(p) {
       const m = minus(a, p);
       const f0 = dot(m, k);
@@ -133,15 +145,74 @@ export function quadratic(id: string, a: Point, c: Point, b: Point): Shape {
         const t = fl === 0 ? (at[i - 1] as number) : fr === 0 ? (at[i] as number) : (l + r) / 2;
         const d = norm(plus(m, plus(scale(k, t), scale(j, t * t))));
         nearest = Math.min(nearest, d);
-        interior ||= t > 0 && t < 1 && d < HALF;
+        interior ||= t > 0 && t < 1 && d < half;
       }
       const caps = Math.min(
         segment(p, minus(a, na), plus(a, na)),
         segment(p, minus(b, nb), plus(b, nb)),
       );
-      return Math.min(Math.abs(nearest - HALF), caps) * (interior ? -1 : 1);
+      return Math.min(Math.abs(nearest - half), caps) * (interior ? -1 : 1);
     },
   };
+}
+
+/** Chords a curve's arc length is read off: under 1e-5 px of it on a fixture's or a phone view's line. */
+const CHORDS = 2048;
+/**
+ * Y1–Y2's ink of one line: its shaft in its document kind's pattern, laid from the source by arc length, and the two
+ * bars of a superseded one. Every piece reads as `shaft`.
+ */
+export function styledStroke(
+  id: string,
+  a: Point,
+  c: Point | null,
+  b: Point,
+  line: Pick<NetworkLine, 'kind' | 'superseded'>,
+  half = HALF,
+  token = EDGE,
+): Shape[] {
+  const at = (t: number): Point => (c === null ? mix(a, b, t) : mix(mix(a, c, t), mix(c, b, t), t));
+  const lengths = [0];
+  for (let k = 1; k <= CHORDS; k++)
+    lengths.push((lengths[k - 1] ?? 0) + norm(minus(at(k / CHORDS), at((k - 1) / CHORDS))));
+  const total = lengths[CHORDS] ?? 0;
+  const parameter = (s: number): number => {
+    const k = Math.max(
+      1,
+      lengths.findIndex((l) => l >= s),
+    );
+    const from = lengths[k - 1] ?? 0;
+    const to = lengths[k] ?? total;
+    return (k - 1 + (to > from ? (s - from) / (to - from) : 0)) / CHORDS;
+  };
+  const stretch = (s0: number, s1: number): Shape => {
+    const [t0, t1] = [parameter(s0), parameter(s1)];
+    if (c === null) return straight(id, at(t0), at(t1), half, token);
+    const control = mix(mix(a, c, t0), mix(c, b, t0), t1);
+    return quadratic(id, at(t0), control, at(t1), half, token);
+  };
+  const out: Shape[] = [];
+  if (total > 0) {
+    if (line.kind === 'recommendation')
+      out.push(c === null ? straight(id, a, b, half, token) : quadratic(id, a, c, b, half, token));
+    else if (line.kind === 'implementation')
+      for (let s = 0; s < total; s += 10) out.push(stretch(s, Math.min(s + 6, total)));
+    else
+      for (let s = 0; s <= total; s += 4)
+        out.push({ ...circle(id, token, at(parameter(s)), half), kind: 'shaft' });
+    if (line.superseded) {
+      const m = parameter(total / 2);
+      const axis = unit(c === null ? minus(b, a) : minus(mix(c, b, m), mix(a, c, m)));
+      for (const turn of [Math.PI / 3, -Math.PI / 3]) {
+        const reach = scale(
+          plus(scale(axis, Math.cos(turn)), scale(perpendicular(axis), Math.sin(turn))),
+          4,
+        );
+        out.push(straight(id, minus(at(m), reach), plus(at(m), reach), half, token));
+      }
+    }
+  }
+  return out;
 }
 
 const radiusOf = (id: string): number =>
@@ -153,6 +224,7 @@ export function picture(
   ids: readonly string[],
   frame: Frame,
   subject: string | null = null,
+  lit: ReadonlySet<string> = new Set(),
 ): Geometry {
   const points = new Map(
     nodes.map(([id, x, y]): [string, Point] => [
@@ -170,8 +242,8 @@ export function picture(
     members.push(id);
     pairs.set(key, members);
   }
-  const strokes: Shape[] = [];
-  const heads: Shape[] = [];
+  // Y3: the lit lines over the others, each group its strokes, then its heads.
+  const groupsOfLines = [false, true].map(() => ({ strokes: [] as Shape[], heads: [] as Shape[] }));
   const fans: Geometry['fans'] = [];
   for (const members of pairs.values())
     for (const [index, id] of members.entries()) {
@@ -192,12 +264,25 @@ export function picture(
       const mid = mix(a, end, 0.5);
       const displacement = scale(perpendicular(heading), offset);
       const control = plus(mid, scale(displacement, 2));
-      if (offset !== 0) strokes.push(quadratic(id, a, control, end));
-      else if (norm(minus(end, a)) > 0) strokes.push(straight(id, a, end));
+      const bright = lit.has(id);
+      const group = groupsOfLines[bright ? 1 : 0];
+      if (!group) throw new Error('no line group');
+      const token = bright ? HIGHLIGHT : EDGE;
+      group.strokes.push(
+        ...styledStroke(
+          id,
+          a,
+          offset === 0 ? null : control,
+          end,
+          line,
+          bright ? 1.25 : HALF,
+          token,
+        ),
+      );
       const tangent = offset === 0 ? heading : unit(minus(end, control));
       const base = minus(end, scale(tangent, 7));
       const side = scale(perpendicular(tangent), 3);
-      heads.push(triangle(id, [end, plus(base, side), minus(base, side)]));
+      group.heads.push(triangle(id, [end, plus(base, side), minus(base, side)], token));
       fans.push({ id, mid: plus(mid, displacement), head: mix(end, base, 2 / 3) });
     }
   const filled = new Set(
@@ -236,7 +321,8 @@ export function picture(
       });
     }
   }
-  return { shapes: [...strokes, ...heads, ...[...groups.values()].flat()], labels, fans };
+  const lines = groupsOfLines.flatMap(({ strokes, heads }) => [...strokes, ...heads]);
+  return { shapes: [...lines, ...[...groups.values()].flat()], labels, fans };
 }
 
 export function goldAt(

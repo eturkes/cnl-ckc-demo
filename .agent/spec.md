@@ -250,6 +250,11 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
 - **The fidelity wiring pin admits styles2d's forced-2D unit** (`tests/layout-budget-arms.test.ts` K1.11), an approved edit
   (k3st 4c): `fidelityCell` runs it on `--arm styles2d`, and `--controls-only` names it beside glref's two units; its original
   firing = `expected '#!/usr/bin/env node …' to match /if \(!flag\('--controls-only'\)\) aw…/u` on part 4c's tree.
+- **`layout:check`'s geometry reading admits a styled frame's pieces** (`tests/layout-probe-styles.test.ts` G3 + B6), an approved
+  edit (g4d p2): R3 + R6 read a run, a line disk or a strike bar only at its place on a line of its direction that paints one;
+  no arc under 3 px reads as a concept's dot, so G3's disk is refused by R6, and B6's disk is a stray on a direction of solid
+  lines; their original firing = `expected [ 'R6' ] to include 'R3'` and `expected [ …(2) ] to deeply equal [ …(3) ]` on the
+  amended reading.
 - **The controller API pin admits `scope`** (`tests/demo-api.test.ts` `DECLARED_MEMBERS`), an approved
   edit (n4, user 12-07): the chat's exclusion read under a turn's own date is the one member n4 declares.
 - **The read-only guard admits `clinical_record_text/3`**, its 32nd KB entry point, an approved edit (n4,

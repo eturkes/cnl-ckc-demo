@@ -66,6 +66,13 @@ export const normalizePath = (
   const collinear = (p: Point) => Math.abs(cross(subtract(p, start), chord)) / length <= EPS;
   const points = segments.flatMap((s) => (s.control ? [s.control, s.end] : [s.end]));
   if (points.every(collinear)) {
+    // A run of a retraced centreline that holds its turnaround: one quadratic reaching past its own ends.
+    const [only] = segments;
+    if (segments.length === 1 && only?.control) {
+      const c = projected(only.control);
+      if (c * length < -EPS || (c - 1) * length > EPS)
+        return { end, control: only.control, valid: true };
+    }
     let from = 0;
     let valid = true;
     for (const s of segments) {
