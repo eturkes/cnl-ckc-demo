@@ -48,6 +48,7 @@
     "webgl:check": "node tools/webgl-check.mjs",
     "network:check": "node tools/network-check.mjs",
     "layout:budget": "node tools/layout-budget.mjs",
+    "network:step": "node tools/network-step.mjs",
     "lint": "eslint . --max-warnings=0",
     "mutate": "node tools/mutate.mjs",
     "stryker": "stryker run tools/mutation/stryker.config.mjs && node tools/mutation/survivors.mjs",

@@ -402,12 +402,12 @@ worker before its caller resumes (`chat-c2.md`).
   - Order (MAIN): every edit to `src/network/`, `src/app.css` or `tools/layout-budget*` lands before the ONE Mac session, because each moves lane (d)'s rendering closure
     (`tools/layout-budget/closure.mjs`): the Mac session → the closing commit. Until it, the panel's development runs carry the risk.
   - The Mac session: k3st's qualification of record (`--fidelity` on `canvas`, `glref`, `glsheet`, `glmsaa`, `styles2d`), the styled production C0 (`--arm webgl`, `.agent/contracts/g4d-closure.json`
-    written from it), styled U7 (≤ 4 ms median rebuild, 375 × 812 at DPR 3), then B1–B4 of record after a fresh `--calibrate` (g4d step 7 = g4c). The user uses the Mac: before any run an `AskUserQuestion`
-    for its go (user: "Bring up AskUserQuestion when you need it again"); keep its clone, `~/.cache/c2m` and Playwright's Chrome for Testing; wrapper + bundle recipe `CLAUDE.local.md` `C2 host`.
+    written from it), styled U7 (≤ 4 ms median rebuild, 375 × 812 at DPR 3), then B1–B4 of record after a fresh `--calibrate` (g4d step 7 = g4c). The user uses the Mac and answered the ask of 12-23 "Later: I will tell
+    you": no Mac run before the user's go; keep its clone, `~/.cache/c2m` and Playwright's Chrome for Testing; wrapper + bundle recipe `CLAUDE.local.md` `C2 host`.
   - A loaded host runs its lanes and campaigns on a runner (`.github/workflows/campaign.yml`, `.claude/rules/gate.md` `## CI`); `pnpm mutate 'inv layout:check'` 11/11 and `'g4b'` 4/4 killed there at `e3a5082`,
     k3st part (6)'s Stryker reports → `.scratch/campaign/k3st6*/`.
   - Records that stay: `.scratch/g4c/c2m/` (g8, m12, mac-logs), `.scratch/g4c/c2i/`, `.scratch/g4c/c2rec/`, `.scratch/g4c/s7/recal-*`, `.scratch/g4c/c2r/a3/`, `.scratch/g4d/`, the panel's detail sections
-    (`.scratch/agents/scientist-18.md`, `consultant-{28,29,30}.md`). No worktree stands; every branch does. Owed by the user: the push go for the evidence branches + the two prototype tags (every `wt/*`, `wip/*`, `worktree-agent-*` branch absent from `origin`).
+    (`.scratch/agents/scientist-18.md`, `consultant-{28,29,30}.md`). No worktree stands; every branch does. Every branch and tag of 12-23 is on `origin`; a branch made since waits for the close's push go.
 - [ ] k3st `kernel` K3's styled gold (g4d step 5, contract `.agent/contracts/k3st.md`, every consultant-32 + scientist-21 row
   ruled there): Y1–Y4 into `g4.md` `### Line styles`; the pure gold suite red first; the gold (float64, per-run fold
   membership, U3 slots); whole-scene views unmasked + the isolated roster's per-piece witnesses; positives `glref`/`glsheet`

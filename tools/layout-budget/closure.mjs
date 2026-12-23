@@ -251,7 +251,7 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const DIST = join(ROOT, 'node_modules/.cache/cnl-ckc-demo/closure/dist');
 
 /** @returns {{ revision: string, version: string }} the Chromium `playwright` pins (`layout-budget.mjs` `chromiumPath`) */
-const pinnedBrowser = () => {
+export const pinnedBrowser = () => {
   const require = createRequire(import.meta.url);
   const pkg = require.resolve('playwright/package.json').replace(/package\.json$/u, '');
   const core = require

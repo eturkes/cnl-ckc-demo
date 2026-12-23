@@ -99,3 +99,4 @@ A close adds the ones its records cite.
   `wt/builder-42` `73203c0`, `wt/builder-43` `4ff4c3c`, `wt/builder-45` `bc2e312`, `wt/builder-46` `38b5261`, `wip/g4d-spikes`
   `d509492` and `wip/g4d-spikes-k3u` `8bd6097` (the renderer spikes, `.agent/contracts/g4d.md`); `wip/c2r5-red` `f8528e5`
   (`.agent/contracts/c2r.md`); `wip/k3u-band-joint` `5665b04` (`.agent/contracts/k3u.md`); `wip/g4d-p2` `a8610fa` (part 2's base).
+- Red witnesses of the closing units, cited by `.agent/contracts/mnt5-inventory.md`: `wip/rcu-red` `ace13ff`, `wip/u7-red` `8864a04`.

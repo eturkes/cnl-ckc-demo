@@ -354,6 +354,43 @@ leads, each a contract row of the g4d production unit, graded where its one arm 
 | U6 | R6's band edge exactly: solid colour wherever R6's own shapes leave no contour within 1 px, and none graded where they do (k3u GI-10, scientist-9 r2) | the band's lattice reads R6 through 1/8 px samples and the curves' chords: a centre 1–1 + √2/16 px from a contour, or on a slit only the chords open, reads band (ungraded); a centre whose true edge the chords move past 1 px reads solid, and the miss rescue adjudicates a group's missed solids alone, never a missed background |
 | U7 | a zoom step's geometry rebuild ≤ 4 ms median on the full view (375 × 812 @ 3, unthrottled), the frame callback inside one refresh | C0 grades pixels, C2 a pan alone; B2 times zoom at 4× CPU. gl2 r4's per-zoom tube mesh: 82.5 ms; r5: 3.82 ms; sigma r2: 3.90 ms rebuild, 4.80 ms callback |
 
+### U7 as graded (styled; fixed before its run of record; appraised by scientist-26, Q1–Q5)
+
+`pnpm network:step --out <dir>` (`tools/network-step.mjs` the run, `tools/network-step/grade.mjs` its reader), tier `kernel`
+(nothing re-checks its verdict; B2 at 4× CPU reads the same callback's effect). Host = the one that times B1–B4 (the closed-lid Mac,
+ANGLE Metal, headed, 1× CPU, the M11 wrapper), the page = the budget page with `--arm webgl` at 375 × 812, DPR 3 (canvas 343 × 440),
+motion allowed.
+
+- Drive: the full view with every kind, log-zoom steps of 0.03 over the whole range (fit 0.0242 to 1: 125 a sweep, the last
+  clipped), in and out, about three fixed points — the canvas centre, `opioid-therapy` (the hub), `chronic-pain` (a pain
+  anchor) — five rounds, one command a frame; then, five rounds, first the style changes (at a quarter, half and three quarters of the
+  log range, the 84 lines at `opioid-therapy` lit and cleared, the two other kinds dropped and restored), then the moves into three
+  focus views, every frame. Each sweep, style block and move starts from the settled full view.
+- Clock: `performance.now()` inside the callback (0.1 ms nominal). Rebuild = callback start → its first GL call: the mesh's arguments
+  are built before the layer's first call (`canvas.ts` `geometry.draw({… mesh …})`), so the reading holds the rebuild and all before it, an
+  upper bound; a miss therefore asks for a diagnosis and blames no part. Whole callback = start → end, P1's bookkeeping after the
+  draw outside it (one init script fixes the order), its per-call wrappers inside. First → last GL call = wall time of the
+  submission, no device time; the rest = labels, records, the route's check. Bytes uploaded + corners drawn a frame = the census.
+- Whole run (`incomplete`), else exit 3 beside its record: 3,750 zoom frames (160, 155, 155 and 155 a quarter), 30 + 30 style frames, no
+  other; every callback's clock in order, one P1 draw each, on the WebGL route; no multisample buffer allocated and no context lost
+  after the opening (an allocation binds a framebuffer before the mesh is built and would read as a short rebuild); P1's premises
+  and the motion preference held; each of the 15 moves seen between its ends (0 < p < 1) and finished.
+- Predicates: (a) the median rebuild ≤ 4 ms in each quarter of the log range of each (point, direction) sweep, five rounds pooled, 24
+  readings: a sweep's own median would hide the quarter beside the fit, where most lines show; (b) the whole callback's 99th
+  percentile ≤ 1000/60 ms (a nominal 60 Hz refresh), over the zoom, the style and the move frames apart: one frame in a hundred may
+  overrun, so none of the 60 style frames may. Both are this run's own order statistics in this fixed, warmed sequence: no
+  steady-state, worst-point or population claim. Printed beside them, on a pass too: each reading's median by round, p90, maximum
+  and count over the bound; the census; the load.
+- Controls, before the real run, one round about the centre: 5 ms of busy work before the first GL call, then 17 ms after the last.
+  Each sweep must be whole, the plant witnessed in every frame on its side for its whole length, every reading it reaches failed,
+  and the same frames cut to the plant alone must fail those readings (all eight rebuild; the zoom callback) and no other. A page slow
+  by itself neither fires a control nor stops one: its miss is the graded rounds' to report.
+- A GPU `gpuProblems` refuses reads `inconclusive`; `--headless`, a cut `--rounds` or uncommitted changes make a development run,
+  never a verdict. A miss of (a) or (b) reopens R-P5 (dashes as CPU cuts), diagnosis first: placement, mesh, submission and labels timed
+  apart on a repeat, the points' order reversed.
+- Claim: this host's page thread, unthrottled, in a phone-sized page. Nothing here reads when a frame shows, a phone, the GPU's time
+  or the delay after an input.
+
 ## Red witnesses (g4h)
 
 Holding branch `wip/g4h-harness` (`.claude/rules/waves.md`); each red is its suite on a present-but-wrong
