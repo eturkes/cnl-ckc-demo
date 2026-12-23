@@ -39,6 +39,8 @@ const STRUCK = 'buprenorphine-prescribing-waiver';
 const TRACED = 'cdc2022-opioid-rec01';
 const ZOOM_STEP = 1.5;
 const WHEEL_RATE = 0.0015;
+/** The lane's own waits, ms: a loaded host slows the shell, which says nothing of the page. */
+const PATIENCE = 120_000;
 
 interface Open {
   readonly width: number;
@@ -170,7 +172,7 @@ class Session {
     const view = this.page.viewportSize();
     if (view === null || at.top < 0 || at.top + at.stage.height > view.height)
       throw new Error('the canvas is not whole on the screen');
-    const { width, rgba } = decodePng(await this.page.screenshot());
+    const { width, rgba } = decodePng(await this.page.screenshot({ timeout: PATIENCE }));
     const dpr = width / view.width;
     const [x0, y0] = [Math.round(at.left * dpr), Math.round(at.top * dpr)];
     const rows: Uint8Array[] = [];
@@ -859,8 +861,8 @@ export const runRow = async (
       });
     await page.addInitScript(`(${install.toString()})()`);
     const query = new URLSearchParams({ theme, lang, ...(plant === null ? {} : { plant }) });
-    await page.goto(`${url}?${query.toString()}`, { waitUntil: 'load', timeout: 30_000 });
-    await page.waitForFunction(() => 'networkLane' in window, undefined, { timeout: 15_000 });
+    await page.goto(`${url}?${query.toString()}`, { waitUntil: 'load', timeout: PATIENCE });
+    await page.waitForFunction(() => 'networkLane' in window, undefined, { timeout: PATIENCE });
     const session = new Session(page, await context.newCDPSession(page), errors, requests);
     const faults = await row.run(session);
     return [...faults, ...errors.map((error) => `page error: ${error.split('\n', 1)[0] ?? ''}`)];

@@ -257,7 +257,8 @@ export const restyle = (
   Object.defineProperty(ctx, 'fillRect', {
     configurable: true,
     value: (...args: unknown[]) => {
-      phase = 'lines';
+      // The background opens a frame at the canvas's corner; a struck reading's bar fills inside it.
+      if (args[0] === 0 && args[1] === 0) phase = 'lines';
       return call(fillRect, args);
     },
   });

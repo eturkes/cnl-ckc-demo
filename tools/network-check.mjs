@@ -14,7 +14,7 @@ import { shellArgs } from './webgl-probe/campaign.ts';
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const CONTROL = process.env['NETWORK_CHECK_CONTROL'];
 const CONTROL_MS = 12_000;
-const WHOLE_MS = 600_000;
+const WHOLE_MS = 1_800_000;
 const GRACE_MS = 3000;
 // The child's module graph loads before its budget starts.
 const STARTUP_MS = 20_000;

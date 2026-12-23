@@ -4,6 +4,8 @@ paths:
   - "tools/kb/network-tables.mjs"
   - "tools/kb/frames.mjs"
   - "tools/kb/layout*.mjs"
+  - "tools/network-check.mjs"
+  - "tools/network-probe/**"
   - "src/network/**"
   - "tests/network-*.ts"
   - "tests/support/network-*.ts"
@@ -72,5 +74,11 @@ paths:
   every relationship the canvas draws is also a list item and a table row, so a failed drawing costs
   the picture, never the content. The canvas's scene type (`asset.ts` `CanvasNetwork`) holds only the
   fields the canvas reads; the page's whole asset is one. `App.svelte` switches to it at g6.
+  Order at the adapter: `kinds(on)` first — at the mount and at each chip toggle — then any `show` that toggle causes,
+  which only a view other than the full one gets; `highlight` comes from the pointer or focus on a relation's item or
+  row, never from a touch (`light.ts`).
+- **`pnpm network:check` grades the whole page** in a real browser (`g5.md` `## Campaign rows`): real input in; the DOM,
+  the label canvas's Canvas 2D calls and screenshots out, against what Node computes from the assets. A jsdom suite
+  mocks the canvas, so a page whose drawing never answers passes there.
 - The linguistic graph (`tools/kb/graph.mjs`, `.claude/rules/graph.md`) ships beside the network
   until g7 retires it.
