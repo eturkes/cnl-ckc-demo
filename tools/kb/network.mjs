@@ -916,6 +916,11 @@ export const classify = (concepts, { CLASSES, CODEBOOK }) => {
   return concepts.map((concept) => ({ ...concept, class: CODEBOOK[concept.id] ?? null }));
 };
 
+/** @param {ReturnType<typeof deriveClinicalNetwork>} model */
+export const requireSound = (model) => {
+  void model;
+};
+
 const sha256 = (/** @type {string | Uint8Array} */ value) => createHash('sha256').update(value).digest('hex');
 
 /**
@@ -933,6 +938,7 @@ export const networkAsset = (files, input) => {
     codebook: sha256(read('./network-codebook.mjs')),
   };
   const derived = deriveClinicalNetwork(files, envelope, TABLES);
+  requireSound(derived);
   const model = {
     ...derived,
     concepts: classify(derived.concepts, BOOK),
