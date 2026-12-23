@@ -770,7 +770,7 @@ variant alike.
   `8cf98d1`, 5 of 5), green on the tree.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md`, its `Session flow` IMPLEMENT orientation + `Engineering` keys → `.agent/law/late.md` (resume body: "Continue the
   open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first.
-  `pnpm ci:gate <unit>` decides a unit. First the queue row "`audit:check` reads red on `parse5` 8.0.1": every gate is red until it lands. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: part 1's
+  `pnpm ci:gate <unit>` decides a unit. g4d is ruled (`Decisions` `g4d ruling`, `.agent/contracts/g4d-ruling.md`). NOW: part 1's
   code is committed (lanes (a)–(c) green: `layout:check` forced 2D, `webgl:check`, U1–U3 suites; `ci:gate g4d-p1` green), and
   lane (d)'s `tools/layout-budget/closure.mjs` + its test. k3e (`.agent/contracts/k3e.md`) is committed (`ci:gate k3e` green at `1bedfaa`) — the seam waiver, red at `wip/k3e-red`; review
   GI-13 closed (`9c010c9`, G1–G18; `ci:gate gi13` green at `a58426d`, with k3st's r2 residuals adopted). k3st part 1 = the
