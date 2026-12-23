@@ -83,6 +83,16 @@ const TYPES = {
 };
 
 /**
+ * The local URL a server's output names, undefined until it names one. Vite colours the port wherever
+ * colour is on, a GitHub runner included, so the output is read without its control sequences.
+ *
+ * @param {string} output
+ * @returns {string | undefined}
+ */
+export const localUrl = (output) =>
+  /http:\/\/(?:localhost|127\.0\.0\.1):\d+\//u.exec(output)?.[0];
+
+/**
  * @param {string} tool
  * @returns {(message: string) => never}
  */
