@@ -6,6 +6,15 @@ import { pixelGap } from './k3-labels.mjs';
 /** A pointer event as the page logs it, in canvas CSS px. @typedef {{ type: 'down' | 'move' | 'up', id: number, x: number, y: number }} PointerSample */
 /** @typedef {{ zoom: number, pan: { x: number, y: number } }} Camera */
 
+/**
+ * Whether a pointer event is the host's own mouse resting over the page, which reports a move whenever a window opens or
+ * lays out under it: no input of a script's, so no log keeps it. A pressed mouse is somebody's input and stays.
+ *
+ * @param {{ type: string, pointerType: string, buttons: number }} e
+ */
+export const hovering = (e) =>
+  e.type === 'pointermove' && e.pointerType === 'mouse' && e.buttons === 0;
+
 /** A single pointer moves nothing until it has travelled this far from its touch-down (`g4.md`: a tap is < 6 px). */
 export const TAP_SLOP = 6;
 

@@ -16,6 +16,7 @@ import {
   ROSTER_ONLY,
   STYLED,
 } from '../tools/layout-budget/arms.mjs';
+import { hovering } from '../tools/layout-budget/k3-gesture.mjs';
 import config from '../tools/layout-budget/vite.config.mjs';
 import { holds } from './support/property';
 
@@ -299,5 +300,24 @@ describe('g4d K1 arm registry', () => {
     expect(source('../tools/layout-budget/arm-webgl.ts')).toMatch(
       /^export \{ mountNetworkCanvas as mount, NETWORK_FONT \} from '\.\.\/\.\.\/src\/network\/canvas\.ts';$/mu,
     );
+  });
+
+  it('K1.16 (k3h) the page logs no mouse that rests over the window, and keeps every touch and every press', () => {
+    const event = (type: string, pointerType: string, buttons: number) => ({
+      type,
+      pointerType,
+      buttons,
+    });
+    expect(hovering(event('pointermove', 'mouse', 0))).toBe(true);
+    for (const kept of [
+      event('pointermove', 'touch', 0),
+      event('pointermove', 'touch', 1),
+      event('pointermove', 'mouse', 1),
+      event('pointerdown', 'mouse', 1),
+      event('pointerup', 'mouse', 0),
+      event('pointercancel', 'touch', 0),
+    ])
+      expect(hovering(kept)).toBe(false);
+    expect(page).toMatch(/\(e\) => \{\n\s+if \(hovering\(e\)\) return;\n[^}]+pointerLog\.push\(/u);
   });
 });

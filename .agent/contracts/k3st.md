@@ -358,6 +358,14 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     byte-identical. `tests/layout-budget-solids.test.ts` K7.1–K7.6.
   - A full glref cell still outlasts the untimed guard on the panel (its GPU draws the 7× sample mask in ~15 s a frame), so a
     panel rehearsal raises `UNTIMED_TIMEOUT` in its own worktree; the Mac's unstyled cell took 450 s whole.
+  - The host's own mouse (`k3h`): resting over a window that opens under it, it reports `pointermove`s no script sent, and at 1152 one
+    entered one matched frame's log and not the other's: `strike-show: instrument unresolved — show: the states differ in log`
+    (`[] <> [["move",904,355]]`, two of three panel runs). The page's log leaves out a mouse move with no button held
+    (`k3-gesture.mjs` `hovering`), and keeps every touch and every press, so a foreign press still refuses the view.
+  - Panel rehearsal (Intel HD 530, never of record): `styles2d` and `glmsaa` 124/124 in all six cells, every forced-2D control
+    refused; `webgl` 201/201 at 320 in both themes, and 200/201 in the other four cells: 375's `strike-clear` one pixel off (a product
+    defect, `psa`: the pattern's knots counted from the mesh's region) and 1152's `strike-show` above. After both fixes the matched
+    frames pass 24 of 24 over the six cells, two runs.
 
 ## Appraisal rulings
 
@@ -697,3 +705,4 @@ Part 6 = the mutation credit of every case above that was green at its base: cou
 non-author rulings on what stays alive → `k3st-mutants.md`. Its cases carry `(6…)`, a row id or `consultant-37` in their names.
 Part 7's shortcuts (`tests/layout-budget-solids.test.ts` K7.1–K7.6) at `bcd466f` (6 of 6 red: a last atom trusted unasked, patches stopping
 0.5 px off, a ranking cut at the moved ink); its `captureOf` case holds the bytes to `sceneCase`'s own capture.
+K1.16 (`tests/layout-budget-arms.test.ts`) at `a270f5c` (a log dropping every mouse event, presses included: 1 failed).
