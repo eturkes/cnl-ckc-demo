@@ -8,14 +8,14 @@ import type { DocumentKind } from './asset.ts';
 
 /** Y1: implementation runs `[10k, 10k + 6]`; supporting disks at `4k`. */
 export const DASH_PERIOD = 10;
-export const DASH_ON = 7;
+export const DASH_ON = 6;
 export const DOT_STEP = 4;
 /** Y2: a strike bar's length, and its turn off the strike axis. */
 export const STRIKE_LENGTH = 8;
-const STRIKE_COS = Math.cos(Math.PI / 4);
+const STRIKE_COS = Math.cos(Math.PI / 3);
 const STRIKE_SIN = Math.sin(Math.PI / 3);
 /** A dot this close past the tip is a dot on the tip (Y1's equality): float residue of an exact multiple. */
-const TIE = -5e-7;
+const TIE = 5e-7;
 /** CSS px along the line the interpolated parameter may stray between two exact inversions. */
 const STRAY = 1e-3;
 
@@ -129,7 +129,7 @@ export const shaftPieces = (
   if (left > region.right || right < region.left || top > region.bottom || bottom < region.top)
     return;
   if (kind === 'recommendation') {
-    sink.run(ax, ay, NaN, NaN, bx, by);
+    sink.run(ax, ay, cx, cy, bx, by);
     return;
   }
   const ex = bx - ax;
@@ -170,7 +170,7 @@ export const shaftPieces = (
     stride *= 2;
   }
 
-  let last = count > 0 && (spans[0] as number) > 0 ? Math.ceil(arc(spans[0] as number) / step) + 1 : -1;
+  let last = -1;
   for (let i = 0; i < count; i += 1) {
     const s0 = arc(spans[2 * i] as number);
     const s1 = arc(spans[2 * i + 1] as number);

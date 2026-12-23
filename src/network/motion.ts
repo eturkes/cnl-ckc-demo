@@ -18,7 +18,7 @@ export const progressAt = (time: number, start: number): number =>
   Math.min(1, Math.max(0, (time - start) / MOVE_MS));
 
 /** Ease-out: fast from the tap, settling into place. */
-export const eased = (p: number): number => p;
+export const eased = (p: number): number => 1 - (1 - p) ** 3;
 
 /** What a frame drew, as the next move starts from it: places in screen px, by node index. */
 export interface Placed {
@@ -41,7 +41,7 @@ export const placedOf = (state: State, { zoom, pan }: Frame): Placed => {
   const { reveal } = state.model;
   const labelled = state.forced
     ? state.drawn
-    : new Set(state.nodes.filter((i) => (reveal[i] as number) < zoom));
+    : new Set(state.nodes.filter((i) => (reveal[i] as number) <= zoom));
   return { state, x, y, bend: state.bend, labelled };
 };
 
@@ -71,7 +71,7 @@ export const moveOf = (from: Placed, to: Placed, start: number): Move | null => 
     return k === undefined ? NaN : (from.bend[k] as number);
   });
   const kept = new Set(b.lines);
-  const leavingLines = [...a.lines.keys()].filter((k) => kept.has(a.lines[k] as number));
+  const leavingLines = [...a.lines.keys()].filter((k) => !kept.has(a.lines[k] as number));
   const fills = a.fills
     .map(({ token, nodes }) => ({ token, nodes: nodes.filter((i) => !b.drawn.has(i)) }))
     .filter(({ nodes }) => nodes.length > 0);
@@ -83,6 +83,7 @@ export const moveOf = (from: Placed, to: Placed, start: number): Move | null => 
     bendFrom.every((bend, k) => bend === to.bend[k]) &&
     b.nodes.every((i) => from.labelled.has(i)) &&
     a.subject === b.subject;
+  if (still) return null;
   return {
     start,
     from,
@@ -112,11 +113,11 @@ export const placedAt = (move: Move, e: number): Placed => {
     const fx = from.x[i] as number;
     const fy = from.y[i] as number;
     x[i] = fx + ((to.x[i] as number) - fx) * e;
-    y[i] = fy + ((to.y[i] as number) - fy) * e * e;
+    y[i] = fy + ((to.y[i] as number) - fy) * e;
   }
   const bend = Float64Array.from(to.bend, (end, k) => {
     const start = bendFrom[k] as number;
-    return Number.isNaN(start) ? 0 : start + (end - start) * e + 0.01;
+    return Number.isNaN(start) ? end : start + (end - start) * e;
   });
   return { state: to.state, x, y, bend, labelled: to.labelled };
 };
@@ -134,7 +135,7 @@ export const mix = (from: string, to: string, share: number): string => {
   for (const shift of [16, 8, 0]) {
     const p = (a >> shift) & 255;
     const q = (b >> shift) & 255;
-    out = (out << 8) | Math.floor(p + (q - p) * share);
+    out = (out << 8) | Math.round(p + (q - p) * share);
   }
   return `#${out.toString(16).padStart(6, '0')}`;
 };

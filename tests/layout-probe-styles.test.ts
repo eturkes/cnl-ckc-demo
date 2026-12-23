@@ -20,7 +20,7 @@ import {
   type Op,
 } from '../tools/layout-budget/raster-prims.ts';
 import { expectLine } from '../tools/layout-budget/fidelity.mjs';
-import { pointAt, tangentAt } from '../tools/layout-budget/styles.mjs';
+import { atLength, pointAt, tangentAt } from '../tools/layout-budget/styles.mjs';
 import {
   candidateOf,
   candidatesOf,
@@ -754,7 +754,7 @@ describe('k3st layout:check R3 + R6 without a style state (the geometry leg): on
     );
     expect(Object.keys(geometry(calls))).toContain('R6');
   });
-  it('G3 a 0.75 px disk filled on a centreline is refused (R3)', () => {
+  it('G3 a 0.75 px disk filled on a centreline off its pattern is refused (R6)', () => {
     const calls = plain();
     const a = at.get('a') as P;
     const b = at.get('c') as P;
@@ -767,7 +767,7 @@ describe('k3st layout:check R3 + R6 without a style state (the geometry leg): on
       { name: 'arc', args: [m.x, m.y, 0.75, 0, 2 * Math.PI], state: s },
       { name: 'fill', args: [], state: s },
     );
-    expect(Object.keys(geometry(calls))).toContain('R3');
+    expect(Object.keys(geometry(calls))).toContain('R6');
   });
   it('G4 a fan at its contact zoom reads clean as four retraces along one ray, and one left out is refused (R6)', () => {
     const p = { id: 'p', x: 150, y: 40 };
@@ -907,6 +907,108 @@ describe('k3st layout:check R3 + R6 without a style state (the geometry leg): on
     expect(geometry(calls)['R6']).toContain(
       'T/c/d: missing path must cross canvas in every legal placement (drawn 0 of 1; offsets left [0])',
     );
+  });
+
+  /** The frame with every subpath, triangle and arc whose box misses the canvas (`w` × `h`) + 4 px left out. */
+  const culled = (calls: readonly Call[], w: number, h: number): Call[] => {
+    const out: Call[] = [];
+    let path: Call[][] = [];
+    for (const c of calls) {
+      if (c.name === 'moveTo' || c.name === 'arc') path.push([c]);
+      else if (c.name === 'lineTo' || c.name === 'quadraticCurveTo') path.at(-1)?.push(c);
+      else if (c.name === 'stroke' || c.name === 'fill') {
+        for (const part of path) {
+          const r = part[0]?.name === 'arc' ? Number(part[0].args[2]) : 0;
+          const n = part.flatMap((p) =>
+            p.name === 'arc' ? p.args.slice(0, 2) : p.args,
+          ) as number[];
+          const xs = n.filter((_, k) => k % 2 === 0);
+          const ys = n.filter((_, k) => k % 2 === 1);
+          const off =
+            Math.max(...xs) + r < -4 ||
+            Math.min(...xs) - r > w + 4 ||
+            Math.max(...ys) + r < -4 ||
+            Math.min(...ys) - r > h + 4;
+          if (!off) out.push(...part);
+        }
+        out.push(c);
+        path = [];
+      } else out.push(c);
+    }
+    return out.map((c) => (c.name === 'fillRect' ? { ...c, args: [0, 0, w, h] } : c));
+  };
+
+  it('G10 a styled frame reads clean on R3 + R6, natively and as explicit pieces, and with the pieces off the canvas left out', () => {
+    for (const form of ['native', 'explicit'] as const)
+      for (const dpr of [1, 2, 3]) {
+        const calls = frameOf({ form, dpr });
+        expect(grade({ ...gradeArgs(calls), dpr }).errors).toEqual({});
+        for (const [w, h] of [
+          [160, 280],
+          [320, 130],
+          [90, 90],
+        ] as const)
+          expect(
+            grade({ ...gradeArgs(culled(calls, w, h)), dpr, width: w, height: h }).errors,
+          ).toEqual({});
+      }
+  });
+
+  it('G11 on a canvas that cuts them, a line none of whose pieces draw is refused as missing, a head on the canvas left out by name, one off it not (R6)', () => {
+    const [w, h] = [160, 280];
+    const cut = (keep: (block: readonly Call[]) => boolean, lines = LINES) => {
+      const calls = culled(frameOf({ form: 'explicit', lines }), w, h);
+      const out: Call[] = [];
+      let block: Call[] = [];
+      for (const c of calls) {
+        block.push(c);
+        if (c.name !== 'stroke' && c.name !== 'fill') continue;
+        if (keep(block)) out.push(...block);
+        block = [];
+      }
+      return grade({ ...gradeArgs([...out, ...block]), width: w, height: h }).errors;
+    };
+    const near = (q: P) => (c: Call) =>
+      c.name !== 'beginPath' &&
+      c.args.length >= 2 &&
+      Math.hypot(Number(c.args[0]) - q.x, Number(c.args[1]) - q.y) < 1e-6;
+    expect(cut(() => true)).toEqual({});
+    // l4 (a → c) is the canvas's one dotted line whose head shows.
+    const l4 = styledOf({ form: 'explicit' }).find((x) => x.l.id === 'l4');
+    if (l4?.parts.head.kind !== 'polygon') throw new Error('no head');
+    const tip = l4.parts.head.p[0] as P;
+    expect(cut((b) => !b.some(near(tip)))['R6']).toContain('T/a/c: arrowhead missing');
+    // l3 (c → d) enters the canvas dashed, its head past the right edge.
+    const l3 = cut(
+      () => true,
+      LINES.filter((l) => l.id !== 'l3'),
+    );
+    expect(l3['R6']?.some((m) => m.startsWith('T/c/d: missing path'))).toBe(true);
+  });
+
+  it('G12 lines sharing a stretch: drawn, read clean whole and where the canvas shows the shared stretch alone; the longer one left undrawn past it is refused (R6)', () => {
+    const z = { id: 'z', x: 280, y: 260 };
+    NODES.push(z);
+    at.set('z', z);
+    index.set('z', NODES.length - 1);
+    try {
+      const lines: SceneLine[] = [
+        { id: 'n0', source: 'a', target: 'e', kind: 'supporting', superseded: false },
+        { id: 'n1', source: 'a', target: 'z', kind: 'supporting', superseded: false },
+      ];
+      const all = frameOf({ form: 'explicit', lines });
+      const args = { ...gradeArgs(all), lines };
+      expect(grade(args).errors).toEqual({});
+      const [w, h] = [100, 280];
+      const small = { ...args, width: w, height: h };
+      expect(grade({ ...small, calls: culled(all, w, h) }).errors).toEqual({});
+      const one = frameOf({ form: 'explicit', lines: lines.slice(0, 1) });
+      expect(grade({ ...args, calls: one }).errors['R6']?.[0]).toMatch(/^T\/a\/z: missing path/u);
+    } finally {
+      NODES.pop();
+      at.delete('z');
+      index.delete('z');
+    }
   });
 });
 
@@ -1165,7 +1267,7 @@ describe('k3st part (6) classify (bundles.ts)', () => {
     expect(r.pool).toEqual([]);
   });
 
-  it('B6 unmeasured (the geometry leg): a whole stroke is the path, a disk on it joins it unmeasured; a fragment, a bar, a ring and an off-path disk are strays', () => {
+  it('B6 unmeasured (the geometry leg): on a direction of solid lines a whole stroke is the path, and a fragment, a bar, a ring or a disk is a stray', () => {
     const r = classify(pieces(), [S0], false);
     const b = r.bundles.get(S0.key);
     if (!b) throw new Error('no bundle');
@@ -1174,7 +1276,6 @@ describe('k3st part (6) classify (bundles.ts)', () => {
     ).toEqual([
       [7, true, true, 'butt', 0.75, 1.5],
       [8, true, true, 'butt', 0.75, 1.5],
-      [18, true, true, 'disk', 0.75, 1.5],
     ]);
     expect(b.bars).toEqual([]);
     expect(b.heads.map((h) => h.order)).toEqual([14]);
@@ -1186,10 +1287,121 @@ describe('k3st part (6) classify (bundles.ts)', () => {
       ['filled shape', 12],
       ['filled shape', 13],
       ['arrowhead off R6', 15],
-      ['filled shape', 16],
+      ['line disk', 16],
       ['filled shape', 17],
+      ['line disk', 18],
       ['line disk', 19],
     ]);
+  });
+
+  it('B17 unmeasured: a direction paints the pieces of the lines it holds, each at its place — a run at 10k, a disk at 4k, an exact strike bar — and no other', () => {
+    const on = (over: Partial<Candidate['pieces']>) =>
+      candidateOf('s', 't', A, { x: 100, y: 0 }, 5, 0, {
+        run: false,
+        disk: false,
+        bar: false,
+        ...over,
+      }) as Candidate;
+    const readOf = (c: Candidate) => {
+      const p = pieces();
+      p.subs.push(sub(at(20), at(25), 20), sub(at(16), at(10), 21), sub(at(90), at(95), 22));
+      p.disks.push({ c: at(41), r: 0.75, colour: EDGE, order: 23 });
+      const r = classify(p, [c], false);
+      const b = r.bundles.get(c.key);
+      return {
+        ink: b?.ink.filter((i) => i.order !== 7 && i.order !== 8).map((i) => [i.order, ...span(i)]),
+        bars: b?.bars.map((x) => x.order),
+        stray: r.stray.map((s) => s.order).sort((u, v) => u - v),
+      };
+    };
+    expect(readOf(on({ run: true }))).toEqual({
+      ink: [
+        [5, 10, 16],
+        [21, 10, 16],
+        [22, 90, 95],
+      ],
+      bars: [],
+      stray: [9, 10, 11, 12, 13, 15, 16, 17, 18, 19, 20, 23],
+    });
+    expect(readOf(on({ disk: true }))).toEqual({
+      ink: [
+        [16, 20, 20],
+        [18, 40, 40],
+      ],
+      bars: [],
+      stray: [5, 9, 10, 11, 12, 13, 15, 17, 19, 20, 21, 22, 23],
+    });
+    expect(readOf(on({ bar: true }))).toEqual({
+      ink: [],
+      bars: [9, 12, 13],
+      stray: [5, 10, 11, 15, 16, 17, 18, 19, 20, 21, 22, 23],
+    });
+  });
+
+  it('B18 unmeasured: a curved path places its runs and disks by its own arc length; a run of the right length elsewhere on it is a stray', () => {
+    const c = candidateOf('s', 't', A, { x: 100, y: 0 }, 5, 15, {
+      run: true,
+      disk: true,
+      bar: false,
+    }) as Candidate;
+    const P = c.p as Path & { c: Point };
+    const piece = (s0: number, s1: number, order: number): Sub => {
+      const [t0, t1] = [atLength(P, s0), atLength(P, s1)];
+      const mid = (a: number, b: number, q: number) =>
+        (1 - t0) * (1 - t1) * a + ((1 - t0) * t1 + t0 * (1 - t1)) * q + t0 * t1 * b;
+      return {
+        ...sub(pointAt(P, t0), pointAt(P, t1), order),
+        p: {
+          a: pointAt(P, t0),
+          c: { x: mid(P.a.x, P.b.x, P.c.x), y: mid(P.a.y, P.b.y, P.c.y) },
+          b: pointAt(P, t1),
+        },
+      };
+    };
+    const r = classify(
+      {
+        subs: [piece(30, 36, 1), piece(31, 37, 2)],
+        polys: [],
+        disks: [
+          { c: pointAt(P, atLength(P, 48)), r: 0.75, colour: EDGE, order: 3 },
+          { c: pointAt(P, atLength(P, 50)), r: 0.75, colour: EDGE, order: 4 },
+        ],
+      },
+      [c],
+      false,
+    );
+    expect(r.bundles.get(c.key)?.ink.map((i) => [i.order, ...span(i)])).toEqual([
+      [1, 30, 36],
+      [3, 48, 48],
+    ]);
+    expect(r.stray.map((s) => s.order)).toEqual([2, 4]);
+  });
+
+  it('B19 unmeasured: a piece two paths of one line of the plane hold alike is shared, whichever came last; one a longer path alone holds is its own; an index bound to the canvas reads the same', () => {
+    const both = { run: true, disk: false, bar: false };
+    const S = candidateOf('s', 't', A, { x: 65, y: 0 }, 5, 0, both) as Candidate;
+    const L = candidateOf('s', 'u', A, { x: 145, y: 0 }, 5, 0, both) as Candidate;
+    const back = candidateOf('v', 's', { x: 200, y: 0 }, A, 5, 0, both) as Candidate;
+    const input = {
+      subs: [
+        sub(at(80), at(86), 1),
+        sub(at(10), at(16), 2),
+        sub(at(20), at(26), 3),
+        sub(at(190), at(184), 4),
+      ],
+      polys: [],
+      disks: [],
+    };
+    for (const within of [undefined, { left: 0, top: -5, right: 30, bottom: 5 }]) {
+      const r = classify(input, [S, L, back], false, within);
+      expect(r.bundles.get(L.key)?.ink.map((i) => i.order)).toEqual([1]);
+      expect(r.bundles.get(back.key)?.ink.map((i) => [i.order, ...span(i)])).toEqual([[4, 10, 16]]);
+      expect(r.pool.map((p) => [...p.inks.keys()].sort())).toEqual([
+        [S.key, L.key].sort(),
+        [S.key, L.key].sort(),
+      ]);
+      expect(r.stray).toEqual([]);
+    }
   });
 
   it('B7 collinear paths: a piece fitting both patterns is pooled, one fitting one goes there, one fitting neither to the first; a whole stroke goes to its own path by its ends', () => {

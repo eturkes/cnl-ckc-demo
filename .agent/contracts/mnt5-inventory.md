@@ -225,6 +225,9 @@ record is `.claude/rules/firing.md`.
 | `tests/network-model.test.ts` | off | a page model that admits any asset, indexes nothing and returns empty views | commit | `89ae332 tests/network-model.test.ts -> 55 failed, 5 passed of 60` |
 | `tests/network-page.dom.test.ts` | off | a page that renders a bare network element and none of its views, lists, notices or canvas calls | commit | `a979a19 network-page 67 of 67` |
 | `tests/network-projection.test.ts` | off | a negated or negation-as-failure condition starting a line | mutate | `inv network-projection: a negated or negation-as-failure condition starts a line` |
+| `tests/network-motion.test.ts` | off | a linear clock, a move that never cuts, leaving parts read as the common ones, a strict reveal, a truncating mix | text | `.agent/contracts/g4.md motion 8 of 8 red` |
+| `tests/network-pattern.test.ts` | off | runs 7 px on, exclusive ties, strikes at ±45°, a solid curve as its chord, a pattern restarted at the region | text | `.agent/contracts/g4.md pattern 5 of` |
+| `tests/network-view.test.ts` | off | fans keeping the hidden slots, `kinds` reaching a focus view, no id check, an unfilled class on its own token | text | `.agent/contracts/g4.md view 5 of 5` |
 | `tests/network-strokes.test.ts` | off | `fanOffsets` + `lineShape` stubs returning zeros and `false` (tester-19, blind from `g4.md` `### Geometry backends` U3) | commit | `1b9cb8e 14/14 collected assertion-red (R1=1 R2=1 R3=2 R4=1 R5=2 R6=1 R7=1 R8=2 R9=3)` |
 | `tests/page-viewer.dom.test.ts` | off | failed page draw leaves retry button disabled | mutate | `C3 a failed page draw keeps Load page viewer disabled` |
 | `tests/palette-check.test.ts` | off | protan simulated with the identity matrix | mutate | `inv palette-check: protan simulated with the identity matrix` |

@@ -71,7 +71,7 @@ export const modelOf = (scene: NetworkScene): Model => {
   for (const [i, id] of ids.entries()) {
     const c = classOf.get(id) ?? null;
     // An unfilled class and the codebook's no-class state share the grey.
-    const token = c !== null ? `--concept-${c}` : '--concept-other';
+    const token = c !== null && filled.has(c) ? `--concept-${c}` : '--concept-other';
     const members = fills.get(token);
     if (members === undefined) fills.set(token, [i]);
     else members.push(i);
@@ -121,10 +121,10 @@ export interface State {
 export const withKinds = (state: State, kinds: ReadonlySet<DocumentKind>): State => {
   const { model, all } = state;
   const lines =
-    state.view.kind !== undefined
+    state.view.kind === 'full'
       ? all.filter((i) => kinds.has((model.lines[i] as ModelLine).kind))
       : all;
-  return { ...state, lines, bend: fanOffsets(all.map((i) => model.lines[i] as ModelLine)) };
+  return { ...state, lines, bend: fanOffsets(lines.map((i) => model.lines[i] as ModelLine)) };
 };
 
 export const stateOf = (
@@ -204,7 +204,7 @@ export const linesNamed = (state: State | null, ids: readonly string[]): Readonl
   return new Set(
     ids.map((id) => {
       const i = state?.model.lineIndex.get(id);
-      if (i === undefined)
+      if (i === undefined || !all.has(i))
         throw new Error(`network highlight names a line outside its view: ${id}`);
       return i;
     }),
@@ -269,7 +269,7 @@ export const stillShape = (state: State, lit: ReadonlySet<number>, zoom: number)
     bend: state.bend,
     strands: [
       { half: HALF_WIDTH, members: light.plain },
-      { half: HALF_WIDTH, members: light.lit },
+      { half: LIT_HALF_WIDTH, members: light.lit },
     ],
     dots: state.fills,
   };
