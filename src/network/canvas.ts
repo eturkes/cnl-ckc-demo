@@ -1,13 +1,12 @@
 // The clinical network's renderer: draws the build-time layout in screen px, every size fixed (13 px
 // labels, 10 px dots, 1.5 px lines at any zoom) — no per-zoom restyle, which through Cytoscape's
 // style system cost 139–683 ms a zoom step (`Decisions`, g4b). One adapter, two geometry backends:
-// WebGL2 under a Canvas 2D label layer, or the whole g4b frame on the label canvas alone. Contract
-// `.agent/contracts/g4.md` `## Canvas adapter` + `### Geometry backends` (W1–W10); the 2D route is
-// graded by `pnpm layout:check`, the WebGL route by `pnpm webgl:check`.
+// WebGL2 under a Canvas 2D label layer, or the whole frame on the label canvas alone. Contract
+// `.agent/contracts/g4.md` `## Canvas adapter` + `### Geometry backends` (W1–W10) + `### Line styles`
+// (Y1–Y5); the 2D route is graded by `pnpm layout:check`, the WebGL route by `pnpm webgl:check`.
 
-import type { NetworkScene } from './asset.ts';
+import type { DocumentKind, NetworkScene } from './asset.ts';
 import {
-  ANCHORS,
   METRICS,
   boxOf,
   frameFocus,
@@ -17,22 +16,36 @@ import {
   type Size,
 } from './geometry.ts';
 import { GeometryFailure, glGeometry, rgbOf, type GlGeometry, type Rgb } from './gl/geometry.ts';
-import { meshLine, type MeshBuffer } from './gl/mesh.ts';
-import { fanOffsets, lineShape } from './strokes.ts';
+import { layerMesher } from './gl/layer.ts';
+import { MeshFull } from './gl/mesh.ts';
+import {
+  eased,
+  moveOf,
+  movingLayers,
+  placedAt,
+  placedOf,
+  progressAt,
+  type Move,
+  type Placed,
+} from './motion.ts';
+import { NETWORK_FONT, paintLayer, paintWords, type Words } from './paint.ts';
+import {
+  DOCUMENT_KINDS,
+  linesNamed,
+  modelOf,
+  stateOf,
+  stillShape,
+  withKinds,
+  type Layer,
+  type LayerShape,
+  type Model,
+  type NetworkCanvasView,
+  type State,
+} from './view.ts';
 
 export type { NetworkScene } from './asset.ts';
-
-export type NetworkCanvasView =
-  | { readonly kind: 'full'; readonly scene: NetworkScene }
-  | {
-      readonly kind: 'focus';
-      readonly scene: NetworkScene;
-      readonly subject: string | null;
-      /** `[id, x, y]` at zoom 1: a `layout.focus` entry, or `layoutFocus`'s view for a trace. */
-      readonly nodes: readonly (readonly [string, number, number])[];
-      /** The line ids the view draws. */
-      readonly lines: readonly string[];
-    };
+export { BASELINE, NETWORK_FONT } from './paint.ts';
+export type { NetworkCanvasView } from './view.ts';
 
 export interface NetworkCamera {
   readonly zoom: number;
@@ -52,25 +65,31 @@ export interface NetworkCanvasOptions {
   readonly onFailure?: (error: Error) => void;
 }
 
+/** The last submitted frame, for a harness: never what the browser presented (`b3s.md` S1). */
+export interface NetworkMotion {
+  /** The view it drew: the count of `show`s. */
+  readonly generation: number;
+  /** The frames that view has drawn, this one included. */
+  readonly serial: number;
+  /** The move's clock in 0…1, 1 at rest. */
+  readonly p: number;
+  readonly finished: boolean;
+  readonly route: 'gl' | '2d';
+}
+
 export interface NetworkCanvas {
   show(view: NetworkCanvasView): void;
+  /** Draws the view's named lines highlighted; null clears. An id outside the view throws by name. */
+  highlight(lines: readonly string[] | null): void;
+  /** The document kinds whose lines the full view draws, now and at each later `show`; a focus view draws its own lines. */
+  kinds(on: readonly DocumentKind[]): void;
   /** Zoom about a canvas point (default: its centre), clamped to the view's limits. */
   zoomTo(zoom: number, at?: { readonly x: number; readonly y: number }): void;
   camera(): NetworkCamera;
+  motion(): NetworkMotion | null;
   destroy(): void;
 }
 
-const { font, outline, dot, anchorDot, radius, labelGap, lineWidth, maxZoom } = METRICS;
-
-/** The canvas font as `document.fonts` names it: no label draws before this face loads. */
-export const NETWORK_FONT = `${String(font.weight)} ${String(font.size)}px "${font.family}"`;
-/**
- * Alphabetic baseline below a line's top. The shipped face's ink over every label and reading
- * line at 13 px rises ≤ 9.607 px and falls ≤ 2.574 px (HarfBuzz glyph extents), so a baseline at
- * 10 keeps all ink inside the line's 13 px band.
- */
-export const BASELINE = 10;
-const LINE_STEP = font.size * font.lineHeight;
 /** A tap moves less than this; more is a pan. */
 const TAP_SLOP = 6;
 const TAP_MS = 600;
@@ -79,170 +98,32 @@ const HIT_SLACK = 6;
 const WHEEL_RATE = 0.0015;
 /** A lost context has this long to come back before the 2D route latches (a policy, unmeasured). */
 const RESTORE_MS = 3000;
-/** Device px a dot's polygon may stray from its circle, as the line mesh's sag. */
-const DOT_SAG = 0.05;
 
-const PALETTE = [
+const TOKENS = [
   '--text',
   '--text-muted',
   '--surface-sunken',
   '--graph-edge',
+  '--graph-highlight',
   '--concept-other',
 ] as const;
 
-type Palette = {
-  readonly base: Readonly<Record<(typeof PALETTE)[number], string>>;
-  /** A filled class's colour; null for a class on the shared grey. */
-  readonly fills: ReadonlyMap<string, string | null>;
-};
+/** Every token the network draws in, by name. */
+type Palette = ReadonlyMap<string, string>;
 
 /** Every colour comes from a token; a missing token fails by name. */
 const paletteOf = (container: HTMLElement, scene: NetworkScene): Palette => {
   const computed = getComputedStyle(container);
-  const missing: string[] = [];
-  const read = (token: string): string => {
-    const value = computed.getPropertyValue(token).trim();
-    if (value === '') missing.push(token);
-    return value;
-  };
-  const base = Object.fromEntries(PALETTE.map((t) => [t, read(t)])) as Palette['base'];
-  const fills = new Map(
-    scene.network.classes.map((c) => [c.id, c.filled ? read(`--concept-${c.id}`) : null]),
+  const filled = scene.network.classes.filter((c) => c.filled).map((c) => `--concept-${c.id}`);
+  const palette = new Map(
+    [...TOKENS, ...filled].map((t) => [t, computed.getPropertyValue(t).trim()]),
   );
+  const missing = [...palette].filter(([, value]) => value === '').map(([token]) => token);
   if (missing.length > 0) throw new Error(`network palette is undefined: ${missing.join(', ')}`);
-  return { base, fills };
+  return palette;
 };
 
-interface ModelLine {
-  readonly id: string;
-  readonly source: number;
-  readonly target: number;
-}
-
-/** A scene's arrays, built once per `NetworkScene` identity. */
-interface Model {
-  readonly scene: NetworkScene;
-  readonly ids: readonly string[];
-  readonly index: ReadonlyMap<string, number>;
-  /** Layout points, model px. */
-  readonly layoutX: Float64Array;
-  readonly layoutY: Float64Array;
-  readonly reveal: Float64Array;
-  readonly radius: Float64Array;
-  readonly labels: readonly (readonly string[])[];
-  readonly sizes: ReadonlyMap<string, Size>;
-  readonly blocks: ReadonlyMap<string, Size & { readonly lines: readonly string[] }>;
-  /** Each node's codebook class, '' for none. */
-  readonly classes: readonly string[];
-  readonly lines: readonly ModelLine[];
-  readonly lineIndex: ReadonlyMap<string, number>;
-}
-
-const modelOf = (scene: NetworkScene): Model => {
-  const { layout, network } = scene;
-  const ids = layout.nodes.map((n) => n.id);
-  const index = new Map(ids.map((id, i) => [id, i]));
-  const anchors = new Set<string>(ANCHORS);
-  const classOf = new Map(network.concepts.map((c) => [c.id, c.class]));
-  const lines = network.lines.map((l) => ({
-    id: l.id,
-    source: index.get(l.source) ?? -1,
-    target: index.get(l.target) ?? -1,
-  }));
-  return {
-    scene,
-    ids,
-    index,
-    layoutX: Float64Array.from(layout.nodes, (n) => n.x),
-    layoutY: Float64Array.from(layout.nodes, (n) => n.y),
-    reveal: Float64Array.from(layout.nodes, (n) => n.reveal),
-    radius: Float64Array.from(layout.nodes, (n) => (anchors.has(n.id) ? anchorDot : dot) / 2),
-    labels: layout.nodes.map((n) => n.label),
-    sizes: new Map(layout.nodes.map((n) => [n.id, { W: n.W, H: n.H }])),
-    blocks: new Map(layout.blocks.map((b) => [b.id, { W: b.W, H: b.H, lines: b.readings.flat() }])),
-    classes: ids.map((id) => classOf.get(id) ?? ''),
-    lines,
-    lineIndex: new Map(lines.map((l, i) => [l.id, i])),
-  };
-};
-
-/** Node indices per resolved fill, in first-appearance (layout) order: each colour fills once. */
-type Groups = readonly (readonly [string, readonly number[]])[];
-
-const groupsOf = (model: Model, palette: Palette): Groups => {
-  const groups = new Map<string, number[]>();
-  for (const [i, c] of model.classes.entries()) {
-    // An unfilled class and the codebook's no-class state share the grey.
-    const fill = palette.fills.get(c) ?? palette.base['--concept-other'];
-    const members = groups.get(fill);
-    if (members === undefined) groups.set(fill, [i]);
-    else members.push(i);
-  }
-  return [...groups];
-};
-
-/** What one view shows: positions, the nodes and lines drawn, forced labels, the subject. */
-interface State {
-  readonly view: NetworkCanvasView;
-  readonly model: Model;
-  readonly x: Float64Array;
-  readonly y: Float64Array;
-  readonly nodes: readonly number[];
-  readonly drawn: ReadonlySet<number>;
-  readonly lines: readonly number[];
-  /** Parallel to `lines`: each one's offset from its pair's straight line, in parallel steps. */
-  readonly bend: Float64Array;
-  /** A focus view forces every member's label; the full view reveals by zoom. */
-  readonly forced: boolean;
-  readonly subject: number;
-}
-
-const bendsOf = (model: Model, lines: readonly number[]): Float64Array =>
-  fanOffsets(lines.map((i) => model.lines[i] as ModelLine));
-
-const stateOf = (view: NetworkCanvasView, model: Model): State => {
-  if (view.kind === 'full') {
-    const nodes = model.ids.map((_, i) => i);
-    const lines = model.lines.map((_, i) => i);
-    return {
-      view,
-      model,
-      x: model.layoutX,
-      y: model.layoutY,
-      nodes,
-      drawn: new Set(nodes),
-      lines,
-      bend: bendsOf(model, lines),
-      forced: false,
-      subject: -1,
-    };
-  }
-  const x = new Float64Array(model.ids.length);
-  const y = new Float64Array(model.ids.length);
-  const nodes: number[] = [];
-  for (const [id, px, py] of view.nodes) {
-    const i = model.index.get(id);
-    if (i === undefined) throw new Error(`focus view names an unknown concept: ${id}`);
-    x[i] = px;
-    y[i] = py;
-    nodes.push(i);
-  }
-  const drawn = new Set(nodes);
-  const lines = view.lines.map((id) => {
-    const i = model.lineIndex.get(id);
-    const line = i === undefined ? undefined : model.lines[i];
-    if (i === undefined || line === undefined)
-      throw new Error(`focus view names an unknown line: ${id}`);
-    if (!drawn.has(line.source) || !drawn.has(line.target))
-      throw new Error(`focus view line ${id} leaves the view`);
-    return i;
-  });
-  const subject = view.subject === null ? -1 : (model.index.get(view.subject) ?? -1);
-  if (view.subject !== null && !drawn.has(subject))
-    throw new Error(`focus view subject ${view.subject} is not in its view`);
-  const bend = bendsOf(model, lines);
-  return { view, model, x, y, nodes, drawn, lines, bend, forced: true, subject };
-};
+const NONE: ReadonlySet<number> = new Set();
 
 /** Why a frame drew its geometry on the label canvas (W5); a WebGL frame carries none. */
 type Reason =
@@ -252,6 +133,7 @@ type Reason =
   | 'size'
   | 'samples'
   | 'target'
+  | 'capacity'
   | 'frame'
   | 'lost'
   | 'restore-timeout'
@@ -302,8 +184,13 @@ export const mountNetworkCanvas = (
   /** A theme change whose read failed: the drawn palette stays, and the next `show` re-reads. */
   let paletteStale = false;
   let model: Model | null = null;
-  let groups: Groups | null = null;
   let state: State | null = null;
+  /** Y3 and Y4's sets: the view's lit lines, and the kinds the full view draws. */
+  let lit = NONE;
+  let shownKinds: ReadonlySet<DocumentKind> = new Set(DOCUMENT_KINDS);
+  let move: Move | null = null;
+  /** The last submitted frame: what it drew, and its record. */
+  let drawn: { state: State; e: number; motion: NetworkMotion } | null = null;
   let zoom = 1;
   let pan = { x: 0, y: 0 };
   let minZoom = 1;
@@ -326,176 +213,72 @@ export const mountNetworkCanvas = (
       queued = requestAnimationFrame(frame);
   };
 
-  // The WebGL route's mesh: rebuilt when the view, zoom, DPR or fill groups change, never on a pan.
-  const shape = new Float64Array(10);
-  const mesh: MeshBuffer = { xy: new Float32Array(4096), used: 0 };
-  let dots = new Float32Array(0);
-  let ranges: { fill: Rgb; first: number; count: number }[] = [];
-  let meshed: { state: State; zoom: number; dpr: number; groups: Groups } | null = null;
-  let revision = 0;
-  let colours: { palette: Palette; background: Rgb; edge: Rgb } | null = null;
-
-  const remesh = (s: State, g: Groups, dpr: number) => {
-    if (meshed?.state === s && meshed.zoom === zoom && meshed.dpr === dpr && meshed.groups === g)
-      return;
-    const { model: m, x, y, lines, bend, drawn } = s;
-    mesh.used = 0;
-    for (const [k, li] of lines.entries()) {
-      const line = m.lines[li] as ModelLine;
-      if (
-        lineShape(
-          (x[line.source] as number) * zoom,
-          (y[line.source] as number) * zoom,
-          (x[line.target] as number) * zoom,
-          (y[line.target] as number) * zoom,
-          (m.radius[line.target] as number) + 1,
-          bend[k] as number,
-          shape,
-        )
-      )
-        meshLine(shape, dpr, mesh);
+  const colour = (token: string): string => (palette as Palette).get(token) as string;
+  const rgbs = new Map<string, Rgb>();
+  const rgb = (value: string): Rgb => {
+    let known = rgbs.get(value);
+    if (known === undefined) {
+      // A move mixes new colours every frame.
+      if (rgbs.size > 512) rgbs.clear();
+      rgbs.set(value, (known = rgbOf(value)));
     }
-    const all: number[] = [];
-    ranges = g.map(([fill, members]) => {
-      const first = all.length / 3;
-      for (const i of members)
-        if (drawn.has(i))
-          all.push((x[i] as number) * zoom, (y[i] as number) * zoom, m.radius[i] as number);
-      return { fill: rgbOf(fill), first, count: all.length / 3 - first };
-    });
-    dots = Float32Array.from(all);
-    meshed = { state: s, zoom, dpr, groups: g };
-    revision += 1;
+    return known;
   };
+  /** The view's mesh, and the one a move leaves behind. */
+  const meshers = [layerMesher(), layerMesher()];
 
-  /** Corners of the dot polygon: its sag on the largest dot within DOT_SAG device px. */
-  const sidesOf = (dpr: number) =>
-    Math.max(8, Math.ceil(Math.PI / Math.acos(1 - DOT_SAG / dpr / (anchorDot / 2))));
-
-  // The g4b frame, call for call: background, lines, heads and dots on the 2D context.
-  const paintGeometry = (s: State, p: Palette, g: Groups, dpr: number) => {
-    const { base } = p;
-    const { model: m, x, y, drawn, lines, bend } = s;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = base['--surface-sunken'];
-    ctx.fillRect(0, 0, width, height);
-    const sx = (i: number) => (x[i] as number) * zoom + pan.x;
-    const sy = (i: number) => (y[i] as number) * zoom + pan.y;
-    // Closed bounds, as for labels: a box touching the canvas edge still meets the canvas.
-    const near = (px: number, py: number, pad: number) =>
-      px >= -pad && py >= -pad && px <= width + pad && py <= height + pad;
-
-    // Lines: one stroked path, then one filled path of arrowheads at each target's dot.
-    ctx.strokeStyle = base['--graph-edge'];
-    ctx.fillStyle = base['--graph-edge'];
-    ctx.lineWidth = lineWidth;
-    const heads: number[] = [];
-    ctx.beginPath();
-    for (const [k, li] of lines.entries()) {
-      const line = m.lines[li] as ModelLine;
-      const bent = bend[k] as number;
-      if (
-        !lineShape(
-          sx(line.source),
-          sy(line.source),
-          sx(line.target),
-          sy(line.target),
-          (m.radius[line.target] as number) + 1,
-          bent,
-          shape,
-        )
-      )
-        continue;
-      ctx.moveTo(shape[0] as number, shape[1] as number);
-      if (bent === 0) ctx.lineTo(shape[2] as number, shape[3] as number);
-      else
-        ctx.quadraticCurveTo(
-          shape[4] as number,
-          shape[5] as number,
-          shape[2] as number,
-          shape[3] as number,
-        );
-      heads.push(
-        shape[2] as number,
-        shape[3] as number,
-        shape[6] as number,
-        shape[7] as number,
-        shape[8] as number,
-        shape[9] as number,
-      );
-    }
-    ctx.stroke();
-    // `fill` closes each triangle; an explicit closePath measured ~14 ms a frame.
-    ctx.beginPath();
-    for (let k = 0; k < heads.length; k += 6) {
-      ctx.moveTo(heads[k] as number, heads[k + 1] as number);
-      ctx.lineTo(heads[k + 2] as number, heads[k + 3] as number);
-      ctx.lineTo(heads[k + 4] as number, heads[k + 5] as number);
-    }
-    ctx.fill();
-
-    // Dots: one filled path per colour.
-    for (const [fill, members] of g) {
-      ctx.fillStyle = fill;
-      ctx.beginPath();
-      for (const i of members) {
-        if (!drawn.has(i)) continue;
-        const px = sx(i);
-        const py = sy(i);
-        const r = m.radius[i] as number;
-        if (!near(px, py, r)) continue;
-        ctx.moveTo(px + r, py);
-        ctx.arc(px, py, r, 0, 2 * Math.PI);
-      }
-      ctx.fill();
-    }
-  };
-
-  // Labels below their dots; each halo is stroked before its text, covering the lines beneath.
-  const paintLabels = (s: State, p: Palette) => {
-    const { base } = p;
-    const { model: m, x, y, nodes, forced, subject } = s;
-    ctx.font = NETWORK_FONT;
-    // Unhinted advances, the ones HarfBuzz sizes the model with: a hinting engine (stock Linux
-    // Chromium) otherwise rounds each glyph's advance, and "MME unit per day" draws 106 px wide
-    // for its 104.83 px box, 0.58 px past it on each side.
-    ctx.textRendering = 'geometricPrecision';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'alphabetic';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 2 * outline;
-    ctx.strokeStyle = base['--surface-sunken'];
-    const text = (rows: readonly string[], px: number, top: number, colour: string) => {
-      ctx.fillStyle = colour;
-      for (const [k, row] of rows.entries())
-        ctx.strokeText(row, px, top + BASELINE + k * LINE_STEP);
-      for (const [k, row] of rows.entries()) ctx.fillText(row, px, top + BASELINE + k * LINE_STEP);
+  let still: { shape: LayerShape; state: State; lit: ReadonlySet<number> } | null = null;
+  /** The view at rest: its shape holds while the view, the zoom and the highlight do. */
+  const stillLayer = (s: State): Layer => {
+    if (still?.state !== s || still.lit !== lit || still.shape.scale !== zoom)
+      still = { shape: stillShape(s, lit, zoom), state: s, lit };
+    return {
+      shape: still.shape,
+      pan,
+      strands: [colour('--graph-edge'), colour('--graph-highlight')],
+      dots: s.fills.map(({ token }) => colour(token)),
     };
-    for (const i of nodes) {
-      if (!forced && (m.reveal[i] as number) > zoom) continue;
-      const id = m.ids[i] as string;
-      const label = m.sizes.get(id) as Size;
-      const box = boxOf(label, i === subject ? (m.blocks.get(id) ?? null) : null);
-      const px = (x[i] as number) * zoom + pan.x;
-      const py = (y[i] as number) * zoom + pan.y;
-      if (
-        px + box.right < 0 ||
-        px + box.left > width ||
-        py + box.bottom < 0 ||
-        py + box.top > height
-      )
-        continue;
-      // The label box's top (its halo's top) sits `R + labelGap` below the point, as the model's.
-      text(m.labels[i] ?? [], px, py + radius + labelGap + outline, base['--text']);
-      const block = i === subject ? m.blocks.get(id) : undefined;
-      if (block !== undefined)
-        text(
-          block.lines,
-          px,
-          py + radius + labelGap + label.H + labelGap + outline,
-          base['--text-muted'],
-        );
+  };
+
+  /** The labels a view at rest shows, each at full strength. */
+  const stillWords = function* ({ state: s, x, y, labelled }: Placed): Iterable<Words> {
+    for (const node of s.nodes)
+      if (labelled.has(node))
+        yield {
+          node,
+          x: x[node] as number,
+          y: y[node] as number,
+          label: 1,
+          block: node === s.subject ? 1 : 0,
+        };
+  };
+
+  /** Y5's labels: what leaves fades out at its dot, then the view's own, those not shown before fading in. */
+  const movingWords = function* (m: Move, at: Placed, e: number): Iterable<Words> {
+    const { from, common } = m;
+    const was = from.state.subject;
+    const is = at.state.subject;
+    for (const node of from.state.nodes) {
+      const stays = common.has(node);
+      const block = node === was && was !== is ? 1 - e : 0;
+      if (stays && block === 0) continue;
+      const place = stays ? at : from;
+      yield {
+        node,
+        x: place.x[node] as number,
+        y: place.y[node] as number,
+        label: !stays && from.labelled.has(node) ? 1 - e : 0,
+        block,
+      };
     }
+    for (const node of at.state.nodes)
+      yield {
+        node,
+        x: at.x[node] as number,
+        y: at.y[node] as number,
+        label: common.has(node) && from.labelled.has(node) ? 1 : e,
+        block: node !== is ? 0 : was === is ? 1 : e,
+      };
   };
 
   /** W4 latch: 2D for the rest of the mount, G gone with its listeners and objects. */
@@ -546,13 +329,11 @@ export const mountNetworkCanvas = (
   }
 
   // W3: one callback draws every layer from one snapshot, then commits G's visibility + the witness.
-  const frame = () => {
+  const frame = (time: number) => {
     queued = 0;
     if (mode === 'failed' || mode === 'disposed') return;
-    if (state === null || palette === null || groups === null || !fontReady) return;
+    if (state === null || palette === null || !fontReady) return;
     const s = state;
-    const p = palette;
-    const g = groups;
     const generation = viewGeneration;
     const dpr = window.devicePixelRatio || 1;
     const trying = mode === 'pending' || mode === 'gl' || mode === 'restoring';
@@ -571,6 +352,13 @@ export const mountNetworkCanvas = (
       }
       backing = { width: deviceWidth, height: deviceHeight, dpr };
     }
+    // Y5: the move's clock is the callback's; its end draws the view at rest, and nothing asks for more.
+    const p = move === null ? 1 : progressAt(time, move.start);
+    if (p === 1) move = null;
+    const e = eased(p);
+    const at = move === null ? placedOf(s, { zoom, pan }) : placedAt(move, e);
+    const layers = move === null ? [stillLayer(s)] : movingLayers(move, at, e, lit, colour);
+    const size = { left: 0, top: 0, right: width, bottom: height };
     let route: 'gl' | '2d' = '2d';
     let reason: Reason | null =
       mode === 'forced'
@@ -586,26 +374,27 @@ export const mountNetworkCanvas = (
       const allocating = first || restoring || resized;
       try {
         if (allocating) geometry.allocate(deviceWidth, deviceHeight);
-        remesh(s, g, dpr);
-        if (colours?.palette !== p)
-          colours = {
-            palette: p,
-            background: rgbOf(p.base['--surface-sunken']),
-            edge: rgbOf(p.base['--graph-edge']),
-          };
+        const background = rgb(colour('--surface-sunken'));
         geometry.draw({
           width: deviceWidth,
           height: deviceHeight,
           dpr,
-          pan,
-          background: colours.background,
-          edge: colours.edge,
-          revision,
-          lines: mesh.xy,
-          lineScalars: mesh.used,
-          dots,
-          groups: ranges,
-          sides: sidesOf(dpr),
+          background,
+          layers: layers.map((layer, i) => ({
+            pan: layer.pan,
+            mesh: (meshers[layers.length - 1 - i] as ReturnType<typeof layerMesher>)(
+              layer.shape,
+              dpr,
+              {
+                left: -layer.pan.x,
+                top: -layer.pan.y,
+                right: width - layer.pan.x,
+                bottom: height - layer.pan.y,
+              },
+            ),
+            strands: layer.strands.map(rgb),
+            dots: layer.dots.map(rgb),
+          })),
         });
         if (geometry.lost()) throw new Error('the WebGL context was lost');
         // W2 (6): only an allocation's first pass reads getError, which blocks on the GPU process.
@@ -629,9 +418,11 @@ export const mountNetworkCanvas = (
               ? 'target'
               : error instanceof GeometryFailure
                 ? error.reason
-                : allocating
-                  ? 'target'
-                  : 'frame';
+                : error instanceof MeshFull
+                  ? 'capacity'
+                  : allocating
+                    ? 'target'
+                    : 'frame';
           latch(reason, true);
         }
       }
@@ -641,8 +432,19 @@ export const mountNetworkCanvas = (
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, element.width, element.height);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      } else paintGeometry(s, p, g, dpr);
-      paintLabels(s, p);
+      } else {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = colour('--surface-sunken');
+        ctx.fillRect(0, 0, width, height);
+        for (const layer of layers) paintLayer(ctx, layer, size);
+      }
+      paintWords(
+        ctx,
+        s.model,
+        move === null ? stillWords(at) : movingWords(move, at, e),
+        size,
+        colour,
+      );
     } catch (error) {
       fail(error);
       return;
@@ -657,12 +459,28 @@ export const mountNetworkCanvas = (
     element.dataset['geometry'] = route;
     if (reason === null) delete element.dataset['geometryReason'];
     else element.dataset['geometryReason'] = reason;
+    const last = drawn?.motion;
+    const serial = last?.generation === generation ? last.serial + 1 : 1;
+    drawn = {
+      state: s,
+      e,
+      motion: Object.freeze({ generation, serial, p, finished: p === 1, route }),
+    };
+    if (move !== null) request();
+  };
+
+  /** Y5: the reader's hand ends a move; the next frame is the view at rest. */
+  const endMove = () => {
+    if (move === null) return;
+    move = null;
+    request();
   };
 
   const clamp = (z: number) => Math.min(maxZoomNow, Math.max(minZoom, z));
 
   /** Zoom about a screen point, keeping the model point under it in place. */
   const zoomAt = (next: number, px: number, py: number) => {
+    endMove();
     const z = clamp(next);
     pan = { x: px - ((px - pan.x) * z) / zoom, y: py - ((py - pan.y) * z) / zoom };
     zoom = z;
@@ -671,13 +489,14 @@ export const mountNetworkCanvas = (
 
   const fit = () => {
     if (state === null) return;
+    move = null;
     const { sizes, blocks } = state.model;
     const canvas: Canvas = { width, height };
     let target: Frame;
     if (state.view.kind === 'full') {
       target = frameFull(state.view.scene.layout, canvas);
       minZoom = target.zoom;
-      maxZoomNow = maxZoom;
+      maxZoomNow = METRICS.maxZoom;
     } else {
       const { subject, nodes } = state.view;
       target = frameFocus(
@@ -712,7 +531,6 @@ export const mountNetworkCanvas = (
     try {
       palette = paletteOf(container, model.scene);
       paletteStale = false;
-      groups = groupsOf(model, palette);
       request();
     } catch {
       paletteStale = true;
@@ -787,6 +605,7 @@ export const mountNetworkCanvas = (
     };
   };
   const onDown = (event: PointerEvent) => {
+    endMove();
     element.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, local(event));
     const at = middle();
@@ -870,6 +689,7 @@ export const mountNetworkCanvas = (
     const error = cause instanceof Error ? cause : new Error(String(cause));
     failure = error;
     mode = 'failed';
+    move = null;
     element.style.visibility = 'hidden';
     if (layer !== null) layer.style.visibility = 'hidden';
     detachInput();
@@ -902,8 +722,21 @@ export const mountNetworkCanvas = (
         model?.scene === view.scene && palette !== null && !paletteStale
           ? palette
           : paletteOf(container, view.scene);
-      state = stateOf(view, nextModel);
-      if (nextModel !== model || nextPalette !== palette) groups = groupsOf(nextModel, nextPalette);
+      const nextState = stateOf(view, nextModel, shownKinds);
+      // Y5: into a focus view, from the frame that drew the view before it.
+      const from =
+        view.kind === 'focus' &&
+        state !== null &&
+        drawn?.state === state &&
+        nextModel === model &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches
+          ? move === null
+            ? placedOf(state, { zoom, pan })
+            : placedAt(move, drawn.e)
+          : null;
+      const start = performance.now();
+      state = nextState;
+      lit = NONE;
       palette = nextPalette;
       paletteStale = false;
       model = nextModel;
@@ -911,7 +744,24 @@ export const mountNetworkCanvas = (
       element.dataset['viewGeneration'] = String(viewGeneration);
       if (layer?.isConnected === true) layer.dataset['viewGeneration'] = String(viewGeneration);
       fit();
+      if (from !== null) move = moveOf(from, placedOf(nextState, { zoom, pan }), start);
     },
+    highlight(ids) {
+      if (mode === 'failed' || mode === 'disposed') return;
+      lit = ids === null || ids.length === 0 ? NONE : linesNamed(state, ids);
+      request();
+    },
+    kinds(on) {
+      if (mode === 'failed' || mode === 'disposed') return;
+      const unknown = on.find((kind) => !DOCUMENT_KINDS.includes(kind));
+      if (unknown !== undefined)
+        throw new Error(`network kinds names an unknown document kind: ${unknown}`);
+      shownKinds = new Set(on);
+      if (state?.view.kind !== 'full') return;
+      state = withKinds(state, shownKinds);
+      request();
+    },
+    motion: () => drawn?.motion ?? null,
     zoomTo(next, at = { x: width / 2, y: height / 2 }) {
       if (state !== null && mode !== 'failed' && mode !== 'disposed') zoomAt(next, at.x, at.y);
     },

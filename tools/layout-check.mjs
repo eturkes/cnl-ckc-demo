@@ -15,7 +15,8 @@ import { checkProperties } from './layout-probe/properties.mjs';
 import { assertGeometryRegressions } from './layout-probe/regressions.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const TIMEOUT = 1_800_000;
+// Refuses a run that hangs, never a slow host: 603 s for the styles leg + 1,800 s short of the geometry leg at load 16.
+const TIMEOUT = 3_600_000;
 const started = performance.now();
 const CONTROL_TIMEOUT = 15_000;
 const GRACE = 3_000;

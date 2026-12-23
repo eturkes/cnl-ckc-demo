@@ -2219,9 +2219,9 @@ export const MUTANTS = [
     label: 'inv layout:check: a label shows only past its reveal zoom',
     edits: [
       {
-        path: 'src/network/canvas.ts',
-        old: '      if (!forced && (m.reveal[i] as number) > zoom) continue;\n      const id = m.ids[i] as string;\n      const label = m.sizes.get(id) as Size;',
-        new: '      if (!forced && (m.reveal[i] as number) >= zoom) continue;\n      const id = m.ids[i] as string;\n      const label = m.sizes.get(id) as Size;',
+        path: 'src/network/motion.ts',
+        old: '(reveal[i] as number) <= zoom',
+        new: '(reveal[i] as number) < zoom',
       },
     ],
     check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
@@ -2232,9 +2232,9 @@ export const MUTANTS = [
     label: "inv layout:check: a focus view draws its subject's label alone",
     edits: [
       {
-        path: 'src/network/canvas.ts',
-        old: '      if (!forced && (m.reveal[i] as number) > zoom) continue;\n      const id = m.ids[i] as string;\n      const label = m.sizes.get(id) as Size;',
-        new: '      if (forced ? i !== subject : (m.reveal[i] as number) > zoom) continue;\n      const id = m.ids[i] as string;\n      const label = m.sizes.get(id) as Size;',
+        path: 'src/network/motion.ts',
+        old: '    ? state.drawn\n',
+        new: '    ? new Set(state.nodes.filter((i) => i === state.subject))\n',
       },
     ],
     check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
@@ -2244,8 +2244,13 @@ export const MUTANTS = [
     edits: [
       {
         path: 'src/network/canvas.ts',
-        old: '    ctx.font = NETWORK_FONT;',
-        new: '    ctx.font = `${String(font.weight)} ${String(font.size * zoom)}px "${font.family}"`;',
+        old: 'const size = { left: 0, top: 0, right: width, bottom: height };',
+        new: 'const size = { left: 0, top: 0, right: width, bottom: height, zoom };',
+      },
+      {
+        path: 'src/network/paint.ts',
+        old: '  ctx.font = NETWORK_FONT;',
+        new: '  ctx.font = `${String(font.weight)} ${String(font.size * (size as Region & { zoom: number }).zoom)}px "${font.family}"`;',
       },
     ],
     check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
@@ -2254,9 +2259,9 @@ export const MUTANTS = [
     label: 'inv layout:check: the loop block drops its label gap',
     edits: [
       {
-        path: 'src/network/canvas.ts',
-        old: '          py + radius + labelGap + label.H + labelGap + outline,',
-        new: '          py + radius + labelGap + label.H + outline,',
+        path: 'src/network/paint.ts',
+        old: 'top + own.H + labelGap',
+        new: 'top + own.H',
       },
     ],
     check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
@@ -2276,7 +2281,7 @@ export const MUTANTS = [
     label: 'inv layout:check: the loop block keeps its first three lines',
     edits: [
       {
-        path: 'src/network/canvas.ts',
+        path: 'src/network/view.ts',
         old: 'lines: b.readings.flat() }',
         new: 'lines: b.readings.flat().slice(0, 3) }',
       },
@@ -2287,9 +2292,9 @@ export const MUTANTS = [
     label: 'inv layout:check: labels draw in the canvas colour',
     edits: [
       {
-        path: 'src/network/canvas.ts',
-        old: "text(m.labels[i] ?? [], px, py + radius + labelGap + outline, base['--text']);",
-        new: "text(m.labels[i] ?? [], px, py + radius + labelGap + outline, base['--surface-sunken']);",
+        path: 'src/network/paint.ts',
+        old: "'--text', label",
+        new: "'--surface-sunken', label",
       },
     ],
     check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
@@ -2299,8 +2304,8 @@ export const MUTANTS = [
     edits: [
       {
         path: 'src/network/canvas.ts',
-        old: "    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);\n    ctx.fillStyle = base['--surface-sunken'];",
-        new: "    ctx.setTransform(1, 0, 0, 1, 0, 0);\n    ctx.fillStyle = base['--surface-sunken'];",
+        old: "        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);\n        ctx.fillStyle = colour('--surface-sunken');",
+        new: "        ctx.setTransform(1, 0, 0, 1, 0, 0);\n        ctx.fillStyle = colour('--surface-sunken');",
       },
     ],
     check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
@@ -2309,9 +2314,9 @@ export const MUTANTS = [
     label: 'inv layout:check: parallel lines draw straight',
     edits: [
       {
-        path: 'src/network/canvas.ts',
-        old: '      if (bent === 0) ctx.lineTo(shape[2] as number, shape[3] as number);\n      else\n        ctx.quadraticCurveTo(\n          shape[4] as number,\n          shape[5] as number,\n          shape[2] as number,\n          shape[3] as number,\n        );',
-        new: '      ctx.lineTo(shape[2] as number, shape[3] as number);',
+        path: 'src/network/paint.ts',
+        old: '        if (Number.isNaN(cx)) ctx.lineTo(bx, by);\n        else ctx.quadraticCurveTo(cx, cy, bx, by);',
+        new: '        ctx.lineTo(bx, by);',
       },
     ],
     check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
@@ -2320,7 +2325,7 @@ export const MUTANTS = [
     label: 'inv layout:check: arrowheads are never filled',
     edits: [
       {
-        path: 'src/network/canvas.ts',
+        path: 'src/network/paint.ts',
         old: '      ctx.lineTo(heads[k + 4] as number, heads[k + 5] as number);\n    }\n    ctx.fill();',
         new: '      ctx.lineTo(heads[k + 4] as number, heads[k + 5] as number);\n    }',
       },
@@ -2331,8 +2336,8 @@ export const MUTANTS = [
     label: 'inv layout:check: labels draw with hinted advances',
     edits: [
       {
-        path: 'src/network/canvas.ts',
-        old: "    ctx.textRendering = 'geometricPrecision';\n",
+        path: 'src/network/paint.ts',
+        old: "  ctx.textRendering = 'geometricPrecision';\n",
         new: '',
       },
     ],
@@ -2358,9 +2363,9 @@ export const MUTANTS = [
     label: 'g4b a focus view counts parallel lines over the whole network',
     edits: [
       {
-        path: 'src/network/canvas.ts',
-        old: '  const bend = bendsOf(model, lines);\n  return { view, model, x, y, nodes, drawn, lines, bend, forced: true, subject };',
-        new: '  const all = bendsOf(model, model.lines.map((_, i) => i));\n  const bend = Float64Array.from(lines, (i) => all[i] as number);\n  return { view, model, x, y, nodes, drawn, lines, bend, forced: true, subject };',
+        path: 'src/network/view.ts',
+        old: '  return { ...state, lines, bend: fanOffsets(lines.map((i) => model.lines[i] as ModelLine)) };',
+        new: '  const every = fanOffsets(model.lines);\n  return { ...state, lines, bend: Float64Array.from(lines, (i) => every[i] as number) };',
       },
     ],
     check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
@@ -2369,9 +2374,9 @@ export const MUTANTS = [
     label: 'g4b a dot touching the canvas edge is culled',
     edits: [
       {
-        path: 'src/network/canvas.ts',
-        old: '      px >= -pad && py >= -pad && px <= width + pad && py <= height + pad;',
-        new: '      px > -pad && py > -pad && px < width + pad && py < height + pad;',
+        path: 'src/network/paint.ts',
+        old: '    px >= size.left - reach &&\n    py >= size.top - reach &&\n    px <= size.right + reach &&\n    py <= size.bottom + reach;',
+        new: '    px > size.left - reach &&\n    py > size.top - reach &&\n    px < size.right + reach &&\n    py < size.bottom + reach;',
       },
     ],
     check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
@@ -2386,6 +2391,28 @@ export const MUTANTS = [
       },
     ],
     check: ['node', 'tools/layout-check.mjs', '--fail-fast', '--leg', 'geometry'],
+  },
+  {
+    label: 'inv network-layer: a highlighted run is meshed at the plain width',
+    edits: [
+      {
+        path: 'src/network/gl/layer.ts',
+        old: '          meshRun(triangles, dpr, half, retrace, ax, ay, cx, cy, bx, by);',
+        new: '          meshRun(triangles, dpr, 0.75, retrace, ax, ay, cx, cy, bx, by);',
+      },
+    ],
+    check: { test: 'tests/network-layer.test.ts', name: 'L1 ' },
+  },
+  {
+    label: 'inv network-capacity: a pan past its region builds for the viewport alone',
+    edits: [
+      {
+        path: 'src/network/gl/layer.ts',
+        old: 'grown(view, (view.right - view.left) / 2, (view.bottom - view.top) / 2)',
+        new: 'grown(view, 0, 0)',
+      },
+    ],
+    check: { test: 'tests/network-capacity.test.ts', name: 'C2 ' },
   },
   {
     label: 'inv network-codebook: an uncoded concept passes classify',

@@ -5,12 +5,14 @@ import {
   classify,
   LINE_DISK_MAX,
   pairKey,
+  RUN_TOL,
+  sameSet,
   slots,
   type Bundle,
-  type Candidate,
   type Classified,
   type Disk,
   type LineIn,
+  type PathInk,
   type Poly,
   type Sub,
 } from './bundles.js';
@@ -596,19 +598,21 @@ export const grade = (input: {
     byPair.set(b.cand.pair, group);
     add('paths');
   }
-  // Ink several paths hold alike: a path drawn nowhere else, its head off the canvas, shows by two pieces of it (one is
-  // a crossing or a source the paths share); which line owes it is Y1's.
-  const shared = new Map<string, Candidate[]>();
-  const tally = new Map<string, number>();
-  for (const key of classified.pool.flatMap((p) => [...p.inks.keys()]))
-    tally.set(key, (tally.get(key) ?? 0) + 1);
-  for (const c of tally.size ? cands : [])
-    if (
-      (tally.get(c.key) ?? 0) >= 2 &&
-      !classified.bundles.has(c.key) &&
-      !meets(screen, boundsOf(c.head))
-    )
-      shared.set(c.pair, [...(shared.get(c.pair) ?? []), c]);
+  // Ink several paths hold alike: a path whose every piece on the canvas lies there founded none of its own; a head
+  // joins one path of those it fits. Which line owes a piece is Y1's.
+  const pooled = new Map<string, PathInk[]>();
+  for (const [key, ink] of classified.pool.flatMap((p) => [...p.inks]))
+    pooled.set(key, [...(pooled.get(key) ?? []), ...ink]);
+  const heads = [...classified.bundles.values()].flatMap((b) => b.heads);
+  const shared: Parameters<typeof canCullAll>[3] = ({ cand, pieces, head }) => {
+    const ink = pooled.get(cand.key) ?? [];
+    return (
+      pieces.every(({ s0, s1 }) =>
+        ink.some((i) => Math.abs(i.s0 - s0) <= RUN_TOL && Math.abs(i.s1 - s1) <= RUN_TOL),
+      ) &&
+      (!head || heads.some((h) => sameSet(h.v, cand.head, TOL)))
+    );
+  };
   const groups = new Map<string, Line[]>();
   for (const line of lines) {
     const k = pairKey(line.source, line.target);
@@ -632,14 +636,9 @@ export const grade = (input: {
       req(i >= 0, 'R6', `${name}: unexpected direction count`);
       if (i >= 0) remaining.splice(i, 1);
     }
-    for (const c of shared.get(k) ?? []) {
-      const slot = expectedOffsets.findIndex((v) => near(v, Math.abs(c.o)));
-      const line = remaining.findIndex((l) => l.source === c.source);
-      if (slot < 0 || line < 0) continue;
-      expectedOffsets.splice(slot, 1);
-      remaining.splice(line, 1);
-    }
     const directions = remaining.map((line) => ({
+      from: line.source,
+      to: line.target,
       source: proposalMap.get(line.source)?.p as Point,
       target: proposalMap.get(line.target)?.p as Point,
       radius: radius(line.target),
@@ -647,7 +646,7 @@ export const grade = (input: {
       superseded: line.superseded,
     }));
     req(
-      canCullAll(expectedOffsets, directions, screen),
+      canCullAll(expectedOffsets, directions, screen, shared),
       'R6',
       `${k.replace('\0', '/')}: missing path must cross canvas in every legal placement (drawn ${String(drawnPaths.length)} of ${String(group.length)}; offsets left ${JSON.stringify(expectedOffsets)})`,
     );

@@ -1,5 +1,5 @@
 import { dashRuns, dotCentres, pointAt } from '../layout-budget/styles.mjs';
-import { blossom, candidateOf, goldBars } from './bundles.js';
+import { blossom, candidateOf, goldBars, type Candidate } from './bundles.js';
 import type { Point, Rect } from './oracle.js';
 
 const quadratic = (a: number, c: number, b: number, t: number) =>
@@ -103,6 +103,8 @@ export const reflectedPathHits = (
 };
 /** One line whose path is missing: its ends, its target's radius, and the pattern and strike it would paint (Y1–Y2). */
 export interface Missing {
+  from?: string;
+  to?: string;
   source: Point;
   target: Point;
   radius: number;
@@ -110,14 +112,21 @@ export interface Missing {
   superseded?: boolean | undefined;
 }
 /**
- * Whether a path at a signed offset shows on the canvas. A patterned one may cross a corner between two of its pieces:
- * it shows by a run, a disk, a strike bar or its head.
+ * What a missing path at a signed offset would show on the canvas: false where nothing of it does, true where a solid
+ * stroke, its head or a strike bar does, else the runs and disks of its pattern that do. A patterned path may cross a
+ * corner between two of its pieces.
  */
-const shows = (d: Missing, offset: number, screen: Rect): boolean => {
+export const shownOf = (
+  d: Missing,
+  offset: number,
+  screen: Rect,
+): boolean | { cand: Candidate; pieces: { s0: number; s1: number }[]; head: boolean } => {
   if (!reflectedPathHits(d.source, d.target, d.radius, offset, screen)) return false;
   if (d.kind !== 'implementation' && d.kind !== 'supporting') return true;
-  const cand = candidateOf('', '', d.source, d.target, d.radius + 1, offset);
+  const cand = candidateOf(d.from ?? '', d.to ?? '', d.source, d.target, d.radius + 1, offset);
   if (cand === null) return true;
+  if (d.superseded === true && goldBars(cand, 1.5).some((g) => triangleHits(g.corners, screen)))
+    return true;
   const { p } = cand;
   const reach = {
     left: screen.left - 0.75,
@@ -127,21 +136,31 @@ const shows = (d: Missing, offset: number, screen: Rect): boolean => {
   };
   const pieces =
     d.kind === 'supporting'
-      ? dotCentres(p, 1).map(({ c }) => [c, c, c] as const)
-      : dashRuns(p, 1).map(({ t0, t1 }) => {
+      ? dotCentres(p, 1).flatMap(({ s, c }) =>
+          curveHits(c, c, c, reach) ? [{ s0: s, s1: s }] : [],
+        )
+      : dashRuns(p, 1).flatMap(({ s0, s1, t0, t1 }) => {
           const [a, b] = [pointAt(p, t0), pointAt(p, t1)];
           const c = p.c === null ? pointAt(p, (t0 + t1) / 2) : blossom({ ...p, c: p.c }, t0, t1);
-          return [a, c, b] as const;
+          return curveHits(a, c, b, reach) ? [{ s0, s1 }] : [];
         });
-  return (
-    pieces.some(([a, c, b]) => curveHits(a, c, b, reach)) ||
-    triangleHits(cand.head, screen) ||
-    (d.superseded === true &&
-      goldBars(cand, 1.5).some(({ corners }) => triangleHits(corners, screen)))
-  );
+  const head = triangleHits(cand.head, screen);
+  return pieces.length > 0 || head ? { cand, pieces, head } : false;
 };
-/** Each missing offset needs one remaining direction with an allowed off-canvas placement. */
-export const canCullAll = (offsets: number[], directions: Missing[], screen: Rect) => {
+/**
+ * Each missing offset needs one remaining direction with an allowed placement: one that shows nothing on the canvas, or
+ * whose every shown piece `drawn` finds among the ink several paths hold alike.
+ */
+export const canCullAll = (
+  offsets: number[],
+  directions: Missing[],
+  screen: Rect,
+  drawn: (shown: Exclude<ReturnType<typeof shownOf>, boolean>) => boolean = () => false,
+) => {
+  const allowed = (d: Missing, offset: number) => {
+    const shown = shownOf(d, offset, screen);
+    return typeof shown === 'boolean' ? !shown : drawn(shown);
+  };
   if (offsets.length !== directions.length) return false;
   const owner = new Map<number, number>();
   const place = (i: number, seen: Set<number>): boolean => {
@@ -151,7 +170,7 @@ export const canCullAll = (offsets: number[], directions: Missing[], screen: Rec
       if (seen.has(j)) continue;
       const d = directions[j];
       if (!d) continue;
-      if (shows(d, offset, screen) && shows(d, -offset, screen)) continue;
+      if (!allowed(d, offset) && !allowed(d, -offset)) continue;
       seen.add(j);
       const prior = owner.get(j);
       if (prior === undefined || place(prior, seen)) {

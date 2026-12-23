@@ -445,7 +445,7 @@ export const goldBars = (cand: Candidate, w: number) =>
 /** P's point at half its length (Y2's strike centre). */
 export const midOf = (cand: Candidate) => strikeBars(cand.p, 1.5, 1, cand.axis).centre;
 
-const sameSet = (u: readonly Point[], v: readonly Point[], tol: number) =>
+export const sameSet = (u: readonly Point[], v: readonly Point[], tol: number) =>
   u.length === v.length && u.every((p) => v.some((q) => dist(p, q) <= tol));
 
 /**

@@ -550,6 +550,9 @@ Landed at part 5 (MAIN's rulings, `Part 5`).
 
 ## Part 2 obligations (stated here, graded in part 2)
 
+Landed with g4d part 2's product: the generation, the sentinel (`tests/network-capacity.test.ts`), the `g4.md` rows and
+`layout:check`'s Y1–Y4 green on the forced 2D route. Owed: the arm rosters, U7 and the production C0 on the Mac.
+
 - Generation: visible-range and phase-preserving — a per-zoom path-length cache, off-screen ranges skipped without
   restarting phase, guarded pooled buffers. Census at zoom 1, unclipped: 44,972 dash runs, 192,865 dot centres. U7 (≤ 4 ms
   median rebuild, 375 × 812 @ 3) extends to the styled full view; a capacity sentinel with admission and fallback.

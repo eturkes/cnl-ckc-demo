@@ -34,18 +34,19 @@ export const at = (shape: Float64Array | Float32Array, i: number): Point => [
   shape[i + 1] ?? NaN,
 ];
 
-function rectangle(a: Point, b: Point): Convex[] {
+function rectangle(a: Point, b: Point, half: number): Convex[] {
   if (norm(sub(b, a)) === 0) return [];
-  const n = scale(normal(sub(b, a)), HALF);
+  const n = scale(normal(sub(b, a)), half);
   return [hull([add(a, n), sub(a, n), add(b, n), sub(b, n)])];
 }
 
-export function proxy(shape: Float64Array, eps = PROXY, upper = false): Convex[] {
+/** `half` = the ideal's half-width: 1.5 px strokes, or Y3's 2.5 px. */
+export function proxy(shape: Float64Array, eps = PROXY, upper = false, half = HALF): Convex[] {
   const a = at(shape, 0);
   const b = at(shape, 2);
   const c = at(shape, 4);
-  if (Number.isNaN(c[0])) return rectangle(a, b);
-  if (a[0] === b[0] && a[1] === b[1]) return rectangle(a, mix(a, c, 0.5));
+  if (Number.isNaN(c[0])) return rectangle(a, b, half);
+  if (a[0] === b[0] && a[1] === b[1]) return rectangle(a, mix(a, c, 0.5), half);
   const u = sub(c, a);
   const v = sub(b, c);
   const accel = sub(v, u);
@@ -59,10 +60,10 @@ export function proxy(shape: Float64Array, eps = PROXY, upper = false): Convex[]
     // Q differs from its chord by at most |v-u|·dt²/4. The normal turns monotonically
     // through <π on a regular quadratic, so it stays within |n1-n0| of its interpolant.
     // Replacing bilinear interpolation by the parameter square's two triangles costs
-    // another HALF·|n1-n0|/2 (the mixed term times at most 1/4).
+    // another half·|n1-n0|/2 (the mixed term times at most 1/4).
     const dt = hi - lo;
     const qSag = (norm(accel) * dt ** 2) / 4;
-    let bound = qSag + 1.5 * HALF * turn;
+    let bound = qSag + 1.5 * half * turn;
     if (upper) {
       const p = mix(u, v, lo);
       const delta = scale(accel, dt);
@@ -72,7 +73,7 @@ export function proxy(shape: Float64Array, eps = PROXY, upper = false): Convex[]
       // (w/|w|)'' is bounded by 3|w'|²/min|w|². The enclosure needs no bilinear
       // triangulation margin: the entire bilinear image is in the four-corner hull.
       const normalSag = (3 * (norm(delta) / speed) ** 2) / 8;
-      bound = qSag + HALF * Math.min(turn, Number.isNaN(normalSag) ? Infinity : normalSag);
+      bound = qSag + half * Math.min(turn, Number.isNaN(normalSag) ? Infinity : normalSag);
     }
     if (!(bound <= eps)) {
       const middle = (lo + hi) / 2;
@@ -84,10 +85,10 @@ export function proxy(shape: Float64Array, eps = PROXY, upper = false): Convex[]
     }
     const p0 = point(lo);
     const p1 = point(hi);
-    const x = add(p0, scale(n0, HALF));
-    const y = sub(p0, scale(n0, HALF));
-    const z = add(p1, scale(n1, HALF));
-    const w = sub(p1, scale(n1, HALF));
+    const x = add(p0, scale(n0, half));
+    const y = sub(p0, scale(n0, half));
+    const z = add(p1, scale(n1, half));
+    const w = sub(p1, scale(n1, half));
     if (upper) parts.push(expand(hull([x, y, z, w]), square(bound + GUARD)));
     else parts.push(hull([x, y, z]), hull([y, z, w]));
   }
@@ -106,6 +107,7 @@ export function capFault(
   shape: Float64Array,
   mesh: readonly Convex[],
   dpr: number,
+  half = HALF,
 ): string | undefined {
   const a = at(shape, 0);
   const b = at(shape, 2);
@@ -116,7 +118,7 @@ export function capFault(
     [a, sub(a, straight ? b : c)],
     [b, sub(b, straight ? a : c)],
   ] as const;
-  const curves = straight ? [] : proxy(shape);
+  const curves = straight ? [] : proxy(shape, PROXY, false, half);
   for (const [index, [end, out]] of caps.entries()) {
     const unit = scale(out, 1 / norm(out));
     const distance = (p: Point): number => dot(sub(p, end), unit);
@@ -134,10 +136,11 @@ export function outerFault(
   shape: Float64Array,
   mesh: readonly Convex[],
   dpr: number,
+  half = HALF,
 ): string | undefined {
   const eps = Number.isNaN(shape[4]) ? 0 : PROXY;
   const disk = octagon(0.25 / dpr - eps - GUARD);
-  const allowed = proxy(shape).map((part) => expand(part, disk));
+  const allowed = proxy(shape, PROXY, false, half).map((part) => expand(part, disk));
   for (const tri of mesh) {
     const target = tri.points.length < 3 ? expand(tri, square(GUARD)) : tri;
     const gap = uncovered(target, allowed);
@@ -238,6 +241,7 @@ export function innerFault(
   shape: Float64Array,
   mesh: readonly Convex[],
   dpr: number,
+  half = HALF,
 ): string | undefined {
   const tol = 0.25 / dpr - GUARD;
   const visible = mesh.filter((tri) => tri.points.length === 3);
@@ -250,7 +254,7 @@ export function innerFault(
     const len = norm(span);
     if (len < 2 * tol) return undefined;
     const advance = scale(span, tol / len);
-    const side = scale(normal(span), HALF - tol);
+    const side = scale(normal(span), half - tol);
     const p = add(a, advance);
     const q = sub(b, advance);
     const gap = uncovered(hull([add(p, side), sub(p, side), add(q, side), sub(q, side)]), visible);
@@ -258,7 +262,7 @@ export function innerFault(
       ? undefined
       : 'U2 inner: no containment certificate at ' + gap.join(',');
   }
-  const enclosure = proxy(shape, tol / 3, true);
+  const enclosure = proxy(shape, tol / 3, true, half);
   if (enclosure.length === 0) return undefined;
   if (dot(sub(c, at(shape, 0)), sub(at(shape, 2), c)) < 0 && enclosure.length > 1) {
     const gap = foldedGap(enclosure, visible, tol);

@@ -1,6 +1,7 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
-import { meshLine } from '../src/network/gl/mesh';
+import { meshLine, meshRun } from '../src/network/gl/mesh';
+import { shaftPieces } from '../src/network/pattern';
 import {
   dpr,
   idealShape,
@@ -138,3 +139,64 @@ it('R9 U2 outer refuses a curve shifted 0.3 device px along the apex normal', ()
   const shifted = clean.map((tri) => hull(tri.points.map(([x, y]) => [x, y + 0.3 / 3])));
   expect(outerFault(shape, shifted, 3)).toMatch(/^U2 outer:/);
 });
+
+/** U1 + U2 of one stroke of half-width `half` against its own ideal. */
+const faultOf = (
+  shape: Float64Array,
+  mesh: ReturnType<typeof shaft>,
+  ratio: number,
+  half: number,
+): string | undefined =>
+  capFault(shape, mesh, ratio, half) ??
+  outerFault(shape, mesh, ratio, half) ??
+  innerFault(shape, mesh, ratio, half);
+
+it('R10 Y3: a highlighted line holds U1 and U2 at its own 1.25 px half-width', () => {
+  const grade = (args: StrokeArgs, ratio: number) => {
+    const shape = idealShape(args);
+    const out = { xy: new Float32Array(0), used: 0 };
+    meshLine(shape, ratio, out, 1.25);
+    expect(faultOf(shape, shaft(out.xy, 0, out.used), ratio, 1.25)).toBeUndefined();
+  };
+  holds(fc.property(meshStrokes, dpr, grade));
+  for (const [args, ratio] of strokeEdges) grade(args, ratio);
+  const thin = { xy: new Float32Array(0), used: 0 };
+  meshLine(idealShape(straight), 3, thin);
+  expect(faultOf(idealShape(straight), shaft(thin.xy, 0, thin.used), 3, 1.25)).toMatch(
+    /^U2 inner:/,
+  );
+}, 60_000);
+
+it('R11 Y1: each dash of a curved line holds U1 and U2 as a stroke of its own', () => {
+  const region = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
+  let graded = 0;
+  // Fans near and far: a dash bends most where its line is short and its slot far out.
+  const near = fc.tuple(
+    fc.integer({ min: 20, max: 400 }),
+    fc.integer({ min: -200, max: 200 }),
+    fc.integer({ min: 1, max: 31 }).map((n) => n / 2),
+    fc.constantFrom(0.75, 1.25),
+  );
+  holds(
+    fc.property(near, dpr, ([x, y, bend, half], ratio) => {
+      const runs: Float64Array[] = [];
+      shaftPieces(idealShape([0, 0, x, y, 6, bend]), 'implementation', region, {
+        run: (...[ax, ay, cx, cy, bx, by]) => {
+          runs.push(Float64Array.of(ax, ay, bx, by, cx, cy));
+        },
+        dot: () => {
+          throw new Error('a dot on a dashed line');
+        },
+      });
+      for (const run of runs.slice(0, 12)) {
+        const [ax = 0, ay = 0, bx = 0, by = 0, cx = 0, cy = 0] = run;
+        const out = { xy: new Float32Array(0), used: 0 };
+        meshRun(out, ratio, half, false, ax, ay, cx, cy, bx, by);
+        // `shaft` leaves the last triangle out as a head: a run has none.
+        expect(faultOf(run, shaft(out.xy, 0, out.used + 6), ratio, half)).toBeUndefined();
+        graded += 1;
+      }
+    }),
+  );
+  expect(graded).toBeGreaterThan(500);
+}, 60_000);
