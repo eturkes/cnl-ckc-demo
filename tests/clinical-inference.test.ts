@@ -91,7 +91,9 @@ export const bounded = (
     `(catch(call_with_inference_limit(call_with_depth_limit(once((${goal})),256,Depth),300000,Inf),` +
       `error(resource_error(stack),_),Inf=stack) -> ` +
       `(Inf==inference_limit_exceeded -> State=inferences ; Inf==stack -> State=stack ; ` +
-      `Depth==depth_limit_exceeded -> State=depth ; State=proved) ; State=failed)` +
+      // A stop inside a negation leaves an integer past the limit (`src/engine/budget.ts`).
+      `Depth==depth_limit_exceeded -> State=depth ; Depth>256 -> State=depth ; ` +
+      `State=proved) ; State=failed)` +
       (after === '' ? '.' : `,(State==proved -> (${after}) ; true).`),
     target,
   );
@@ -460,6 +462,13 @@ describe('clinical assumption evaluator', () => {
       ['cdc2022-opioid-rec05:6', 'proved'],
     ]);
   }, 60_000);
+
+  it('the envelope reads a depth stop inside a negation as a stop, never as a proof', () => {
+    const nested = (levels: number) => `${'call('.repeat(levels)}true${')'.repeat(levels)}`;
+    expect(bounded(`\\+ ${nested(100)}`).State).toBe('failed');
+    expect(bounded(`\\+ ${nested(300)}`).State).toBe('depth');
+    expect(bounded(nested(300)).State).toBe('depth');
+  });
 
   it('emits no engine diagnostic', () => {
     expect(diagnostics).toEqual([]);
