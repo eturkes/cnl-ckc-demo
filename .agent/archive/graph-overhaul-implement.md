@@ -131,6 +131,14 @@ Each names the original check's firing. Its unit's contract + commit body hold t
   leg; `longGaps` and the sender's record ride each leg, never graded; a leg's after camera is read once the leg drained (the
   late-final control's update raced the end-mark read under this stream); C2 arms compare under this input alone. Contract
   `.agent/contracts/c2i.md`, appraised by scientist-16.
+- **The pattern property compares pieces exactly** (`tests/network-pattern.test.ts` P5; psa `fa08b52`): a region drops pieces and
+  moves none, to the last bit; its rounding tolerance let a cleared highlight leave one pixel off. The old check stayed green on
+  the defect; the exact one is red there (`wip/psa-red` `a270f5c`).
+- **`readOutcome` takes the run's budget** (`tests/engine-budgets.test.ts` P2.8, six calls; `tests/engine-recovery.test.ts` Q, one; dln
+  `2f1f302`): a depth stop inside a negation leaves an integer only the run's own limit can judge; each call passes `budget()`, every
+  expected value stays. Its original firing = seven `Expected 2 arguments, but got 1.` of `pnpm check` (2f1f302 counts five + one).
+- **`bounded` reads a depth result past 256 as `depth`** (`tests/clinical-inference.test.ts`; dlt `d5713df`): the engine's blind spot in
+  the helper P3 + P8 grade by; its red = `expected 'proved' to be 'depth'` for `\+` over 300 nested `call/1`.
 
 ## Rulings whose work is done
 
