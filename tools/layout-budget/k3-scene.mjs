@@ -35,7 +35,7 @@ import {
   solidsOf,
   standing,
 } from './fidelity.mjs';
-import { downAt, gestureCamera, responseFaults } from './k3-gesture.mjs';
+import { downAt, fingerSteps, gestureCamera, responseFaults } from './k3-gesture.mjs';
 import { FIDELITY_TOPOLOGY, STYLED } from './arms.mjs';
 import {
   callFaults,
@@ -1215,7 +1215,7 @@ const command = async (h, scene, view, film = false) => {
     /** @type {TouchStep[]} */
     let steps = [];
     try {
-      steps = view.touch(canvas, camera);
+      steps = fingerSteps(view.touch(canvas, camera));
     } catch (cause) {
       h.refuse(`input: ${cause instanceof Error ? cause.message : String(cause)}`);
     }

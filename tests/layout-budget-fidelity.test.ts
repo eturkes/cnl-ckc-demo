@@ -59,6 +59,7 @@ import {
 import {
   TAP_SLOP,
   downAt,
+  fingerSteps,
   gestureCamera,
   pointersDown,
 } from '../tools/layout-budget/k3-gesture.mjs';
@@ -3366,18 +3367,25 @@ describe('g4d K3d gestures', () => {
   type ViewArg = Parameters<typeof sceneCase>[2];
   /**
    * A touch script as a page receives it: one pointer event per changed point, in point order, under
-   * pointer ids of the browser's own; a touchEnd lifts every pointer.
+   * pointer ids of the browser's own; a touchEnd lifts every pointer. `merged` names the steps (0-based)
+   * whose touch moves Chrome merges into one event: their points arrive last first.
    */
-  const delivered = (steps: readonly Step[], origin: Point = { x: 0, y: 0 }): Sample[] => {
+  const delivered = (
+    steps: readonly Step[],
+    origin: Point = { x: 0, y: 0 },
+    merged: (step: number) => boolean = () => false,
+  ): Sample[] => {
     const active = new Map<number, Point>();
     const log: Sample[] = [];
-    for (const step of steps) {
+    for (const [i, step] of steps.entries()) {
       if (step.type === 'touchEnd') {
         for (const [id, p] of active) log.push({ type: 'up', id: 100 + id, ...p });
         active.clear();
         continue;
       }
-      for (const p of step.points) {
+      for (const p of step.type === 'touchMove' && merged(i)
+        ? [...step.points].reverse()
+        : step.points) {
         const at = { x: p.x - origin.x, y: p.y - origin.y };
         const was = active.get(p.id);
         if (was === undefined) log.push({ type: 'down', id: 100 + p.id, ...at });
@@ -3443,6 +3451,8 @@ describe('g4d K3d gestures', () => {
       report?: (size: typeof canvas) => Camera;
       /** k3u P5: the touch step (0-based) the page never receives; every other step lands. */
       lose?: number;
+      /** The touch steps (0-based) whose moves reach the page merged, the last finger first. */
+      merged?: (step: number) => boolean;
       premises?: string[];
       touchless?: boolean;
       /** The frame drawn at the last pointer move: null = none, a camera = that frame; default = the painted one. */
@@ -3466,7 +3476,9 @@ describe('g4d K3d gestures', () => {
           if (source.includes('filmed')) {
             state.asked.push(Number(arg));
             // The frame filed under the log length the last move left: every event but the lifts.
-            const moves = delivered(state.steps.slice(from), HOST).filter((e) => e.type !== 'up');
+            const moves = delivered(state.steps.slice(from), HOST, plant.merged).filter(
+              (e) => e.type !== 'up',
+            );
             if (plant.response === null || arg !== moves.length) return Promise.resolve(null);
             const frame = imageAt((plant.response ?? plant.paint)(state.size), state.size);
             return Promise.resolve({
@@ -3482,8 +3494,7 @@ describe('g4d K3d gestures', () => {
           }
           if (source.includes('pointerLog')) {
             if (arg === true) from = state.steps.length;
-            const log = delivered(state.steps.slice(from), HOST);
-            return Promise.resolve(log);
+            return Promise.resolve(delivered(state.steps.slice(from), HOST, plant.merged));
           }
           if (source.includes('resize')) {
             const [w, h] = arg as [number | null, number | null];
@@ -3616,7 +3627,7 @@ describe('g4d K3d gestures', () => {
         'input: step 4 was not delivered as commanded',
       );
       await expect(graded(arm({ paint: () => dragged }), held, fit)).rejects.toThrow(
-        'input: the reference sheet was read at another camera',
+        /^input: the reference sheet was read at another camera \(drag-held, 3\.05e\+1 apart\)$/u,
       );
       await expect(
         graded(arm({ paint: () => dragged, touchless: true }), held, dragged),
@@ -3711,6 +3722,108 @@ describe('g4d K3d gestures', () => {
       await expect(
         sheetOf(arm({ paint: () => dragged, report: () => fit }).h, scene, held),
       ).rejects.toThrow('input: the reference renderer sits off the predicted camera');
+    },
+  );
+
+  it('k3st (9) a script moves one finger a step, in its own order: whichever moves Chrome merges, the page logs the same events, and each script step still ends at its own points', () => {
+    const place = fc.record({
+      x: fc.integer({ min: 0, max: 6 }),
+      y: fc.integer({ min: 0, max: 6 }),
+    });
+    const hand = fc.array(place, { minLength: 1, maxLength: 3 });
+    const merges = fc.array(fc.boolean(), { minLength: 24, maxLength: 24 });
+    const seen = { shared: 0, still: 0 };
+    holds(
+      fc.property(
+        hand.chain((first) =>
+          fc.tuple(
+            fc.constant(first),
+            fc.array(fc.array(place, { minLength: first.length, maxLength: first.length }), {
+              maxLength: 5,
+            }),
+          ),
+        ),
+        merges,
+        fc.boolean(),
+        ([first, rest], merge, lift) => {
+          const at = (points: readonly Point[]) => points.map((p, id) => ({ id, ...p }));
+          const script: Step[] = [
+            { type: 'touchStart', points: at(first) },
+            ...rest.map((points) => ({ type: 'touchMove' as const, points: at(points) })),
+            ...(lift ? [{ type: 'touchEnd' as const, points: [] }] : []),
+          ];
+          const steps = fingerSteps(script);
+          // The events the script states: a finger at a time, in point order, none for a finger at rest.
+          expect(delivered(steps)).toEqual(delivered(script));
+          expect(delivered(steps, undefined, (i) => merge[i] === true)).toEqual(delivered(script));
+          let from: Step['points'] = [];
+          let k = 0;
+          for (const step of script) {
+            const moved = step.points.filter((p, i) => {
+              const was = from[i];
+              return was === undefined || was.x !== p.x || was.y !== p.y;
+            }).length;
+            const n = step.type === 'touchMove' ? moved : 1;
+            if (step.type === 'touchMove') seen[moved > 1 ? 'shared' : 'still'] += 1;
+            k += n;
+            if (n > 0) expect(steps[k - 1]).toEqual(step);
+            from = step.points;
+          }
+          expect(steps).toHaveLength(k);
+        },
+      ),
+    );
+    expect(Math.min(seen.shared, seen.still)).toBeGreaterThan(50);
+  });
+
+  it(
+    'k3st (9) a pinch past the fit ends on the fit zoom, its reference sheet and its candidate on one camera, whichever of its moves the browser merges',
+    { timeout: 120_000 },
+    async () => {
+      const { scene, fit, arm, graded } = kit();
+      const M = { x: 80, y: 63 };
+      const hand = (dx: number, dy: number, k: number) => [
+        { id: 0, x: M.x + dx - 22 * k, y: M.y + dy - 12 * k },
+        { id: 1, x: M.x + dx + 22 * k, y: M.y + dy + 12 * k },
+      ];
+      // `pinch-floor-settled`'s two legs: out to ×1.2, then in to ×0.9, six moves each.
+      const legs = (
+        [
+          [0, 0, 1],
+          [6.5, 4.25, 1.2],
+          [-3.75, -2.5, 0.9],
+        ] as const
+      ).map((leg) => hand(...leg));
+      const glide = (from: Step['points'], to: Step['points']): Step[] =>
+        [1, 2, 3, 4, 5, 6].map((n) => ({
+          type: 'touchMove',
+          points: from.map((p, i) => {
+            const q = to[i] ?? p;
+            return { id: p.id, x: p.x + ((q.x - p.x) * n) / 6, y: p.y + ((q.y - p.y) * n) / 6 };
+          }),
+        }));
+      const [first = [], out = [], back = []] = legs;
+      const script: Step[] = [
+        { type: 'touchStart', points: first },
+        ...glide(first, out),
+        ...glide(out, back),
+        { type: 'touchEnd', points: [] },
+      ];
+      const view: ViewArg = { key: 'pinch-floor-settled', show: 'full', touch: () => script };
+      // The zoom stops at the fit; the model point under the first midpoint ends under the last one.
+      const floored = { zoom: fit.zoom, pan: { x: fit.pan.x - 3.75, y: fit.pan.y - 2.5 } };
+      // A page that merges none of its moves, all of them, or all but the last: a frame fell between that one's fingers.
+      const deliveries = [() => false, () => true, (i: number) => i !== 12];
+      const cameras: Camera[] = [];
+      for (const merged of deliveries)
+        cameras.push((await sheetOf(arm({ paint: () => floored, merged }).h, scene, view)).camera);
+      for (const camera of cameras) {
+        expect(camera.zoom).toBe(fit.zoom);
+        expect(camera.pan.x).toBeCloseTo(floored.pan.x, 9);
+        expect(camera.pan.y).toBeCloseTo(floored.pan.y, 9);
+      }
+      const candidate = arm({ paint: () => floored, merged: () => true });
+      expect((await graded(candidate, view, cameras[2] ?? null)).faults).toEqual([]);
     },
   );
 
