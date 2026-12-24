@@ -404,6 +404,23 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     before (k3u P5); a `touchStart` stays whole, its downs never merge. Split so, 1,000 of 1,000 moves idle and 400 of 400 under 30 ms
     arrived in the script's order. The film runs over the last finger's move. The refusal names the view and the gap.
   - Out: `layout:budget`'s timed pinches (B2) move both fingers in one dispatch, as a hand does; no camera is compared there.
+- **Qualification of record** at `6f89e12` on the closed-lid Mac (12-24 14:09–19:06 UTC, `--jobs 2`, nice 10; conditions →
+  `g4d.md` `### Styled run`): five arms, exit 0 each, **qualified mechanically**.
+
+  | arm | cases within K3's bounds, each of six cells | control lines (all n of n) | wall |
+  |---|---|---|---|
+  | `glsheet` | 215/215 | 174 | 7,606 s |
+  | `glref` | 201/201 | 294 + 6 passed as legal | 8,305 s |
+  | `canvas` | 197/197 byte-equal on a second showing (its share within the ideal's bounds, 179–194, is printed, never graded) | 144 + 2 passed as legal | 1,572 s |
+  | `styles2d` | 124/124 | 64 | 282 s |
+  | `glmsaa` | 124/124 | — (a positive alone) | 58 s |
+
+  - The native `setLineDash` diagnostic (Part 4c), never graded: 96, 91, 81, 80, 120 and 124 of 124 (320, 375, 1152, each light
+    then dark).
+  - Earlier starts of 12-24, none pooled: at `37c4421` stopped for the Mac's user at 5 of 6 glsheet cells; at `c0540a6` a refresh
+    misread as four browsers opened at once, then the camera refusal (Part 9); at `6f89e12` four cells at once ran
+    past the untimed guard (`timeout: … unit 0` at 3,600 s, ~1 core each), nothing read against them → the same command with two at
+    once read every cell (`cells[].attempts` 2).
 
 ## Appraisal rulings
 

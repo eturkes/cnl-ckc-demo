@@ -455,3 +455,16 @@ closure tree `204600ca…` at start and end, equal to `main`'s at `96a50e3` (the
   153.0.8010.12), written at `1bedfaa`'s bytes. On `main` past k3st's `--graph-highlight` token and styled grader,
   `closure.mjs --check` reads `app.css, grader` moved (exit 2): the lane is due again and reruns at k3st's qualification of
   record.
+
+### Styled run (k3st's grader + part 2's product: `6f89e12`)
+
+`.scratch/c2m/mac-final-a.sh` on the same Mac, 12-24 14:09–19:22 UTC, records `.scratch/g4d/mac-final/`; macOS 27.3.1 (26.6.2 at the
+two runs above), Chromium 153.0.8010.12, ANGLE Metal; two cells at once at nice 10 beside the Mac's resident load (nothing here is
+timed); closure tree `2b671293…` + harness bytes equal at start and end.
+
+- Requalification, five arms, each qualified mechanically (no `VACUOUS`, `MISSED` or `uncorroborated` line; every control n of n)
+  → counts, times and the starts that read nothing: `k3st.md` `Qualification of record`.
+- Production C0 (`--arm webgl --shots`) rc 0 in 994 s: 201/201 cases in each of the six cells (320, 375, 1152 × light, dark); 6
+  claims pass, under the declared co-presentation. It grades both the unstyled geometry of the runs above and Y1–Y5's drawing.
+- Those six runs wrote closure `6347da20…`; `msl` (`b3s.md` `## Build`, S9), a harness edit no fidelity run reads, then moved its
+  `grader` part, so the lane was due again before a closure was committed.
