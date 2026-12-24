@@ -2,7 +2,7 @@
 // when planted. It answers taps, cameras and generations as production does, so its trials pass the same reader; it says
 // nothing about the product.
 import { mountNetworkCanvas } from '../../src/network/canvas.ts';
-import { CLOCK, MOVER_CLOCKS, MOVER_LIES, progressAt } from './move.mjs';
+import { CLOCK, MOVER_CLOCKS, MOVER_LIES, progressAt, staleFrames } from './move.mjs';
 
 export { NETWORK_FONT } from '../../src/network/canvas.ts';
 
@@ -24,9 +24,9 @@ export const mount = (
   /** The adapter's held request, answered once the plant ends: it asks for no other frame while one is due. */
   let held: FrameRequestCallback | null = null;
   let showing = false;
-  /** The last frame's picture, and whether this view's first moving frame has shown it again. */
+  /** The last honest frame's picture, and the progress of each frame this view has drawn. */
   let kept: OffscreenCanvas | null = null;
-  let replayed = false;
+  let progresses: number[] = [];
   const inner = (): ReturnType<typeof mountNetworkCanvas> => adapter;
   /** The frame time at which production's own clock reads the planted progress. */
   const warped = (time: number, plant: MoverPlant) => {
@@ -42,8 +42,8 @@ export const mount = (
     const context = top?.getContext('2d');
     if (top === undefined || context === null || context === undefined) return;
     const motion = inner().motion();
-    if (!replayed && kept !== null && motion !== null && motion.p > 0 && motion.p < 1) {
-      replayed = true;
+    if (motion !== null) progresses.push(motion.p);
+    if (kept !== null && motion !== null && staleFrames(progresses).at(-1) === true) {
       context.save();
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.drawImage(kept, 0, 0);
@@ -70,7 +70,7 @@ export const mount = (
   return {
     ...adapter,
     show(view) {
-      replayed = false;
+      progresses = [];
       showing = true;
       if (planted === null) {
         adapter.show(view);

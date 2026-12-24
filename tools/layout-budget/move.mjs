@@ -32,11 +32,23 @@ export const MOVER_CLOCKS = Object.freeze({
   unfinished: Object.freeze({ hold: 0, span: 300, cap: 0.999 }),
 });
 
-/** S3: the `mover`'s lies, never declared — a first moving frame showing the pixels before it, a clock twice as fast whose pixels match it. */
+/** S3: the `mover`'s lies, never declared — every moving frame showing the pixels before the tap (`staleFrames`), a clock twice as fast whose pixels match it. */
 export const MOVER_LIES = Object.freeze({
   stale: CLOCK,
   early: Object.freeze({ hold: 0, span: 150, cap: 1 }),
 });
+
+/**
+ * S3: which of a view's frames so far the `stale` lie paints with the picture from before the tap: every moving one. The
+ * film's first moved frame is the first to show its subject's travel, and a fast host draws moving frames before it (p 0.032
+ * on the Mac), so a lie on the first moving frame alone lets the host's pace choose which role it lands on.
+ *
+ * @param {readonly number[]} ps the frames' progresses, in draw order
+ */
+export const staleFrames = (ps) => {
+  const first = ps.findIndex((p) => p > 0 && p < 1);
+  return ps.map((_, i) => i === first);
+};
 
 /** @param {number} time @param {number} start page ms @param {Clock} [clock] */
 export const progressAt = (time, start, { hold, span, cap } = CLOCK) =>
