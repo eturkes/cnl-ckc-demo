@@ -137,8 +137,15 @@ const resourceText = (term: PlTerm): string => {
  *
  * Precedence is measured, not assumed: with depth and inference both low the outer
  * inference limit is what reports, so it is tested before the inner depth limit.
+ *
+ * The depth limit fails the frame past it, so a negation, an if-then-else or a `findall` round
+ * that frame goes on as if its goal were false, and an answer can still arrive. Its result is
+ * then an integer past `depth`, the run's own limit: no answer after such a stop is a solution.
  */
-export function readOutcome(bindings: PlBindings): Outcome {
+export function readOutcome(
+  bindings: PlBindings,
+  { depth: most }: Pick<BudgetSpec, 'depth'>,
+): Outcome {
   const resource = bindings.BudgetResource_;
   if (resource?.kind === 'atom') {
     const limit = RESOURCE_LIMIT[resource.value];
@@ -159,6 +166,7 @@ export function readOutcome(bindings: PlBindings): Outcome {
   if (depth?.kind === 'atom' && depth.value === 'depth_limit_exceeded') {
     return { kind: 'limit', limit: 'depth' };
   }
+  if (depth?.kind === 'integer' && depth.value > most) return { kind: 'limit', limit: 'depth' };
   const user: PlBindings = {};
   for (const [name, term] of Object.entries(bindings)) {
     if (!(RESERVED as readonly string[]).includes(name)) user[name] = term;

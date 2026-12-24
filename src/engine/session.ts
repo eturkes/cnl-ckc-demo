@@ -529,7 +529,7 @@ export class EngineSession {
           const result = decodeOnce(value);
           if (result.kind === 'prolog-error') throw new PrologFailure(result.message);
           if (result.kind === 'bindings') {
-            const outcome = readOutcome(result.bindings);
+            const outcome = readOutcome(result.bindings, budget);
             if (outcome.kind === 'limit') {
               stopped = outcome.limit;
             } else if (outcome.kind === 'resource') {
@@ -728,7 +728,7 @@ export class EngineSession {
           const result = decodeOnce(value);
           if (result.kind === 'prolog-error') throw new PrologFailure(result.message);
           if (result.kind === 'bindings') {
-            const outcome = readOutcome(result.bindings);
+            const outcome = readOutcome(result.bindings, spec);
             if (outcome.kind === 'limit') {
               stopped = outcome.limit;
             } else if (outcome.kind === 'resource') {

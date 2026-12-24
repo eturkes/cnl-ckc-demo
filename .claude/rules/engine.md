@@ -88,6 +88,11 @@ leaves its frame open, and every later query then resolves outside the KB:
 - Split enforcement. Prolog owns stack, depth and each step's inferences: `stack_limit` reducible
   1073741824 → 8388608 B, catchable `error(resource_error(stack),stack_overflow{…})` inside
   the step that overflows; `depth_limit_exceeded`; `inference_limit_exceeded`.
+- **A depth stop anywhere in a goal ends the run**: `call_with_depth_limit/3` only fails the frame
+  past the limit, so a negation, an if-then-else or a `findall` round it goes on as if that goal
+  were false. Its result is then an integer past the limit, which `readOutcome` reads as
+  `limit:'depth'`; read as an answer, `\+ guideline_document(_,_,_,_)` proved at a depth limit of 12–15
+  (`tests/engine-budgets.test.ts` P2.11–P2.13).
 - **No in-Prolog wall clock.** The build reports `threads=false`; `library(time)` raises
   `existence_error(source_sink,library(time))`; `call_with_time_limit/2` and `alarm/4` raise
   procedure existence errors (`tests/engine-runtime-facts.test.ts`).

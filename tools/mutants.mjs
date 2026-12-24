@@ -417,6 +417,17 @@ export const MUTANTS = [
     check: { test: 'tests/engine-recovery.test.ts', name: 'outer inference limit' },
   },
   {
+    label: 'dln a depth stop inside the goal reads as an answer',
+    edits: [
+      {
+        path: 'src/engine/budget.ts',
+        old: "  if (depth?.kind === 'integer' && depth.value > most) return { kind: 'limit', limit: 'depth' };\n",
+        new: '',
+      },
+    ],
+    check: { test: 'tests/engine-budgets.test.ts', name: 'its depth limit cut short' },
+  },
+  {
     label: 'R35 main-thread module imports swipl-wasm',
     edits: [
       {
