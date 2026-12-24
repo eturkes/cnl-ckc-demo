@@ -213,10 +213,13 @@ describe('Q budget corpus — several limits armed at once', () => {
     // bound at once. Nothing else in the suite reaches that state, so the ordering was
     // unpinned until here.
     expect(
-      readOutcome({
-        BudgetDepth_: { kind: 'atom', value: 'depth_limit_exceeded' },
-        BudgetInference_: { kind: 'atom', value: 'inference_limit_exceeded' },
-      }),
+      readOutcome(
+        {
+          BudgetDepth_: { kind: 'atom', value: 'depth_limit_exceeded' },
+          BudgetInference_: { kind: 'atom', value: 'inference_limit_exceeded' },
+        },
+        budget(),
+      ),
     ).toEqual({ kind: 'limit', limit: 'inference' });
   }, 120_000);
 

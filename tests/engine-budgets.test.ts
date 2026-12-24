@@ -10,14 +10,16 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import fc from 'fast-check';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { BUDGET_MAX, readOutcome, validateBudget, wrapGoal } from '../src/engine/budget.js';
 import { EngineClient } from '../src/engine/client.js';
 import type { BudgetSpec, EngineRequest, EngineResponse } from '../src/engine/protocol.js';
-import { isTerminal } from '../src/engine/protocol.js';
+import { isTerminal, PROOF_BUDGET_MAX } from '../src/engine/protocol.js';
 import { EngineSession, type Engine, type ImageLoader } from '../src/engine/session.js';
 import { UNDATED } from '../src/engine/context.js';
+import { SEED } from './support/property.js';
 
 const require = createRequire(import.meta.url);
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -201,39 +203,106 @@ describe('P2 typed limit states', () => {
 
   it('P2.8 classifies from term structure, not from message text', () => {
     expect(
-      readOutcome({ BudgetInference_: { kind: 'atom', value: 'inference_limit_exceeded' } }),
+      readOutcome(
+        { BudgetInference_: { kind: 'atom', value: 'inference_limit_exceeded' } },
+        budget(),
+      ),
     ).toEqual({ kind: 'limit', limit: 'inference' });
-    expect(readOutcome({ BudgetResource_: { kind: 'atom', value: 'memory' } })).toEqual({
+    expect(readOutcome({ BudgetResource_: { kind: 'atom', value: 'memory' } }, budget())).toEqual({
       kind: 'limit',
       limit: 'heap',
     });
     // A resource this build has no state for stays unclassified rather than guessed.
-    expect(readOutcome({ BudgetResource_: { kind: 'atom', value: 'threads' } })).toEqual({
+    expect(readOutcome({ BudgetResource_: { kind: 'atom', value: 'threads' } }, budget())).toEqual({
       kind: 'resource',
       resource: 'threads',
     });
     // A compound resource term — the read-only integer cap's `tripwire(max_integer_size,Bytes)` —
     // is caught by the same wrapper and must never read as the solution its recovery leaves.
     expect(
-      readOutcome({
-        BudgetResource_: {
-          kind: 'compound',
-          functor: 'tripwire',
-          args: [
-            { kind: 'atom', value: 'max_integer_size' },
-            { kind: 'integer', value: 16 },
-          ],
+      readOutcome(
+        {
+          BudgetResource_: {
+            kind: 'compound',
+            functor: 'tripwire',
+            args: [
+              { kind: 'atom', value: 'max_integer_size' },
+              { kind: 'integer', value: 16 },
+            ],
+          },
         },
-      }),
+        budget(),
+      ),
     ).toEqual({ kind: 'resource', resource: 'tripwire(max_integer_size,16)' });
-    expect(readOutcome({ BudgetResource_: { kind: 'string', value: 'heap' } })).toEqual({
+    expect(readOutcome({ BudgetResource_: { kind: 'string', value: 'heap' } }, budget())).toEqual({
       kind: 'resource',
       resource: 'string',
     });
     // Text that merely looks like a limit is not one.
-    expect(readOutcome({ X: { kind: 'string', value: 'inference_limit_exceeded' } }).kind).toBe(
-      'solution',
+    expect(
+      readOutcome({ X: { kind: 'string', value: 'inference_limit_exceeded' } }, budget()).kind,
+    ).toBe('solution');
+  });
+
+  // The depth limit fails the frame past it. Round that frame a negation, an if-then-else, a
+  // `findall` or another branch goes on as if the goal were false, so the run could answer what
+  // the program denies. `probe_deep(N)` holds for every N, which gives each shape its truth.
+  it('P2.11 never answers on a goal its depth limit cut short', async () => {
+    const shapes: [string, (n: number) => string, unknown[]][] = [
+      ['negation', (n) => `\\+ probe_deep(${String(n)}).`, []],
+      ['if-then-else', (n) => `(probe_deep(${String(n)}) -> X = yes ; X = no).`, ['yes']],
+      [
+        'findall',
+        (n) => `findall(N,((N = 0;N = ${String(n)};N = 1),probe_deep(N)),L),length(L,X).`,
+        [3],
+      ],
+      ['double negation', (n) => `\\+ \\+ probe_deep(${String(n)}),X = held.`, ['held']],
+      ['disjunction', (n) => `(X = a ; probe_deep(${String(n)}),X = b ; X = c).`, ['a', 'b', 'c']],
+    ];
+    const seen = { whole: 0, limit: 0 };
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom(...shapes),
+        fc.integer({ min: 0, max: 60 }),
+        fc.integer({ min: 20, max: 70 }),
+        async ([, goal, truth], n, depth) => {
+          const run = await session.solve(goal(n), budget({ depth }), UNDATED);
+          if (run.kind === 'cancelled') throw new Error(run.kind);
+          seen[run.kind === 'limit' ? 'limit' : 'whole'] += 1;
+          const answers = (run.kind === 'failure' ? [] : run.solutions).map(
+            ({ bindings: { X } }) =>
+              X?.kind === 'atom' || X?.kind === 'integer' ? X.value : X?.kind,
+          );
+          if (run.kind === 'limit') expect(run.limit).toBe('depth');
+          expect(answers).toEqual(run.kind === 'limit' ? truth.slice(0, answers.length) : truth);
+        },
+      ),
+      { seed: SEED, numRuns: 200 },
     );
+    expect(seen.whole).toBeGreaterThan(20);
+    expect(seen.limit).toBeGreaterThan(20);
+    await expectEngineSound();
+  }, 60_000);
+
+  // The knowledge base holds documents, so their absence is false at every depth.
+  it('P2.12 never proves an absence its depth limit cut short', async () => {
+    const ends = new Set<string>();
+    for (let depth = 1; depth <= 40; depth += 1) {
+      const proof = await session.prove(
+        { constrainedGoal: '\\+ guideline_document(_,_,_,_)' },
+        { ...PROOF_BUDGET_MAX, depth },
+        UNDATED,
+      );
+      ends.add(proof.kind === 'limit' ? proof.limit : proof.kind);
+    }
+    expect([...ends]).toEqual(['depth', 'failure']);
+  }, 60_000);
+
+  it('P2.13 reads a depth result past the limit as a stop, and one at it as an answer', () => {
+    const at = (value: number) =>
+      readOutcome({ BudgetDepth_: { kind: 'integer', value } }, budget({ depth: 100 }));
+    expect(at(100).kind).toBe('solution');
+    expect(at(101)).toEqual({ kind: 'limit', limit: 'depth' });
   });
 
   // swipl-wasm hands a mid-run exception back as an iterator step `{done: false, error: true,
