@@ -252,8 +252,9 @@ describe('g4d K1 arm registry', () => {
     expect(body).toMatch(
       /log\(`fidelity forced-2D \$\{cell\} native roster: \$\{nativeDiagnostic\(unit\.native\)\}`\);/u,
     );
-    // A refused unit, a missed or vacuous control and a missing family alone fail it.
-    expect(body.match(/controlFailed = true/gu)).toHaveLength(3);
+    // A refused unit (K1.17), a missed or vacuous control and a missing family alone fail it.
+    expect(body.match(/controlFailed = true/gu)).toHaveLength(2);
+    expect(body.match(/return unitless\(/gu)).toHaveLength(1);
     expect(body).toMatch(
       /if \(unit\.controls\.length !== families\.length\) controlFailed = true;/u,
     );
@@ -302,6 +303,25 @@ describe('g4d K1 arm registry', () => {
     );
   });
 
+  it('K1.17 (k3st part 8) every fidelity unit is graded only where its batch gave a reading, and a run holding none, a stopped cell or a refused unit exits 3', () => {
+    // The four units of a cell (core, style, state, forced 2D) take one gate, each straight after its batch.
+    expect(
+      harness.match(
+        /const unit = b\.units\[0\];\n {2}if \(unit === undefined \|\| isRefused\(unit\) \|\| readingOf\(b\) !== 'read'\)\n {4}return unitless\(`fidelity /gu,
+      ),
+    ).toHaveLength(4);
+    expect(harness).toMatch(
+      /if \(reading === 'unread'\) unread\.push\(`\$\{what\}: \$\{b\.status\}`\);\n {2}else controlFailed = true;/u,
+    );
+    expect(harness).toMatch(/\(controlFailed \|\| unread\.length > 0\n {4}\? 3/u);
+    // A record says whether its run ended: written as each fidelity unit starts, then once at the end alone.
+    expect(harness).toMatch(/if \(untimed\) writeRecord\(\);\n {2}batches\.push\(record\);/u);
+    expect(harness.match(/\bcomplete = true;/gu)).toHaveLength(1);
+    expect(harness).toMatch(/\ncomplete = true;\nwriteRecord\(\);\nserver\.close\(\);/u);
+    // The parent holds every record, kept or new, to its own lock, and a cell short of its end fails the run.
+    expect(harness.match(/cellStep\(cell, [^\n]+, lock\)/gu)).toHaveLength(2);
+    expect(harness).toMatch(/if \(merged\.unfinished\.length > 0\)\n {4}throw new Error\(/u);
+  });
   it('K1.16 (k3h) the page logs no mouse that rests over the window, and keeps every touch and every press', () => {
     const event = (type: string, pointerType: string, buttons: number) => ({
       type,

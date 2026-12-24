@@ -4,11 +4,13 @@
 // `## Budgets (g4c)`). Exit 0 = every claim run passes; 1 = a claim fails; 2 = no fail, an
 // inconclusive; 3 = harness failure, a control that did not fire, or the whole-run timeout.
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
+  closeSync,
   createReadStream,
   existsSync,
   mkdirSync,
+  openSync,
   readFileSync,
   readdirSync,
   realpathSync,
@@ -40,6 +42,15 @@ import {
   livesIn,
   profileOf,
 } from './layout-budget/profile.mjs';
+import {
+  cellArgv,
+  cellPlan,
+  cellStep,
+  jobsOf,
+  mergeCells,
+  pool,
+  readingOf,
+} from './layout-budget/cells.mjs';
 import { generatorFault, legFault } from './layout-budget/input.mjs';
 import { LAYER_FAULTS, layerMisses, UNPLANTABLE } from './layout-budget/layers.mjs';
 import {
@@ -376,6 +387,48 @@ for (const vp of viewports) {
   if (!(vp in VIEWPORTS)) fatal(`unknown viewport ${String(vp)}`);
   if (vp === 1152 && !flag('--fidelity'))
     fatal('viewport 1152 is K3 fidelity alone, never a budget');
+}
+/** Both shipped themes (`app.css` `:root[data-theme]`). */
+const themeCut = value('--theme');
+const THEMES = /** @type {const} */ (['light', 'dark']).filter(
+  (t) => themeCut === undefined || t === themeCut,
+);
+if (THEMES.length === 0) fatal(`--theme ${String(themeCut)} is no shipped theme (light, dark)`);
+/**
+ * k3st part 8: `--jobs <n>` runs a fidelity matrix as one child process a cell, at most n at once, and merges their records;
+ * a child is `--cell <key> --build <digest>`, one cell on the page its parent built. A `batch` names its browser by this
+ * process's descendants, so two cells never share a process.
+ */
+const jobs = (() => {
+  const text = value('--jobs');
+  if (text === undefined) return null;
+  if (!flag('--fidelity')) return fatal('--jobs splits a --fidelity matrix alone');
+  try {
+    return jobsOf(text);
+  } catch (cause) {
+    return fatal(cause instanceof Error ? cause.message : String(cause));
+  }
+})();
+const cellKey = value('--cell');
+const builtDigest = value('--build');
+if (
+  (cellKey === undefined) !== (builtDigest === undefined) ||
+  (cellKey !== undefined && jobs !== null)
+)
+  fatal('--cell and --build name one cell of a --jobs run: only that run passes them');
+const matrix = cellPlan(viewports, THEMES);
+const cellsHere = matrix.filter((c) => cellKey === undefined || c.key === cellKey);
+if (cellsHere.length === 0)
+  fatal(`--cell ${String(cellKey)} is none of ${matrix.map((c) => c.key).join(', ')}`);
+// A stop writes nothing more: the units already read stay in the record, and the same command runs the rest.
+if (cellKey !== undefined || jobs !== null)
+  for (const signal of /** @type {const} */ (['SIGINT', 'SIGTERM', 'SIGHUP']))
+    process.once(signal, () => fatal(`stopped by ${signal}; the same --jobs command resumes`));
+if (cellKey !== undefined) {
+  const parent = process.ppid;
+  setInterval(() => {
+    if (process.ppid !== parent) fatal('the --jobs run that started this cell is gone');
+  }, 2000).unref();
 }
 /** The renderer every route times (g4d K1): named through the registry, never a silent default. */
 const campaignArm = (() => {
@@ -2104,6 +2157,8 @@ const batch = async (
     settle: null,
     units: [],
   };
+  // k3st part 8: a stop during a fidelity unit leaves what the units before it read.
+  if (untimed) writeRecord();
   batches.push(record);
   /** @param {BatchCode} code @param {string} status */
   const end = (code, status) => {
@@ -2630,11 +2685,14 @@ const chrome = chromiumPath();
 // c2m M2: macOS launches on the console user's window server with the process environment as it stands.
 const display = platform === 'darwin' ? { ...process.env } : displayEnv();
 armCheck();
-log(`building the budget page → ${relative(ROOT, DIST)}`);
-await build({
-  configFile: join(ROOT, 'tools/layout-budget/vite.config.mjs'),
-  build: { outDir: DIST, manifest: true },
-});
+if (builtDigest === undefined) {
+  log(`building the budget page → ${relative(ROOT, DIST)}`);
+  await build({
+    configFile: join(ROOT, 'tools/layout-budget/vite.config.mjs'),
+    build: { outDir: DIST, manifest: true },
+  });
+} else if (digest(ROOT, files(DIST)) !== builtDigest)
+  fatal(`${relative(ROOT, DIST)} is not the page the --jobs run built (${builtDigest})`);
 /** g4d K1: each timed arm's chunks, named and hashed, so a record says what it timed. */
 const manifest = /** @type {Record<string, { file: string, imports?: string[] }>} */ (
   readJson(join(DIST, '.vite/manifest.json'))
@@ -2711,6 +2769,12 @@ const overheadBars = () => overhead !== null && overhead.state !== 'ok';
 /** The pilot's stop rule, once evaluated. @type {Record<string, unknown> | null} */
 let stopRule = null;
 let controlFailed = false;
+/** Fidelity units whose batch gave no reading (its refresh or its GPU): the run exits 3, a resumed one runs them again. @type {string[]} */
+const unread = [];
+/** Every part of the run ended; a record without it stopped early. */
+let complete = false;
+/** k3st part 8: what a `--jobs` run did with each cell. @type {{ cell: string, attempts: number, kept: boolean, rc: number | null, seconds: number }[]} */
+const cellRuns = [];
 /**
  * A control must read fail by its budget's name (BM5) and, where named, by each of its clauses (b2r R3): a control
  * failing by another clause alone fired nothing.
@@ -3199,10 +3263,23 @@ const layersControlled = async (vp, label, options = {}) => {
 const recordPath = () => join(recordDir, c2Session === null ? 'run.json' : 'record.json');
 const writeRecord = () => {
   mkdirSync(recordDir, { recursive: true });
-  writeFileSync(
+  atomicWrite(
+    { writeFileSync, renameSync },
     recordPath(),
-    `${JSON.stringify({ assumption: ASSUMPTION, arms: armRecord, fidelity: fidelityRecord, c2: c2Record, lock, schedules, refusedLocks, sets, overhead, stopRule, batches, claims }, (_k, v) => (v instanceof Map || v instanceof Set ? undefined : /** @type {unknown} */ (v)), 1)}\n`,
+    `${JSON.stringify({ assumption: ASSUMPTION, arms: armRecord, outcome: { complete, controlFailed, unread }, cells: cellRuns, fidelity: fidelityRecord, c2: c2Record, lock, schedules, refusedLocks, sets, overhead, stopRule, batches, claims }, (_k, v) => (v instanceof Map || v instanceof Set ? undefined : /** @type {unknown} */ (v)), 1)}\n`,
   );
+};
+
+/**
+ * A fidelity unit nothing grades: its batch gave no reading, or the harness refused it (a control failure).
+ *
+ * @param {string} what @param {BatchRecord} b
+ */
+const unitless = (what, b) => {
+  const reading = readingOf(b);
+  log(`${what}: ${reading} — ${reading === 'unread' ? b.status : JSON.stringify(b.units[0])}`);
+  if (reading === 'unread') unread.push(`${what}: ${b.status}`);
+  else controlFailed = true;
 };
 
 /**
@@ -3294,11 +3371,8 @@ const styleCell = async (vp, theme) => {
     { untimed: true },
   );
   const unit = b.units[0];
-  if (unit === undefined || isRefused(unit)) {
-    log(`fidelity style controls ${campaignArm} ${cell}: refused — ${JSON.stringify(unit)}`);
-    controlFailed = true;
-    return;
-  }
+  if (unit === undefined || isRefused(unit) || readingOf(b) !== 'read')
+    return unitless(`fidelity style controls ${campaignArm} ${cell}`, b);
   fidelityRecord.push({ arm: campaignArm, viewport: vp, theme, part: 'style controls', ...unit });
   for (const m of unit.manifest)
     log(
@@ -3527,11 +3601,8 @@ const stateCell = async (vp, theme) => {
     { untimed: true },
   );
   const unit = b.units[0];
-  if (unit === undefined || isRefused(unit)) {
-    log(`fidelity state controls ${campaignArm} ${cell}: refused — ${JSON.stringify(unit)}`);
-    controlFailed = true;
-    return;
-  }
+  if (unit === undefined || isRefused(unit) || readingOf(b) !== 'read')
+    return unitless(`fidelity state controls ${campaignArm} ${cell}`, b);
   fidelityRecord.push({
     arm: campaignArm,
     viewport: vp,
@@ -3637,11 +3708,8 @@ const forced2dCell = async (vp, theme) => {
     { untimed: true },
   );
   const unit = b.units[0];
-  if (unit === undefined || isRefused(unit)) {
-    log(`fidelity forced-2D controls ${campaignArm} ${cell}: refused — ${JSON.stringify(unit)}`);
-    controlFailed = true;
-    return;
-  }
+  if (unit === undefined || isRefused(unit) || readingOf(b) !== 'read')
+    return unitless(`fidelity forced-2D controls ${campaignArm} ${cell}`, b);
   fidelityRecord.push({
     arm: campaignArm,
     viewport: vp,
@@ -3676,6 +3744,98 @@ const fidelityCell = async (vp, theme) => {
 };
 
 /**
+ * k3st part 8, the `--jobs` parent: each cell of the matrix in a process of its own under `<out>/cells/<key>/`, its log
+ * beside its record. The same command over the same `--out` resumes: `cellStep` keeps a cell that was read to its end or
+ * that read against itself, and runs the rest again, the stopped attempt kept as `<key>.attempt-<n>`. The logs print whole
+ * and the records merge in matrix order, so the claims and the exit are those of one process over the whole matrix.
+ *
+ * @param {number} n
+ */
+const fidelityJobs = async (n) => {
+  const home = join(out, 'cells');
+  mkdirSync(home, { recursive: true });
+  /** @param {string} key @returns {import('./layout-budget/cells.mjs').CellRecord | null} */
+  const held = (key) => {
+    const path = join(home, key, 'run.json');
+    return existsSync(path)
+      ? /** @type {import('./layout-budget/cells.mjs').CellRecord} */ (readJson(path))
+      : null;
+  };
+  /** @type {Set<import('node:child_process').ChildProcess>} */
+  const children = new Set();
+  process.once('exit', () => {
+    for (const child of children) child.kill('SIGTERM');
+  });
+  const steps = matrix.map((cell) => {
+    const step = cellStep(cell, held(cell.key), lock);
+    if (step.step === 'refuse')
+      return fatal(`${relative(ROOT, home)}: ${step.reason} — name a new --out`);
+    const stopped = readdirSync(home).filter((d) => d.startsWith(`${cell.key}.attempt-`)).length;
+    return { cell, keep: step.step === 'keep', stopped };
+  });
+  await pool(steps, n, async ({ cell, keep, stopped }) => {
+    const dir = join(home, cell.key);
+    if (keep) {
+      cellRuns.push({ cell: cell.key, attempts: stopped + 1, kept: true, rc: null, seconds: 0 });
+      log(`cell ${cell.key}: kept from an earlier run into ${relative(ROOT, out)}`);
+      return;
+    }
+    const again = existsSync(dir);
+    if (again) renameSync(dir, `${dir}.attempt-${String(stopped + 1)}`);
+    mkdirSync(dir);
+    const started = performance.now();
+    const file = openSync(join(dir, 'run.log'), 'a');
+    const child = spawn(
+      process.execPath,
+      [
+        fileURLToPath(import.meta.url),
+        ...cellArgv(argv, { cell: cell.key, build: lock.digests.build, out: dir }),
+      ],
+      { stdio: ['ignore', file, file] },
+    );
+    closeSync(file);
+    children.add(child);
+    const rc = await /** @type {Promise<number | null>} */ (
+      new Promise((resolve, reject) => {
+        child.once('error', reject);
+        child.once('exit', resolve);
+      })
+    );
+    children.delete(child);
+    const seconds = Math.round((performance.now() - started) / 1000);
+    cellRuns.push({
+      cell: cell.key,
+      attempts: stopped + (again ? 2 : 1),
+      kept: false,
+      rc,
+      seconds,
+    });
+    log(`cell ${cell.key}: exit ${String(rc)} after ${String(seconds)} s`);
+  });
+  // The pool pushed them in the order they ended.
+  const order = matrix.map((c) => c.key);
+  cellRuns.sort((a, b) => order.indexOf(a.cell) - order.indexOf(b.cell));
+  const cells = matrix.map((cell) => ({ cell, record: held(cell.key) }));
+  for (const { cell } of cells)
+    process.stdout.write(readFileSync(join(home, cell.key, 'run.log'), 'utf8'));
+  // Read again: a child that graded another tree, or another cell, is refused as a held one is.
+  for (const { cell, record } of cells) {
+    const step = cellStep(cell, record, lock);
+    if (step.step === 'refuse') throw new Error(step.reason);
+  }
+  const merged = mergeCells(cells);
+  fidelityRecord.push(...merged.fidelity);
+  batches.push(.../** @type {BatchRecord[]} */ (merged.batches));
+  claims.push(.../** @type {Claim[]} */ (merged.claims));
+  unread.push(...merged.unread);
+  if (merged.controlFailed) controlFailed = true;
+  if (merged.unfinished.length > 0)
+    throw new Error(
+      `cells not read to their end: ${merged.unfinished.join(', ')} (the same command runs each again unless it already read a failure)`,
+    );
+};
+
+/**
  * g4d K3 C0 (untimed), per canvas and theme: the arm's isolated primitives, fans and whole views of the
  * shipped asset, each graded against the harness's own expectation; then each planted fault of the arm's
  * campaign (`arm-faults.ts` under the Canvas reference, `arm-glref.ts` under the GL positive), which
@@ -3688,11 +3848,16 @@ const fidelity = async () => {
     log(
       'fidelity: development run (--scenes-only, --controls-only, --theme, --views or a --viewport cut): never a qualification',
     );
-  for (const vp of viewports) for (const theme of THEMES) await fidelityCell(vp, theme);
+  if (jobs !== null) await fidelityJobs(jobs);
+  else
+    for (const { viewport, theme } of cellsHere)
+      await fidelityCell(
+        /** @type {Viewport} */ (viewport),
+        /** @type {(typeof THEMES)[number]} */ (theme),
+      );
 };
 
 /** Development cuts of a fidelity run (never a qualification): one theme, some scene views, the scenes alone. */
-const themeCut = value('--theme');
 const viewCut = value('--views')?.split(',');
 const PARTIAL = fidelityPartial({
   scenesOnly: flag('--scenes-only'),
@@ -3713,12 +3878,6 @@ if (viewCut !== undefined && sceneViews.length + (matchedHere ? 1 : 0) !== viewC
   fatal(
     `--views names no scene view: ${viewCut.filter((k) => k !== MATCHED && !sceneViews.some((v) => v.key === k)).join(', ')}`,
   );
-
-/** Both shipped themes (`app.css` `:root[data-theme]`). */
-const THEMES = /** @type {const} */ (['light', 'dark']).filter(
-  (t) => themeCut === undefined || t === themeCut,
-);
-if (THEMES.length === 0) fatal(`--theme ${String(themeCut)} is no shipped theme (light, dark)`);
 
 /**
  * One fidelity page factory: each call opens a page on `browser` at the cell's viewport and theme, recording its text calls,
@@ -4050,11 +4209,8 @@ const coreCell = async (vp, theme) => {
     { untimed: true },
   );
   const unit = b.units[0];
-  if (unit === undefined || isRefused(unit)) {
-    log(`fidelity ${campaignArm} ${cell}: refused — ${JSON.stringify(unit)}`);
-    controlFailed = true;
-    return;
-  }
+  if (unit === undefined || isRefused(unit) || readingOf(b) !== 'read')
+    return unitless(`fidelity ${campaignArm} ${cell}`, b);
   fidelityRecord.push({ arm: campaignArm, viewport: vp, theme, ...unit });
   for (const c of unit.positives)
     log(
@@ -5709,6 +5865,7 @@ if (overhead === null)
       c['diagnostic'] = 'no BM6 at 375';
       log(`${c.name}: inconclusive (computed ${c.computed}, diagnostic: no BM6 at 375)`);
     }
+complete = true;
 writeRecord();
 server.close();
 clearTimeout(watchdog);
@@ -5719,7 +5876,7 @@ const real = claims.filter(
 const measured = claims.filter((c) => c.control !== true && c.verdict === 'measured').length;
 const exit =
   c2Exit ??
-  (controlFailed
+  (controlFailed || unread.length > 0
     ? 3
     : real.some((c) => c.verdict === 'fail')
       ? 1
@@ -5756,6 +5913,6 @@ const tally = ['pass', 'fail', 'inconclusive']
   .map((v) => `${String(real.filter((c) => c.verdict === v).length)} ${v}`)
   .join(', ');
 log(
-  `${String(real.length)} claims: ${tally}${measured === 0 ? '' : `; ${String(measured)} measured`}; ${controlsClause}${overheadBars() ? '; inconclusive: overhead (BM6)' : ''}; ${ASSUMPTION}; record ${relative(ROOT, recordPath())}${((s) => (s === null ? '' : `; session ${relative(ROOT, join(s.dir, 'run.json'))} ${s.run.state}`))(openSession())}`,
+  `${String(real.length)} claims: ${tally}${measured === 0 ? '' : `; ${String(measured)} measured`}${unread.length === 0 ? '' : `; ${String(unread.length)} fidelity units gave no reading: ${unread.join(' | ')}`}; ${controlsClause}${overheadBars() ? '; inconclusive: overhead (BM6)' : ''}; ${ASSUMPTION}; record ${relative(ROOT, recordPath())}${((s) => (s === null ? '' : `; session ${relative(ROOT, join(s.dir, 'run.json'))} ${s.run.state}`))(openSession())}`,
 );
 process.exit(exit);

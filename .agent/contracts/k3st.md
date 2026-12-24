@@ -366,6 +366,28 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     refused; `webgl` 201/201 at 320 in both themes, and 200/201 in the other four cells: 375's `strike-clear` one pixel off (a product
     defect, `psa`: the pattern's knots counted from the mesh's region) and 1152's `strike-show` above. After both fixes the matched
     frames pass 24 of 24 over the six cells, two runs.
+- **Part 8 = a cell a process** (`fpc`, before the qualification of record). On the Mac one glsheet cell took ~22 min on 0.93 of
+  8 cores (renderer 57 %, node 36 %, in turn) → five arms + C0 in ~9–10 h, an arm stopped midway worth nothing (12-24: five of
+  its six cells lost). Every check, case and bound stays, each cell read as before = an equal-strength speedup.
+  - `--fidelity --jobs <n> --out <dir>`: the run builds the page once, then reads each cell (viewport × theme) in a child process
+    (`--cell <key> --build <digest>`, passed by that run alone), at most n at once, under `<dir>/cells/<key>/` with its own
+    `run.json` + `run.log`. A process a cell, never two in one: `batch` names its browser by the process's descendants. The parent
+    prints each log whole and merges the records in matrix order (`cells.mjs` `mergeCells`) → its claims, controls and exit are one
+    process's over the whole matrix. Without `--jobs` the matrix runs in one process, as before.
+  - **Resume = the same command, the same `--out`** (`cellStep`). A cell read to its end is kept, red or green; so is a stopped one
+    that had already read a failure: no red runs again into the same record. A cell stopped with nothing read against it, or
+    whose batch gave no reading (its refresh or its GPU, `outcome.unread`), runs again, its stopped directory kept as
+    `<key>.attempt-<n>` and counted in `cells[].attempts`. A record under another lock (Chromium, closure, digests, head, tree
+    state, graded flags) or of another cell refuses by name: a new `--out`.
+  - A record says whether its run ended (`outcome.complete`), written as each fidelity unit starts and once at the end; a cell short
+    of its end fails the run (exit 3). A stop leaves no child: SIGTERM ends parent and children, a child whose parent is gone ends
+    itself within 2 s of its next event.
+  - Driven on the panel (`canvas`, 320, both themes, 2 at once; development, host load 25–80): the first run stopped by SIGTERM left no
+    process; the second, under the load, ran both cells past the untimed guard (`timeout: … unit 0` at 3,600 s, exit 3, nothing read);
+    the third, the same command, read both in 1,304 s, exit 0, both repeatability controls fired, `attempts` 3; the fourth kept both
+    in 7 s with the same 458 lines and the same exit.
+  - Stronger on the way: a unit whose GPU changed under it (`gpu-after`) gives no reading and the run exits 3; it was graded, its
+    batch line `inconclusive: gpu after` beside a `pass`.
 
 ## Appraisal rulings
 
@@ -643,6 +665,9 @@ the shipped adapter draws Y1–Y4, so the unstyled gold refuses it. What moves w
   after its check passed on the pristine tree, which the style rows' ruled red on the unstyled product now prevents —
   the lane whole read Y1–Y4 red on this tree (first `Y1: 288x320@2/styles/…/line:599 supporting …: painted a butt run [0.000,
   110.288] where dots belong`); the geometry leg is the lane every one of those mutants plants into.
+- `tests/layout-budget-arms.test.ts` K1.14 counts two `controlFailed = true` in the forced-2D unit and its one `return unitless(` (part 8:
+  the four units share one gate, which K1.17 pins whole): its old count fired `expected [ 'controlFailed = true', …(1) ] to have a
+  length of 3 but got 2`.
 - `tests/layout-budget-arms.test.ts` K1.12 pins the state unit's count line on `STATE_UNIT_CONTROLS` (part 4b2b's whole-scene style
   rows run in that unit): it fired `expected '#!/usr/bin/env node …' to match /if \(unit\.controls\.length !==
   Obje…/u` on part 4b2b's harness. `tests/layout-budget-fidelity.test.ts`'s C0 summary case pins `K3_UNMEASURED` at five
@@ -706,3 +731,8 @@ non-author rulings on what stays alive → `k3st-mutants.md`. Its cases carry `(
 Part 7's shortcuts (`tests/layout-budget-solids.test.ts` K7.1–K7.6) at `bcd466f` (6 of 6 red: a last atom trusted unasked, patches stopping
 0.5 px off, a ranking cut at the moved ink); its `captureOf` case holds the bytes to `sceneCase`'s own capture.
 K1.16 (`tests/layout-budget-arms.test.ts`) at `a270f5c` (a log dropping every mouse event, presses included: 1 failed).
+Part 8's cells (`tests/layout-budget-cells.test.ts` J1–J10, `tests/layout-budget-arms.test.ts` K1.14 + K1.17) at `a798f4f` (12 of 12 red on a
+present-but-wrong `cells.mjs` — themes before viewports, the parent's values left in a child's flags, any count taken, a lost GPU
+read as a reading, the head alone locked, a red cell run again, another cell's record admitted, the merge backwards, no cap on the
+pool — and a harness that names no refusal and grades one unit past its gate). The parent, its stop and its resume run no suite: a
+browser and a display are theirs alone, driven by hand on the panel (below).

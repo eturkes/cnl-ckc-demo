@@ -139,6 +139,8 @@ Each names the original check's firing. Its unit's contract + commit body hold t
   expected value stays. Its original firing = seven `Expected 2 arguments, but got 1.` of `pnpm check` (2f1f302 counts five + one).
 - **`bounded` reads a depth result past 256 as `depth`** (`tests/clinical-inference.test.ts`; dlt `d5713df`): the engine's blind spot in
   the helper P3 + P8 grade by; its red = `expected 'proved' to be 'depth'` for `\+` over 300 nested `call/1`.
+- **K1.14 counts the forced-2D unit's failures apart from its gate** (`tests/layout-budget-arms.test.ts`; fpc): the four fidelity units
+  share one gate, pinned whole by K1.17. Its original firing = `expected [ 'controlFailed = true', …(1) ] to have a length of 3 but got 2`.
 
 ## Rulings whose work is done
 
