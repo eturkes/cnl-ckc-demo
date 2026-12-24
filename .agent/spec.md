@@ -398,7 +398,7 @@ worker before its caller resumes (`chat-c2.md`).
   `tools/layout-budget/cytoscape-arm.ts`); batches run
   only on BM host admission, else `inconclusive`; a miss reopens the renderer; before g5.
 - [ ] RESUME: finish line = the IMPLEMENT body's `Met when`, body verbatim in `.scratch/body.md`, its `Session flow` IMPLEMENT orientation + `Engineering` keys → `.agent/law/late.md` (resume body: "Continue the
-  open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ; its gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit.
+  open `Tasks` units in order … until the finish line holds"). Host = the i7-6820HQ, the project moving to the i7-8650U machine at this pause (user, 12-24) → first session there: `.scratch/move-checklist.md`; the gitignored `CLAUDE.local.md` first. `pnpm ci:gate <unit>` decides a unit.
   - Order (MAIN): every edit to `src/network/`, `src/app.css` or `tools/layout-budget*` lands before the ONE Mac session, because each moves lane (d)'s rendering closure
     (`tools/layout-budget/closure.mjs`): the Mac session → the closing commit. Until it, the panel's development runs carry the risk.
   - The Mac session: k3st's qualification of record (`--fidelity --jobs <n>` on `canvas`, `glref`, `glsheet`, `glmsaa`, `styles2d`), the styled production C0
@@ -410,13 +410,13 @@ worker before its caller resumes (`chat-c2.md`).
   - A loaded host runs its lanes and campaigns on a runner (`.github/workflows/campaign.yml`, `.claude/rules/gate.md` `## CI`); `pnpm mutate 'inv layout:check'` 11/11 and `'g4b'` 4/4 killed there at `e3a5082`,
     k3st part (6)'s Stryker reports → `.scratch/campaign/k3st6*/`.
   - Records that stay: `.scratch/g4c/c2m/` (g8, m12, mac-logs), `.scratch/g4c/c2i/`, `.scratch/g4c/c2rec/`, `.scratch/g4c/s7/recal-*`, `.scratch/g4c/c2r/a3/`, `.scratch/g4d/`, the panel's detail sections
-    (`.scratch/agents/scientist-18.md`, `consultant-{28,29,30}.md`). The rehearsal worktree `.scratch/worktrees/rehearsal` alone stands (gone at the close); every branch does. Every branch and tag of 12-23 is on `origin`; a branch made since (`wip/{rcu,u7,k3p,psa,dln,fpc}-red`) waits for the close's push go.
+    (`.scratch/agents/scientist-18.md`, `consultant-{28,29,30}.md`). No worktree stands; every branch does. Every branch and tag of 12-23 is on `origin`; a branch made since (`wip/{rcu,u7,k3p,psa,dln,fpc}-red`) waits for the close's push go.
 - [ ] k3st `kernel` K3's styled gold (g4d step 5, contract `.agent/contracts/k3st.md`, every consultant-32 + scientist-21 row
   ruled there): Y1–Y4 into `g4.md` `### Line styles`; the pure gold suite red first; the gold (float64, per-run fold
   membership, U3 slots); whole-scene views unmasked + the isolated roster's per-piece witnesses; positives `glref`/`glsheet`
   (own arc length), `styles2d` (explicit disks), `glmsaa`; the controls on their named cells; `layout:check`'s 2D Y1–Y4 on
   pixels + state; the qualification of record on the Mac.
-  Parts 1–7 and the shipped adapter's arms landed; the mutation credit → `mnt5-stryker.md` `## k3st`, its rulings
+  Parts 1–8 and the shipped adapter's arms landed; the mutation credit → `mnt5-stryker.md` `## k3st`, its rulings
   → `k3st-mutants.md`. Open: the qualification of record in the Mac session.
 - [ ] g4d `kernel` WebGL geometry layer (user ruling; ruled 12-18, `.agent/contracts/g4d-ruling.md`: gl2 provisional, one
   adapter over a WebGL2 and a Canvas 2D geometry backend), in the ruling's order: (1) S6 step 1 on the Mac, a diagnosis; (2)

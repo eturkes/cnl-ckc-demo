@@ -520,3 +520,12 @@ variant alike.
 - [x] 675eb11 srt mutation lane defect: Stryker's worker processes share one sandbox and one `.vite`, so two that finish pre-bundling at once
   rename onto one directory and the dry run dies `ENOTEMPTY` (runs 51320075103, 51322914508). Fix: a cache per process.
   Accept: `tests/stryker-config.test.ts` SK6, seen red. `pnpm ci:gate srt`.
+- [x] c80eb75 rcu gate defect: `readme:check` waited 300 s for a URL vite had printed in colour → one reader, `localUrl`, for both lanes that spawn vite.
+- [x] 2d73aa4 u7 `pnpm network:step`, styled U7's instrument, its reader kernel appraised before its run of record.
+- [x] 663d16e k3p glref + glsheet pass `kinds` to their label painter; the fan search reads the pixels an option moves alone (`k3st.md` Part 7).
+- [x] fa08b52 psa product defect: a cleared highlight could leave one pixel off → the pattern's knots count from the source's end.
+- [x] 99dea46 k3h grader: the host's resting mouse leaves the page's input log.
+- [x] 2f1f302 dln engine defect: a depth stop inside a negation, an if-then-else or a `findall` read as an answer → `limit: 'depth'`; no shipped answer moved.
+- [x] d5713df dlt the same blind spot in `tests/clinical-inference.test.ts` `bounded`.
+- [x] 37c4421 gdc `engine:probe` named among the chromiumfish lanes.
+- [x] 39bac4c fpc `--fidelity --jobs <n>`: a cell a process, resumable (`k3st.md` Part 8).
