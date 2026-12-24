@@ -25,6 +25,7 @@ import {
   MOVER_LIES,
   placesOf,
   progressAt,
+  staleFrames,
   travellers,
 } from '../tools/layout-budget/move.mjs';
 import type { Clock, MotionRecord, Show } from '../tools/layout-budget/move.mjs';
@@ -572,6 +573,38 @@ describe('S4 S5 S7 the two ends of a trial', () => {
       interior: null,
       end: null,
     });
+  });
+
+  it("S9 the stale lie stands on the film's first moved frame at every pace, and on no still or finished one", () => {
+    const progressesOf = (frames: readonly MotionRecord[]) => frames.map((r) => r.motion?.p ?? 1);
+    // The Mac's record film: 60 Hz, its first moving frame 9.6 ms in, before its subject has gone a device px.
+    const mac = generation([1010, 1026.7, 1043.3, 1060, 1200, 1310]).records;
+    expect(progressesOf(mac)[0]).toBeCloseTo(0.032, 9);
+    expect(heldFrames(mac, GEN, movedBy(8)).onset?.seq).toBe(11);
+    expect(staleFrames(progressesOf(mac))).toEqual([true, true, true, true, true, false]);
+    expect(staleFrames([1, 0, 0, 0.4, 1])).toEqual([false, false, false, true, false]);
+    let late = 0;
+    holds(
+      fc.property(
+        fc.double({ min: 0, max: 40, noNaN: true }),
+        fc.array(fc.double({ min: 4, max: 90, noNaN: true }), { minLength: 1, maxLength: 80 }),
+        fc.double({ min: 1.01, max: 400, noNaN: true }),
+        (first, gaps, displacement) => {
+          let t = 1000.4 + first;
+          const { records: film } = generation([t, ...gaps.map((g) => (t += g))]);
+          const ps = progressesOf(film);
+          const { onset } = heldFrames(film, GEN, movedBy(displacement));
+          const at = film.findIndex((r) => r === onset);
+          const p = ps[at] ?? 1;
+          if (p < 1 && ps.slice(0, at).some((q) => q > 0)) late++;
+          const lied = staleFrames(ps);
+          expect(lied[at] ?? false).toBe(p < 1);
+          expect(lied.some((l, i) => l && (ps[i] === 0 || ps[i] === 1))).toBe(false);
+        },
+      ),
+    );
+    // Films whose first moved frame follows an earlier moving one were drawn.
+    expect(late).toBeGreaterThan(0);
   });
 });
 
