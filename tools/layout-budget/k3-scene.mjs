@@ -35,7 +35,7 @@ import {
   solidsOf,
   standing,
 } from './fidelity.mjs';
-import { downAt, gestureCamera, responseFaults } from './k3-gesture.mjs';
+import { downAt, fingerSteps, gestureCamera, responseFaults } from './k3-gesture.mjs';
 import { FIDELITY_TOPOLOGY, STYLED } from './arms.mjs';
 import {
   callFaults,
@@ -347,7 +347,7 @@ export const views = (s) => {
   const one = () => 1;
   const { fan26, fan31, arrow, entering } = s;
 
-  // K3d's touch scripts. Two pointers arrive one at a time, so each leg glides in small moves: no
+  // K3d's touch scripts. Two pointers move one at a time (`fingerSteps`), so each leg glides in small moves: no
   // intermediate spread meets a zoom limit the leg's end does not.
   /** @type {TouchStep} */
   const END = { type: 'touchEnd', points: [] };
@@ -1215,7 +1215,7 @@ const command = async (h, scene, view, film = false) => {
     /** @type {TouchStep[]} */
     let steps = [];
     try {
-      steps = view.touch(canvas, camera);
+      steps = fingerSteps(view.touch(canvas, camera));
     } catch (cause) {
       h.refuse(`input: ${cause instanceof Error ? cause.message : String(cause)}`);
     }
@@ -1394,8 +1394,11 @@ export const sceneCase = async (
   if (drawsStyles(h) && ending !== undefined && !('show' in ending) && prior === null)
     h.refuse('input: no frame was read before the last style step');
   // Each page predicts from its own delivered log: a sheet read elsewhere is no reference for this view.
-  if (sheet?.camera !== undefined && cameraGap(sheet.camera, camera) > 1e-6)
-    h.refuse('input: the reference sheet was read at another camera');
+  const apart = sheet?.camera === undefined ? 0 : cameraGap(sheet.camera, camera);
+  if (apart > 1e-6)
+    h.refuse(
+      `input: the reference sheet was read at another camera (${view.key}, ${apart.toExponential(2)} apart)`,
+    );
 
   const reported = await page.evaluate(() => window.budget.camera());
   if (reported === null) h.refuse('content: the arm reports no camera');

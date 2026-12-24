@@ -27,6 +27,32 @@ const middle = (pointers) => {
   };
 };
 
+/**
+ * A touch script with one finger moved a step, in the script's order. Chrome sends the page one touch move for each finger
+ * a `touchMove` moved and merges the pair, the last finger's first, unless a frame falls between them: which finger the
+ * page sees move first varies with the load, and where a zoom limit holds between the two moves the camera varies with it.
+ *
+ * @template {{ type: 'touchStart' | 'touchMove' | 'touchEnd', points: { id: number, x: number, y: number }[] }} S
+ * @param {readonly S[]} steps @returns {S[]}
+ */
+export const fingerSteps = (steps) => {
+  /** @type {S['points']} */
+  let at = [];
+  return steps.flatMap((step) => {
+    const from = at;
+    at = step.points;
+    if (step.type !== 'touchMove') return [step];
+    return step.points.flatMap((p, i) => {
+      const was = from.find((q) => q.id === p.id);
+      if (was !== undefined && was.x === p.x && was.y === p.y) return [];
+      const points = step.points.map((q, j) =>
+        j <= i ? q : (from.find((f) => f.id === q.id) ?? q),
+      );
+      return [{ ...step, points }];
+    });
+  });
+};
+
 /** The distance between the first two pointers down, 0 with fewer. @param {ReadonlyMap<number, { x: number, y: number }>} pointers */
 const spreadOf = (pointers) => {
   const [a, b] = [...pointers.values()];

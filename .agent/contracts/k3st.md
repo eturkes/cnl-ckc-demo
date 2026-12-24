@@ -388,6 +388,22 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     in 7 s with the same 458 lines and the same exit.
   - Stronger on the way: a unit whose GPU changed under it (`gpu-after`) gives no reading and the run exits 3; it was graded, its
     batch line `inconclusive: gpu after` beside a `pass`.
+- **Part 9 = one finger a touch step** (`fgs`, before the qualification of record). The Mac's glsheet 375 light cell of 12-24 ended
+  `input: the reference sheet was read at another camera` after 929 s, at a load average near 16.
+  - Cause: Chrome turns one `Input.dispatchTouchEvent` move into a touch move a finger, each with its own finger first, and the
+    page's input queue merges two that wait together, the later one's order kept → the page logs finger 1, then finger 0. When a
+    frame falls between the two it logs 0, then 1. Counted in the pinned headless shell (a two-finger move at a time, each drawn before the
+    next): 0–1 of 1,000 the other way idle, 3 of 1,000 with 14 ms and 7 of 800 with 30 ms of work a frame. 278 touch logs of the
+    Mac's four probe pages: every two-finger move merged.
+  - The order counts only where a zoom limit holds between the two moves: of the eight two-finger views, on all three canvases,
+    `pinch-floor-settled`'s last move alone (1.0–4.5 CSS px of pan apart; every other flip under 1e-6). One flip on one of
+    the two or three pages of a cell that command it ends the cell.
+  - Merged, that view also ended 1.8 % above the fit it is named for (`fit × 1.0177` on every canvas; in the script's order exactly the
+    fit, as F25 and SC13 read it from their own delivery): no earlier fidelity run read a pinch stopped at the floor.
+  - Rule: `command` moves one finger a step, in the script's order (`k3-gesture.mjs` `fingerSteps`), each step drawn and checked as
+    before (k3u P5); a `touchStart` stays whole, its downs never merge. Split so, 1,000 of 1,000 moves idle and 400 of 400 under 30 ms
+    arrived in the script's order. The film runs over the last finger's move. The refusal names the view and the gap.
+  - Out: `layout:budget`'s timed pinches (B2) move both fingers in one dispatch, as a hand does; no camera is compared there.
 
 ## Appraisal rulings
 
@@ -736,3 +752,5 @@ present-but-wrong `cells.mjs` — themes before viewports, the parent's values l
 read as a reading, the head alone locked, a red cell run again, another cell's record admitted, the merge backwards, no cap on the
 pool — and a harness that names no refusal and grades one unit past its gate). The parent, its stop and its resume run no suite: a
 browser and a display are theirs alone, driven by hand on the panel (below).
+Part 9's steps (`tests/layout-budget-fidelity.test.ts` `k3st (9)` ×2, F24's refusal text) at `ebc8df4` (3 red: both fingers left in one step, the
+refusal naming neither view nor gap).
