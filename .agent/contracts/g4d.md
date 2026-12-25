@@ -391,6 +391,11 @@ motion allowed.
 - Claim: this host's page thread, unthrottled, in a phone-sized page. Nothing here reads when a frame shows, a phone, the GPU's time
   or the delay after an input.
 
+Runs (records `.scratch/g4d/mac-final2/u7.log`; the first on the Mac alone): `6f89e12` 12-24 19:52 UTC and `7c77d4c` 20:56 UTC, the same product
+bytes, each exit 0, 27 of 27 readings `ok`, both controls fired. Of record = the later one: rebuild medians 0.70–2.80 ms (≤ 4) over the 24 quarters,
+at most 2 of 160 frames of a quarter over 4 ms; whole-callback p99 3.80 ms over 3,750 zoom frames, 3.60 over 60 style frames, 5.50 over 286 move
+frames (≤ 16.67), none past the bound; at most 458,268 bytes and 293,248 corners a zoom frame; load 1.3 → 1.4.
+
 ## Red witnesses (g4h)
 
 Holding branch `wip/g4h-harness` (`.claude/rules/waves.md`); each red is its suite on a present-but-wrong

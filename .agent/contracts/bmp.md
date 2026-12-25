@@ -72,24 +72,30 @@ Three sessions at `7c77d4c` on the Mac, 00:29–01:54 UTC, exit 0 each, S1 whole
 | real, canvas (reported) | 100 | −0.70 | +0.70 | 23.70 | ok | 29 / 24 |
 | sham, canvas (reported) | 100 | −0.40 | +0.30 | 22.90 | ok | 31 / 21 |
 
-- S2 held. **S3 stopped**: the sham's sign flips 32 of 1,024 (at most 51) — ten batches of one sign with neither side traced; its three resampling
-  legs held under both models (at most 180 of 20,000 off `ok`, at least 19,932 past the limit at ± 2.5 ms). **S4 stopped**: 15,613 of
+- S2 held. **S3 stopped**: the sham's sign flips 32 of 1,024 (at most 51) — with neither side traced, six of its ten batch sign sums negative, four zero, none positive;
+  its three resampling legs held under both models (at most 180 of 20,000 off `ok`, at least 19,932 past the limit at ± 2.5 ms). **S4 stopped**: 15,613 of
   20,000 draws of the plant's pairs `exceeded` (at least 19,000).
-- Diagnosis (`.scratch/g4d/bm6-diag.mjs`, `bm6-order.mjs`, on the now-read sessions): the proxy falls on two frame steps, near 22 and near 33 ms. Within a
-  step tracing moved it by about 0.1 ms (means 22.28 / 22.16 and 33.45 / 33.37); which step a tap lands in tracks neither its place in the T U | U T
-  order nor the step before it. The pair median therefore reads mostly the tap's phase against the display.
+- What it leaves open (scientist-27 round 2, on the now-read sessions; `.scratch/g4d/bm6-diag.mjs`, `bm6-order.mjs`): the selection-to-draw times
+  cluster near 22 and near 33 ms, consistent with frame timing; the cause of the sham's one-sided sums is unresolved (chance, order and carryover all
+  stay open), and the real session's mean difference, +1.01 ms, has a batch standard error of 0.83 ms. No reading here bounds what tracing costs.
+- **Refused as a replacement** (MAIN's draft, `.scratch/g4d/bmw-draft.md`; scientist-27 round 2): the release → shown and frame time → draw mark parts alone,
+  the wait between them reported. It drops a slipped frame from grading and is neither CPU work nor free of the display's phase; its planted delay sits
+  inside what it reads. A next design keeps the whole path, names the drawn frames by `seq` from the callback's own start, and qualifies on an independent
+  screen: a fresh 10 × 10 sham, ± 2.5 ms plants on both sides, and balanced release phases half a refresh apart.
 
 ## Red witness
 
 `a8cce47` (`wip/bmp-red`; `pnpm exec vitest run --project node tests/layout-budget-runner.test.ts -t "bmp the campaign"`): 8 of 8 red on a
 present-but-wrong reader — `exceeded` alone, the first batch alone, every positive pair counted a frame, `unread` read as `ok`, the
 roster's reason dropped — and an exit that passes a run its BM6 stopped (`expected +0 to be 2`). The stop in the campaign itself:
-`pnpm layout:budget --arm webgl --overhead plant --overhead-batches 2` on the Mac, below.
+`pnpm layout:budget --arm webgl --overhead plant --overhead-batches 10` on the Mac, below: the screen's S4 showed that the 20 pairs first planned
+here can miss the plant.
 
 Pin moved with V5's exit: K1.17 (`tests/layout-budget-arms.test.ts`) read exit 3 off `(controlFailed || unread.length > 0 ? 3` and fired on the
 moved text (`ci:gate` run 51697626008); it now reads the same condition as `exitOf`'s `harness`, whose exit 3 V8 grades.
 
-## Then
+## Outcome
 
-One fresh campaign of record (calibrate, U7, B1–B4 on both phones), every claim on new data; the pixel lane after it, since the harness
-moved the closure. Reported beside it: `6f89e12` (a control unfired, exit 3, no claim read) and `7c77d4c` (66 computed passes, inconclusive).
+No campaign followed. The user closed the graph overhaul without a verdict on B1–B4 (12-25, `g4.md` `### Results`); this design stays in the
+harness as its strict veto, and the queue row `The network's phone budgets have no verdict` holds what replaces it. The harness edit moved the
+closure's `grader` part, so the Mac's pixel lane ran again at `5198000` (`g4d.md` `### Styled run`).

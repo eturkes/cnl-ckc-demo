@@ -353,6 +353,16 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   (`.claude/rules/firing.md`), and leaves out what stays as written: `.agent/archive/`,
   `.agent/contracts/`, `.agent/review.md` rows, `docs/claims.md` cells quoting a contract, the
   template files, `kb/` and `vendor/`. `pri` low.
+- **The network's phone budgets have no verdict: nothing bounds what recording costs** — B1–B4 ran whole once, at `7c77d4c` on the
+  closed-lid MacBook Air M3 (`.agent/contracts/g4.md` `### Results`): with recording on, 52 of 52 timed checks inside their limits and 14
+  of 14 untimed motion checks computed `pass`, every one `inconclusive: overhead`. BM6 read past its limit over 10 pairs, its
+  100-pair design stopped at its own screen, and a reading of the page thread's parts alone was refused there
+  (`.agent/contracts/bmp.md`). Accept: an overhead check that keeps the whole
+  release → first-motion path and names its frames by `seq` from the callback's own start, its rows appraised by a `scientist` before any
+  data, passes one independent screen on the timing host — 100 fresh pairs with neither side recorded read `ok` and unbiased, ± 2.5 ms planted
+  on either side reads as planted, a whole-frame delay planted between the shown view and its first motion is refused, release
+  phases half a refresh apart agree — and one fresh campaign then reads every B1–B4 claim `pass` or `fail` on both phones. `pri` med. **User ruling**: the graph overhaul closes without a
+  verdict.
 
 ## Index — one line per `high` + `med` row
 
@@ -372,6 +382,7 @@ first sentence; `claims:check` refuses a stale index. The `low` rows are prose o
 | Property tests draw fast-check doubles that cluster at zero | every property whose generator range holds 0 draws from an even spread (integers scaled, or a shared arbitrary in `tests/support/property.ts`), a gate check refuses a bare `fc.double` over such a range, and each rewritten property is seen red on a planted defect its old draws missed |
 | `fold-cut` has no live witness | a roster case whose run folds within its own span away from other ink, the clipped fold read as a decided band miss on the gold's CPU raster at every canvas (`controlManifest` live, never `VACUOUS`); then glref's `fold-cut` plant (a sweep clipped by both end planes) refused beyond its clean case on the panel and `fold-cut` gone from `K3_UNMEASURED` |
 | A near-exact retrace's turn at a run end: the gold and the mesh both misread it | on both sweeps the mesh and `runContains` read [clear, ink, ink, clear] and styles2d fills no disk; an exact retrace keeps its whole disk; `tests/layout-budget-raster-prims.test.ts` R4's property drawing near-exact retraces (lateral residue 1e-15 to 1e-11 of \|B\|, run ends at the turn included) green; the gold's `arcLength` over the exact retrace (0, 0), (8, 0), (2, 0), whose stop lies off its middle, within 1e-9 of 50/7 (it reads 7.142858426771817; R6's candidates retrace only about their middle) |
+| The network's phone budgets have no verdict: nothing bounds what recording costs | an overhead check that keeps the whole release → first-motion path and names its frames by `seq` from the callback's own start, its rows appraised by a `scientist` before any data, passes one independent screen on the timing host — 100 fresh pairs with neither side recorded read `ok` and unbiased, ± 2.5 ms planted on either side reads as planted, a whole-frame delay planted between the shown view and its first motion is refused, release phases half a refresh apart agree — and one fresh campaign then reads every B1–B4 claim `pass` or `fail` on both phones |
 
 ## Accepted-open
 

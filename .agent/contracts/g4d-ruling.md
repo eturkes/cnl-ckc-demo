@@ -109,7 +109,7 @@ Leads rematched by MAIN before ruling; the detail sections stay in the gitignore
    a requalification; B3/B4's split (user 12-18): B3 times the first visible response against its 100 ms bound, a separate bound
    times the finished move, the design appraised by a `scientist` before any B3 or B4 run.
 6. g4d part 2: R1–R5 on both backends; styled U7 (the g4c host, 1× CPU, the full zoom range); the capacity sentinel.
-7. g4c's B1–B4 on the shipped styled path, both profiles.
+7. g4c's B1–B4 on the shipped styled path, both profiles. Run whole, closed without a verdict (user, 12-25; `g4.md` `### Results`).
 
 ## Step 1 — the shared stall (diagnosis, never graded; 12-18)
 
