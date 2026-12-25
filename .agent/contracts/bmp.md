@@ -60,6 +60,25 @@ side traced) of 10 batches an arm, `plant` (+2.5 ms on T's draws) of 2. The webg
 The screen's one reading = `node .scratch/g4d/bmp-screen.mjs <dir>` (sha256 `537585c7…`, held on `wip/bmp-red`), its wiring checked on c2r's
 old T8 sessions with the arms renamed, an input this screen excludes: every stop unfired there.
 
+### The one reading (12-25 01:55 UTC): `go: false` → no campaign on this design
+
+Three sessions at `7c77d4c` on the Mac, 00:29–01:54 UTC, exit 0 each, S1 whole (one host void, `idle`, rerun); records `.scratch/g4d/mac-bm6/`.
+
+| session, arm | pairs | T − U median | U − T median | untraced | state | far step (>= 30 ms) of T / of U |
+|---|---|---|---|---|---|---|
+| real, webgl | 100 | 0.00 | −0.10 | 21.70 | ok | 24 / 16 |
+| sham, webgl | 100 | −0.70 | +0.60 | 21.50 | ok | 12 / 27 |
+| plant, webgl | 20 | +1.50 | −1.60 | 23.30 | exceeded | 4 / 9 |
+| real, canvas (reported) | 100 | −0.70 | +0.70 | 23.70 | ok | 29 / 24 |
+| sham, canvas (reported) | 100 | −0.40 | +0.30 | 22.90 | ok | 31 / 21 |
+
+- S2 held. **S3 stopped**: the sham's sign flips 32 of 1,024 (at most 51) — ten batches of one sign with neither side traced; its three resampling
+  legs held under both models (at most 180 of 20,000 off `ok`, at least 19,932 past the limit at ± 2.5 ms). **S4 stopped**: 15,613 of
+  20,000 draws of the plant's pairs `exceeded` (at least 19,000).
+- Diagnosis (`.scratch/g4d/bm6-diag.mjs`, `bm6-order.mjs`, on the now-read sessions): the proxy falls on two frame steps, near 22 and near 33 ms. Within a
+  step tracing moved it by about 0.1 ms (means 22.28 / 22.16 and 33.45 / 33.37); which step a tap lands in tracks neither its place in the T U | U T
+  order nor the step before it. The pair median therefore reads mostly the tap's phase against the display.
+
 ## Red witness
 
 `a8cce47` (`wip/bmp-red`; `pnpm exec vitest run --project node tests/layout-budget-runner.test.ts -t "bmp the campaign"`): 8 of 8 red on a
