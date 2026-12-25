@@ -1,0 +1,63 @@
+Parallel reading: from one passage to many statements
+
+Combobox open on entry. Its subject index + question choices act as a preview of the answer's reading order.
+
+    Prepared questions                   [one text branching to many]
+    Compare ...
+    [ search   Filter prepared questions                       X  ^ ]
+    75 questions in 12 topics                        [Jump to topic]
+    Topic A       +--- question
+                  |--- question
+                  +--- question
+    Topic B       +--- question ...
+
+    Back to questions                            N passages, M statements
+    Question in the reader's words
+    Replay notice
+    > Exclusions                         [Superseded statements, if any]
+    [ CDC guideline              |       Prolog statements             ]
+    Recommendation n    Page n   +-----  If ..., conclusion.  Evidence
+    Grade                        |-----  If ..., conclusion.  Evidence
+    Printed CDC passage          |-----  ...
+    (stays beside this group)    +-----  Examples (list)
+
+    Back to answer                           Back to questions
+    Evidence for statement n
+    [ CDC source                 |       Recorded proof               ]
+    Kind, page, section          +-----  Exact sentence, run, example
+    Original passage
+
+Bold element = the branch linking the two readings. Topic → questions becomes quotation → statements.
+It shows a one-to-many alignment the data actually warrants. Never pair invented spans within a CDC passage.
+Hover or focus on a branch picks out its statement and its whole source. Phone: fold the same join down the
+left margin; interleave each quotation with its statements. Long sources scroll with an expansion control.
+Use the existing role pairings: reading surface --surface-raised #ffffff, paper --surface #f5f7f9, text #171b21,
+muted text #53606d, action #174f9e, warning #873b19. Theme tokens alone, including dark equivalents and focus.
+Literata = reader question (30–36 desktop, 22–27 phone), CDC (16). Atkinson Hyperlegible Next = questions
+in the list + logic (17–18, 16 phone), headings (19–22), annotations (14–15). Keep statements whole. Bold
+the conclusion within its condition, not a free-standing command. Fold identical repeated conclusions only
+when their conditions remain individually accessible. Label examples and raw knowledge-base sentences.
+Typing filters the fixed choices, including matches in statements. Arrow keys move within the combobox;
+Page Up/Down + a topic selector jump groups. Opening a question pushes history. Evidence replaces the hash;
+Back returns to the filtered list and in-page return restores the statement. No animation.
+
+Critique → adjustments
+- Topic names touched branch stems → reserve a wider gutter; on phones keep the glyph by the heading.
+- The phone hid the run below the longest quote → order the selected run before the quote. A passage jump
+  skips long groups in the answer. Keep the guideline paired by passage; the catalog has no source spans.
+- Longest answer = 89 shown statements, not 91: two grade records supply the per-passage grades.
+- The scrolling quotation needs keyboard focus even though a quotation is not a control: scope the compiler
+  exception to an overflowing quotation alone. Turned on visible keyboard pairing, including within a fold.
+- The second layout joined words at two inline boundaries → explicit spaces. Clear the exclusion disclosure
+  on evidence entry so an open list cannot push the selected statement off the first screen.
+
+Prototype checks
+- capture.mjs = 18 states, not all widths × themes. Two clean passes; one interrupted between them:
+  30 s navigation timeout (blank evidence page) under heavy load. The load wait exited 144 before capture;
+  reran unchanged. Chromiumfish supplemented the missing 24 cells. Reviewed each PNG in each round.
+- Keyboard: filter, select, open evidence, Back to filter. Checked jump, fold and return focus, expansion,
+  unknown links, scope reset. Compared all shown statements + passages to catalog.json in five answers:
+  continue-or-taper, sleep-apnea, oud-refer, mme, discuss-before. Svelte compile: no warnings after fixes.
+- Limits: viewports, not hardware. Run data = recorded only. PDF + law URLs checked as links, not fetched.
+  No test of the other 70 answers in a browser or of the production gate. Long passages require scrolling
+  or expansion, particularly on phones; the two columns do not promise phrase-level alignment.

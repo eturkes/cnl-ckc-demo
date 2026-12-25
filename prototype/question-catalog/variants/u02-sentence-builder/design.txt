@@ -1,0 +1,79 @@
+Prepared questions / sentence builder
+
+The bold element is the editable question itself. A compositor's underbrace
+sets each drop-in phrase apart without turning words into a row of controls
+that resemble form fields. Use the same division on the answer: condition
+and consequence within one sentence, the reader able to trace either to the
+same run. The language, not an abstract icon set, supplies the structure.
+
+ Wide
+   Build a question                               Filter prepared questions
+   When   should clinicians   offer naloxone?              [Read answer]
+   \_v_/   \_______v_______/   \______v_______/
+   first word (75)       next words (11)               ending (3)
+   When           11     should clinicians      3      offer naloxone?
+   What           21     ...                           ...
+
+   Back to questions                                           topic title
+   When should clinicians offer naloxone?
+   exclusions (expand)
+   Recommendation 8       If ... ,
+   grade                   clinicians should ...                Evidence
+                          further statements and examples
+
+   Back to answer
+   knowledge-base sentence + run     CDC passage + link to PDF page
+
+ Phone: the braced sentence doubles as navigation. Show one bank of words
+ at a time; choosing an opening moves to the next bank. Stack grade and
+ statement, then evidence and source in reading order. No motion.
+
+ Tokens only (src/app.css, light / dark): surface #f5f7f9 / #111418;
+ raised #ffffff / #181d23; text #171b21 / #f2f4f7; muted #53606d / #afb8c3;
+ action #174f9e / #8ab4f8; warning #873b19 / #efa47e. Inverse and focus
+ use action-text and focus-ring. Literata for the assembled question
+ (22-38px) and source prose (17px); Atkinson Hyperlegible Next for the
+ statements (17-19px), labels (14-16px) and controls (16-20px). Keep
+ paragraphs within 72ch. Focus every interactive element visibly.
+
+ Decisions: a ready-made example rather than empty slots, with all starting
+ words available. Parts slice real question strings; the middle uses word
+ boundaries chosen to keep common continuations together. A unique choice
+ prints its completion and leads directly to the answer. The word filter
+ includes statement and topic matches; it narrows the same builder, never
+ sends a question. Back restores the builder. Open evidence in place of
+ the answer, with a way back to that statement; browser Back from either
+ goes to the builder. Never summarize a long answer. Keep document order,
+ bring the first passage forward and retain access to every statement.
+
+ Review 1: the 18-state capture passed. Inspected that set plus 24 extra
+ views. The long answer split “Evidence” mid-word and the first brace was
+ wider than its word; reserve label width and size the brace to the words.
+ A compact phone heading frees room for the answer. The same underbrace
+ joins alternative conditions to their common ending. Keep worked examples
+ and the KB's own sentences intact. Group consecutive example lists. Fix
+ the first Svelte type check's HashState narrowing error.
+
+ Catalog: discuss-before has 89 shown statements plus 2 grade records =
+ 91 sentences. Count shown statements. Browser checks at 320px: expanded
+ 75 answers, 2,092 statement appearances including overlap. Compared text
+ ignoring case + whitespace, or matched shared conditions and conclusion
+ separately. Checked grades, examples, supersessions, exclusion counts +
+ references and horizontal fit. Verified the evidence text, PDF href and
+ run counts on one statement from each of the five requested answers.
+ Keyboard: filtered for sleep apnea, opened the answer, then the statement's
+ evidence, then browser Back to the filter. Also chose all three parts for
+ naloxone and returned to the selected ending. An earlier extra tab-count
+ probe landed on oud-refer; repeat by focused control passed. The local
+ Svelte check (--no-tsconfig) passed; production gates outside this prototype.
+
+ Review 2: capture rc 0 again, {"variants":1,"states":18,"failed":0}. Extra
+ screenshots covered the other 24 width/theme/state combinations both times.
+ Under host load, a supplemental 30s screenshot timed out and an optional
+ duplicate of two phone sheets timed out at 180s. Used same-origin iframe
+ contact sheets with longer screenshot deadlines. Review covers the first
+ 900px of each view plus the superseded group and warning-sign examples
+ in Chromium, not physical devices. No new Prolog run,
+ external link checks or clinical review. Limits: the first word alone is
+ a weak topic guide; the filter includes matches deep in later passages.
+ A long first passage stays long, and later passages may need unfolding.

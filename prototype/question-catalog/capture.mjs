@@ -22,7 +22,8 @@ const STATES = [
   ['superseded', '#q=oud-refer'],
   ['computed', '#q=mme'],
 ];
-const RUNS = [
+// ALL=1 = every state at every width in both themes (42 a variant); the default = the 18 that decide a round.
+const RUNS = process.env.ALL === '1' ? [1280, 375, 320].flatMap((w) => ['light', 'dark'].map((t) => [w, t, STATES])) : [
   [1280, 'light', STATES],
   [1280, 'dark', [STATES[0], STATES[2]]],
   [375, 'light', STATES],

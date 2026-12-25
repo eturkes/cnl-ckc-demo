@@ -1,0 +1,152 @@
+Variant: u05-question-trail
+Premise: One question leads to the next: columns grow to the right, each answer ends in its related questions, and the trail of choices stays visible and can be walked back.
+
+1. DOMAIN, MATERIALS AND VERNACULAR
+Clinicians and clinical informaticians do not consult a prescribing guideline one isolated paragraph at a time. Evaluating one question ("When should opioid therapy continue, and when should it be tapered?") immediately leads to the next ("Why should opioids not be stopped abruptly?"), and checking any derived logic statement leads straight to the verbatim CDC prose and Prolog proof behind it.
+Material vernacular: clinical reference folios laid across a reading desk. Each chosen question opens as a full-height sheet to the right; prior sheets remain open and dock into crisp vertical left-edge folio spines so the entire chain of reasoning stays visible and clickable without losing your place.
+
+2. COLOURS (strictly from src/app.css :root light + dark, zero invented hues)
+Light / Dark role tokens used:
+- Desk & quiet chrome:    --surface (#f5f7f9 / #111418)
+- Reading sheets:         --surface-raised (#ffffff / #181d23)
+- Sunken insets & dock:   --surface-sunken (#eef1f4 / #0d1116)
+- Primary ink:            --text (#171b21 / #f2f4f7)
+- Secondary metadata ink: --text-muted (#53606d / #afb8c3)
+- Sheet edges & rules:    --border (#838e99 / #727e8c)
+- Active trail & links:   --action (#174f9e / #8ab4f8) on --action-text (#ffffff / #102443)
+- Negation & superseded:  --warn (#873b19 / #efa47e) — ALWAYS paired with explicit words
+- Keyboard focus:         --focus-ring (#171b21 / #f2f4f7)
+
+3. TYPE ROLES AND SCALE
+- --font-ui (Atkinson Hyperlegible Next): navigation, trail bar, spines, controls, statement clauses, labels.
+- --font-prose (Literata): question titles (display authority) and verbatim CDC guideline passages (distinguishing CDC's prose from derived controlled-language rules).
+- --font-code (Atkinson Hyperlegible Mono): ONLY formal artifacts — verbatim ACE sentences, passage document IDs, and numeric Prolog run readouts / example calculations. Never UI labels.
+
+Scale (base 0.9375rem / 15px, line-height 1.55, reading columns capped at 66ch, never >80ch):
+- Active question heading (h1): Literata 1.5rem (24px), weight 600, line-height 1.25
+- Column / section heading (h2): Atkinson Hyperlegible Next 1.0625rem (17px), weight 600, line-height 1.35
+- Passage kind & group conclusion: 0.9375rem (15px), weight 600, line-height 1.5
+- Statement condition & CDC verbatim prose: 0.9375rem (15px), weight 400, line-height 1.6 (prose) / 1.5 (conditions)
+- Supporting metadata & recordedNote: 0.875rem (14px), weight 400, line-height 1.5 (readable text, high contrast)
+- Compact inline labels (strength, KB sentence, page link): 0.8125rem (13px), weight 600, sentence case
+
+4. ASCII WIREFRAMES
+
+Desktop 1280px — #start (and #find=naloxone)
++---------------------------------------------------------------------------------+
+| [Prepared questions]   [ Filter 75 prepared questions...       ]   Demo notice  |
++------------------+----------------------------------+---------------------------+
+| TOPICS (264px)   | QUESTIONS (560px)                | TRAIL HORIZON (456px)     |
+| > Core 20        | Core starting questions (20)     | How the trail works       |
+|   Acute pain (5) |  Acute pain                      |                           |
+|   Chronic (8)    |   Which treatments come first... | Connected starting trails |
+|   Deciding (4)   |  Subacute and chronic pain       |  [Acute pain first]       |
+|   Talking (5)    |   Which treatments come first... |    then [Acute opioids]   |
+|   ...12 topics   |   ...                            |  [Continue or taper]      |
+|                  |  [Show all 75 questions]         |    then [No abrupt stop]  |
++------------------+----------------------------------+---------------------------+
+
+Desktop 1280px — #q=continue-or-taper (single open question)
++---------------------------------------------------------------------------------+
+| [Back to questions]  Trail: Prepared questions / Continue or taper   Demo note  |
++---+---------------------------------------------+-------------------------------+
+| P | ANSWER COLUMN (736px, measure <= 66ch)      | CONTINUE THE TRAIL (500px)    |
+| r | Continuing, tapering and stopping           | Next questions on this trail  |
+| e | When should opioid therapy continue, and    |                               |
+| p | when should it be tapered?                  | Linked by shared passages     |
+| a | 55 statements across 10 passages...         |  Why should opioids not be    |
+| r | > Recommendations do not apply when ... (8) |  stopped abruptly?            |
+| e | Prototype: Prolog derived these statements  |  Shares Recommendation 5      |
+| d | on 2026-12-25...                            |                               |
+|   | Note: Statements marked "KB sentence"...    | More in Continuing, tapering  |
+| q |                                             |  How fast should a taper go?  |
+| u | | Recommendation (Cat B, Evidence type 4)   |  How should clinicians plan   |
+| e | | BOX 3 > Recommendation 5  Page 13         |  a taper together?            |
+| s | | [Should] Clinicians should carefully...   |  ...                          |
+| t | | [Should not] The clinician should not...  |                               |
+| i | | Examples named in this passage (inset)    | Passages in this answer       |
+| o |                                             |  Recommendation 5 (p. 13)     |
+| n | [Further passages: 3 open, rest foldable]   |  Rec 7 Implementation (p. 43) |
+| s | [End of answer: Continue the trail links]   |  ...                          |
++---+---------------------------------------------+-------------------------------+
+ ^44px sticky vertical Origin Spine
+
+Desktop 1280px — #q=continue-or-taper&s=cdc2022-opioid-rec05:4 (evidence open)
++---------------------------------------------------------------------------------+
+| [Back to questions]  Trail: Prepared questions / Continue or taper / Evidence   |
++---+---------------------------------------+-------------------------------------+
+| S | ANSWER COLUMN (680px)                 | EVIDENCE COLUMN (556px)             |
+| p | ...                                   | Evidence: Sentence 4   [Close]      |
+| i | | [ACTIVE] If a patient receives      | Selected statement (full text)      |
+| n | | opioid therapy ... clinicians       | Guideline passage (verbatim, serif) |
+| e | | should closely work with...         |  Recommendation, Cat B / Ev type 4  |
+|   | ...                                   |  BOX 3 > Recommendation 5, Page 13  |
+|   |                                       | Controlled-language sentence (mono) |
+|   |                                       | Structured event readings           |
+|   |                                       | Recorded Prolog run (clauses, prem) |
++---+---------------------------------------+-------------------------------------+
+
+Desktop 1280px — Multi-step trail after following a related question (Q1 -> Q2)
++---------------------------------------------------------------------------------+
+| [Back]  Trail: Questions / 1. Continue or taper / 2. No abrupt stop             |
++---+---+----------------------------------------+--------------------------------+
+| S | 1 | QUESTION 2 ANSWER COLUMN (720px)       | CONTINUE THE TRAIL (472px)     |
+| p | C | Why should opioids not be stopped      | Linked by shared passages      |
+| i | o | abruptly?                              |  When should opioid therapy    |
+| n | n | ...                                    |  continue... (Already in trail)|
+| e | t |                                        | More in Continuing, tapering   |
+|   | i | [Scroll left or click Step 1 spine     |  How fast should a taper go?   |
+|   | n |  to slide Question 1 back into view]   |  ...                           |
++---+---+----------------------------------------+--------------------------------+
+  ^44px Index Spine  ^44px sticky Step 1 Spine (both clickable to walk back)
+
+Phone 375px & 320px (single-column native scroll, zero horizontal document overflow)
++-----------------------------------+
+| [Back] Trail: Questions / Q1      |  <- sticky top trail bar (internal horiz scroll)
++-----------------------------------+
+| Full-width active sheet:          |
+| - #start: Search + Topic picker   |
+|   + Core 20 / Topic questions     |
+| - #find=: Search + Results        |
+| - #q=: Full Answer + Continue     |
+|   trail links at bottom           |
+| - #q=&s=: Full Evidence sheet     |
+|   with "Back to answer" control   |
++-----------------------------------+
+
+5. THE ONE BOLD ELEMENT AND WHAT MAKES IT THIS PAGE
+One bold element: full-height sliding columns that grow rightward across a horizontally scrollable reading desk, docking prior steps into crisp 44px sticky vertical folio spines on the left edge.
+Everything inside the columns stays quiet and structured: flat surfaces differentiated only by the three surface tokens (--surface, --surface-raised, --surface-sunken) and 1px sheet boundaries. No decorative shadows, no card grids, no colour accents beyond --action and --warn.
+What makes it THIS page (clinical guideline KB, not a generic doc app):
+- Answers lead with Recommendation passages and their once-per-passage Category/Evidence grade, never conflating Implementation considerations or Supporting text with graded recommendations.
+- Repeated conclusions inside a passage collapse via byConclusion() into one conclusion over its individual clickable "If ..." conditions so 55–89 statement answers scan in seconds while every sentence retains individual evidence inspection.
+- Superseded statements (repealed federal waiver law) surface directly under a plain "No longer applies (superseded by law)" heading in <del> strikethrough with date, statute link, and non-derivation notice.
+- Example lists (role === 'example') sit in a sunken inset beside their rule and never read as clinical advice.
+- Arithmetic calculations (run.example / run.computed) explicitly mark "example" beside the input amount.
+- Scope exclusions appear on every answer verbatim from catalog.exclusions without implying recommendations apply otherwise.
+
+6. GENERATED-UI DEFAULTS EXPLICITLY REJECTED
+- No cream/serif/terracotta or near-black/acid palette; strictly src/app.css role tokens.
+- No floating rounded cards with drop shadows or gradient washes; full-height architectural panes and flat typographic rows.
+- No tracked ALL-CAPS eyebrows; sentence-case labels throughout.
+- No middot-joined meta strings (" · "); plain sentences or structured definition lists.
+- No "WORD — fragment" headings or labels.
+- No monospace UI labels; monospace strictly for ACE, document IDs, and numeric Prolog outputs.
+- No arrow glyphs ("→") on links or buttons.
+- No single-accented-word headlines.
+- No numbered markers on unordered topics or non-sequential items (numbers only for ordered trail steps, CDC recommendation numbers, and sentence numbers).
+- No per-section fade-ins or hover card lifts; motion is strictly user-triggered column scrolling, disabled under prefers-reduced-motion.
+
+7. REFINEMENTS APPLIED AFTER VISUAL INSPECTION AND DECISIONS LEFT OPEN
+- Pass 1 -> Pass 2 refinements: replaced boxed mini-cards on statements and companion links with ruled editorial rows; collapsed header metadata boxes (exclusions, recordedNote, once-per-answer KB sentence note) so primary clinical statements appear above the fold at 1280, 375, and 320 px; raised passage folding threshold to >6 passages so 5-passage answers (mme, oud-refer) stay fully open; moved Recorded Prolog run metrics above the verbatim CDC passage inside the Evidence column so status, clauses, premises, kind, grade, section, PDF link, and verbatim prose all fit above the fold at 1280x900; added search-driven connected trails on #find= (deduplicating undirected pairs in Pass 3); hid duplicate Close button on mobile Evidence where the sticky top bar already offers "Back to answer"; auto-scrolled mobile trail breadcrumbs to keep the active step visible.
+- Interactive/history refinements: replaced history within the same question when opening or closing Evidence so browser Back returns directly to the prior trail step or question list; scheduled desktop horizontal track scroll inside requestAnimationFrame after DOM layout commit and set position: relative on the right slot so newly appended columns scroll reliably into view.
+- Decisions left open by the brief:
+  1. Twenty of the 75 questions (including sleep-apnea) have empty related arrays in catalog.json because they share no passages with other questions; this variant supplements related links with clearly separated same-topic peer questions so no answer hits a dead end on the trail.
+  2. Superseded statements are placed at the top of the answer under "No longer applies (superseded by law)" rather than at passage order bottom so repealed statutory requirements (e.g., X-waiver in oud-refer) are visible immediately without scrolling past 24 active statements.
+  3. On mobile (<900 px), horizontal sliding columns switch to a single full-width active sheet paired with a sticky horizontally scrollable trail bar so 320 px and 375 px viewports stay free of horizontal document overflow.
+  4. Opening or closing Evidence replaces the current history entry while opening or following questions pushes history, so browser Back walks the question trail back cleanly to the list.
+- Known weaknesses & unconfirmed items:
+  - In catalog.json, discuss-before contains 89 non-grade statements (91 total including 2 grade records excluded by shown()), whereas the brief parenthetically noted 91.
+  - Because capture.mjs drives single-question hashes (#q=...) without prior clicks, static screenshots show the single-step trail state (Origin Spine + active Answer + Continue-the-trail/Evidence); multi-step stacked vertical spines (Step 1 + Step 2) were verified interactively in Chromium via Playwright.
+  - External links (guideline PDF anchors and govinfo.gov statute links) were checked for valid href formatting from shared/data.ts and catalog.json; live external network reachability was not probed per the offline prototype contract.
+

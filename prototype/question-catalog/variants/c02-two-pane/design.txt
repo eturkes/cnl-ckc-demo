@@ -1,0 +1,117 @@
+c02-two-pane — Annotated Clinical Reference Workbench
+=====================================================
+
+Premise
+-------
+List:   Topic tree in a left pane that stays pinned while answers change on the right; phone = slide-over drawer.
+Answer: Dense reference page: statements in a compact numbered list, structured facts beside each, evidence in a third column.
+
+Domain & Vernacular
+-------------------
+Modeled on an annotated medical-legal reference compendium and split-pane technical documentation (UpToDate / CFR annotated / Dash). Clinicians and medical informaticians scan a persistent 12-topic index without losing their place, read numbered logical rules with strength, polarity, calculation examples, and proof metrics aligned in a right-hand margin column, and inspect the verbatim CDC guideline passage, ACE controlled English, and Prolog run record in a pinned third column without navigating away from the answer.
+
+Palette (strictly from src/app.css :root, zero invented hues)
+-------------------------------------------------------------
+Light / Dark:
+- Canvas (--surface):            #f5f7f9 / #111418  Outer shell backdrop
+- Reading plane (--surface-raised): #ffffff / #181d23  Answer ledger and third-column evidence pane
+- Index plane (--surface-sunken):   #eef1f4 / #0d1116  Persistent left topic tree, exclusions bar, example lists, ACE block
+- Primary ink (--text):          #171b21 / #f2f4f7  Question title, statement conclusions, active text
+- Secondary ink (--text-muted):  #53606d / #afb8c3  Conditions, counts, section metadata, recorded note
+- Structural rule (--border):    #838e99 / #727e8c  Pane seams and quiet ledger dividers (softened with color-mix)
+- Selection accent (--action):   #174f9e / #8ab4f8  Active rail, links, active statement/question highlight (--action-text #ffffff / #102443)
+- Caution ink (--warn):          #873b19 / #efa47e  Negated statements ("Should not", "Negated fact"), superseded section, unproved runs — always paired with explicit words
+- Keyboard focus (--focus-ring): #171b21 / #f2f4f7  2px solid focus outline
+
+Type Roles & Scale (strictly from src/app.css)
+----------------------------------------------
+- var(--font-prose)  Literata                   Question H1 (1.45rem / 1.22, weight 600) and verbatim CDC guideline passage in Column 3 (0.9375rem / 1.62)
+- var(--font-ui)     Atkinson Hyperlegible Next Topic tree (0.8125rem), passage headers (0.9375rem, weight 700), statement conclusions (0.9125rem / 1.44, weight 500, <= 68ch), conditions (0.84rem / 1.44), facts column (0.8rem / 1.38), metadata & recorded note (0.78rem / 1.45); tabular-nums on all numbers
+- var(--font-code)   Atkinson Hyperlegible Mono Verbatim ACE controlled-language sentence (0.8125rem / 1.5) and passage/sentence IDs ONLY — never UI labels
+
+The One Bold Element (the rest quiet)
+-------------------------------------
+The continuous active selection linkage across panes: a crisp 3px solid --action left rail with a cool --surface-sunken band binds the active question in the left topic tree, the selected numbered statement row in the center ledger, and the matching open Evidence column header on the right. Every unselected surface remains flat, border-ruled, and quiet, with zero drop shadows, zero gradient washes, and zero floating cards.
+
+Layout Wireframes
+-----------------
+Desktop 2-Pane (>= 960px, #start / #find= / #q=<id>):
++------------------------+---------------------------------------------------------+
+| LEFT PANE (264px,      | RIGHT PANE (1fr, natural document scroll, max 940px)    |
+| sticky 100vh scroll)   |                                                         |
+|                        | [All questions]  Topic title    10 passages | 55 stmts  |
+| Prepared questions     | Question H1 in Literata                                 |
+| [Filter questions... ] | Recorded Prolog note + non-clinical demo notice         |
+| [All 75] [Core 20]     | [v] Recommendations do not apply when: <first 3> (8)    |
+|                        | ------------------------------------------------------- |
+| > Acute pain       5   | RECOMMENDATION | Category B, Evidence type 4 | p. 13    |
+| > Subacute/chronic 8   | +----+-----------------------------------+------------+ |
+| v Tapering         8   | | 01 | If condition:                     | Should     | |
+|   | Continue/taper     | |    | Conclusion text (<68ch)           | Proved     | |
+|     Taper speed        | |    |                                   | 11 cl, 9 p | |
+|     No abrupt stop     | |    |                                   | Inspect    | |
+| > Safety           8   | +----+-----------------------------------+------------+ |
+| ... (all 12 visible)   | Examples named in this passage (not advice):            |
+|                        |   life threatening warning: impending overdose sign     |
+| [Dark/Light theme]     | ------------------------------------------------------- |
++------------------------+---------------------------------------------------------+
+
+Desktop 3-Pane (>= 1100px, #q=<id>&s=<passage>:<n>):
++-------------------+--------------------------------------+-----------------------+
+| LEFT PANE (236px) | CENTER ANSWER LEDGER (1fr, ~654px)   | THIRD COLUMN (390px,  |
+| sticky 100vh      |                                      | sticky 100vh scroll)  |
+|                   | Question H1 + exclusions             |                       |
+| Filter + All/Core | +---+------------------------+-----+ | Statement #3 evidence |
+|                   | |01 | If ... / Conclusion    |Fact | | [Close evidence]      |
+| 12-topic tree     | |02 | If ... / Conclusion    |Fact | |                       |
+|   | Active Q      | |===+========================+=====| | Recommendation        |
+|                   | |03 | [ACTIVE RAIL]          |View | | Category B, Ev type 4 |
+|                   | |===+========================+=====| | BOX 3 > Rec 5, p. 13  |
+|                   | |04 | Grouped conclusion:    |Fact | |                       |
+|                   | |   | a. If cond 1           |     | | CDC passage verbatim  |
+|                   | |   | b. If cond 2           |     | | (Literata quote)      |
+|                   | +---+------------------------+-----+ |                       |
+|                   |                                      | Readings table        |
+|                   | [No longer applies — superseded]     | Controlled English    |
+|                   |                                      | (ACE in Mono)         |
+|                   |                                      | Prolog run record     |
++-------------------+--------------------------------------+-----------------------+
+
+Phone / Narrow (< 960px, tested at 375px and 320px):
++-------------------------------+       Drawer open (overlay from left):
+| [Topics]  Reference title     |       +-----------------------+-------+
++-------------------------------+       | Prepared questions [X]| dims  |
+| [All questions]               |       | [Filter questions... ]|       |
+| Question H1 (Literata)        |       | [All 75] [Core 20]    |       |
+| Recorded note + exclusions    |       | v Tapering        8   |       |
+| ----------------------------- |       |   | Continue or taper |       |
+| Recommendation (p. 13)        |       +-----------------------+-------+
+| Category B, Evidence type 4   |
+| ----------------------------- |       Evidence open (#q=...&s=...):
+| 03  Should           [Inspect]|       Full-viewport sheet with sticky
+| If condition:                 |       header ("Statement #3 evidence",
+| Conclusion text               |       "Close evidence") and full
+| Proved: 15 clauses, 22 prem.  |       passage + ACE + Prolog record.
++-------------------------------+
+
+What Makes It THIS Page (Anti-Default Choices)
+----------------------------------------------
+- Real sticky 2-to-3 pane architecture (not centered single-column cards): topic navigation never leaves view on desktop while reading or switching answers, and evidence opens beside the exact statement instead of replacing the screen.
+- Compact numbered reference ledger with facts aligned beside each statement: byConclusion() collapses repeated conditions under one numbered conclusion with selectable sub-conditions (a, b, c...), cutting 55 raw statements in continue-or-taper to 25 scannable rules while examples sit quietly beside their passage's rules and never read as advice.
+- Zero generated-UI tropes: no tracked ALL-CAPS eyebrows, no middot-joined metadata strings, no "WORD — fragment" labels, no monospace on ordinary labels, no arrows on links, no card drop shadows, no gradient washes, no per-section fade-ins, no hover bounce.
+- Honest clinical/logic semantics: negation and strength always appear in explicit words; Recommendations carry distinct structure and their grade once per passage run; Implementation considerations and Supporting text never mimic graded recommendations; superseded statements sit under a "No longer applies" heading, struck through, with date, linked federal law, and "Not proved by this run"; calculated amounts explicitly carry "example" beside them; every answer shows the compact expandable exclusions line (never claiming recommendations apply otherwise) and recordedNote.
+
+Open Decisions Made
+-------------------
+- Third column visibility: opens on demand when a statement is selected (#q=...&s=...) rather than holding an empty third column on every answer, preserving full reading width in 2-pane mode and sliding smoothly to a 3-column workbench (232px tree | 1fr ledger | 376px evidence) when inspecting evidence.
+- Multi-condition grouping: uses byConclusion() within each passage so shared conclusions lead with selectable lettered conditions (a, b, c...), while single conditional statements read condition-first then conclusion so no condition is missed.
+- Superseded placement: collects superseded statements under one "No longer applies" section at the end of the answer and adds an above-the-fold alert with a direct jump link when any superseded statements exist.
+- Start state: opens topic 1 in the left tree and shows the 20 core starting questions in a two-column directory on the right, with All 75 / Core 20 and Expand all / Collapse all controls in the tree.
+
+Known Weaknesses & Verification Notes
+-------------------------------------
+- In long answers with superseded statements at the end (oud-refer), the struck-through "No longer applies" section sits below the 900px initial viewport fold; an above-the-fold warning strip with a jump link mitigates this, and the section itself was verified by scrolled capture.
+- Very long passages with 50+ statements (mme, discuss-before) remain vertical scrolls with no in-answer passage jump bar, trading extra header chrome for immediate above-the-fold statements.
+- PDF links point to /kb/generated/provenance/guideline.pdf#page=N via shared pdfHref(); the PDF file itself was not opened in Chromium during capture.
+- Capture runs took 7 to 10 minutes each under shared host load; all 3 capture passes exited 0 with 18/18 states passing and zero horizontal overflow at 1280, 375, and 320 px.
+

@@ -1,0 +1,55 @@
+body {
+  background: var(--surface-raised);
+  min-width: 0;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+main {
+  padding: clamp(1rem, 3vw, 2.5rem) clamp(1rem, 4vw, 4rem) 3rem;
+  max-width: 86rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+h1, h2, h3, p, ul, blockquote { margin: 0; }
+h1 {
+  font: 630 clamp(1.55rem, 1rem + 2vw, 2.25rem)/1.24 var(--font-prose);
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+a, button { color: var(--action); text-underline-offset: .16em; }
+button {
+  background: none;
+  padding: 0;
+  text-align: start;
+  border: none;
+  text-decoration: underline;
+}
+button, summary, select { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+h1:focus, h2:focus { outline: none; }
+h2:focus-visible { text-decoration: underline; text-underline-offset: .16em; }
+.muted { color: var(--text-muted); }
+.warning { color: var(--warn); }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.tab {
+  display: inline-block;
+  background: var(--action);
+  color: var(--action-text);
+  font-size: 1.125rem;
+  line-height: 1.18;
+  font-weight: 685;
+  padding: .44rem 1.75rem .48rem .8rem;
+  clip-path: polygon(0 0, calc(100% - 1rem) 0, 100% 100%, 0 100%);
+  text-wrap: balance;
+}
+@media (max-width: 35rem) {
+  .tab { font-size: 1.1rem; }
+}

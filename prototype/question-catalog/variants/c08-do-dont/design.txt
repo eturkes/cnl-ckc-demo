@@ -1,0 +1,64 @@
+c08-do-dont: do and do not
+
+Brief
+  Subject = the CDC 2022 opioid guideline read as advice. A clinician's first two questions of any guideline page:
+  what does it tell me to do, what does it tell me not to do. So the answer sorts by the word each statement uses,
+  and the list shows that sort before a question is opened.
+
+The one bold element
+  Two words, "Do" and "Do not", side by side at 4.5rem, each under a thick bar. All else stays at 13-18 px.
+  The bar comes from the inpatient drug chart: a solid box = give, a hatched-out box = do not give at this time.
+  Same four marks everywhere, always beside their word:
+    Do            solid bar       --action
+    Do not        hatched bar     --warn
+    May do        open bar        --action outline
+    Good to know  thin line       --text-muted
+  Pattern carries the difference, colour repeats it, the word states it.
+
+Colour (role tokens of src/app.css alone)
+  --surface page, --surface-raised selected / hover, --surface-sunken evidence, --text, --text-muted, --action, --warn, --border.
+
+Type (three voices, one per speaker)
+  Atkinson Hyperlegible Next = the page + the statements Prolog derived
+  Literata                   = the guideline's own words, evidence only
+  Atkinson Hyperlegible Mono = the knowledge base's controlled-language sentence, evidence only
+  Scale: 72 lane pair / 32 question, page title / 28 minor lanes / 18 question in the list / 17 statement /
+  15 condition, body / 13 source line. Weight 750 for the operative word inside a statement ("should not", "may").
+
+List
+  +--------------------------------------------------------------------------------+
+  | Prepared questions                              Find a prepared question [____] |
+  | [Acute pain][Subacute and..][Deciding on..][Talking..][Choosing..][Duration..]  |
+  | [Continuing..][Overdose..][Patients who..][Opioid use..][Fair access][About..]  |
+  |                                                 Do    Do not   May do   Good... |
+  | Which treatments come first for acute pain?     9 ▬   9 ▨      0        15 –    |
+  | How should clinicians evaluate acute pain ...   1 ▬   0        0        3 –     |
+  +--------------------------------------------------------------------------------+
+  12 topic tabs in a 6 x 2 grid (2 x 6 on a phone, nothing scrolls sideways out of sight), 3 to 8 questions under one tab.
+  The four columns = the answer's shape. During a search they count the statements that contain the words.
+
+Answer
+  +-----------------------------------------+--------------------------------------+
+  | question (h1)                           | do not apply if ... Show all 8       |
+  | 55 statements from 10 passages ...      | recorded run note                    |
+  +=========================================+▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨▨+
+  | Do                                      | Do not                               |
+  | Recommendation 5, grade, page           | Recommendation 5, grade, page        |
+  | Clinicians should ...                   | The clinician should not ...         |
+  |   If a patient ...                      |   If ...                             |
+  | [Show 14 more under Do]                 | May do      (open bar)               |
+  |                                         | Good to know (thin line)             |
+  +-----------------------------------------+--------------------------------------+
+  | No longer applies: struck statements, Superseded <date> by <law>               |
+  Do is nearly always the longest lane → it holds the left column alone; the three others stack at the right.
+  Phone: one column, a bar of four jump buttons with counts stays at the top.
+
+Rules this page keeps
+  - The lane is read off the statement's own words (lanes.ts laneOf), never off a judgement of ours; the lane says which words.
+  - "Do not" never folds: a reader never has to open something to find advice against.
+  - Action first, its "If" straight beneath in full text colour, since an action without its condition misleads.
+  - One conclusion with many conditions prints once; the words its conditions share print once.
+  - A long lane opens with about six rows, whole source blocks at a time; in two columns "Do" matches the length of the
+    lanes beside it. "Show every statement" opens all of them.
+  - A lane with nothing in it keeps its place, loses bar, weight and colour, and says so.
+  - Lists of examples sit under the statement that uses the term.

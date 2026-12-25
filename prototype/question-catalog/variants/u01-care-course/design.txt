@@ -1,0 +1,52 @@
+u01-care-course: design plan
+
+Subject        A course of opioid therapy has a shape: no opioid, dose raised in steps, a plateau, a stepped taper.
+Bold element   That dose profile, drawn as a step line. x = the course of care, height = a sketch of the opioid dose.
+               It carries the question list, shrinks to a strip above every answer, and turns 90 degrees on a phone.
+Why this page  The 7 topics with a moment hang from the line where they happen. The 5 topics without one run as straight
+               parallel lines beside it for the whole course. Forks stay visible: "without opioid therapy" goes on at the
+               base, "continue" goes on at the plateau. So the drawing never says that every patient starts or stops.
+
+List, 1024 px and wider
+  h1, one sentence                                   ____________________ continue
+  [filter the 75 questions]                      ___|        on opioid   |__  taper
+                                             ___|              therapy      |__
+  acute ----.                               |                                  |__
+  chronic --'---o Deciding ---o Talking ----o - - - - - - - - - - - - - - - - - - |
+  | Acute pain  | Deciding    | Talking     | Starting    | Follow-up   | Tapering
+  o question    o question    o question    o question    o question    o question
+  +4 more       +2 more       +4 more       +6 more       +5 more       +6 more
+  Beside the path  ===== five parallel lines, whole width =====
+                | Safety      | Patients    | OUD         | Access      | About
+Default = the 20 core questions; each topic opens the rest in place. Filter = matches stay at their moments, counts on the
+line show where in the course a word matters, the closest match is linked under the field.
+
+Answer, wide
+  strip (stays): the line, 12 topic buttons, the current moment marked; a topic button opens its questions
+       .---------------------------------------------------'   the line leaves the strip at the moment ...
+  other | question (h1)                                        ... and becomes the thread of the answer
+  ques- | facts, exclusions line, recorded note
+  tions O Recommendation 5      If ...:
+  here  | Category B, Ev. 4       > Clinicians should ...      > opens the evidence in place
+        | page 13
+        o Implementation ...    conclusion, in each of these cases: ...
+        : No longer applies     struck statements
+  Related: earlier on the path | at this moment | later on the path | beside the path
+Subacute and chronic pain, once open, takes the free room under its two neighbours (3 columns).
+Phone: strip = small line + current topic + whole path; thread at the left edge; notes above statements.
+
+Reading rules
+  1. A passage = one stop. Node shape repeats what the words say: disc recommendation, ring implementation, dot supporting.
+  2. One conclusion with many conditions = the conclusion once + its cases. One condition with many conclusions = the reverse.
+  3. Words a statement shares with the one above it go muted, so the eye lands on what differs. should, may, can and every
+     negation stay bold; a negation never goes muted. The full sentence is always there.
+  4. Short view first: the recommendation whole, 10 statements of a first passage, 3 of each other; the page says how many of
+     how many it shows, and one control shows all.
+
+Faces (role = voice)   Literata = the guideline's own words only. Atkinson Next = statements + interface. Mono = the
+               controlled-language sentence only.
+Scale          page title 36/30, question 30/24, lead statement 18, statement 16, question link 15, notes 14, smallest 13 px.
+Colours        --action the course line, nodes, links; --text; --text-muted repeated words, notes; --border alternatives +
+               parallel lines; --surface-raised open panels; --warn no longer applies.
+Motion         One moment: the line shrinks from list to strip (view transition), off under reduced motion.
+Left out       Card grids, eyebrows, numbered stops, arrows on links, tint per kind.

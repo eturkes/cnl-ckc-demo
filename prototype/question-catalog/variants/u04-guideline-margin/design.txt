@@ -1,0 +1,55 @@
+u04-guideline-margin
+
+PREMISE  The guideline itself is the list. The reader sees the whole CDC document as one strip and finds questions
+where a person would write them: in its margin. A question opens by flagging its pages and collecting their passages.
+
+SUBJECT -> LOOK  A clinician's printed guideline, worked over: pencil lines in the margin, page flags stuck to the
+paper's edge, a contents list with page numbers. The strip is the paper, flags are the only filled colour, and the
+margin holds the reader's writing. No cards, no shadows, no icons.
+
+WIREFRAME, wide (the strip never moves between list and answer)
+  contents   p. | paper: 60 lines = 60 pages | lines | margin
+  Rec 4      32 | --- ==== === ==            |--.    | Find a question in the guideline's margin
+  Rec 5      35 | == == === == == ==         |   \-- | When should opioid therapy continue ...     10 passages
+             36 | == ====                    |  .--- | Why should opioids not be stopped abruptly?  8 passages
+             37 | -- --- ------- --          |--'    |
+  answer:        [35]--.                              | [Page 13] Recommendation 5  Category B ...
+                 [37]   \---------------------------- | guideline's words (serif) | what Prolog derived (sans)
+WIREFRAME, phone
+  paper 20 px + flags 20 px stay at the left edge like an index; list: a bracket marks the pages of the questions in
+  view; answer: the flag of the passage being read is filled, the others are outlined; passage first, statements under.
+
+BOLD ELEMENT  The strip with its page flags and the lines that tie each flag to a question or a passage. All else quiet.
+
+STRIP ENCODING  line = page, block = passage, block length = characters of guideline text on one common scale, blank
+line = page the knowledge base holds nothing from. Kind = block height (recommendation 82 %, implementation 52 %,
+supporting 3 px), named in the key and again in words on each passage. Blue = belongs to what the reader points at.
+A passage that no longer applies = outlined block.
+
+FINDING, five ways  20 questions at their places (one screen) | all 75 under their topics | a part of the guideline
+(contents list; a select on phones) | one passage, which names the questions that use it | the filter, which lights the
+passages that hold the word.
+A question's place = the middle page of its densest part. Pages 13-14 hold all twelve recommendations, so they never
+decide a place on their own.
+
+ANSWER  Passages in the catalog's answer order (the recommendation first), each headed by its page flag, kind and grade.
+The guideline's words stay beside the statements while those scroll. Statements: conclusion, then condition; one shared
+conclusion stands once over its conditions. Recommendations show whole; other passages show their first statements
+(4 wide, 2 phone; 8 and 4 for a leading passage) and a control names how many more.
+
+COLOURS  surface #f5f7f9 desk | surface-raised #ffffff paper | text #171b21 | text-muted #53606d | border #838e99 blocks
++ margin lines | action #174f9e flags, ties, links. warn #873b19 heads "No longer applies" alone. All = role tokens, so
+the dark theme follows.
+
+TYPE  Literata = the guideline's words, nowhere else. Atkinson Hyperlegible Next = page, questions, statements.
+Atkinson Hyperlegible Mono = the knowledge base's sentence.
+Scale (px): 30 title | 21 section | 17.5 recommendation text | 17 question, passage heading | 16 statement, passage text
+| 15 condition, body | 13-14 counts, labels. Weight carries strength words (should, should not, may, can).
+
+MOTION  One: a flag slides out of the paper when the reader points or opens (160 ms). Off under reduced motion.
+
+KEYBOARD  Filter: Enter goes to the first result. The strip = two tab stops: parts (up, down), passages (arrows, Home,
+End, Enter). Statement = a button that opens its evidence. Back returns to the same question in the list.
+
+LEFT OUT ON PURPOSE  page thumbnails (illegible at this size), statement text inside the strip, page order in the answer
+(five starting questions would open with background text before their recommendation).

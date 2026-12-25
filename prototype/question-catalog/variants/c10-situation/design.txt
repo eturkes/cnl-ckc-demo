@@ -1,0 +1,51 @@
+c10-situation: questions and answers, both by situation
+
+PREMISE
+The reader starts from a situation, and the knowledge base states its rules by situation ("If a patient ..."). So one
+form carries both pages: the sentence that waits for its ending. A large stem stands at the left ("A patient", then "If
+a patient"), a branch joins it to every ending, and what follows from each ending stands at the right.
+
+WIREFRAME (1280)
+  list      A patient    +- has acute pain                    Which treatments come first for acute pain?
+            (sticky)     |                                    Show 4 more questions
+                         +- has subacute or chronic pain      Which treatments ...
+            A clinician  +- is deciding on opioid therapy     When should clinicians consider ...
+            You          +- want to know about the guideline  Who is this guideline for?
+
+  answer    Back         A clinician is continuing, tapering or stopping        (the situation, a way back to it)
+                         When should opioid therapy continue ...?
+                         The recommendations do not apply if ... Show all 8 conditions
+                         55 statements from 10 passages. Prototype: ...
+                         In general 4   If a patient 33   If a clinician 5   If ... 4
+            In general   +- Clinicians should carefully weigh  opioid taper benefit against opioid taper risk.   v
+            If a patient +- receives opioid therapy            Clinicians should carefully weigh a benefit ...   v
+                         |  +- and the benefit outweighs ...   Clinicians should - closely work ... - and ...    v
+                         |  +- and any one of these 12: ...    one conclusion, pinned beside its conditions
+            No longer applies   struck statements, date, law
+            Read next    related questions, the other questions of this situation
+  phone     one column; the stem pins to the top, so an ending never scrolls apart from the words it completes.
+
+HOW STATEMENTS GROUP (shape.ts; every word stays the knowledge base's own, in its order)
+- No condition: advice, then permissions, then facts. Neighbours of one passage that open alike share their opening.
+- Conditions form a tree, cut only at " and ": a shared beginning shows once, each further condition hangs from it.
+- Conditions that alone lead to one conclusion: "any one of these N", one conclusion.
+- Three or more statements that differ in one blank: the sentence with its blank, then a table (dose conversion).
+- An example list sits under the condition or statement that names its term, else in its own part, marked not advice.
+- Checked over all 75 answers: each statement appears once, and stem + condition + conclusion read back as the source.
+
+TYPE AND COLOUR
+Literata = the situation (stems, endings, conditions, the question) and CDC's own prose. Atkinson = what is stated, and
+controls. Atkinson Mono = the controlled-language sentence alone.
+Scale: list stem 40, question 36, answer stem 32, ending 20, recommendation 18, condition 17, text 16, source line 14.
+Colour: surface, raised, sunken, text, muted, border, action, warn from src/app.css. Action = links and controls. Warn =
+"No longer applies". Strength and negation = the words themselves, set heavier; a recommendation = its label + larger type.
+
+THE ONE BOLD ELEMENT
+The stem and its branch. Everything else stays quiet: no cards, no rules between rows, no icons but the opening mark.
+
+WHAT MAKES IT THIS PAGE
+The layout is the grammar of the knowledge base. The branch is no ornament: a line joins a condition to the condition it
+adds to, and a reader follows it to the case that fits.
+
+LEFT OUT ON PURPOSE
+No match to a patient, no fact ticking: the page groups statements and advises on nobody. Nothing sums up an answer.

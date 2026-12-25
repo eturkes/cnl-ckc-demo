@@ -1,0 +1,218 @@
+Variant: c03-search-first
+Premise:
+  List: One search field over the prepared questions with live grouped results;
+        topics as quiet shortcuts beneath.
+  Answer: CDC's passage leads; under each passage the statements Prolog derived
+          from it unfold.
+
+1. Domain, vernacular and what makes it THIS page
+-------------------------------------------------
+This page is a clinical guideline reference desk and formal provenance concordance
+for the 2022 CDC Opioid Prescribing Guideline. Its central act is two-step
+verification: locate a prepared question by typing clinical terms, then read CDC's
+verbatim published text first and unfold the exact logical statements Prolog
+derived beneath each passage.
+
+Nothing here looks like a marketing site or a SaaS dashboard:
+- Search is the primary instrument on landing and remains reachable in the answer
+  utility bar so a clinician can move straight to another question with '/'.
+- The CDC verbatim guideline text speaks in Literata serif first, anchored by its
+  unmistakable document kind (Recommendation with Category/Evidence grade once per
+  passage, Implementation consideration, or Supporting text) and direct PDF page
+  link. Prolog's derived statements unfold beneath in Atkinson Hyperlegible Next,
+  grouped by shared conclusion via byConclusion() so repeated conditions collapse
+  into a scannable table of triggers instead of walls of identical prose.
+- Raw controlled-English (ACE) sentences, Prolog clause/premise counts and example
+  arithmetic outputs use Atkinson Hyperlegible Mono strictly where code or numeric
+  run output belongs.
+
+2. Colour roles (strictly src/app.css :root tokens, zero invented colours)
+--------------------------------------------------------------------------
+Light theme:
+  --surface        #f5f7f9  Page ground
+  --surface-raised #ffffff  Search console, primary passages, evidence inspector
+  --surface-sunken #eef1f4  Supporting-text insets, unfolded derivation trays, code wells
+  --text           #171b21  Primary copy, headings, CDC prose
+  --text-muted     #53606d  Secondary labels, counts, section metadata
+  --border         #838e99  Interactive borders (3:1+ contrast), structural rules
+  --action         #174f9e  Links, Recommendation anchor bar, active selection, focus cues
+  --action-text    #ffffff  Text on --action fills
+  --warn           #873b19  Paired with explicit words on negated statements & superseded notices
+  --focus-ring     #171b21  2px solid keyboard focus outline with 2px offset
+
+Dark theme ([data-theme="dark"]):
+  --surface        #111418
+  --surface-raised #181d23
+  --surface-sunken #0d1116
+  --text           #f2f4f7
+  --text-muted     #afb8c3
+  --border         #727e8c
+  --action         #8ab4f8
+  --action-text    #102443
+  --warn           #efa47e
+  --focus-ring     #f2f4f7
+
+Decorative secondary hairlines use color-mix(in srgb, var(--border) 38%, transparent);
+no hex/rgb/hsl colour literals appear in variant CSS.
+
+3. Type roles, scale and measure
+--------------------------------
+Families (from src/app.css alone):
+  --font-ui    Atkinson Hyperlegible Next  UI controls, headings, search, derived statements
+  --font-prose Literata                    CDC verbatim guideline passages
+  --font-code  Atkinson Hyperlegible Mono  ACE sentence, Prolog run counts, computed values
+
+Scale (body = 0.9375rem / 15px, line-height 1.55; every prose measure <= 72ch):
+  Landing H1:             1.75rem  (28px), weight 700, line-height 1.2
+  Search input (bold):    1.125rem (18px), weight 400, line-height 1.4
+  Answer H1:              1.5rem   (24px), weight 700, line-height 1.25
+  CDC verbatim passage:   1.02rem  (16.3px), Literata, line-height 1.62, max-width 66ch
+  Derived conclusion:     0.9375rem (15px), weight 600, line-height 1.5, max-width 68ch
+  Conditions & body:      0.9rem   (14.4px), weight 400, line-height 1.5, max-width 68ch
+  Labels & metadata:      0.8125rem (13px), sentence case (never tracked ALL-CAPS)
+  ACE & run metrics:      0.8125rem (13px), Mono, line-height 1.55
+
+4. The ONE bold element
+-----------------------
+On the list view (#start / #find=): the search field itself — full column width
+(46rem max), elevated on --surface-raised with a crisp 2px border, generous height
+(3.5rem), clear scope line stating it filters the 75 prepared questions (while free
+text belongs in the chat above), and instant live grouped results directly beneath.
+
+On the answer view (#q=): the CDC guideline passage column anchored on the left by
+kind-coded structural rules (3px --action for Recommendations, 2px --border for
+Implementation considerations, sunken inset for Supporting text), set in Literata
+serif so the guideline itself clearly leads before Prolog derivations unfold below.
+
+5. ASCII wireframes
+-------------------
+A) Landing (#start) — Desktop 1280px (centered 46rem column)
++-----------------------------------------------------------------------------+
+| CDC 2022 Opioid Prescribing Guideline     Research prototype, not clinical  |
++-----------------------------------------------------------------------------+
+|                                                                             |
+|  Prepared questions                                                         |
+|  Search 75 prepared questions and 1,813 derived statements.                 |
+|  This search filters the prepared list; ask free-text questions in chat.    |
+|  +-----------------------------------------------------------------------+  |
+|  | [search] Filter prepared questions (e.g. naloxone, taper, MME)    [/] |  |
+|  +-----------------------------------------------------------------------+  |
+|                                                                             |
+|  Topics                                                                     |
+|  -------------------------------------------------------------------------  |
+|  Acute pain              5 | Subacute & chronic  8 | Deciding on opioids 4  |
+|  Talking with patients   5 | Choosing & dosing   8 | Duration & follow   7  |
+|  Continuing & tapering   8 | Overdose & monitor  8 | Particular care     8  |
+|  Opioid use disorder     6 | Fair access         3 | About the guideline 5  |
+|  -------------------------------------------------------------------------  |
+|  [ Selected topic expands its questions quietly here when chosen ]          |
+|                                                                             |
+|  [ Show the 20 starting questions ]                                         |
++-----------------------------------------------------------------------------+
+
+B) Live search (#find=naloxone) — Desktop 1280px
++-----------------------------------------------------------------------------+
+|  [search] naloxone                                                [Clear]   |
+|  13 prepared questions match "naloxone" across 8 topics.                    |
+|                                                                             |
+|  Overdose prevention and monitoring                                         |
+|  -------------------------------------------------------------------------  |
+|  When should clinicians offer [naloxone]?                                   |
+|  Matches question title and 34 derived statements across 10 passages        |
+|                                                                             |
+|  What should clinicians do about what the PDMP shows?                       |
+|  "...clinicians should offer [naloxone] and overdose prevention..." (3 hits) |
+|                                                                             |
+|  Fair access to care                                                        |
+|  -------------------------------------------------------------------------  |
+|  What should insurers and health systems do?                                |
+|  "...insurers should cover [naloxone]..." (8 matching statements)           |
+|  ...                                                                        |
+|  [ Quiet topic shortcuts sit below a rule after results ]                   |
++-----------------------------------------------------------------------------+
+
+C) Answer + Open Evidence (#q=continue-or-taper&s=cdc2022-opioid-rec05:4)
+   Desktop 1280px (two-column only when evidence is open: 44rem + 24rem sticky)
++-----------------------------------------------------------------------------+
+| [Back to questions]  [Filter another prepared question...]     Not clinical |
++-----------------------------------------------------------------------------+
+| Continuing, tapering and stopping                                           |
+| When should opioid therapy continue, and when should it be tapered?         |
+| 10 passages   55 derived statements   [Unfold all passages]                 |
+|                                                                             |
+| Exclusions: Recommendations do not apply when a patient has an age...       |
+| (2 of 8 listed conditions).                     [Show all 8 conditions]     |
+| Prototype note (recordedNote). Statements marked "KB sentence" show...      |
++-------------------------------------------+---------------------------------+
+| [4px --action] Recommendation             | Evidence              [Close]   |
+| Category B recommendation, Evidence 4     | Sentence 4 in BOX 3 > Rec 5     |
+| BOX 3 > Recommendation 5       Page 13    |                                 |
+|                                           | Derived statement               |
+| "For patients already receiving opioid    | [Should]                        |
+|  therapy, clinicians should carefully..." | If a patient receives opioid... |
+| (CDC verbatim prose in Literata)          |                                 |
+|                                           | Recorded Prolog run             |
+| [Hide 9 derived statements]               | Derived | 15 | 22 | 3341 ms     |
+|   [Should]                                |                                 |
+|   Clinicians should closely work...       | Controlled-language sentence    |
+|   +-------------------------------------+ | (ACE verbatim in mono)          |
+|   | If a patient receives...   Evidence | |                                 |
+|   +-------------------------------------+ | Guideline passage (verbatim)    |
+|                                           | Recommendation                  |
+|   [Should not]  (warn text + label)       | Category B, Evidence type 4     |
+|   The clinician should not rapidly...     | BOX 3 > Rec 5   Page 13 (PDF)   |
+|                                           | "For patients already..."       |
+|   Examples named in this passage          |                                 |
+|   (reference list, not advice)            | Structured readings             |
+|   - life threatening warning: ...         +---------------------------------+
+|                                           |
+| [2px --border] Implementation consideration
+| Rec 7 > Implementation...       Page 43   |
+| "If risks outweigh benefits..."           |
+| [Unfold 12 derived statements]            |
++-------------------------------------------+
+
+D) Phone 375px / 320px (single column, zero horizontal overflow)
+- Top bar stacks cleanly: Back button + compact search input full width.
+- Passages stack full width with 1rem horizontal padding and 12px/16px rhythm.
+- Unfolded statements render full width; tapping/selecting a statement opens its
+  Evidence Inspector directly inline underneath that statement (no cramped
+  side-by-side pane, no bottom overlay blocking reading) and scrolls cleanly into
+  view when navigated via #q=...&s=... .
+
+6. Generated-UI defaults explicitly replaced
+--------------------------------------------
+- No identical rounded cards under soft shadows or gradient washes.
+- No tracked ALL-CAPS eyebrows: all labels use plain sentence case.
+- No middle-dot (·) joined metadata strings: separate flex items or prose clauses.
+- No "WORD — fragment" labels.
+- No monospace on non-code labels (mono strictly for ACE, run counts, calculations).
+- No right-arrow (→) glyphs on links or action rows.
+- No accent-coloured single word inside headlines.
+- No arbitrary sequence numbers on unordered topics or statements.
+- No per-section fade-ins or card hover lifts; transitions are <= 120ms on direct
+  interaction and disabled completely under prefers-reduced-motion: reduce.
+
+7. User rulings & edge-case coverage
+------------------------------------
+- Exclusions: compact line naming the first 2 conditions verbatim (2 of 8 listed),
+  expandable to all 8 verbatim conditions with source document/sentence references;
+  never claims recommendations apply otherwise.
+- Document kind & grade: KIND_LABEL on every passage; gradeText once per
+  recommendation passage; role==='grade' excluded from statements via shown().
+- Negation & strength: explicit words always ("Should not", "Cannot", "Negative
+  statement", etc., checked accurately against conclusion text so mixed-polarity
+  clauses are never mislabelled), paired with --warn only alongside words.
+- Superseded (e.g. oud-refer / rec12-imp08): dedicated "No longer applies" heading,
+  unfolded by default, struck-through text, "Superseded <date>" + linked law, plus
+  "This recorded run did not prove this statement." for run.derived === false.
+- Examples (role==='example'): separate "Examples named in this passage (not advice)"
+  reference list alongside the passage's rules; selectable for evidence.
+- Form === 'sentence': one legend per answer when present, plus quiet "KB sentence"
+  label on each such statement.
+- Calculations (run.example / run.computed, e.g. mme / s33-01): always displays
+  the word "example" beside the assumed amount ("Example amount: 10, computed: 1.5").
+- recordedNote(c): displayed verbatim in readable text on every answer.
+- No clinical use: stated clearly in the top bar without offering patient advice.
+- Hash states: #start, #find=, #q=, #q=&s=, plus unknown question ID error state
+  with direct link back; markReady() fires after Svelte DOM tick on every view.

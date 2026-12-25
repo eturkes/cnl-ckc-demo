@@ -1,0 +1,244 @@
+c06-accordion — Design Plan
+===========================
+
+Premise
+-------
+List:   One continuous list; a question opens its answer in place, and several
+        questions can stay open at once to compare.
+Answer: Short by default: the first passages' statements, then one control for
+        the rest.
+
+What makes this THIS page (and not a generic FAQ or SaaS accordion)
+-------------------------------------------------------------------
+This is a clinical reference ledger modelled on a medical pocket formulary:
+flat, quiet, dense enough to scan a dozen questions in one viewport, and
+disciplined enough to keep two or three open answers distinguishable side by
+side along a single spine.
+
+1. Closed questions are flat ledger rows separated by thin rules, never 75
+   identical rounded white cards under soft drop shadows.
+2. Opening a question unfolds a paper-flat answer sheet right in place, bound
+   by one unmistakable vertical spine (4px solid --action) so a reader with
+   several questions open can trace where each answer starts and stops.
+3. Every opened answer starts short by default: the leading passage(s) alone
+   (the first passage, plus the second when the question has only two active
+   passages, starts with two graded recommendations, or leads with a short
+   passage of 6 or fewer statements), followed by one control that unfolds the
+   remaining passages in place.
+4. Any superseded passage in a question is separated into a prominent "No
+   longer applies" band at the top of the open answer (visible even in the
+   short view), struck through with its date, linked law, and non-derived run
+   status.
+5. Selecting any statement unfolds its evidence folio inline beneath that
+   statement (verbatim CDC passage in Literata, document kind, section, page
+   link to the PDF, verbatim ACE sentence in Atkinson Hyperlegible Mono, and
+   the recorded Prolog run's clauses, premises, time, and any example
+   calculation).
+
+The one bold element
+--------------------
+The unbroken 4px solid --action vertical fold spine + full-width active header
+tint that wraps every opened accordion sheet. Closed rows, topic dividers,
+controls, and evidence folios stay quiet so opened answers stand out at once
+when several are open together for comparison.
+
+Palette (strictly from src/app.css :root and :root[data-theme='dark'])
+----------------------------------------------------------------------
+6 role tokens (light / dark):
+- Canvas (--surface):         #f5f7f9 / #111418  page backdrop and closed rows
+- Sheet (--surface-raised):   #ffffff / #181d23  opened accordion sheets & inputs
+- Well (--surface-sunken):    #eef1f4 / #0d1116  evidence folios, example lists,
+                                                 exclusions drawer
+- Ink (--text):               #171b21 / #f2f4f7  questions, conclusions, headings
+- Secondary (--text-muted):   #53606d / #afb8c3  conditions, passage context,
+                                                 provenance notes
+- Rule (--border):            #838e99 / #727e8c  ledger rules, quiet borders
+- Action (--action):          #174f9e / #8ab4f8  open accordion spine, links,
+                                                 primary focus/active controls
+- Action text (--action-text):#ffffff / #102443  text on --action fills
+- Caution (--warn):           #873b19 / #efa47e  negated statements & superseded
+                                                 accent (always paired with words)
+- Focus (--focus-ring):       #171b21 / #f2f4f7  2px solid keyboard focus ring
+
+No new hex colours are introduced anywhere.
+
+Typography and scale (strictly the three families in src/app.css)
+-----------------------------------------------------------------
+Families:
+- UI & statements:  --font-ui    (Atkinson Hyperlegible Next)
+- CDC verbatim:     --font-prose (Literata)
+- ACE & math/run:   --font-code  (Atkinson Hyperlegible Mono; ONLY for ACE
+                                  sentences, formula/example numbers, and run
+                                  clause/premise counts — never UI badges)
+
+Scale (base 0.9375rem / 15px, reading lines capped at 68ch < 80ch):
+- Page title (h1):        1.5rem   / 1.25  weight 700  (--font-ui)
+- Topic heading (h2):     1.0625rem/ 1.3   weight 700  (--font-ui)
+- Question row (h3 btn):  0.9688rem/ 1.38  weight 600 (core) / 450 (other)
+- Statement body:         0.9375rem/ 1.48  (--font-ui; condition muted,
+                                            conclusion 500 weight in --text)
+- Verbatim CDC source:    0.9375rem/ 1.6   (--font-prose, max-width 66ch)
+- Secondary & notes:      0.8438rem/ 1.45  (--font-ui, --text-muted)
+- ACE / calculation code: 0.8125rem/ 1.5   (--font-code, overflow-wrap anywhere)
+
+Generated-UI defaults deliberately avoided
+------------------------------------------
+- No floating rounded cards with drop shadows or gradient washes.
+- No tracked ALL-CAPS eyebrows; every heading and label uses sentence case.
+- No middot-joined metadata chains; counts and references sit in spaced fields.
+- No "WORD — fragment" prefixes, no arrows on links, no accented word in h1.
+- No decorative numbers on unordered topics (only real CDC Rec numbers from data).
+- No monospace data tags on UI chrome.
+- No per-section fade-ins or hover lift on rows; motion only responds to user
+  disclosure and is disabled under prefers-reduced-motion.
+
+ASCII Wireframe
+---------------
+Desktop (1280px, container max-width 58rem centered):
+
++---------------------------------------------------------------------------+
+| Prepared questions                                                        |
+| 2022 CDC Opioid Prescribing Guideline knowledge base. Not for clinical    |
+| use or patient care.                                                      |
++---------------------------------------------------------------------------+
+| [ Filter the 75 prepared questions ...      ] [All 75 | Core 20] [Topic v]|
+| Comparing 2 open: [Continue or taper] [Sleep apnea]          [Close all]  |
++---------------------------------------------------------------------------+
+| Acute pain                                                    5 questions |
+|---------------------------------------------------------------------------|
+| + Which treatments come first for acute pain?         Core  Rec 1  37 st. |
+| + How should clinicians evaluate acute pain ...                     5 st. |
+| ...                                                                       |
+| Tapering                                                      8 questions |
+|---------------------------------------------------------------------------|
+| | - When should opioid therapy continue, and when should it be tapered?   |
+| |   [Back to list]   Tapering   Showing 1 of 10 passages        [Close]   |
+| |   Prototype: Prolog derived these statements on 2026-12-25 and ...      |
+| |   > Recommendations do not apply when: a patient has an age ... [All 8] |
+| |                                                                         |
+| |   [ Recommendation ]  Recommendation 5  Page 13                         |
+| |   Category B recommendation, Evidence type 4                            |
+| |   --------------------------------------------------------------------- |
+| |   Should      If a patient receives opioid therapy,                     |
+| |               Clinicians should carefully weigh a benefit ... [Evidence]|
+| |   Should      If a patient receives opioid therapy and ...  [Hide ev.]  |
+| |               +-------------------------------------------------------+ |
+| |               | Guideline passage (verbatim)     Open PDF, page 13    | |
+| |               | "For patients already receiving opioid therapy..."    | |
+| |               | Controlled-language sentence (ACE)                    | |
+| |               | If a patient receives an opioid-therapy ...           | |
+| |               | Recorded Prolog run: Derived | 19 clauses | 17 prem.  | |
+| |               +-------------------------------------------------------+ |
+| |   Should not  If there is a clinician that does not provably ...        |
+| |               The clinician should not abruptly discontinue ...         |
+| |   [ Examples named in this passage (not clinical advice) ]              |
+| |     life threatening warning: impending overdose warning sign [Evidence]|
+| |                                                                         |
+| |   [ Show 9 more passages (46 statements)                              ] |
+| |   [ Includes implementation considerations and supporting text        ] |
+| +-------------------------------------------------------------------------+
+| + How fast should a taper go?                                      33 st. |
++---------------------------------------------------------------------------+
+
+Phone (375px / 320px, single column, zero horizontal overflow):
+
++-----------------------------------+
+| Prepared questions                |
+| 2022 CDC guideline prototype.     |
+| Not for clinical use.             |
++-----------------------------------+
+| [ Filter the 75 prepared quest. ] |
+| [All 75 | Core 20] [Jump topic v] |
+| 1 open  [Close all]               |
++-----------------------------------+
+| Tapering              8 questions |
+|-----------------------------------|
+| | - When should opioid therapy    |
+| |   continue, and when should it  |
+| |   be tapered?                   |
+| |   [Back to list]       [Close]  |
+| |   Prototype: Prolog derived ... |
+| |   > Exclusions: age < 18 ...    |
+| |                                 |
+| |   Recommendation · Rec 5        | (spaced flex wrap, no middot)
+| |   Category B..., Evidence 4     |
+| |   ----------------------------- |
+| |   Should                        |
+| |   If a patient receives ...     |
+| |   Clinicians should ...         |
+| |   [Inspect evidence]            |
+| |   ----------------------------- |
+| |   [ Show 9 more passages (46) ] |
++-----------------------------------+
+
+Compliance with every user ruling
+---------------------------------
+- Negation + strength stay in the exact words (never stripped; negative rows
+  explicitly state "Should not" / "Negated" alongside --warn accent).
+- Document kind named in words (KIND_LABEL) in every passage header, with visual
+  hierarchy separating Recommendation from Implementation consideration and
+  Supporting text; gradeText() printed once per Recommendation passage.
+- Superseded statements always appear in a dedicated "No longer applies" band
+  with <del> strikethrough, "Superseded <date>", linked law, and explicit notice
+  that the recorded Prolog run did not derive them.
+- Every open answer includes one compact expandable exclusions line using the
+  data's verbatim condition phrases (first 2 visible, expandable to all 8),
+  never claiming recommendations apply otherwise.
+- form: 'sentence' statements are labelled once per answer with a clear note
+  and quiet inline "KB sentence" tag on those items.
+- role: 'example' statements are rendered as a quiet "Examples named in this
+  passage (not clinical advice)" list beside the passage's rules.
+- run.example calculations display "example" beside the assumed value and show
+  the Prolog-computed value(s) clearly inline and in the evidence folio.
+- recordedNote(c) renders in full readable text on every open answer.
+- Hash states #start, #find=, #q=, #q=&s= (plus unknown id with message + Back
+  to list) work cleanly with markReady() and keyboard navigation.
+
+Decisions left open by the brief
+--------------------------------
+- Lead-passage cutoff for "short by default": always shows active passage 1,
+  plus passage 2 when the question has only 2 active passages, starts with two
+  graded recommendations (such as discuss-before), or leads with a passage of 6
+  or fewer statements; otherwise folds passages 2..N behind one button.
+- Superseded placement: superseded passages (such as rec12-imp08 in oud-refer
+  and oud-treat) are lifted into a "No longer applies" band at the top of the
+  open answer so repealed requirements are never buried behind the "Show more
+  passages" control.
+- Single-open vs multi-open toolbar: keeping 1 question open shows a compact
+  inline "1 open / Close all" control on the primary bar; keeping 2 or more
+  questions open expands a comparison tray with jump buttons for each open
+  question.
+- Mobile toolbar: switches from sticky to static below 48rem so phones at 320px
+  and 375px keep the full viewport height for reading answers.
+- Statement layout: renders each condition ("If ...:") on a muted line above
+  its conclusion so conditions stay attached in logical order without mid-line
+  capitalization breaks; multi-condition rules sharing a conclusion group via
+  byConclusion().
+
+Checks, obstacles, and known weaknesses
+---------------------------------------
+- Checks run: capture.mjs passed 18/18 states across 1280/375/320px in light
+  and dark themes over four passes (initial + three re-captures after fixes);
+  Playwright keyboard walkthrough verified start -> find -> open -> open
+  evidence -> Escape/reopen -> Back to list, multi-open comparison, unknown-ID
+  recovery, and rulings on discuss-before, continue-or-taper, sleep-apnea,
+  oud-refer, and mme; axe-core passed 0 violations across 9 light/dark states.
+- Checks not run on variant files: ESLint (`eslint.config.js`) ignores
+  `prototype/**`, and `tsconfig.json` excludes `prototype/**`, so repo-level
+  `pnpm lint` and `pnpm check` do not analyze files inside this variant
+  directory; TypeScript/Svelte compilation was verified through Vite bundling
+  and live headless Chromium execution.
+- Obstacles met: slow Chromium startup/capture (3 to 10 minutes per pass) on
+  the shared host; initial non-daemon background shell launch exited Vite
+  before capture (resolved by running Vite as a managed daemon process); first
+  unknown-ID interactive test exposed a stale enteredFromList flag on hash
+  navigation (fixed); axe-core caught an h3->h5 heading skip in EvidenceFolio
+  (fixed to h4).
+- Known weaknesses: on mme, the first passage alone (s33-01) contains 39
+  statements, so the single-passage lead view is still tall and pushes the
+  "Show 4 more passages" control well below the fold; on 375px phones, long
+  verbatim passages such as Recommendation 5 fill most of one viewport inside
+  the inline evidence folio before reaching the ACE and Prolog run sections;
+  comparing two open questions in far-apart topics requires scrolling or using
+  the sticky toolbar jump buttons rather than side-by-side columns.
+

@@ -1,0 +1,81 @@
+c01-index / Hand index
+
+Goal: find a prepared question by scanning the guideline's subjects, then keep
+one's place while comparing an inference with a numbered source. Every question
+is on the page, not behind a topic control. A single column carries an answer.
+
+  Question index                 Filter prepared questions    Jump to topic
+  75 questions ... bold ...             [ magnifier   ]        [           v]
+  [ Acute pain    /        [ Choosing ...   /         [ Patients ... /
+   First question? ...13    First question? ...13      First ...   45
+   Other ............20     Other ............33       Other ...   47
+  [ Subacute ... /               ...                         ...
+
+          Back to index                        Topic
+          The question in full
+          Prototype run / scope, expandable to eight conditions
+          Jump: Recommendation / Practice / Reasoning
+          [ Recommendation 5 /                 PDF p. 13
+        2 If condition, conclusion.     [whole statement opens evidence]
+          Category ...
+        3 If condition, conclusion.
+          | Evidence for sentence 3     Close evidence
+          | Source passage / knowledge base sentence / run
+          [ In practice / ... [ The reasoning / ...
+
+Signature = the blue index tab with one angled shoulder, repeated on turning
+from subject to answer parts. No cards, numbered steps, illustrations or motion.
+Dotted leaders end in the PDF page of each answer's first displayed passage,
+not synthetic question ids or ranks. Same folio links the passage to the PDF.
+Whole topics flow down 3, 2 or 1 column. On phones the jump control
+saves scanning a long leaf. Search keeps that index; topics with a heading or question
+hit lead; answer-only matches carry the number of matching statements. Back restores the filtered index.
+
+Roles from app.css, light / dark: surface #f5f7f9 / #111418, text #171b21 /
+#f2f4f7, action #174f9e / #8ab4f8, action-text #ffffff / #102443, muted
+#53606d / #afb8c3, warn #873b19 / #efa47e. Atkinson Hyperlegible Next
+14-17 for metadata + index entries, 18 for subject tabs. Literata 25-46 for
+headings, 17-22 for answer tabs, 16-17 for statement + source. Target: body lines under 80 characters.
+
+Only the parts the answer actually has, in recommendation/practice/reasoning
+order; within each keep the catalog order. Put superseded records last, struck
+through in both readings. Link to calculations and superseded text near the
+question. Distinguish the condition and its conclusion by weight without
+changing wording. When a passage repeats the same conclusion many times, keep
+one whole case and disclose the other whole cases together; give every sentence
+its own evidence. Keep examples beside the rule as lists. Place an evidence
+note in the flow, not a pane or overlay. Back leaves the answer even after
+consulting this note. Mark replay vs live, unproved cases and example numbers.
+
+Review choices
+- One recommendation tab per graded passage. Date, scope and evidence key above
+  the passages. Desktop part jumps include counts; phones use labels alone to
+  keep one row at 320 px. Calculations and retired statements get separate
+  shortcuts: examples overlap the part counts, retired text does not.
+- At least four copies of the same conclusion within an ordinary-statement
+  run → disclose the other cases, keeping the first fully readable. Two or
+  three stay visible to keep short answers together. Grade records have their
+  own line, so discuss-before has 89 statements + 2 grades, not 91 statements
+  in the shared data. Evidence uses the passage's own sentence number.
+- Tradeoff: long non-repeating prose still needs scrolling. The page jumps by
+  part, not by search term. The folio gives the first passage only; open the
+  answer for the other pages. A citation can recur within one answer.
+
+Prototype checks
+- Chromiumfish: inspect start, filter, long, short, evidence, superseded and
+  calculation views at 1280, 375 and 320 px in light and dark. The common
+  capture covers 18 of 42 states; a one-tab sweep fills the rest. Also inspect
+  retired statements and their evidence, example calculations, evidence for
+  a folded case and the expanded scope.
+- Keyboard: naloxone → first question → sentence 2 → Back returns to 13 matches
+  with that question focused. Unknown question, unknown statement and empty
+  filter all have recovery paths. Check every answer at 320 px against the
+  catalog, including folded text: 2,092 occurrences in 75 answers, 148 examples,
+  15 calculations, 6 appearances of retired statements and 21 grade lines.
+- Limits: replay only. Checks compare what the page shows with the supplied
+  data, not the producer, clinical interpretation or the external law. Tested
+  on a shared, busy host; no timing claim. Svelte language server unavailable;
+  the Svelte compiler and the Vite smoke run check the components instead.
+  Vite once kept a stale mobile line break; after refreshing it, the served
+  rules include every line in a direct Svelte compile. No shipped-code gate
+  for this isolated prototype.

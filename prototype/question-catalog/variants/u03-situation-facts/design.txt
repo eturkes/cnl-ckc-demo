@@ -1,0 +1,191 @@
+Variant: u03-situation-facts
+Premise: The reader ticks situation facts taken from statement conditions in the
+knowledge base (acute pain, aged 65 or older, takes benzodiazepines, etc.).
+Prepared questions reorder immediately by how many statements name those facts.
+Inside an answer, matching statements rise into a top section with their matched
+condition words marked in text, while the rest of the answer stays below. The
+page states clearly that it matches words in rule conditions and gives no advice
+on any real patient.
+
+--------------------------------------------------------------------------------
+1. PALETTE (strictly src/app.css :root role tokens, zero new colours)
+--------------------------------------------------------------------------------
+Light / Dark tokens used:
+  --surface         #f5f7f9 / #111418  Page canvas
+  --surface-raised  #ffffff / #181d23  Primary reading ledger and evidence sheet
+  --surface-sunken  #eef1f4 / #0d1116  Situation facts sheet, exclusions, ACE box
+  --text            #171b21 / #f2f4f7  Primary ink (statements, questions, prose)
+  --text-muted      #53606d / #afb8c3  Secondary ink (counts, sections, helper)
+  --border          #838e99 / #727e8c  Structural rules, checkbox outlines
+  --action          #174f9e / #8ab4f8  THE ONE BOLD ACCENT: active ticked facts,
+                                       statement-match bars, active statement
+                                       edge, links
+  --action-text     #ffffff / #102443  Ink on --action or --warn fills
+  --warn            #873b19 / #efa47e  Warnings, negation markers (paired with
+                                       words), superseded heading, unproved run
+  --focus-ring      #171b21 / #f2f4f7  2px solid keyboard focus outline
+
+--------------------------------------------------------------------------------
+2. TYPE ROLES & SCALE (strictly the 3 src/app.css families, measure < 80ch)
+--------------------------------------------------------------------------------
+Families:
+  --font-prose  Literata
+                Used ONLY for question headlines (h1) and verbatim CDC guideline
+                passages inside Evidence. Visually separates CDC's own prose
+                from derived formal rules.
+  --font-ui     Atkinson Hyperlegible Next
+                Primary UI, situation fact checkboxes, derived statements,
+                tabular counts (font-variant-numeric: tabular-nums), controls.
+  --font-code   Atkinson Hyperlegible Mono
+                Used ONLY for machine/formal artifacts: verbatim ACE controlled-
+                language sentence, calculation formula outputs, Prolog run stats.
+                Never used for general metadata labels.
+
+Scale:
+  h1 (page / question title)  clamp(1.45rem, 2.3vw, 1.95rem), lh 1.2, max 46ch
+  h2 (major sections)         1.125rem (18px), weight 700, lh 1.3
+  h3 (groups / passages)      0.9375rem (15px), weight 700, lh 1.35
+  body / statement text       0.9375rem (15px), weight 400, lh 1.55, max 66ch
+  compact controls / helpers  0.8125rem (13px), lh 1.45
+
+--------------------------------------------------------------------------------
+3. THE ONE BOLD ELEMENT (and how everything else stays quiet)
+--------------------------------------------------------------------------------
+The bold element is the Situation Fact Sheet and its live Statement-Match Meter:
+  - A grounded left-hand clinical checklist (--surface-sunken, solid 3px
+    --action top rule) with real tactile checkboxes grouped by clinical domain
+    (Pain, Patient factors, Opioids and other medicines, Clinical events) and
+    tabular statement counts.
+  - When facts are ticked, an active high-contrast --action / --action-text
+    summary band shows the ticked facts and match tally, each matching question
+    renders a proportional --action match bar beside its count, and inside an
+    answer a --action-edged "Matching statements" band lifts matching rules to
+    the top.
+  - Everything else stays flat and quiet: crisp 1px borders, zero drop-shadows,
+    zero gradients, zero card-hover motion, zero decorative badges.
+
+--------------------------------------------------------------------------------
+4. WIREFRAMES
+--------------------------------------------------------------------------------
+
+A. Finder view — Desktop (1280px): #start and #find=<query>
+
++------------------------------------------------------------------------------+
+| Prepared questions by situation facts                                        |
+| Word matching only: ticking facts reorders questions and statements whose    |
+| conditions contain those words. No advice on any real patient.               |
++------------------------------------------------------------------------------+
+|  SITUATION FACTS (380px, --surface-sunken) | PREPARED QUESTIONS (1fr, raised)|
+|  [3px --action top bar]                    |                                 |
+|  Tick condition facts          [Clear all] | Filter the 75 prepared questions|
+|                                            | [______________________][Clear] |
+|  Pain                                      | Searches only these 75 prepared |
+|  [ ] acute pain             70             | questions, not free text.       |
+|  [ ] subacute pain          56             |                                 |
+|  [ ] chronic pain           63             | [Starting list (20)] [All (75)] |
+|  [ ] low back pain          20             |  (or Active Fact Band in        |
+|  [ ] osteoarthritis         15             |   --action when facts ticked)   |
+|  [ ] fibromyalgia           26             |                                 |
+|                                            | --------------------------------|
+|  Patient factors                           | Acute pain                      |
+|  [ ] aged 65 or older       25             |  Which treatments come first... |
+|  [ ] pregnancy              23             |  41 statements   [==bar==  6]   |
+|  [ ] renal insufficiency    15             | --------------------------------|
+|  [ ] hepatic insufficiency  11             |  Subacute and chronic pain      |
+|  [ ] sleep-disordered ...    6             |  Which treatments come first... |
+|  [ ] depression             13             |  28 statements                  |
+|  ...                                       | --------------------------------|
+|  Opioids & other medicines                 |  ...                            |
+|  Clinical events                           |                                 |
++------------------------------------------------------------------------------+
+
+B. Answer view (closed evidence) — Desktop (1280px): #q=<id>
+
++------------------------------------------------------------------------------+
+| [Back to prepared questions]  Topic     Word matching only. Gives no advice. |
+| When should opioid therapy continue, and when should it be tapered?          |
+| 55 statements from 10 guideline passages. Prototype: Prolog derived these... |
+| > Recommendations do not apply under listed conditions, including age less   |
+|   than 18 years; sickle cell disease pain; cancer related pain. Show all 8   |
++------------------------------------------------------------------------------+
+| CONDITION FACTS IN THIS ANSWER | ANSWER PASSAGES (1fr, ruled ledger rows)    |
+| (290px sticky, --surface-sunken| [If superseded: NO LONGER APPLIES block     |
+|  3px --action top rule)        |  with struck-through text + date + law link]|
+|                                | [If facts ticked: MATCHING STATEMENTS       |
+| [ ] long-term opioid therapy 14|  with 4px --action left edge + KIND_LABEL]  |
+| [ ] opioid taper              8|                                             |
+| [ ] overdose history          2| Recommendation (Rec 5, page 13)             |
+| [ ] at least 50 MME/day       1| Category B recommendation, Evidence type 4  |
+| [ ] takes benzodiazepines     1| ------------------------------------------- |
+| [ ] benefit does not outweigh 2| [Should]                         [Evidence] |
+|                                | If <condition>                              |
+| Statements marked "Knowledge-  | <conclusion>                                |
+| base sentence" show the KB's   | ------------------------------------------- |
+| own controlled sentence.       | Examples named in this passage (not advice) |
++------------------------------------------------------------------------------+
+
+C. Answer + Evidence open — Desktop (1280px): #q=<id>&s=<p>:<n>
+Compact single-row Condition Facts strip above a 2-column split: Answer ruled
+ledger on the left, sticky Statement Evidence inspector (440px) on the right
+leading with verbatim CDC guideline passage (Literata), Kind/Grade/Section/PDF
+link, Controlled-language ACE sentence (Atkinson Mono), and 4-cell Prolog run.
+
+D. Phone layout (320px–375px): single column, zero horizontal overflow
+
++----------------------------------+
+| Prepared questions by            |
+| situation facts                  |
+| Word matching only...            |
++----------------------------------+
+| [Show situation facts (26)]      |  <- Collapsible panel so questions appear
+| (Active ticked facts shown here) |     immediately above the fold on phone
++----------------------------------+
+| Filter the 75 prepared questions |
+| [_______________________]        |
+| [Starting list (20)] [All (75)]  |
++----------------------------------+
+| Acute pain                       |
+|  Which treatments come first...  |
+|  41 statements                   |
++----------------------------------+
+
+On phone Answer with Evidence open (#q=...&s=...):
+Evidence Inspector opens cleanly at the top below the question header (with
+"Close evidence" returning focus to the statement button), so the verbatim CDC
+passage, kind, section, PDF link, ACE sentence, and Prolog run are immediately
+readable in the 375x900 viewport without horizontal scroll or modal traps.
+
+--------------------------------------------------------------------------------
+5. WHAT MAKES THIS PAGE SPECIFICALLY u03-situation-facts (and avoids defaults)
+--------------------------------------------------------------------------------
+- Domain-specific clinical intake ledger instead of generic filter pills or card
+  grids: real checkboxes with exact statement-condition counts, active match
+  bars, and condition-word highlighting directly inside lifted statements.
+- Answer-level condition strip: even when landing directly on an answer URL, the
+  reader immediately sees the condition facts present inside that specific
+  answer and can tick them to lift matching statements to the top.
+- Avoided generated-UI defaults:
+  - No cream/terracotta or invented hex colours (strictly src/app.css tokens).
+  - No identical rounded cards, shadows, or gradient washes.
+  - No tracked ALL-CAPS eyebrows (sentence-case headings throughout).
+  - No " · "-joined metadata strings or "WORD — fragment" labels.
+  - No monospace data labels (mono strictly reserved for ACE & Prolog runs).
+  - No "→" arrows on links, no accent-word headlines, no arbitrary numbered
+    badges, no card hover lift or per-section fade-in animations.
+- Every user ruling enforced structurally:
+  - Negation + strength kept verbatim in words and paired with explicit plain-
+    English labels ("Should not", "Must not", "States does not", "Scope
+    exclusion"), never colour alone.
+  - Document kind (KIND_LABEL) named on every passage AND on every lifted
+    matching statement; grade (gradeText) shown once per recommendation passage.
+  - Superseded statements separated under "No longer applies (superseded by
+    law)", struck through, with "Superseded <date>", linked law, and unproved
+    run notice; never lifted into active matches.
+  - Compact exclusions line on every answer naming the first conditions verbatim
+    and expanding to all 8, never claiming recommendations apply otherwise.
+  - form='sentence' explained once per answer when present and labelled per
+    statement ("Knowledge-base sentence").
+  - role='example' rendered in an "Examples cited" list beside its passage's
+    rules, never as clinical advice.
+  - run.example always paired with the word "example" beside the input amount
+    and the engine's computed value.

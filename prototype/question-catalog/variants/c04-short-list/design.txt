@@ -1,0 +1,76 @@
+c04-short-list: one depth scale for the list and for the answer
+================================================================
+
+Premise
+  A reader decides how deep to go. The same graduated scale sets how many questions show (20 or 75) and how much of
+  an answer shows (Recommendation, In practice, Everything). Going deeper adds below; the text already read stays put.
+
+Colours (roles of src/app.css alone; light / dark)
+  surface        #f5f7f9 / #111418   the page
+  surface-raised #ffffff / #181d23   evidence, search field, the phone's docked scale
+  text           #171b21 / #f2f4f7   questions, statements, conditions
+  text-muted     #53606d / #afb8c3   places, helper lines
+  action         #174f9e / #8ab4f8   the filled scale, links, marks
+  warn           #873b19 / #efa47e   "No longer applies" and address errors alone
+
+Type roles
+  Literata                   words of the guideline and of the knowledge base: 18 px statements, 15 px CDC passages
+  Atkinson Hyperlegible Next the page: 26-36 px question, 22 px part, 16 px question list, 15 px condition, 13-14 px helper
+  Atkinson Hyperlegible Mono the controlled-language sentence in the evidence, nowhere else
+  Force words (should, should not, may, does not, no) are heavier inside the statement: strength reads in words.
+
+Bold element
+  The scale: the side of an oral syringe, read as "how much". One graduation = one statement, or one question on the list.
+  Filled = on the page now. It stands beside the text and stays in view; on a phone it lies along the bottom edge.
+  Its one motion: the fill runs to the new mark. Everything else is still.
+
+Answer, 1280
+  Back to the prepared questions
+  When should opioid therapy continue, and when should it be tapered?
+  The recommendations do not apply if ... Show all 8
+                       |
+  How much to show     |  Recommendation  CDC gives each recommendation a grade.
+  =- o Recommendation  |  ------------------------------------------------------------------
+  =-   7 statements    |  Recommendation 5, page 13   Category B recommendation, Evidence type 4
+  =-                   |  > Clinicians SHOULD ... continue the opioid therapy    if a patient receives ...
+  -- o In practice     |  > The clinician SHOULD NOT abruptly discontinue ...    if there is a clinician ...
+  -    16 more         |     [ evidence opens here: CDC's words | kind, section, page, run, sentence ]
+  -- o Everything      |
+  -    23 more         |  [ Show how to put it into practice: 16 more statements ]
+  recorded-run note    |
+
+Answer, phone: one column, condition under its conclusion, the scale docked under the thumb.
+
+List, 1280
+  Prepared questions                                              Find a prepared question [______]
+  =- o Short list      |  Acute pain               Which treatments come first for acute pain?     Show 4 more
+  =-   20 questions    |  Deciding on opioid ...   When should clinicians consider opioids ...     Show 2 more
+  -- o Every question  |                           How should clinicians assess the risk ...
+  -    55 more         |  ... all 12 topics and 20 questions fit the first screen
+
+What makes it this page
+  1. Depth = the guideline's own three document kinds, so the control is also the statement of strength: a consideration
+     never sits under a recommendation's grade. Each place line repeats the kind.
+  2. An answer opens at the depth of its leading passage. 55 of 75 questions hold no graded recommendation: the scale says
+     "none here" and the page says where the answer starts. 13 of them hold supporting text alone, so one stop is live.
+  3. Sibling sentences read once. Statements of one passage that differ in one or two spots become one whole sentence with
+     the changed words underlined, and the other words beside it ("The same with severe"). Two marks make a small table.
+     siblings.ts does this by token alignment; every shown word is a slice of a statement, and a word of strength or denial
+     (should, may, not, no ...) never sits in a changed spot. One conclusion with unlike conditions lists its conditions.
+     Over all 75 answers 1,926 statements read as 1,183 units; each stays selectable.
+     Check: each of the 875 merged rows, put back into its marked sentence, rebuilt its statement (articles and a final s
+     aside), with the same strength and polarity.
+  4. Conclusion first, condition beside it in the same row, no full stop between them: the eye runs down what to do and
+     never reads a conditional conclusion as finished.
+
+Defaults avoided
+  Cards in a grid, a sidebar of chips, tabs, badges for strength, coloured status for "do not", capital eyebrows, monospace
+  labels, dot-joined metadata, arrows on links, fade-ins.
+
+Choices the brief left open
+  - The order inside an answer = document kinds in the order the answer first uses them, passages in answer order inside a
+    kind (questions.mjs interleaves the kinds). For four questions whose lead is supporting text (mme, withdrawal, inequity,
+    how-strict) that part comes first and the page opens at Everything.
+  - Superseded statements close the part of their own kind, under "No longer applies", outside the counts of the scale.
+  - Example lists sit under the last statement that names their term and stay outside the counts.
+  - The depth is kept per question for the visit and is not in the address: the shared harness fixes the address form.

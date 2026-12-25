@@ -1,0 +1,41 @@
+Topic pages | c05
+
+A public health reference, organized like a chaptered handbook. A reader can use a topic name, a word in a question or a word in a Prolog statement to enter the same article. One bold element = the blue chapter head. Its line drawing is an open guideline: a paragraph on the left leaf becomes a branching proof on the right. Topic pictograms replace the book inside a chapter. No badges, cards or motion.
+
+  [ Pain and opioids                 open book  ]
+  [ 75 prepared questions …                     ]
+  [ (filter prepared questions)                 ]
+    Browse by topic
+    glyph   topic      count   glyph  topic   count
+    …                          …
+
+  [ All topics / topic                       ]
+  [ Question?                       glyph    ]
+    recorded run + exceptions
+    Recommendation 5      p. 13 | On this page
+    grade                       |   Recommendation 5
+    If …, conclusion. Evidence  |   term in passage
+    …                           |   …
+    Examples                    |   Related questions
+    term in passage       p. …
+    kind
+    …
+    Related questions
+
+Phone: one short tap row per topic. Contents become a disclosure above the reading column. Breadcrumbs skip a level without a detour through a menu. Topic pages lead with the core question(s), then other questions in that topic. The filter replaces typing history. Evidence uses the question's history entry so Back still reaches the list. Its own return restores the selected statement.
+
+Atkinson Hyperlegible Next (UI + statements): 15–16 notes, 17–18 reading, 20 topic, 26 passage, 26–44 question, 26–58 landing. Literata 16–18 for the guideline verbatim. Use only app.css roles: action #174f9e, action-text #ffffff, text #171b21, text-muted #53606d, surface #f5f7f9, surface-sunken #eef1f4. Dark rebinds per app.css. Keep focus visible; no transitions.
+
+The reading column follows the passage order, not a ranking of advice. Contents links use the recommendation number or terms in the passage as landmarks, not claims. Keep each statement intact; give its outcome weight for skimming. When several conditions share one outcome, keep the first in full and disclose its alternatives together. Keep exceptions and examples distinct. Link the exact proof for any statement, with the original paragraph, controlled language and run receipt. Scope conditions retain every sentence reference. Related = supplied links, else a clearly named return to other questions in the same topic.
+
+Inspection, pass one: a crowded 320 px title, long scope link and a fold hiding the only other case on a short page. Tighten the narrow title, underline only the expansion, leave short passages open. Raise the book's last proof nodes clear of the page edge. Add a keyboard shortcut past the contents. Vite flagged a non-reactive nav ref; use $state. Blank favicon request returned 404; embed an empty icon.
+
+Source: discuss-before has 89 shown statements + 2 grade records in the generated catalog; only the former count. The capture harness samples 18 of the 42 state/size/theme combinations. Supplement the other 24. TypeScript document symbols work; hover on line 77 of shared/data.ts returned nothing. No Svelte LSP here: check the actual compilation and browser instead.
+
+Checks + limits
+
+- The short-passage exception keeps up to six rules fully visible. A term is a signpost, not a summary; one of many possible terms may not be the word a reader would look for. Narrow screens need more scrolling. The contents list scrolls independently when it exceeds the viewport. Sticky contents can cover text scrolled to the very top by an external script; app jumps and focus targets reserve clearance.
+- Chromiumfish, 320 px: all 12 topic lists and 75 answers. The DOM matches the catalog for 559 passage appearances and 2,092 statements (21 grades separate, 378 KB wordings, 148 examples, 15 example calculations, six appearances of the three superseded sentences). Verified four invalid routes and seven sample evidence links, including the controlled sentence, the run and the complete source. The local PDF responded 200. The first probe read a missing dialog by advancing before the previous close settled; waiting for the closing hash to render gave 0 discrepancies, 0 browser errors. Checked the superseding law links against the data only; no external navigation. This is a replay of supplied results, not a new Prolog run or clinical assessment.
+- Keyboard: filter for sleep apnea, open the question, open the evidence, return with Enter or Escape, and take the breadcrumb to the topic list. Also exercised the mobile contents menu and jump, and browser Back to the exact filtered result (browser API; headless Alt+Left did not navigate). Separate views of scope, examples, expanded cases, superseded group and evidence, mobile contents, and discuss-before. Chromiumfish only; no device or assistive-technology trial.
+- Component check: svelte-check --no-tsconfig --fail-on-warnings, local workspace, 0 errors or warnings. No shipped assets changed; no shipped gates or release lanes. The worktree's template had no variants directory; created it for this variant. A shell quoting error in an incidental awk inventory and a text-only existence probe on a PNG were replaced by direct path inspection + image reads.
+- First capture stopped at the runner's 10-minute limit with 8 states written; a one-page Chromiumfish pass supplied the other 10. A retry exceeded page.goto's 30 s at the landing page under heavy concurrent load; stopped the failed process (rc 1). Complement on pass two: 24 extra combinations + 3 topic views, 0 errors. The quiet-host wait took SIGTERM before it could launch (143, cause unknown). Rather than wait for a specific load, ran the unchanged command on its own once the load fell: {"variants":1,"states":18,"failed":0}, rc 0. Inspected all 42 viewport states and three topic screens before and after refinement. The dev server stopped; port 5205 refused the final request.

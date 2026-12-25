@@ -1,0 +1,44 @@
+c07-table / Clinical evidence tables
+
+Aim: a clinician cross-reads a case and its exact conclusion. An informatician can look up the row that Prolog proved. Use the same table grammar to pick a question and inspect its answer.
+
+Prepared questions                               [All 75 | Core 20]
+[ Filter prepared questions ...   ] [Topic v] [Recommendation v]
+1–10 of 75                                     [Previous] [Next]
+====================================================================
+ Question                      Topic          Rec.        Statements
+ Which treatments ... ?        Acute pain     1           =====   41
+ ...
+
+Back to questions                                    [Topic]
+When should opioid therapy ... ?
+Recorded run. Scope disclosure. [No longer applicable: jump]
+55 statements from 10 passages      [Group by v] [Sort by v]
+====================================================================
+ Situation                What the guideline states  Strength  Source
+ Recommendation 5        Category B recommendation, Evidence type 4
+ If ...                   Clinicians should ...       Should    p.13 S2
+ If ...                   ...                                   ...
+                           [examples of this passage, each with source]
+
+Evidence replaces table in place: [Back to table]   Kind   Page (PDF)
+ CDC wording | knowledge-base sentence + recorded clauses and premises
+
+Design
+- One bold element = the table's sticky blue column band; a fixed reading key that follows the reader down the page. Quiet alternating rows, one hue, no chrome around the sheet. The sorting headers are actual controls, not labels next to duplicate controls. At 960px and below the band carries sort controls above vertically joined cells; no cramped four-column miniature or horizontal swipe. Phone: situation first, then conclusion, then strength beside source.
+- Counting the cost to read: tabular numerals and row-aligned horizontal bars show statement counts on one scale across all filters. First page = catalog order, ten at a time. Text matches question/topic/statement, including a count when the only hits are in the answer. Separate toggle to show only the 20 starting questions. Filter on the union of passage.rec. Name each direct passage in question.recs as “Recommendation N”; otherwise label the entry “Text on recommendation N”. The latter can be an implementation consideration or supporting text, not a graded recommendation.
+- Source passage by default; regroup by kind or by strength; keep every grade with its passage run. Group identical conclusions inside one passage: each alternative situation and its citation stay addressable. Single-statement mode to see the original sequence. Example sentences stay beside the preceding rule as a distinct list from this passage even on a sort. Superseded rows always last, visibly struck with their law and explicit outcome. Evidence links replace the URL fragment in place; Back returns to the filtered list.
+- Atkinson Hyperlegible Next for queries, table, tool labels and values: 38/26 index title, 34/24 question title, 18 row link, 16 reading, 14–15 labels. Literata for CDC prose alone. Target under 80 characters for table and source lines. No motion. Keyboard focus via native controls and an explicit outline.
+- Named token pairs (light / dark): surface #f5f7f9 / #111418, raised #ffffff / #181d23, ink #171b21 / #f2f4f7, muted #53606d / #afb8c3, action #174f9e / #8ab4f8, warn #873b19 / #efa47e. Other ink, focus and border roles inherit the accepted theme.
+
+Coverage notes
+- The input calls discuss-before 91 statements. On disk: 91 sentences = 89 displayable statements + two grade records. Use shown() and the supplied counts.
+
+Observed constraints
+- Graded recommendation = the question's own recs (matches passage grades for all 75), not an implied grade from implementation text. Strength = wording, not the CDC grade. Sorting uses the displayed wording, alphabetically, never an invented priority. A negative subordinate phrase need not negate the leading modal. The intact conclusion always travels with this label.
+- Single-row repetitions fold by conclusion inside the passage only. Each alternative has its own source; splitting the repeats allows a sort on every individual condition. Examples stay in passage order with their preceding rule. Assumptions checked for this recording: no leading example, repeated conclusions share role, strength, polarity and form. New bags need those checks again. X and Z both take the recorded example where both occur (run.mjs seed); Y is the recorded output.
+- The 320 px review caught a clipped search hint, loss of word spacing at conditional boundaries and excess preamble. Use a shorter hint, distinct gaps and compact phone controls. The long answers still require scrolling. Search ranks questions, not evidence within an answer. The selected question, query or evidence is shareable. Opening evidence and going back keeps the table controls; the list also keeps its page and filters when returning from a question. Only the search text survives a list reload.
+- Prototype checks only: headless Chromium, not a physical phone or a screen reader. Reviewed all seven states twice in both themes at 320, 375 and 1280; capture.mjs covers 18, the other 24 used the same launcher with a reused tab. Checked inline results against the recording; evidence body checks sample one sentence each for continue-or-taper, discuss-before, sleep-apnea, mme and oud-refer. No re-derivation, verification of external sites or production gate. Local PDF responded as a PDF; navigation inside the PDF reader is untested.
+- Svelte LSP unavailable → scoped svelte-check --no-tsconfig. Busy host → let captures finish in background. Two exploratory sort assertions failed in the probe: leading whitespace before the count, then a scripted substitution produced a single-element query instead of querySelectorAll. Real button clicks + parsed counts verified both directions. Initial browser resource warning disappeared with inline favicon. No dependency or shared-file change.
+- Initial jq queries had two grouping errors; corrected queries supplied the counts. The first requested shell capture did not dispatch; both actual capture.mjs runs before the recommendation-filter change then passed all 18 cases. Keyboard search → answer → evidence → Back restored focus. The final DOM sweep matched 2,092 visible or expandable statement occurrences across 75 answers. No new clinical wording or live engine in this prototype.
+- Recommendation-family change: checked all 14 filter settings across all pages and compared each entry and wording to the catalog. Selection 8 finds 13 questions including sleep-apnea (Text on recommendation 8) and naloxone (Recommendation 8). Reviewed 15 additional list screens in one reused browser page, including every width/theme pair at start and find. No new capture.mjs run after this adjustment; the full harness runs again at harvest.
