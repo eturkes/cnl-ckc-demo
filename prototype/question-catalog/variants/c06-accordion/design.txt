@@ -241,4 +241,3 @@ Checks, obstacles, and known weaknesses
   the inline evidence folio before reaching the ACE and Prolog run sections;
   comparing two open questions in far-apart topics requires scrolling or using
   the sticky toolbar jump buttons rather than side-by-side columns.
-

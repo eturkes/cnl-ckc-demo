@@ -149,4 +149,3 @@ What makes it THIS page (clinical guideline KB, not a generic doc app):
   - In catalog.json, discuss-before contains 89 non-grade statements (91 total including 2 grade records excluded by shown()), whereas the brief parenthetically noted 91.
   - Because capture.mjs drives single-question hashes (#q=...) without prior clicks, static screenshots show the single-step trail state (Origin Spine + active Answer + Continue-the-trail/Evidence); multi-step stacked vertical spines (Step 1 + Step 2) were verified interactively in Chromium via Playwright.
   - External links (guideline PDF anchors and govinfo.gov statute links) were checked for valid href formatting from shared/data.ts and catalog.json; live external network reachability was not probed per the offline prototype contract.
-

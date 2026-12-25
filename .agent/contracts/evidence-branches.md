@@ -100,3 +100,6 @@ A close adds the ones its records cite.
   `d509492` and `wip/g4d-spikes-k3u` `8bd6097` (the renderer spikes, `.agent/contracts/g4d.md`); `wip/c2r5-red` `f8528e5`
   (`.agent/contracts/c2r.md`); `wip/k3u-band-joint` `5665b04` (`.agent/contracts/k3u.md`); `wip/g4d-p2` `a8610fa` (part 2's base).
 - Red witnesses of the closing units, cited by `.agent/contracts/mnt5-inventory.md`: `wip/rcu-red` `ace13ff`, `wip/u7-red` `8864a04`, `wip/k3p-red` `bcd466f`, `wip/psa-red` `a270f5c`, `wip/fpc-red` `a798f4f`; by `.agent/contracts/k3st.md` Part 9: `wip/fgs-red` `ebc8df4`; by `.agent/contracts/b3s.md` S9: `wip/msl-red` `ab3533c`; by `.agent/contracts/bmp.md`: `wip/bmp-red` `a8cce47`; by `docs/claims.md`: `wip/dln-red` `b6c83be`.
+- The prepared questions' variant fan-out, kept local until the user's pick, cited by `.agent/archive/question-catalog-prototype.md`:
+  `wt/qc-builder-1`…`-15` = `-1` `a11e5de`, `-2` `e05dc9a`, `-3` `dd021a2`, `-4` `0983963`, `-5` `6d216dc`, `-6` `c681804`,
+  `-7` `35240ef`, `-8` `76de83e`, `-9` `71abf24`, `-10` `8dcf91d`, `-11` `594b05d`, `-12` `92681b0`, `-13` `f468f0b`, `-14` `694214b`, `-15` `6793bd2`.

@@ -381,6 +381,8 @@ worker before its caller resumes (`chat-c2.md`).
   `.claude/rules/ui.md` `User review`) — `pnpm dev`, open `/review.html`, expand "Explore the six
   evidence steps" and "1 checked comparison"; switch to Japanese and to the dark theme, and narrow
   the window to phone width.
+- [ ] owed (user): pick of the prepared-question list and answer form, and rulings on the draft question set — `pnpm dev`, then
+  `/prototype/question-catalog/`; the three draft entries under `MAIN (PROTOTYPE, prepared questions)` wait on it.
 - [ ] Renovate's first run — waits on Mend's scheduler: app installed 12-25 09:48 UTC, no activity by 14:34 UTC; another
   install of the user's took up to 28 h without the Mend portal sign-in. Accept: `gh issue list -R eturkes/cnl-ckc-demo
   --state all --search 'Dependency Dashboard in:title' --json number --jq length` prints 1 or more. Still 0 after
@@ -397,15 +399,11 @@ worker before its caller resumes (`chat-c2.md`).
   the old graph (user ruling).
 - [ ] owed (user): live review of the answer's evaluation date, exclusion line and superseded group (n3,
   `.claude/rules/ui.md` `User review` holds the click path).
-- [x] 4f25e19 q0 catalog seam: question set, every sentence run in Prolog, shared data, template, capture, contact page
-- [x] 2963ac6 q1 catalog fan-out: 15 variants, one builder each (`.agent/contracts/question-catalog-variants.md`)
-- [ ] q2 catalog screening: operator captures, navigator pass, finalists on the contact page
-- [ ] q3 catalog close: diff review, `.agent/deferred.md` rows, `Phase: ITERATE`
 - Queue → `.agent/deferred.md`: each row carries its acceptance check, plus the accepted-open review ids, whose checks stay in `.agent/archive/review-expedited.md`.
 
 ## Phase
 
-PROTOTYPE — the prepared questions redesigned around the full guideline
+ITERATE — the prepared questions redesigned around the full guideline
 > Redesign around the full guideline — Rebuild the prepared-question list from the full knowledge base's topics, with its own review round.
 > Next, as its own prototype — This session finishes the graph overhaul and the scope and superseded-statement work. At its close, the redesign becomes the next phase: a prototype of the new question list and answer form that you review, then its build.
 Suspended: MAINTAIN — the whole product, the free-text intake, the answer-panel annotations and the clinical network folded in

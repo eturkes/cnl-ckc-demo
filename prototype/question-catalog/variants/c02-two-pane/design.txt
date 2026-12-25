@@ -114,4 +114,3 @@ Known Weaknesses & Verification Notes
 - Very long passages with 50+ statements (mme, discuss-before) remain vertical scrolls with no in-answer passage jump bar, trading extra header chrome for immediate above-the-fold statements.
 - PDF links point to /kb/generated/provenance/guideline.pdf#page=N via shared pdfHref(); the PDF file itself was not opened in Chromium during capture.
 - Capture runs took 7 to 10 minutes each under shared host load; all 3 capture passes exited 0 with 18/18 states passing and zero horizontal overflow at 1280, 375, and 320 px.
-
