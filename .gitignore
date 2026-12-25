@@ -54,3 +54,6 @@ Desktop.ini
 # Vendored release assets stay tracked despite host-global archive/PDF ignore rules.
 !kb/cnl-ckc-*.tar.gz
 !vendor/cnl-ckc/**/*.pdf
+
+# The prototype index page shows these captures; a user-level ignore drops *.webp.
+!prototype/question-catalog/contact/shots/*.webp

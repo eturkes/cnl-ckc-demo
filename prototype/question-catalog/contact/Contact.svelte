@@ -19,8 +19,8 @@
 {#snippet card(v: Variant)}
   <li>
     <div class="shots">
-      <Thumb title={`${v.title}, question list`} src={href(v.id)} />
-      <Thumb title={`${v.title}, an answer`} src={href(v.id, '#q=continue-or-taper')} />
+      <Thumb title={`${v.title}, question list`} shot={`${v.id}-start-${theme}`} href={href(v.id)} />
+      <Thumb title={`${v.title}, an answer`} shot={`${v.id}-large-${theme}`} href={href(v.id, '#q=continue-or-taper')} />
     </div>
     <h3><a href={href(v.id)}>{v.title}</a></h3>
     {#if v.finalist}<p>{v.finalist}</p>{/if}

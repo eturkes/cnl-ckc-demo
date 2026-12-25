@@ -1,13 +1,12 @@
 <script lang="ts">
-  let { src, title }: { src: string; title: string } = $props();
-  let width = $state(0);
+  // A stored capture, never a live frame: thirty live designs at once stall a busy machine.
+  // Refresh = capture.mjs's 1280 px "start" + "large" images, as webp in shots/.
+  let { shot, title, href }: { shot: string; title: string; href: string } = $props();
 </script>
 
-<div class="thumb" bind:clientWidth={width}>
-  <iframe {title} {src} loading="lazy" tabindex="-1" style:transform={`scale(${String(width / 1280)})`}></iframe>
-</div>
+<a {href}><img src={new URL('./shots/' + shot + '.webp', import.meta.url).href} alt={title} width="1280" height="900" loading="lazy" /></a>
 
 <style>
-  .thumb { overflow: hidden; aspect-ratio: 1280 / 900; border: 1px solid var(--border); }
-  iframe { width: 1280px; height: 900px; border: 0; transform-origin: 0 0; pointer-events: none; background: var(--surface); }
+  img { display: block; width: 100%; height: auto; border: 1px solid var(--border); }
+  a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 </style>
