@@ -28,6 +28,51 @@ export const overheadState = ({ traced, untraced }) => {
   return { state: median > 2 || median > 0.05 * base ? 'exceeded' : 'ok', median, untraced: base };
 };
 
+/** Half a nominal 60 Hz refresh, ms: a pair at least this far apart reads another frame. */
+const HALF_FRAME = 1000 / 120;
+
+/**
+ * bmp: the budget campaign's BM6 veto — `overheadState`'s limits both ways: tracing that slows the selection
+ * (`exceeded`) or a traced side as much faster (`mirrored`) bars every claim, whichever way it computed. Each direction
+ * reads the lower nearest-rank median of its own differences, T − U and U − T: over an even count the second is not the
+ * first negated. The mean, the quartiles and the pairs a frame apart are reported beside them, never graded.
+ *
+ * @param {{ traced: readonly number[], untraced: readonly number[] }} pairs
+ * @returns {{ state: 'ok' | 'exceeded' | 'mirrored' | 'unread', median: number | null, reflected: number | null,
+ *   untraced: number | null, mean: number | null, iqr: [number, number] | null,
+ *   frames: { slower: number, faster: number } | null }}
+ */
+export const overheadVeto = ({ traced, untraced }) => {
+  const { state, median, untraced: base } = overheadState({ traced, untraced });
+  if (state === 'unread' || base === null)
+    return {
+      state: 'ok',
+      median,
+      reflected: null,
+      untraced: base,
+      mean: null,
+      iqr: null,
+      frames: null,
+    };
+  const differences = traced.map((t, i) => t - /** @type {number} */ (untraced[i]));
+  const reflected = quantile(
+    differences.map((d) => -d),
+    0.5,
+  );
+  return {
+    state,
+    median,
+    reflected,
+    untraced: base,
+    mean: differences.reduce((a, d) => a + d, 0) / differences.length,
+    iqr: [quantile(differences, 0.25), quantile(differences, 0.75)],
+    frames: {
+      slower: differences.filter((d) => d > 0).length,
+      faster: differences.filter((d) => d <= -HALF_FRAME).length,
+    },
+  };
+};
+
 const SIDES = new Set(['T', 'U']);
 const MODES = new Set(['real', 'sham', 'plant']);
 
@@ -146,6 +191,48 @@ export const overheadPooled = (bound, arms, { batches, pairs }) => {
     }
     return { ...overheadState({ traced, untraced }), pairs: traced.length, reason: null };
   });
+};
+
+/** What a campaign's BM6 lets its run say, by state (`.agent/contracts/bmp.md`). */
+export const OVERHEAD_SAYS = Object.freeze({
+  ok: 'no threshold crossing on the selection-to-draw proxy: the budgets speak for traced runs on this profile, never for untraced presentation or phones',
+  exceeded:
+    'inconclusive: overhead — the traced selection-to-draw proxy slower beyond the threshold',
+  mirrored:
+    'inconclusive: overhead — the traced selection-to-draw proxy faster beyond the threshold',
+  unread: 'inconclusive: overhead — no valid complete BM6 reading',
+});
+
+/**
+ * bmp: the budget campaign's one BM6 reading — its batches held to their roster by `overheadPooled`, then
+ * `overheadVeto` once over all their pairs, kept in batch order.
+ *
+ * @param {readonly { slot: string, values: unknown }[]} bound
+ * @param {string} arm
+ * @param {{ batches: number, pairs: number }} plan
+ */
+export const overheadRead = (bound, arm, plan) => {
+  const pooled = /** @type {PooledRead} */ (overheadPooled(bound, [arm], plan)[arm]);
+  const units = /** @type {{ selection: { traced: number[], untraced: number[] } }[]} */ (
+    pooled.state === 'unread' ? [] : bound.slice(0, 1).flatMap((b) => b.values)
+  );
+  const selection = {
+    traced: units.flatMap((u) => u.selection.traced),
+    untraced: units.flatMap((u) => u.selection.untraced),
+  };
+  return { ...overheadVeto(selection), pairs: pooled.pairs, reason: null, selection };
+};
+
+/**
+ * A run's exit from its verdicts: 3 a harness fault, 1 a fail, 2 anything short of a pass — a campaign its BM6 stopped
+ * before any claim included, whose empty list would otherwise read as passed — and 0.
+ *
+ * @param {{ harness: boolean, barred: boolean, verdicts: readonly string[] }} run
+ */
+export const exitOf = ({ harness, barred, verdicts }) => {
+  if (harness) return 3;
+  if (verdicts.includes('fail')) return 1;
+  return verdicts.some((v) => v !== 'pass') ? 2 : 0;
 };
 
 /**

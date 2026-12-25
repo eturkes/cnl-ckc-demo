@@ -5,10 +5,13 @@ import {
   attemptClass,
   calibrationLaunch,
   controlsLine,
+  exitOf,
   overheadPooled,
+  overheadRead,
   overheadSlots,
   overheadState,
   overheadStep,
+  overheadVeto,
   parsePlant,
   recalibrate,
   referenceUsable,
@@ -1238,6 +1241,174 @@ describe('c2r T3 overheadSlots + overheadPooled', () => {
         },
       ),
     );
+  });
+});
+
+describe("bmp the campaign's BM6", () => {
+  /** n pairs at one difference over one base. */
+  const at = (diff: number, base: number, n = 5) =>
+    overheadVeto({
+      traced: Array.from({ length: n }, () => base + diff),
+      untraced: Array.from({ length: n }, () => base),
+    });
+  it('V1 the limits bar either way: 2 ms or 5 % of the untraced median, both boundaries ok', () => {
+    expect([2.5, 1.75, 1.5, 2, -1.5, -1.75, -2.5].map((d) => at(d, 30).state)).toEqual([
+      'exceeded',
+      'exceeded',
+      'ok',
+      'exceeded',
+      'ok',
+      'mirrored',
+      'mirrored',
+    ]);
+    expect([2.5, 2, -2, -2.5].map((d) => at(d, 60).state)).toEqual([
+      'exceeded',
+      'ok',
+      'ok',
+      'mirrored',
+    ]);
+  });
+  it('V2 each way reads its own lower median: over an even count the second is not the first negated', () => {
+    // T − U: −3, −3, 0, 0 → lower middle −3; U − T: 0, 0, 3, 3 → 0. A negated median would bar this pair set.
+    const even = overheadVeto({ traced: [27, 27, 30, 30], untraced: [30, 30, 30, 30] });
+    expect([even.state, even.median, even.reflected]).toEqual(['ok', -3, -0]);
+    // One pair more on the fast side: both middles are.
+    const more = overheadVeto({ traced: [27, 27, 27, 30], untraced: [30, 30, 30, 30] });
+    expect([more.state, more.median, more.reflected]).toEqual(['mirrored', -3, 3]);
+  });
+  it('V3 a pair a frame apart is counted, never graded, and the mean stands beside the medians', () => {
+    const read = overheadVeto({
+      traced: [36, 28.25, 20, 20, 3],
+      untraced: [20, 20, 20, 20, 20],
+    });
+    expect(read).toEqual({
+      state: 'ok',
+      median: 0,
+      reflected: -0,
+      untraced: 20,
+      mean: 1.45,
+      iqr: [0, 8.25],
+      frames: { slower: 1, faster: 1 },
+    });
+  });
+  it('V4 a list no median reads is unread, whichever way it leans', () => {
+    for (const [traced, untraced] of [
+      [[], []],
+      [[1], [1, 2]],
+      [[Number.NaN], [20]],
+      [
+        [1, 1],
+        [0, 0],
+      ],
+    ] as const)
+      expect(overheadVeto({ traced, untraced })).toMatchObject({ state: 'unread', frames: null });
+  });
+  it('V5 agrees with an independent reading, and swapping a sound pair set swaps its two medians', () => {
+    const seen = new Set<string>();
+    holds(
+      fc.property(
+        fc.array(
+          fc.tuple(fc.integer({ min: 150, max: 700 }), fc.integer({ min: -400, max: 400 })),
+          { minLength: 1, maxLength: 30 },
+        ),
+        (pairs) => {
+          const untraced = pairs.map(([u]) => u / 10);
+          const traced = pairs.map(([u, d]) => u / 10 + d / 100);
+          const slower = traced.map((t, i) => t - (untraced[i] as number));
+          const m = rank(slower, 0.5);
+          const r = rank(
+            slower.map((d) => -d),
+            0.5,
+          );
+          const limit = Math.min(2, 0.05 * rank(untraced, 0.5));
+          const read = overheadVeto({ traced, untraced });
+          expect(read.state).toBe(m > limit ? 'exceeded' : r > limit ? 'mirrored' : 'ok');
+          expect([read.median, read.reflected]).toEqual([m, r]);
+          const swapped = overheadVeto({ traced: untraced, untraced: traced });
+          if (swapped.median !== null) expect(swapped.median).toBeCloseTo(r, 9);
+          seen.add(read.state);
+        },
+      ),
+    );
+    expect([...seen].sort()).toEqual(['exceeded', 'mirrored', 'ok']);
+  });
+
+  const slots = overheadSlots(['webgl'], 3).map((s) => s.id);
+  /** Three batches of two pairs over 30 ms. */
+  const bound = (d: number[][]) =>
+    slots.map((slot, k) => ({
+      slot,
+      values: [
+        {
+          selection: {
+            traced: (d[k] as number[]).map((x) => 30 + x),
+            untraced: (d[k] as number[]).map(() => 30),
+          },
+        },
+      ],
+    }));
+  const plan = { batches: 3, pairs: 2 };
+  it('V6 reads every batch at once: a slow first batch among sound ones is ok, a slow majority is not', () => {
+    const one = overheadRead(
+      bound([
+        [9, 9],
+        [0, 0],
+        [0, 0],
+      ]),
+      'webgl',
+      plan,
+    );
+    expect([one.state, one.median, one.pairs, one.reason]).toEqual(['ok', 0, 6, null]);
+    expect(one.selection.traced).toEqual([39, 39, 30, 30, 30, 30]);
+    const most = overheadRead(
+      bound([
+        [0, 0],
+        [3, 3],
+        [3, 3],
+      ]),
+      'webgl',
+      plan,
+    );
+    expect([most.state, most.median]).toEqual(['exceeded', 3]);
+    const fast = overheadRead(
+      bound([
+        [0, 0],
+        [-3, -3],
+        [-3, -3],
+      ]),
+      'webgl',
+      plan,
+    );
+    expect([fast.state, fast.reflected]).toEqual(['mirrored', 3]);
+  });
+  it('V7 a batch missing, or one short of its pairs, leaves the reading unread by name', () => {
+    const whole = bound([
+      [0, 0],
+      [0, 0],
+      [0, 0],
+    ]);
+    expect(overheadRead(whole.slice(0, 2), 'webgl', plan)).toMatchObject({
+      state: 'unread',
+      pairs: 0,
+      reason: 'a batch missing',
+    });
+    expect(overheadRead(whole, 'webgl', { batches: 3, pairs: 10 })).toMatchObject({
+      state: 'unread',
+      reason: 'batch overhead:webgl:1 holds no 10-pair selection',
+    });
+  });
+  it('V8 the exit: a run its BM6 stopped before any claim is inconclusive, never a pass', () => {
+    const run = (over: Partial<Parameters<typeof exitOf>[0]>) =>
+      exitOf({ harness: false, barred: false, verdicts: [], ...over });
+    expect(run({ barred: true })).toBe(2);
+    expect(run({ barred: true, verdicts: ['pass'] })).toBe(2);
+    expect(run({ barred: true, harness: true })).toBe(3);
+    // The shared controls alone (`--budget none`) hold no claim and pass.
+    expect(run({})).toBe(0);
+    expect(run({ verdicts: ['pass', 'pass'] })).toBe(0);
+    expect(run({ verdicts: ['pass', 'inconclusive'] })).toBe(2);
+    expect(run({ verdicts: ['inconclusive', 'fail'] })).toBe(1);
+    expect(run({ harness: true, verdicts: ['fail'] })).toBe(3);
   });
 });
 
