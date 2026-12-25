@@ -314,7 +314,8 @@ TypeSafe key), the `known_hosts` entry, the pnpm v11 store.
   `pnpm-workspace.yaml`, Corepack out of README, CI and `readme:check` — user ruling.
 - [x] `053854b` mv5 `med` `resolveChromiumfish` reads pnpm ≥ 11's `global/v11/<set>` layout; red at
   base 2/4, mutant `mv5 chromiumfish resolver scans one level` killed.
-- [x] `f28bf9b` mv4 `low` Renovate replaces Dependabot — user ruling; validator rc 0.
+- [x] `f28bf9b` mv4 `low` Renovate replaces Dependabot — user ruling; validator rc 0. App installed on this
+  repository (user request; id 197293054, 12-25 09:48 UTC; Mend's portal sign-in, logs + settings alone, not granted).
 - [x] `0466833` Close review: reviewer-23 (reviewer) R1–R10 10/10 pass; README names `pnpm setup`
   for a fresh global install.
 - [x] `bfeea7d` mv6 `med` find: the new machine's gate red at the answer-map case (5480 / 5962 ms,

@@ -147,7 +147,7 @@ Stack, gate + area law → `.claude/rules/`; detail + history → `.agent/archiv
   edit: Node 25 and later ship without it. `minimumReleaseAge` keeps pnpm's 24-hour default
   beside the no-allowlist audit, so a fresh advisory's fix installs a day after its release.
   **Renovate replaces Dependabot** and keeps the pnpm pin, the Node pin, the dependencies and the
-  Actions current, its alerts from osv.dev; the user installs its GitHub app. Law →
+  Actions current, its alerts from osv.dev; its GitHub app is installed on this repository. Law →
   `.claude/rules/toolchain.md` `Package manager`.
 - **Evidence refs live on `origin`.** Every evidence branch and tag reached GitHub at the machine
   move; a later close pushes its own with the user's go. Restore recipe →
@@ -362,9 +362,6 @@ worker before its caller resumes (`chat-c2.md`).
   `.claude/rules/ui.md` `User review`) — `pnpm dev`, open `/review.html`, expand "Explore the six
   evidence steps" and "1 checked comparison"; switch to Japanese and to the dark theme, and narrow
   the window to phone width.
-- [ ] owed (user): install the Mend Renovate GitHub app on `eturkes/cnl-ckc-demo` — `main` carries
-  `renovate.json` (mv4) since `0466833`; Dependabot's five open PRs are closed, and Renovate
-  reopens what still applies.
 - [ ] n8 `low` coverage passages — waits on a `cnl-ckc` release whose bag moves B3-09/B3-10 off
   `p14`: release `kb-2026-10-29-rc.1` still records `p14`.
 - [ ] n10 `low` C6 — waits on a user ruling that restores a sentence-length check.
