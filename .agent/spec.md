@@ -31,10 +31,12 @@ questions by deterministic Prolog execution.
   checked-comparisons list, which no catalog question reaches. `pnpm dev`, then `/review.html`; the
   build leaves it out. Smoke: `pnpm exec vitest run tests/proof-comparison.test.ts` (V1 proves the
   page's goal with both comparisons in its ladder).
-- `prototype/question-catalog/` — PROTOTYPE of the prepared questions: 75 questions in 12 topics over all 492
-  passages, 15 designs of the list and the answer. `pnpm exec node prototype/question-catalog/derive.mjs` (about four
-  minutes once), `pnpm dev`, then `/prototype/question-catalog/`, which links every design. Smoke:
-  `node prototype/question-catalog/capture.mjs <shots dir>` beside `pnpm dev`. Contract
+- `prototype/question-catalog/` — PROTOTYPE of the prepared questions: 75 draft questions in 12 topics over all 492
+  passages, 15 designs of the list and the answer. `pnpm exec node prototype/question-catalog/derive.mjs` (some
+  minutes once), `pnpm dev`, then `/prototype/question-catalog/`, which links every design and lists the question
+  set. Six finalists, each at `/prototype/question-catalog/variants/<id>/`: `c01-index`, `c04-short-list`,
+  `c08-do-dont`, `c09-parallel`, `u01-care-course`, `u04-guideline-margin`. Smoke: `pnpm exec node
+  prototype/question-catalog/capture.mjs <shots dir> [id …]` beside `pnpm dev`. Contract
   `.agent/contracts/question-catalog-variants.md`.
 - `kb/` + `vendor/cnl-ckc/` — release `kb-2026-10-29-rc.1`'s KB archive, its sidecar and
   `kb/release.json`, and the upstream sources the provenance port cites, at the tag's commit.
@@ -320,6 +322,17 @@ consultant-amended method:
   promise for phones, other engines or drivers, or the fallback's speed; the speed comparison (C2) found no demonstrated
   winner near the floor of missed frames and forecasts nothing for larger bags; relation ids stay scene-local.
 
+**MAIN (PROTOTYPE, prepared questions)**, drafts the user has yet to rule:
+
+- **The question set is authored, its answers are derived.** A question = a title over an ordered list of guideline
+  passages; every sentence of a passage derives on the shipped image under its own antecedent's premises. 1,810 of
+  1,813 sentences derive; the other three are the superseded waiver statements, undated.
+- **A premise may state a threshold as the condition words it** (`at least 50` → `geq,50`): the engine still computes
+  the comparison, so no premise grants one unstated. An arithmetic input no condition bounds takes an example amount,
+  shown as an example.
+- **55 of the 75 questions rest on no graded recommendation of their own** → an answer form names the kind of text it
+  starts with, and never leads with an empty recommendation.
+
 **MAIN:** the marks are ONE compiled goal per question, `clinical_marks/3` at the end of
 `PROOF_SOURCE`: it reads the grade, qualifier, preference, interval and order heads out of
 `clinical_derived/2`, the one per-sentence derivation `clinical_advice/4` also calls,
@@ -383,8 +396,8 @@ worker before its caller resumes (`chat-c2.md`).
   the old graph (user ruling).
 - [ ] owed (user): live review of the answer's evaluation date, exclusion line and superseded group (n3,
   `.claude/rules/ui.md` `User review` holds the click path).
-- [ ] q0 catalog seam: question set, every sentence run in Prolog, shared data, template, capture, contact page
-- [ ] q1 catalog fan-out: 15 variants, one builder each (`.agent/contracts/question-catalog-variants.md`)
+- [x] 4f25e19 q0 catalog seam: question set, every sentence run in Prolog, shared data, template, capture, contact page
+- [x] 2963ac6 q1 catalog fan-out: 15 variants, one builder each (`.agent/contracts/question-catalog-variants.md`)
 - [ ] q2 catalog screening: operator captures, navigator pass, finalists on the contact page
 - [ ] q3 catalog close: diff review, `.agent/deferred.md` rows, `Phase: ITERATE`
 - Queue → `.agent/deferred.md`: each row carries its acceptance check, plus the accepted-open review ids, whose checks stay in `.agent/archive/review-expedited.md`.
