@@ -362,6 +362,10 @@ worker before its caller resumes (`chat-c2.md`).
   `.claude/rules/ui.md` `User review`) — `pnpm dev`, open `/review.html`, expand "Explore the six
   evidence steps" and "1 checked comparison"; switch to Japanese and to the dark theme, and narrow
   the window to phone width.
+- [ ] Renovate's first run — waits on Mend's scheduler: app installed 12-25 09:48 UTC, no activity by 14:34 UTC; another
+  install of the user's took up to 28 h without the Mend portal sign-in. Accept: `gh issue list -R eturkes/cnl-ckc-demo
+  --state all --search 'Dependency Dashboard in:title' --json number --jq length` prints 1 or more. Still 0 after
+  12-26 14:00 UTC → ask the user about the portal sign-in (it reads their email addresses; its job log names the cause).
 - [ ] n8 `low` coverage passages — waits on a `cnl-ckc` release whose bag moves B3-09/B3-10 off
   `p14`: release `kb-2026-10-29-rc.1` still records `p14`.
 - [ ] n10 `low` C6 — waits on a user ruling that restores a sentence-length check.
