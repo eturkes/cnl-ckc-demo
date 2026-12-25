@@ -13,7 +13,7 @@ Two problems every variant solves by its own premise:
 
 1. **The list**: 75 questions must stay findable, never a wall. Free text belongs to the chat above this section: a
    variant's search field filters the prepared questions and says so.
-2. **The answer**: 5 to 90 statements an answer. Controlled English is precise and stiff ("If a patient has acute pain and
+2. **The answer**: 4 to 90 statements an answer. Controlled English is precise and stiff ("If a patient has acute pain and
    …, clinicians should …"); `passage.source` = CDC's own prose. What leads, what folds away, how statements group = the
    premise.
 
