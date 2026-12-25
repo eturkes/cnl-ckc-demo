@@ -100,7 +100,8 @@ Readings of the rows the build fixed, none loosening one:
   only where that frame already shows the subject's travel: the host's pace chose. On the Mac the first came 9.6 ms in and the film
   refused the lie as `pixels: before (draw 3, p 0.0320) 11833 of 200369 solid pixels off`, while the control asks for `pixels: onset` →
   `CONTROL DID NOT FIRE: control move stale 320`, the first run of record over at exit 3 with no claim read (`6f89e12`, 12-24 20:22 UTC).
-- S12: a run without BM6 at 375 reads every B3 and B4 claim `inconclusive` (`diagnostic`).
+- S12: a run without BM6 at 375 reads every B3 and B4 claim `inconclusive` (`diagnostic`). BM6 itself is pooled, read both ways and
+  read first since `bmp` (`.agent/contracts/bmp.md`).
 
 ## Appraisal as built (scientist-25)
 

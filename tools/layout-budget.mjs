@@ -59,9 +59,11 @@ import {
   attemptOf,
   calibrationLaunch,
   controlsLine,
+  exitOf,
+  OVERHEAD_SAYS,
   overheadPooled,
+  overheadRead,
   overheadSlots,
-  overheadState,
   overheadStep,
   parsePlant,
   recalibrate,
@@ -2762,9 +2764,9 @@ const schedules = {};
 const refusedLocks = {};
 /** @type {TraceSet[]} */
 const sets = budgets.includes('B4') ? await traceSets() : [];
-/** BM6's result (c2r R1), once its overhead batch ran. @type {({ state: 'ok' | 'exceeded' | 'unread' } & Record<string, unknown>) | null} */
+/** BM6's result, once its batches ended (bmp; a C2 session: c2r R1). @type {({ state: 'ok' | 'exceeded' | 'mirrored' | 'unread' } & Record<string, unknown>) | null} */
 let overhead = null;
-/** Exceeded or unread: every decisive claim reads inconclusive. Read through a call: the campaign's closures assign it, which top-level narrowing cannot see. */
+/** Any state but ok: every decisive claim reads inconclusive. Read through a call: the campaign's closures assign it, which top-level narrowing cannot see. */
 const overheadBars = () => overhead !== null && overhead.state !== 'ok';
 /** The pilot's stop rule, once evaluated. @type {Record<string, unknown> | null} */
 let stopRule = null;
@@ -4720,27 +4722,6 @@ const pilot = async () => {
   }
 };
 
-/**
- * BM6's reading of one overhead unit (c2r R1): `overheadState` over the selection's pairs — exceeded past 2 ms OR 5 %
- * of the untraced median, unread when the pairs cannot be read — beside the reported spread and the cadence pairs.
- *
- * @param {Awaited<ReturnType<typeof overheadPairs>>} unit
- */
-const overheadRead = (unit) => {
-  /** @param {{ traced: number[], untraced: number[] }} p */
-  const paired = (p) => p.traced.map((t, i) => t - /** @type {number} */ (p.untraced[i]));
-  const diffs = paired(unit.selection);
-  return {
-    ...overheadState(unit.selection),
-    selection: {
-      ...unit.selection,
-      differences: diffs,
-      iqr: diffs.length === 0 ? null : [quantile(diffs, 0.25), quantile(diffs, 0.75)],
-    },
-    cadence: { ...unit.cadence, differences: paired(unit.cadence) },
-  };
-};
-
 /** g4d K4's record: the schedule, every block as run, the reading. @type {Record<string, unknown> | null} */
 let c2Record = null;
 /**
@@ -4782,6 +4763,26 @@ const pidAlive = (pid) => {
     return /** @type {{ code?: unknown }} */ (cause).code === 'EPERM';
   }
 };
+/**
+ * One attempt's class (c2r R4), in a C2 session and in the campaign's BM6 alike; an unadmitted development batch binds
+ * unless a unit refused.
+ *
+ * @param {BatchRecord} b
+ * @param {{ count: number, arms?: readonly string[] }} spec
+ * @param {string} referenceId
+ * @returns {import('./layout-budget/runner.mjs').AttemptClass}
+ */
+const classOf = (b, spec, referenceId) =>
+  b.code === 'skipped'
+    ? b.units.some(isRefused)
+      ? { cls: 'terminal', reason: 'refused' }
+      : { cls: 'bound', reason: null }
+    : attemptClass(attemptOf(b), {
+        count: spec.count,
+        referenceId,
+        platform,
+        ...(spec.arms === undefined ? {} : { arms: spec.arms }),
+      });
 /** @param {number} ms */
 const minutes = (ms) => `${(ms / 60_000).toFixed(1)} min`;
 /** A unit as the journal keeps it: its arm and refusal, never its values (c2r R5). @param {unknown} u */
@@ -5008,17 +5009,7 @@ const c2 = async () => {
    * @param {{ count: number, arms?: readonly string[] }} spec
    * @returns {import('./layout-budget/runner.mjs').AttemptClass}
    */
-  const classify = (b, spec) =>
-    b.code === 'skipped'
-      ? b.units.some(isRefused)
-        ? { cls: 'terminal', reason: 'refused' }
-        : { cls: 'bound', reason: null }
-      : attemptClass(attemptOf(b), {
-          count: spec.count,
-          referenceId: reference?.id ?? '',
-          platform,
-          ...(spec.arms === undefined ? {} : { arms: spec.arms }),
-        });
+  const classify = (b, spec) => classOf(b, spec, reference?.id ?? '');
   /**
    * @param {BatchRecord} b
    * @param {import('./layout-budget/runner.mjs').AttemptClass} cls
@@ -5481,6 +5472,69 @@ const c2 = async () => {
   });
 };
 
+/**
+ * BM6 of the campaign (bmp), read once before any real trial of either phone size: `overheadBatches` slots of the
+ * timed arm's pairs, each one admitted batch. The host alone (idle after a batch) reruns a slot, after a cooldown and up to
+ * four attempts; every other end leaves the reading `unread`. No pair shows before the last batch binds.
+ *
+ * @param {Viewport} vp
+ */
+const overheadMeasured = async (vp) => {
+  const plan = {
+    batches: overheadBatchesArg === undefined ? n(PLAN.overheadBatches) : overheadBatches,
+    pairs: n(PLAN.overheadPairs),
+  };
+  const referenceId = noAdmission ? '' : (loadReference().id ?? '');
+  /** @type {{ slot: string, attempt: number, status: string, cls: string, reason: string | null }[]} */
+  const attempts = [];
+  /** @typedef {Awaited<ReturnType<typeof overheadPairs>>} OverheadUnit @type {{ slot: string, values: OverheadUnit[] }[]} */
+  const bound = [];
+  /** @param {{ id: string, batch: number }} slot @returns {Promise<string | null>} why the reading stops */
+  const bind = async ({ id, batch: k }) => {
+    for (let attempt = 1; ; attempt++) {
+      const b = await batch(
+        `overhead ${String(vp)} ${String(k)}/${String(plan.batches)}${attempt === 1 ? '' : ` attempt ${String(attempt)}`}`,
+        vp,
+        1,
+        (browser) => overheadPairs(browser, vp, plan.pairs),
+        { c2: true },
+      );
+      const cls = classOf(b, { count: 1 }, referenceId);
+      attempts.push({ slot: id, attempt, status: b.status, ...cls });
+      const step = slotStep(attempt, cls, C2_RULES.slotCap);
+      if (step.action === 'bind') {
+        bound.push({ slot: id, values: /** @type {OverheadUnit[]} */ (b.units) });
+        return null;
+      }
+      if (step.action === 'stop') return `${id}: ${String(step.reason)} (${b.status})`;
+      await sleep(C2_RULES.cooldown);
+    }
+  };
+  /** @type {string | null} */
+  let stopped = null;
+  for (const slot of overheadSlots([campaignArm], plan.batches)) {
+    stopped = await bind(slot);
+    if (stopped !== null) break;
+  }
+  const read = overheadRead(bound, campaignArm, plan);
+  overhead = {
+    ...read,
+    ...(stopped === null ? {} : { reason: stopped }),
+    mode: overheadMode,
+    plan,
+    attempts,
+    cadence: bound.map((b) => b.values.map((u) => u.cadence)),
+  };
+  const ms2 = (/** @type {number | null} */ x) => (x === null ? 'none' : x.toFixed(2));
+  log(
+    read.state === 'unread'
+      ? `overhead 375: unread — ${String(overhead['reason'])}; ${OVERHEAD_SAYS.unread}`
+      : `overhead 375: ${read.state} — ${String(read.pairs)} pairs: traced − untraced median ${ms2(read.median)} ms, untraced − traced ${ms2(read.reflected)} ms, against ${ms2(read.untraced)} ms untraced (limits 2 ms and 5 %, both ways); mean ${ms2(read.mean)} ms, ${String(read.frames?.slower)} pairs a frame slower, ${String(read.frames?.faster)} faster; ${OVERHEAD_SAYS[read.state]}`,
+  );
+};
+
+/** The planned n under admission: a run whose BM6 may stop it, a planted one (`--overhead plant`) included. */
+const UNCUT = !develop && !noAdmission;
 /** The budgets of one viewport: controls first, then the real runs. @param {Viewport} vp */
 const campaign = async (vp) => {
   const label = String(vp);
@@ -5514,6 +5568,11 @@ const campaign = async (vp) => {
   const controls = n(PLAN.controls);
   await clockControlled(vp, label);
   await layersControlled(vp, label);
+  if ((budgets.includes('B3') || budgets.includes('B4')) && vp === 375 && !controlFailed) {
+    await overheadMeasured(vp);
+    // A run of record times nothing its BM6 already bars; a cut one (`UNCUT`) goes on, its claims inconclusive.
+    if (overheadBars() && UNCUT) return;
+  }
   if (budgets.includes('B1')) {
     delay.pattern = /clinical-network-[^/]*\.json$/u;
     delay.ms = 1500;
@@ -5745,20 +5804,6 @@ const campaign = async (vp) => {
   }
   if (controlFailed || flag('--controls-only')) return;
   if (budgets.includes('B3') || budgets.includes('B4')) await movesQualified(vp, label);
-  if ((budgets.includes('B3') || budgets.includes('B4')) && vp === 375) {
-    const b = await batch(`overhead ${label}`, vp, 1, (browser) =>
-      overheadPairs(browser, vp, n(PLAN.overheadPairs)),
-    );
-    const unit = b.units[0];
-    // c2r R1: an overhead the batch could not read bars every decisive claim like an exceeded one.
-    overhead =
-      (b.code === 'ok' || b.code === 'skipped') && unit !== undefined && !isRefused(unit)
-        ? overheadRead(unit)
-        : { state: 'unread', batch: b.status };
-    log(
-      `overhead: ${overhead.state}${typeof overhead['median'] === 'number' ? ` — selection median paired difference ${overhead['median'].toFixed(2)} ms against ${String(overhead['untraced'])} ms untraced` : ` (${b.status})`}${overhead.state === 'ok' ? '' : ' — every decisive claim reads inconclusive: overhead'}`,
-    );
-  }
   if (budgets.includes('B1')) {
     await batched(`warm-up B1 ${label}`, vp, PLAN.warmB1, (browser) => b1Trial(browser, vp));
     const units = await batched(`B1 ${label}`, vp, n(PLAN.B1), (browser) => b1Trial(browser, vp));
@@ -5825,7 +5870,11 @@ try {
   if (flag('--fidelity')) await fidelity();
   else if (flag('--c2')) await c2();
   else if (flag('--pilot')) await pilot();
-  else for (const vp of viewports) if (!controlFailed) await campaign(vp);
+  else {
+    // bmp: 375 carries BM6, so it runs first: a reading that bars every claim ends the run before any real trial.
+    const order = [...viewports].sort((a, b) => Number(b === 375) - Number(a === 375));
+    for (const vp of order) if (!controlFailed && !(overheadBars() && UNCUT)) await campaign(vp);
+  }
 } catch (cause) {
   const session = openSession();
   if (session !== null && session.run.state === 'running') {
@@ -5876,13 +5925,11 @@ const real = claims.filter(
 const measured = claims.filter((c) => c.control !== true && c.verdict === 'measured').length;
 const exit =
   c2Exit ??
-  (controlFailed || unread.length > 0
-    ? 3
-    : real.some((c) => c.verdict === 'fail')
-      ? 1
-      : real.some((c) => c.verdict !== 'pass')
-        ? 2
-        : 0);
+  exitOf({
+    harness: controlFailed || unread.length > 0,
+    barred: overheadBars(),
+    verdicts: real.map((c) => c.verdict),
+  });
 /** c2r T6: the controls by name; a C2 session also names those it owes and never ran. */
 const controlsClause = (() => {
   const s = openSession();

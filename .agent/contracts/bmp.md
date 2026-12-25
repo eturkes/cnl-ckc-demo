@@ -57,6 +57,19 @@ side traced) of 10 batches an arm, `plant` (+2.5 ms on T's draws) of 2. The webg
 - The median sees a cost every tap pays, not a rare slipped frame (planning: +2.5 ms on every tap 95–99.7 %, one frame on 15 % of taps
   21–50 %); the frame counts of V1 report that shape.
 
+The screen's one reading = `node .scratch/g4d/bmp-screen.mjs <dir>` (sha256 `537585c7…`, held on `wip/bmp-red`), its wiring checked on c2r's
+old T8 sessions with the arms renamed, an input this screen excludes: every stop unfired there.
+
+## Red witness
+
+`a8cce47` (`wip/bmp-red`; `pnpm exec vitest run --project node tests/layout-budget-runner.test.ts -t "bmp the campaign"`): 8 of 8 red on a
+present-but-wrong reader — `exceeded` alone, the first batch alone, every positive pair counted a frame, `unread` read as `ok`, the
+roster's reason dropped — and an exit that passes a run its BM6 stopped (`expected +0 to be 2`). The stop in the campaign itself:
+`pnpm layout:budget --arm webgl --overhead plant --overhead-batches 2` on the Mac, below.
+
+Pin moved with V5's exit: K1.17 (`tests/layout-budget-arms.test.ts`) read exit 3 off `(controlFailed || unread.length > 0 ? 3` and fired on the
+moved text (`ci:gate` run 51697626008); it now reads the same condition as `exitOf`'s `harness`, whose exit 3 V8 grades.
+
 ## Then
 
 One fresh campaign of record (calibrate, U7, B1–B4 on both phones), every claim on new data; the pixel lane after it, since the harness

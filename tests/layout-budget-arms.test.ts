@@ -313,7 +313,8 @@ describe('g4d K1 arm registry', () => {
     expect(harness).toMatch(
       /if \(reading === 'unread'\) unread\.push\(`\$\{what\}: \$\{b\.status\}`\);\n {2}else controlFailed = true;/u,
     );
-    expect(harness).toMatch(/\(controlFailed \|\| unread\.length > 0\n {4}\? 3/u);
+    // `exitOf` (runner.mjs) reads `harness` first and exits 3 on it (bmp V5).
+    expect(harness).toMatch(/exitOf\(\{\n {4}harness: controlFailed \|\| unread\.length > 0,\n/u);
     // A record says whether its run ended: written as each fidelity unit starts, then once at the end alone.
     expect(harness).toMatch(/if \(untimed\) writeRecord\(\);\n {2}batches\.push\(record\);/u);
     expect(harness.match(/\bcomplete = true;/gu)).toHaveLength(1);
