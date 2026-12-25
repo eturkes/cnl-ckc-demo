@@ -448,7 +448,7 @@
                   {plural(currentQuestion.counts.passages, 'guideline passage', 'guideline passages')}
                 </span>
                 <span class="fact-item">
-                  {plural(currentQuestion.counts.statements, 'derived statement', 'derived statements')}
+                  {plural(currentQuestion.counts.statements, 'statement', 'statements')}
                 </span>
                 {#if currentQuestion.recs.length > 0}
                   <span class="fact-item">
@@ -594,7 +594,7 @@
           <h1 class="landing-title">Prepared questions</h1>
           <p class="landing-scope">
             Search {catalog.counts.questions} prepared questions and
-            {catalog.counts.statements.toLocaleString('en-US')} derived statements across
+            {catalog.counts.statements.toLocaleString('en-US')} statements across
             {catalog.counts.topics} topics (for example naloxone, taper, sleep apnea, or MME). This
             field filters the prepared list; ask free-text questions in the chat above.
           </p>
@@ -697,7 +697,7 @@
                             <span class="result-meta">
                               <span class="result-match-reason">
                                 {#if item.inTitle && item.hits > 0}
-                                  Matches title and {plural(item.hits, 'derived statement', 'derived statements')}
+                                  Matches title and {plural(item.hits, 'statement', 'statements')}
                                 {:else if item.inTitle}
                                   Matches question title
                                 {:else}

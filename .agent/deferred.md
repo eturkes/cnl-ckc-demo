@@ -363,6 +363,32 @@ acceptance check and leaves in that commit; the index at the foot collapses the 
   on either side reads as planted, a whole-frame delay planted between the shown view and its first motion is refused, release
   phases half a refresh apart agree — and one fresh campaign then reads every B1–B4 claim `pass` or `fail` on both phones. `pri` med. **User ruling**: the graph overhaul closes without a
   verdict.
+- **Three guideline sentences need a deeper proof than the shipped cap allows** — `prototype/question-catalog/derivations.mjs`
+  reports 3 of 1,813 sentences `deeper`: they find no proof at the shipped depth 4 and one at 7. A prepared question over
+  the full guideline reaches them. Accept: every sentence a prepared question holds derives through the shipped answer
+  path's own cap, which one suite reads from the shipped constant, and no answer of today's catalog changes a byte. `pri` low.
+- **The premise compiler refuses comparisons** — `premiseGoals` in `tools/kb/clinical.mjs` accepts no
+  `guideline_satisfies`, `guideline_product` or `guideline_quotient` in a condition, so today's compiler cannot take a
+  question whose passage states a threshold or a calculation. The prototype's method (`prototype/question-catalog/run.mjs`
+  `seed`): the quantity takes the condition's own bound (`geq,50`), the engine computes the comparison, and an arithmetic
+  input nothing bounds takes an example amount the page calls an example. Accept: the shipped compiler derives a threshold
+  passage and a calculation passage live, and a premise below the bound derives nothing. `pri` low.
+- **One variable map per sentence breaks a sentence whose clauses word their conditions apart** — clauses of one sentence can
+  carry textually different antecedents whose variable letters shift, so premises grounded once per sentence bind the wrong
+  terms; the prototype grounds once per distinct body. Accept: the shipped compiler over all 492 documents derives every
+  sentence that `derivations.mjs` derives, named in one suite. `pri` low.
+- **335 sentences have no reading in the shipped renderer** — `presentClinicalAdvice` renders 1,478 of the 1,813 sentences;
+  the other 335 show the knowledge base's own controlled-language sentence, labelled so (`form: 'sentence'` in
+  `prototype/question-catalog/derive.mjs`). Accept: a pinned census of rendered and labelled sentences, each new reading
+  passing T9's word-for-word rebuild, and no sentence shown without one of the two forms. `pri` low.
+- **No budget is measured for live answers of the largest prepared questions** — the longest draft answer holds 90 statements,
+  and the shipped limits were measured over 58 sentences. Accept: every prepared question runs live in the page's engine
+  inside the shipped inference and wall-clock limits, or under limits re-measured over the new set, the slowest one named. `pri` low.
+- **The knowledge base widens one sentence of Recommendation 1** — the guideline states that nonopioid therapies are at least as
+  effective as opioids "for many common types of acute pain"; `cdc2022-opioid-rec01` S2 states `Every nonopioid-therapy shows
+  an at-least-opioid-equal-common-acute-pain-effectiveness.`, which drops "many" and reads as every therapy. The producer
+  (`cnl-ckc`) owns the sentence. Accept: a re-vendored bag's S2 keeps the source's limit, or carries a recorded producer
+  reason; until then any surface showing S2 keeps the guideline's own passage reachable beside it. `pri` low.
 
 ## Index — one line per `high` + `med` row
 

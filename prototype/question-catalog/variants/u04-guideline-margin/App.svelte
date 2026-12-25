@@ -175,7 +175,7 @@
             {/if}
           </div>
           <p class="record">
-            {recordedNote(c)}
+            {recordedNote(c)} This demo has no clinical use.
             {#if question.passages.some((id) => shown(c!.passages[id]!).some((s) => s.form === 'sentence'))}Some statements are the knowledge base’s own sentences, shown without rewording.{/if}
           </p>
         {:else}

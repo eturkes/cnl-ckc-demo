@@ -41,7 +41,7 @@
 <header>
   <div>
     <h1 id="list-title" tabindex="-1">Prepared questions</h1>
-    <p>{c.counts.questions} questions about the CDC 2022 opioid guideline. Each answer sorts what the guideline states: do, do not, may do and good to know.</p>
+    <p>{c.counts.questions} questions about the CDC 2022 opioid guideline. Each answer sorts what the guideline states: should, should not, may and good to know.</p>
   </div>
   <div class="find">
     <label for="find">Find a prepared question</label>

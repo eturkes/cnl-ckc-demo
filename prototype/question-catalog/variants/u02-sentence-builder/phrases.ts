@@ -20,6 +20,10 @@ const lengths: Record<string, number> = {
   'older-adults': 3,
   'sleep-apnea': 3,
   benzodiazepines: 3,
+  naloxone: 4,
+  'pdmp-when': 3,
+  'short-taper': 3,
+  'goals-exit': 4,
 };
 
 export function split(question: Question) {

@@ -79,7 +79,7 @@
       <span class="provenance-links">
         {#if passage.source.length > 900}
           <a class="jump-derived-link" href={`#unfold-${passage.id}`}>
-            {plural(totalShown, 'derived statement', 'derived statements')}{#if parts.computedCount > 0}{' '}({plural(parts.computedCount, 'example calculation', 'example calculations')}){/if}
+            {plural(totalShown, 'statement', 'statements')}{#if parts.computedCount > 0}{' '}({plural(parts.computedCount, 'example calculation', 'example calculations')}){/if}
           </a>
         {/if}
         <a class="page-link" href={pdfHref(passage)} target="_blank" rel="noopener">

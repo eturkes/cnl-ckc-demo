@@ -26,7 +26,7 @@
       return { ...l, lane, rest, whole, blocks: whole ? lane.blocks : first };
     }),
   );
-  // "Do" is nearly always the longest lane, so it holds the left column alone; an answer without one gives "Do not" that place.
+  // "Should" is nearly always the longest lane, so it holds the left column alone; an answer without one gives "Should not" that place.
   const split = $derived(sheet.lanes.do.count === 0 ? 2 : 1);
   const folded = $derived(lanes.some((l) => l.rest > 0 || foldsConditions(l.lane.blocks)));
   const ownSentences = $derived(q.passages.flatMap((id) => c.passages[id]!.statements).filter((s) => s.role !== 'grade' && s.form === 'sentence').length);

@@ -96,7 +96,7 @@
 
     <header>
       <h1>Questions along the course of care</h1>
-      <p>Find the moment, then the question. Each answer shows what the knowledge base states and the words of the CDC 2022 guideline behind it.</p>
+      <p>Find the moment, then the question. Each answer shows what the knowledge base states and the words of the CDC 2022 guideline behind it. The line is only a sketch of the opioid dose: no measured data and no dosing guidance.</p>
       <div class="field">
         <label for="filter">Filter the {c.counts.questions} prepared questions</label>
         <input
@@ -155,7 +155,7 @@
         {everything ? 'Show only the ' + String(c.counts.core) + ' starting questions' : 'Show all ' + String(c.counts.questions) + ' questions on the path'}
       </button>
     {/if}
-    <p>The height of the line is a sketch of the opioid dose. It shows no measured data. This page demonstrates a knowledge base and gives no advice about a real patient.</p>
+    <p>This page demonstrates a knowledge base and gives no advice about a real patient.</p>
   </footer>
 </main>
 

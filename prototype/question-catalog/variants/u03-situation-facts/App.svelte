@@ -456,19 +456,19 @@
     </main>
   {:else if catalog === null}
     <main class="state-box" aria-live="polite">
-      <p>Loading prepared questions and condition facts.</p>
+      <p>Loading prepared questions and condition words.</p>
     </main>
   {:else if view.view === 'start' || view.view === 'find'}
     <header class="page-head">
-      <h1 class="page-title">Prepared questions by situation facts</h1>
+      <h1 class="page-title">Prepared questions by condition words</h1>
       <p class="page-lead">
-        Tick facts taken from statement conditions to reorder questions by how many statements name
+        Tick words taken from statement conditions to reorder questions by how many statements name
         them. This page matches words only and gives no advice on any real patient.
       </p>
     </header>
 
     <main class="finder-layout">
-      <!-- Situation facts sheet: the one bold element -->
+      <!-- Condition words sheet: the one bold element -->
       <section class="facts-rail" aria-labelledby="facts-heading">
         <div class="facts-mobile-bar">
           <button
@@ -479,10 +479,10 @@
             onclick={() => (mobileFactsOpen = !mobileFactsOpen)}
           >
             {mobileFactsOpen
-              ? 'Hide situation facts'
+              ? 'Hide condition words'
               : activeGlobalFacts.length > 0
-                ? `Situation facts (${activeGlobalFacts.length} ticked)`
-                : `Tick situation facts (${GLOBAL_FACTS.length})`}
+                ? `Condition words (${activeGlobalFacts.length} ticked)`
+                : `Tick condition words (${GLOBAL_FACTS.length})`}
           </button>
           {#if activeGlobalFacts.length > 0}
             <button type="button" class="text-btn" onclick={clearAllFacts}>Clear ticks</button>
@@ -512,7 +512,7 @@
         <div id="facts-sheet-body" class="facts-body" class:facts-body-open={mobileFactsOpen}>
           <div class="facts-head">
             <div>
-              <h2 id="facts-heading" class="facts-title">Situation facts</h2>
+              <h2 id="facts-heading" class="facts-title">Condition words</h2>
               <p class="facts-sub">Counts show matching active statement conditions.</p>
             </div>
             {#if activeGlobalFacts.length > 0}
@@ -583,7 +583,7 @@
                     ? searchResults.length
                     : catalog.counts.questions}
                   prepared {matchedFinderRows.length === 1 ? 'question names' : 'questions name'}
-                  your ticked facts.
+                  your ticked words.
                 </strong>
                 <span>
                   Ticked: {activeGlobalFacts.map((f) => f.label).join(', ')}. Word match only; no
@@ -644,11 +644,11 @@
               <p>
                 No prepared question matches
                 {#if searchResults !== null && activeGlobalFacts.length > 0}
-                  both "{view.view === 'find' ? view.query.trim() : ''}" and your ticked facts.
+                  both "{view.view === 'find' ? view.query.trim() : ''}" and your ticked words.
                 {:else if searchResults !== null}
                   "{view.view === 'find' ? view.query.trim() : ''}".
                 {:else}
-                  your ticked facts.
+                  your ticked words.
                 {/if}
               </p>
               <div class="empty-actions">
@@ -659,7 +659,7 @@
                 {/if}
                 {#if activeGlobalFacts.length > 0}
                   <button type="button" class="secondary-btn" onclick={clearAllFacts}>
-                    Clear ticked facts
+                    Clear ticked words
                   </button>
                 {/if}
               </div>
@@ -843,10 +843,10 @@
             onclick={() => (mobileAnswerFactsOpen = !mobileAnswerFactsOpen)}
           >
             {mobileAnswerFactsOpen
-              ? 'Hide condition facts'
-              : `Condition facts in this answer (${activeAnswerFacts.length} ticked)`}
+              ? 'Hide condition words'
+              : `Condition words in this answer (${activeAnswerFacts.length} ticked)`}
           </button>
-          <h2 id="answer-facts-heading-ev" class="strip-title">Condition facts in this answer</h2>
+          <h2 id="answer-facts-heading-ev" class="strip-title">Condition words in this answer</h2>
           {#if activeAnswerFacts.length > 0}
             <button type="button" class="text-btn" onclick={clearAllFacts}>
               Clear {activeAnswerFacts.length}
@@ -894,10 +894,10 @@
               onclick={() => (mobileAnswerFactsOpen = !mobileAnswerFactsOpen)}
             >
               {mobileAnswerFactsOpen
-                ? 'Hide condition facts'
+                ? 'Hide condition words'
                 : activeAnswerFacts.length > 0
-                  ? `Condition facts (${activeAnswerFacts.length} ticked)`
-                  : `Tick condition facts (${answerFactOptions.length})`}
+                  ? `Condition words (${activeAnswerFacts.length} ticked)`
+                  : `Tick condition words (${answerFactOptions.length})`}
             </button>
             {#if activeAnswerFacts.length > 0}
               <button type="button" class="text-btn" onclick={clearAllFacts}>Clear ticks</button>
@@ -925,9 +925,9 @@
           >
             <div class="facts-head">
               <div>
-                <h2 id="answer-facts-heading" class="facts-title">Condition facts in this answer</h2>
+                <h2 id="answer-facts-heading" class="facts-title">Condition words in this answer</h2>
                 <p class="facts-sub">
-                  Tick facts to lift matching statements to the top. Word match only.
+                  Tick words to lift matching statements to the top. Word match only.
                 </p>
               </div>
               {#if activeAnswerFacts.length > 0}
@@ -1054,7 +1054,7 @@
           </section>
         {/if}
 
-        <!-- Lifted matching statements when facts are ticked -->
+        <!-- Lifted matching statements when words are ticked -->
         {#if activeAnswerFacts.length > 0}
           <section class="lifted-section" aria-labelledby="lifted-heading">
             <header class="lifted-head">
@@ -1280,7 +1280,7 @@
                               <span class="kb-chip">Knowledge-base sentence</span>
                             {/if}
                             {#if isHit}
-                              <span class="hit-chip">Matches ticked facts</span>
+                              <span class="hit-chip">Matches ticked words</span>
                             {/if}
                           </div>
                           <button
@@ -1525,7 +1525,7 @@
     align-items: start;
   }
 
-  /* Situation facts rail — the one bold element */
+  /* Condition words rail — the one bold element */
   .facts-rail,
   .answer-facts-rail {
     background: var(--surface-sunken);

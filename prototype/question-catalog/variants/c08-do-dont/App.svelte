@@ -67,7 +67,7 @@
   $effect(() => {
     if (c === null) return;
     if (question !== null) topic = question.topic;
-    document.title = (question === null ? 'Prepared questions' : question.text) + ' Do and do not';
+    document.title = (question === null ? 'Prepared questions' : question.text) + ' Should and should not';
     void settle(view);
   });
 

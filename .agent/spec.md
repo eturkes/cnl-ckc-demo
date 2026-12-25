@@ -325,8 +325,9 @@ consultant-amended method:
 **MAIN (PROTOTYPE, prepared questions)**, drafts the user has yet to rule:
 
 - **The question set is authored, its answers are derived.** A question = a title over an ordered list of guideline
-  passages; every sentence of a passage derives on the shipped image under its own antecedent's premises. 1,810 of
-  1,813 sentences derive; the other three are the superseded waiver statements, undated.
+  passages; every sentence of a passage runs in the shipped image under its own antecedent as hypothetical premises,
+  and the prototype replays that recording. 1,810 of 1,813 sentences derive; the other three are the superseded waiver
+  statements, undated.
 - **A premise may state a threshold as the condition words it** (`at least 50` → `geq,50`): the engine still computes
   the comparison, so no premise grants one unstated. An arithmetic input no condition bounds takes an example amount,
   shown as an example.

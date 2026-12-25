@@ -108,7 +108,7 @@
   // svelte-ignore state_referenced_locally
   const own = question.passages.some((id) => shown(c.passages[id]!).some((s) => s.form === 'sentence' && s.superseded === null));
   const parts = [
-    ...(view.general.length > 0 ? [{ id: 'general', stem: 'In general', count: view.general.reduce((n, l) => n + l.items.length, 0) }] : []),
+    ...(view.general.length > 0 ? [{ id: 'general', stem: 'No separate condition', count: view.general.reduce((n, l) => n + l.items.length, 0) }] : []),
     ...view.sections.map((s) => ({ id: s.id, stem: s.id === 'other' ? 'If …' : s.stem, count: s.count })),
     ...(view.superseded.length > 0 ? [{ id: 'superseded', stem: 'No longer applies', count: view.superseded.length }] : []),
   ];
@@ -245,7 +245,7 @@
 
   {#if view.general.length > 0}
     <section class="stemmed" id="part-general">
-      <h2 class="stem" tabindex="-1">In general <span class="count">no condition stated</span></h2>
+      <h2 class="stem" tabindex="-1">No separate condition</h2>
       <ul class="branch">
         {#each visible('general', view.general) as l (l.key)}
           <li class="limb">
@@ -270,7 +270,7 @@
             </div>
           </li>
         {/each}
-        {@render more('general', view.general, 'that state no condition')}
+        {@render more('general', view.general, 'without a separate condition')}
       </ul>
     </section>
   {/if}

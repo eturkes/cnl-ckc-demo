@@ -48,7 +48,7 @@
     </p>
     <p>
       These are prototypes. {#if c}Prolog derived {c.counts.derived} of the knowledge base's {c.counts.statements} sentences on {c.recorded.date}, and the pages replay that run.{/if}
-      The finished page will run Prolog live.
+      The finished page will run Prolog live, and its chat for free-text questions will sit above the list. The chat is not on these pages.
     </p>
     <p><a href={`?theme=${theme === 'dark' ? 'light' : 'dark'}`}>Show the {theme === 'dark' ? 'light' : 'dark'} theme</a></p>
   </header>

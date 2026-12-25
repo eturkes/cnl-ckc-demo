@@ -3,9 +3,9 @@ import { byConclusion, type Catalog, type Passage, type Question, type Statement
 
 export type LaneId = 'do' | 'dont' | 'may' | 'know';
 export const LANES: { id: LaneId; word: string; says: (n: number) => string; none: string }[] = [
-  { id: 'do', word: 'Do', says: (n) => count(n, 'statement says', 'statements say') + ' “should”, “must” or “it is recommended”.', none: 'No statement in this answer says “should” or “must”.' },
-  { id: 'dont', word: 'Do not', says: (n) => count(n, 'statement says “should not”, or recommends against.', 'statements say “should not”, or recommend against.'), none: 'No statement in this answer says “should not”. The guideline can still advise against something elsewhere.' },
-  { id: 'may', word: 'May do', says: (n) => count(n, 'statement says', 'statements say') + ' “may”.', none: 'No statement in this answer says “may”.' },
+  { id: 'do', word: 'Should', says: (n) => count(n, 'statement says', 'statements say') + ' “should”, “must” or “it is recommended”.', none: 'No statement in this answer says “should” or “must”.' },
+  { id: 'dont', word: 'Should not', says: (n) => count(n, 'statement says “should not”, or recommends against.', 'statements say “should not”, or recommend against.'), none: 'No statement in this answer says “should not”. The guideline can still advise against something elsewhere.' },
+  { id: 'may', word: 'May', says: (n) => count(n, 'statement says', 'statements say') + ' “may”.', none: 'No statement in this answer says “may”.' },
   { id: 'know', word: 'Good to know', says: (n) => count(n, 'statement gives', 'statements give') + ' a fact or a possibility. None asks for an action.', none: 'No statement in this answer gives a fact alone.' },
 ];
 export const count = (n: number, one: string, many: string): string => String(n) + ' ' + (n === 1 ? one : many);
@@ -79,7 +79,7 @@ export const sheetOf = (c: Catalog, q: Question): Sheet => {
   return sheet;
 };
 
-/** Rows a lane shows at first: whole source blocks up to about `limit` rows. "Do not" never folds. */
+/** Rows a lane shows at first: whole source blocks up to about `limit` rows. "Should not" never folds. */
 export const firstRows = (lane: Lane, limit = 6): number => {
   if (lane.id === 'dont') return lane.rows;
   let n = 0;
