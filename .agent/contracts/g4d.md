@@ -473,3 +473,7 @@ timed); closure tree `2b671293…` + harness bytes equal at start and end.
   claims pass, under the declared co-presentation. It grades both the unstyled geometry of the runs above and Y1–Y5's drawing.
 - Those six runs wrote closure `6347da20…`; `msl` (`b3s.md` `## Build`, S9), a harness edit no fidelity run reads, then moved its
   `grader` part, so the lane was due again before a closure was committed.
+- **Again at `5198000`** (`bmp`'s harness), the lane of record: `mac-final-a3.sh`, the same Mac, route and settings, 12-25 02:08–07:39 UTC, records
+  `.scratch/g4d/mac-final3/`; closure tree `ec489361…` + harness bytes equal at start and end. The five arms qualified mechanically
+  (glsheet 8,082 s, canvas 1,831 s, glref 8,624 s, styles2d 273 s, glmsaa 57 s); C0 rc 0 in 978 s, 201/201 in each of the six cells, 6 claims pass.
+  `.agent/contracts/g4d-closure.json` = closure `ef638214…` from those six runs.

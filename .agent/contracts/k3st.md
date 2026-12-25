@@ -421,6 +421,9 @@ until B3's split, `.agent/contracts/b3s.md`). This unit's gold and `layout:check
     misread as four browsers opened at once, then the camera refusal (Part 9); at `6f89e12` four cells at once ran
     past the untimed guard (`timeout: … unit 0` at 3,600 s, ~1 core each), nothing read against them → the same command with two at
     once read every cell (`cells[].attempts` 2).
+- **Of record now, again at `5198000`** (12-25 02:08–07:22 UTC, same Mac and settings; `bmp` had moved the harness): the five arms qualified mechanically
+  with every count of the table above, the ideal's share and the native diagnostic included; walls `glsheet` 8,082 s, `glref` 8,624 s, `canvas` 1,831 s,
+  `styles2d` 273 s, `glmsaa` 57 s. Records `.scratch/g4d/mac-final3/`, traces and captures on the Mac.
 
 ## Appraisal rulings
 

@@ -141,6 +141,14 @@ Each names the original check's firing. Its unit's contract + commit body hold t
   the helper P3 + P8 grade by; its red = `expected 'proved' to be 'depth'` for `\+` over 300 nested `call/1`.
 - **K1.14 counts the forced-2D unit's failures apart from its gate** (`tests/layout-budget-arms.test.ts`; fpc): the four fidelity units
   share one gate, pinned whole by K1.17. Its original firing = `expected [ 'controlFailed = true', …(1) ] to have a length of 3 but got 2`.
+- **F24 reads the camera refusal whole** (`tests/layout-budget-fidelity.test.ts`; fgs `6f89e12`): the refusal names its view and the
+  gap. Its original firing = `rejects.toThrow('input: the reference sheet was read at another camera')` on the bare text.
+- **BM6 of the budget campaign reads 100 pooled pairs, both ways, before any real trial** (`.agent/contracts/bmp.md`; bmp `5198000`). Its
+  original form, one batch of 10 pairs read one way after half the trials, fired `exceeded` at `7c77d4c` (+2.00 ms on 21.10).
+- **K1.17 reads exit 3 off `exitOf`'s `harness`** (`tests/layout-budget-arms.test.ts`; bmp `5198000`): its original form pinned
+  `(controlFailed || unread.length > 0 ? 3` and fired on the moved text (`ci:gate` run 51697626008).
+- **The `mover`'s stale lie stands on every moving frame** (`tools/layout-budget/move.mjs` `staleFrames`; msl `7c77d4c`). Its original
+  form, the first moving frame alone, fired `pixels: onset` on the Intel panel and only `pixels: before` on the Mac.
 
 ## Rulings whose work is done
 
@@ -324,6 +332,68 @@ variant alike.
   row on interleaved requests). An undated proof stays the same proof up to variable renaming —
   the pre-spike image itself renames rec05's 19 existential variables between derivations, so
   byte equality cannot be its test.
+- **The network's geometry draws with WebGL; its labels draw on a separate Canvas 2D layer above it**
+  (user). Every label looks exactly as the Canvas 2D painter draws it ("the more correct and visually
+  appealing option, even at the cost of more work now"). Production takes the most performant option
+  "even if we can't test it conclusively": budget verdicts carry the declared assumption that one
+  callback's two canvas updates co-present, beside the per-run premises the instrument enforces.
+  Per-element vector paths left the full-network pan at 33 % missed frames; curves as straight pieces
+  showed corners on wide fans; straight lines drop the fans (`.agent/contracts/g4.md` `### Results`).
+- **g4c's pilot and B1–B4 run on the closed-lid Mac, as C2 did; B3 splits** (user, 12-18). On that Mac's virtual display every
+  recorded pan leg breached B2's 50 ms stall bound in all three arms, and the records cannot say whether the display causes it
+  (scientist-19 D4–D6). The user first ruled a probe of the Mac's own screen in a lid-open session, then dropped every
+  lid-dependent design as too involved. B3 times the first visible response to a selection against its 100 ms bound, and a
+  separate bound times the finished move into the focus view (the user's move ruling stands); a grader unit, appraised before
+  any B3 or B4 run.
+- **B2's touch delay is reported, never graded** (user, 12-18, replacing the clause of that day that a pan over 50 ms on the
+  closed-lid Mac counts as a renderer failure). Frame gaps and missed frames decide B2. The delay before a gesture's first
+  response and after its last touch (the recognition and final stalls) is reported and never fails a run; nothing then bounds
+  it, because the Mac is the only timing host. Asked once the pilot of record stopped `investigate` on a 91.0 ms final stall
+  while its longest frame gap was 33.3 ms and P1's frame callback took a median 3.9 ms (p95 4.6 ms) over its 1,912 owned WebGL
+  zoom draws at 4× CPU. Grader unit `b2r` (`.agent/contracts/b2r.md`, appraised by scientist-24): frozen legs fail by their own
+  count, each B2 control fails by a named clause with a per-leg witness, the first-draw span became a reporting control; then
+  the pilot of record runs again under a plan fixed before its data (`g4.md` `### Results`).
+- **Layout and label sizes compute at build time with Cytoscape's fcose; the network draws with its
+  own renderer.** A seeded fcose layout exits cleanly once `cy.destroy()` stops its animation timer
+  and writes byte-identical output twice; HarfBuzz boxes over the decompressed shipped font hold every
+  drawn label. Screen-fixed sizes make every zoom step resize every drawn element: through Cytoscape's
+  style system that took 139–683 ms of main-thread time a step (1×–4× CPU) against 0.8–4.9 ms for
+  direct drawing, so `src/network/canvas.ts` draws dots, lines and labels itself, and the page loads
+  Cytoscape only for a trace's view. Whether the renderer meets the phone budgets is g4c's to measure;
+  a miss reopens the choice — diagnosis first, then sigma.js the named rival. The maximum zoom is 1:
+  every label reveals by then.
+- **g4d ruling: gl2 goes forward provisionally, over one adapter with two geometry backends** (12-18;
+  consultant-28…30 + the advisor; `.agent/contracts/g4d-ruling.md`). After 30 complete, balanced blocks of full-fit pans in C2, the K5 verdict was “no demonstrated speed winner”. We ran Chromium 153 on the MacBook Air M3 with ANGLE Metal, a 60 Hz display, a 375 × 812 viewport at DPR 3, a 4× slowdown on the renderer’s main thread and the harness’s 120 Hz touch stream. Within the pan legs, gl2 missed 0 of 13,835 display slots, sigma 0 of 13,834 and gl2sheet 1 of 13,846. The paired differences in percentage points were gl2 − sigma 0.00 [0.00, 0.00] and each two-layer arm − gl2sheet −0.01 [−0.02, 0.00], rounded; none demonstrated an advantage greater than 1.00 point. This near-floor result assumes that both canvas updates in one callback appear together. It does not show equal speed or establish performance on phones. Every pan leg had a response delay above 50 ms at recognition or at the final update. Those delays do not enter the missed-slot comparison. We take gl2 (our WebGL2 geometry with a separate Canvas 2D label layer) forward provisionally by the two-layer preference, with sigma as the rival. The one-surface gl2sheet did not demonstrate superiority. The paired pilot and B1–B4 qualification remain due. One adapter keeps the camera, input, view,
+  visibility, highlight, motion, the label painter and generations over a WebGL2 geometry backend and a Canvas 2D one that
+  draws the same meanings and is never performance-qualified. WebGL2 draws only after a real 4× RGBA8 allocation succeeds,
+  re-checked at every allocation; a lost context draws the 2D backend at once and latches it after 3 s without a restore.
+  The hardware pixel lane runs on the production route and falls due again whenever an input of the rendering closure
+  changes; a SwiftShader smoke grades the GL path inside `release:check`; `layout:check` keeps the forced 2D backend.
+  Production geometry lands unstyled first, so C0 and g4c's feature-matched pilot run on today's graders; the kind patterns,
+  strike, highlight and the move into a focus view follow with their own grader extension. B3's completed-focus bound
+  stands until a grader unit rules on the move. Accepted risks: no promise for phones, other engines or drivers, or the
+  fallback's speed; co-presentation declared; the C2 floor forecasts nothing for larger bags; relation ids stay
+  scene-local.
+- [ ] catalog — the next phase, PROTOTYPE (user ruling): the prepared questions redesigned around
+  the full guideline.
+  - Request (user, verbatim, selected answers): "Redesign around the full guideline — Rebuild the
+    prepared-question list from the full knowledge base's topics, with its own review round." Then
+    "Next, as its own prototype — This session finishes the graph overhaul and the scope and
+    superseded-statement work. At its close, the redesign becomes the next phase: a prototype of
+    the new question list and answer form that you review, then its build."
+  - Known at routing: `parseAdviceSentence` parses 1,477 of 1,813 sentences on parse alone (no
+    `checkActions`, premises or gates); an antecedent comparison refuses the build today; depth
+    cap 4 and the proof budget are measured on 58 sentences only.
+- **The phase as it stood** (the user's request for the graph overhaul, verbatim):
+  IMPLEMENT — the graph overhaul, with scope exclusions and superseded statements (n30) rejoined
+  > I actually would like to completely overhaul the graphs in general.
+  > What is wrong with the graph today: Looks generic, Unclear purpose, "Also potentially wrong
+  > model, I'm not sure."
+  > What the overhauled graph mainly lets a reader do: Trace an answer, Explore the KB, See
+  > guideline shape, Explain one rule
+  > How far the overhaul may go: Everything open
+  > Against n30: Close n30, then graph; at the n30 IMPLEMENT paste: Route to graph PROTOTYPE now
+  Suspended: MAINTAIN — the whole product, free-text intake and answer-panel annotations folded in
 
 ## Tasks (ticked rows)
 
@@ -529,3 +599,48 @@ variant alike.
 - [x] d5713df dlt the same blind spot in `tests/clinical-inference.test.ts` `bounded`.
 - [x] 37c4421 gdc `engine:probe` named among the chromiumfish lanes.
 - [x] 39bac4c fpc `--fidelity --jobs <n>`: a cell a process, resumable (`k3st.md` Part 8).
+- [x] 6f89e12 fgs grader: a two-finger touch move reached the page in either finger order, so a pinch stopped at the fit ended on two
+  cameras and the Mac refused the cell → one finger a step (`k3st.md` Part 9).
+- [x] 7c77d4c msl grader: the stale lie stood on a move's first frame alone, which the Mac draws before any visible travel, so its
+  control read unfired → it stands on every moving frame (`b3s.md` S9).
+- [x] 5198000 bmp grader: tracing's own cost was read off 10 pairs of a frame-quantised proxy after half the trials → 100 pooled pairs,
+  both ways, before any of them (`bmp.md`).
+- [x] cba0459 B1–B4 close without a verdict (user ruling); the check of what recording costs = a queue row.
+- [x] 35f26e7 o2 acceptance suite `wt/tester-7` `cd5e569` (`Intent` + `Decisions` + `gi-interfaces.md`, 75
+  cases, each seen red; red commands + counts in the `cd5e569` commit body): each unit merges the cases it turns green
+  (merged onto the template refresh, never exact-tree);
+  all 75 merged (A5 by n4 `0a9369c`) and green: `pnpm exec vitest run tests/acceptance-gi-` → 75/75 at `35f26e7`. Orientation evidence (spikes, MeSH sample, g2 review, loop count,
+  pre-mortem) → `.agent/contracts/gi-orientation.md`; characterization `wt/tester-8` merged `35bbb06`.
+- [x] cba0459 (closed without a verdict on B1–B4, user ruling) g4c `kernel` phone interaction budgets B1–B4 (`pnpm layout:budget`, scientist-2's protocols in
+  `.scratch/agents/scientist-2.md` + r3 M5/M6, harness + B4 appraised before the runs): cold open,
+  pan/zoom, selection-to-paint and a trace's focus layout timed on the full asset at 4× CPU in a
+  pinned Chromium with VERIFIED hardware raster, on the closed-lid MacBook Air M3 through ANGLE Metal (user 12-18;
+  never chromiumfish, whose `--use-angle=swiftshader` rasters on the CPU), presented-frame endpoints; first the paired,
+  feature-matched replay of the shipped renderer (g4d's unstyled WebGL route) against the Cytoscape adapter it replaced (the
+  adapter's bytes from `wip/g4b-cytoscape-arm` `9819f7c`, formatted into
+  `tools/layout-budget/cytoscape-arm.ts`); batches run
+  only on BM host admission, else `inconclusive`; a miss reopens the renderer; before g5.
+- [x] 5198000 (qualified of record there) k3st `kernel` K3's styled gold (g4d step 5, contract `.agent/contracts/k3st.md`, every consultant-32 + scientist-21 row
+  ruled there): Y1–Y4 into `g4.md` `### Line styles`; the pure gold suite red first; the gold (float64, per-run fold
+  membership, U3 slots); whole-scene views unmasked + the isolated roster's per-piece witnesses; positives `glref`/`glsheet`
+  (own arc length), `styles2d` (explicit disks), `glmsaa`; the controls on their named cells; `layout:check`'s 2D Y1–Y4 on
+  pixels + state; the qualification of record on the Mac.
+  Parts 1–8 and the shipped adapter's arms landed; the mutation credit → `mnt5-stryker.md` `## k3st`, its rulings
+  → `k3st-mutants.md`. Open: the qualification of record in the Mac session.
+- [x] 5198000 (steps 1–6 + the pixel lane; step 7 = g4c) g4d `kernel` WebGL geometry layer (user ruling; ruled 12-18, `.agent/contracts/g4d-ruling.md`: gl2 provisional, one
+  adapter over a WebGL2 and a Canvas 2D geometry backend), in the ruling's order: (1) S6 step 1 on the Mac, a diagnosis; (2)
+  grader unit: the production arm into `arms.mjs` + its unstyled fidelity roster; (3) part 1, unstyled: both backends + the
+  lifecycle, `g4.md` `## Canvas adapter` amended, U1–U6, a `tester` blind lane, the SwiftShader smoke, `layout:check` on the
+  forced 2D backend, the requalification + the production C0; (4) g4c's feature-matched pilot; (5) grader units: styled K3
+  gold + its controls + `layout:check`'s 2D R1–R3, B3/B4's split if R5's move exceeds B3; (6) part 2: R1–R5
+  (`g4d-ruling.md` `## Part 2 rows`) on both backends, styled U7, the capacity sentinel, `layout:check`'s Y1–Y4 green; (7) g4c's B1–B4 on the shipped
+  styled path.
+  - Steps 1–5 are done and step 6 landed (`d129d02` the product, `5c0d71b` the arms), b3s = B3 + B4's split (`.agent/contracts/b3s.md`)
+    beside it; step 6's U7 and step 7 are the Mac session's.
+  - Steps 4 and 7 run on the closed-lid Mac, as C2 did (user 12-18, `Decisions`): frame gaps and missed frames decide B2
+    there, the touch delay reported (`b2r`); a failure reopens the renderer under the g4d ruling (diagnosis first, then sigma).
+- [x] the closing commit r1 closing review → `.agent/review.md` rows, none open.
+- [x] the closing commit d1 `docs` README; both prototypes retired under their tags; `Decisions` + ticked `Tasks` rows pruned to
+  `.agent/archive/graph-overhaul-implement.md`. The closing commit, after the Mac session: the renderer rulings
+  condensed to what the records decided, `.agent/review.md` without an open row, `Phase` = the catalog PROTOTYPE
+  routed state (row below) over the suspended MAINTAIN scope, the RESUME row gone.

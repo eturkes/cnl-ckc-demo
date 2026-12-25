@@ -1,14 +1,14 @@
 {
- "digest": "ebbaad10282f2e48d11a84211f53bff73a0a3725e7863394de75ad496a6ada2d",
+ "digest": "ef6382145463514d1a40e323aa4706d555de5e3a0bff29dc1c6aeff247d35d87",
  "parts": {
-  "arm": "a17b6dee4a77b359f2fad603e5eeed269649b89005e2a5d8b435f891a818625e",
-  "app.css": "3b58d112540720d8995ade5995ddaf279a2cd397e960e2e6a7932e01ecbe88de",
+  "arm": "16860950669b62f5531155130495d72ef256042b74538d2cd6f12c8e81df00e0",
+  "app.css": "863d88233d2cc837bd5f6023aa2dcb52aa3e5b121537d5ba7ce19cbdddc28d9d",
   "font": "303142abcc4d1c2556b213695859ac3a43c81d9c1f650f4f19facac901e0df1c",
-  "graph": "2af201936371b2326ef9c865677cc7eaf60e80ae31389fbf6445915bd3a46199",
-  "grader": "f88d2f9ff9f326a2eb29fb21d42da10ecf59b8aeea070117fa4240401e2a0be4",
-  "renderer": "b98e0127c6934749bdd4ab1b9717e96fc76a2bfa8117b67661ff4ae7a45926ce",
+  "graph": "949a51fbcec875facf0f6165fc21b173fee8156d3905fec7e846e70083606d99",
+  "grader": "b0c989c1d3057843d6df44e8506c6c1cbca292ddf72b89da2c6c84a41bcf5342",
+  "renderer": "5d268a0b6783939ff1f43291802079880a3e58f28db3f454d42f8e5979d95200",
   "browser": "5902d0312bb44557b706f19261bb1229ca76c773dc3017cae66a20068ef50a4b",
-  "gpu": "3ecc225380acac58cce5c7b1dae832a6bc7792fe81cd7554422d4264d358154c"
+  "gpu": "58d679fb6728f25b4faa62e44ea807d8b72f7e1396cbef485226052f9df35b7a"
  },
  "browser": {
   "revision": "1243",
@@ -20,32 +20,42 @@
   "canvas2d": "enabled",
   "vendorId": 4203,
   "deviceId": 0,
-  "driver": "Apple 26.6.2",
-  "glRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Version 26.6.2 (Build 25G83))",
+  "driver": "Apple 27.3.1",
+  "glRenderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Version 27.3.1 (Build 26C91))",
   "glImplementation": "(gl=egl-angle,angle=metal)",
   "displayType": "ANGLE_METAL",
   "skia": "GraphiteDawnMetal"
  },
  "runs": [
   {
+   "name": "q-styles2d",
+   "arm": "styles2d",
+   "head": "5198000abf2393b7b41e0b73e96461954be58d39"
+  },
+  {
+   "name": "q-glmsaa",
+   "arm": "glmsaa",
+   "head": "5198000abf2393b7b41e0b73e96461954be58d39"
+  },
+  {
    "name": "q-canvas",
    "arm": "canvas",
-   "head": "02d3c8f2845dcf7159f838f7f9e2c4225d44d0b5"
+   "head": "5198000abf2393b7b41e0b73e96461954be58d39"
   },
   {
    "name": "q-glref",
    "arm": "glref",
-   "head": "02d3c8f2845dcf7159f838f7f9e2c4225d44d0b5"
+   "head": "5198000abf2393b7b41e0b73e96461954be58d39"
   },
   {
    "name": "q-glsheet",
    "arm": "glsheet",
-   "head": "02d3c8f2845dcf7159f838f7f9e2c4225d44d0b5"
+   "head": "5198000abf2393b7b41e0b73e96461954be58d39"
   },
   {
    "name": "c0-webgl",
    "arm": "webgl",
-   "head": "02d3c8f2845dcf7159f838f7f9e2c4225d44d0b5"
+   "head": "5198000abf2393b7b41e0b73e96461954be58d39"
   }
  ]
 }

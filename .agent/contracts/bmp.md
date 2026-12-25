@@ -91,6 +91,10 @@ roster's reason dropped — and an exit that passes a run its BM6 stopped (`expe
 `pnpm layout:budget --arm webgl --overhead plant --overhead-batches 10` on the Mac, below: the screen's S4 showed that the 20 pairs first planned
 here can miss the plant.
 
+The planted stop, on the Mac at `5198000` (12-25 07:46–08:03 UTC, after a fresh `--calibrate`, 224.5 ms): exit 2 — `overhead 375: exceeded — 100 pairs`,
+median +2.40 ms on 21.50 ms, 23 pairs a frame slower, 10 faster — with no budget control and no real trial run, `0 claims`. Records
+`.scratch/g4d/mac-bmp-plant/`.
+
 Pin moved with V5's exit: K1.17 (`tests/layout-budget-arms.test.ts`) read exit 3 off `(controlFailed || unread.length > 0 ? 3` and fired on the
 moved text (`ci:gate` run 51697626008); it now reads the same condition as `exitOf`'s `harness`, whose exit 3 V8 grades.
 

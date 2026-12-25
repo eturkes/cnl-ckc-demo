@@ -8,8 +8,6 @@ User-ruled, binding on every role.
 - Frontend = **Svelte 5** runes + **Vite** + TypeScript. Runes carry the demo's real state
   (selected question, run status, chosen solution, focused trace node, graph selection);
   single-file components read well for agents.
-- Entity graph of about 1K nodes = **analysis tier, not scale tier** → layout quality,
-  neighborhood expansion, shortest path and centrality outrank renderer throughput.
 - **The KB enters by export only.** The producer project `cnl-ckc` is read-only, never linked,
   never a runtime dependency; the vendored bag under `kb/` — a `cnl-ckc` GitHub release's
   archive, taken by `pnpm kb:fetch <tag>`, never from a checkout — is the whole interface.
