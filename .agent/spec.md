@@ -31,6 +31,11 @@ questions by deterministic Prolog execution.
   checked-comparisons list, which no catalog question reaches. `pnpm dev`, then `/review.html`; the
   build leaves it out. Smoke: `pnpm exec vitest run tests/proof-comparison.test.ts` (V1 proves the
   page's goal with both comparisons in its ladder).
+- `prototype/question-catalog/` — PROTOTYPE of the prepared questions: 75 questions in 12 topics over all 492
+  passages, 15 designs of the list and the answer. `pnpm exec node prototype/question-catalog/derive.mjs` (about four
+  minutes once), `pnpm dev`, then `/prototype/question-catalog/`, which links every design. Smoke:
+  `node prototype/question-catalog/capture.mjs <shots dir>` beside `pnpm dev`. Contract
+  `.agent/contracts/question-catalog-variants.md`.
 - `kb/` + `vendor/cnl-ckc/` — release `kb-2026-10-29-rc.1`'s KB archive, its sidecar and
   `kb/release.json`, and the upstream sources the provenance port cites, at the tag's commit.
   `pnpm kb:fetch <tag>` vendors a release; `pnpm kb:fetch --verify` re-checks it.
@@ -378,10 +383,10 @@ worker before its caller resumes (`chat-c2.md`).
   the old graph (user ruling).
 - [ ] owed (user): live review of the answer's evaluation date, exclusion line and superseded group (n3,
   `.claude/rules/ui.md` `User review` holds the click path).
-- [ ] catalog — the prepared questions redesigned around the full guideline (`Phase`). Known at routing:
-  `parseAdviceSentence` parses 1,477 of 1,813 sentences on parse alone (no `checkActions`, premises or
-  gates); an antecedent comparison refuses the build today; depth cap 4 and the proof budget are measured
-  on 58 sentences only.
+- [ ] q0 catalog seam: question set, every sentence run in Prolog, shared data, template, capture, contact page
+- [ ] q1 catalog fan-out: 15 variants, one builder each (`.agent/contracts/question-catalog-variants.md`)
+- [ ] q2 catalog screening: operator captures, navigator pass, finalists on the contact page
+- [ ] q3 catalog close: diff review, `.agent/deferred.md` rows, `Phase: ITERATE`
 - Queue → `.agent/deferred.md`: each row carries its acceptance check, plus the accepted-open review ids, whose checks stay in `.agent/archive/review-expedited.md`.
 
 ## Phase
